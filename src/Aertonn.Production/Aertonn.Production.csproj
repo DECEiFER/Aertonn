@@ -1,18 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Aertonn Rec: its own program (process, executable, icon): records the station's sound with Playout.App's recorder. -->
+  <!-- Aertonn Production: its own program (process, executable, icon): the station's settings, categories, cartwalls, schedule, hour templates and daily playlists of Playout.App. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>..\Playout.App\app.manifest</ApplicationManifest>
-    <AssemblyName>SintonizaRec</AssemblyName>
-    <RootNamespace>Sintoniza.Rec</RootNamespace>
-    <ApplicationIcon>..\Playout.App\Assets\rec.ico</ApplicationIcon>
+    <AssemblyName>AertonnProduction</AssemblyName>
+    <RootNamespace>Aertonn.Production</RootNamespace>
+    <ApplicationIcon>..\Playout.App\Assets\schedule.ico</ApplicationIcon>
     <!-- build.sh sets the real version. -->
     <Version>0.0.0</Version>
     <Product>Aertonn</Product>
-    <AssemblyTitle>Aertonn Rec</AssemblyTitle>
+    <AssemblyTitle>Aertonn Production</AssemblyTitle>
     <Company>César Araújo</Company>
   </PropertyGroup>
   <ItemGroup>

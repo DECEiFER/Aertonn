@@ -7,7 +7,7 @@ using Avalonia.Media;
 namespace Playout.App;
 
 /// <summary>
-/// Aertonn Pro → Hour templates: seasons. A template can belong to a season (summer, Christmas): on its days it plays
+/// Aertonn Production → Hour templates: seasons. A template can belong to a season (summer, Christmas): on its days it plays
 /// at its hours instead of the all-year template there. The calendar can show the week as it plays in a season.
 /// </summary>
 public partial class ScheduleWindow

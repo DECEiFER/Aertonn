@@ -33,6 +33,8 @@ public static class Permission
     public static readonly string[] Presenter = [OnAir, Voice, Remote];
 }
 
+public enum SignInApp { Production, Broadcast }
+
 /// <summary>A user (the password is only ever kept as a hash).</summary>
 public sealed class SintonizaUser
 {
@@ -52,7 +54,7 @@ public sealed class SintonizaUser
 }
 
 /// <summary>
-/// The station's users, in the library database: checked by Aertonn Pro, Aertonn Import, the playout's Settings
+/// The station's users, in the library database: checked by Aertonn Production, Aertonn Import, the playout's Settings
 /// and the web remote. Passwords are salted PBKDF2-SHA256 hashes.
 /// </summary>
 public sealed class UserStore(LibraryDb db)
@@ -113,46 +115,53 @@ public sealed class UserStore(LibraryDb db)
         return From(row);
     }
 
-    /// <summary>Issues a Pro-only sign-in credential after verifying the account's password.</summary>
-    public string? CreateProLogin(long id, string password, long station)
+    public static bool CanSignIn(SintonizaUser user, SignInApp app, long station) =>
+        user.Enabled && user.MayUse(station) && (app != SignInApp.Broadcast || user.Can(Permission.OnAir));
+
+    /// <summary>Issues an app-specific sign-in credential after verifying the account's password.</summary>
+    public string? CreateAppLogin(SignInApp app, long id, string password, long station)
     {
         using var c = db.Connect();
         using var tx = c.BeginTransaction();
         var row = c.QueryFirstOrDefault<Row>($"SELECT {Columns} FROM users WHERE id = @id" + db.ForUpdate, new { id }, tx);
-        if (row == null || row.Enabled == 0 || !From(row).MayUse(station) || !Verify(password, row.PasswordHash)) return null;
+        if (row == null || !CanSignIn(From(row), app, station) || !Verify(password, row.PasswordHash)) return null;
         string token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         c.Execute("INSERT INTO pro_login_tokens (digest, user_id) VALUES (@digest, @id)",
-            new { digest = ProLoginDigest(token, row.PasswordHash), id }, tx);
+            new { digest = AppLoginDigest(app, token, row.PasswordHash), id }, tx);
         tx.Commit();
         return token;
     }
 
-    /// <summary>Signs in to Pro with a device token and today's station access and permissions.</summary>
-    public SintonizaUser? LogInToPro(long id, string token, long station)
+    /// <summary>Signs in with a device token and the account's current station access and permissions.</summary>
+    public SintonizaUser? LogInToApp(SignInApp app, long id, string token, long station)
     {
         using var c = db.Connect();
         using var tx = c.BeginTransaction();
         var row = c.QueryFirstOrDefault<Row>($"SELECT {Columns} FROM users WHERE id = @id" + db.ForUpdate, new { id }, tx);
-        if (row == null || row.Enabled == 0) return null;
+        if (row == null) return null;
         var user = From(row);
-        if (!user.MayUse(station) || c.ExecuteScalar<int>(
+        if (!CanSignIn(user, app, station) || c.ExecuteScalar<int>(
             "SELECT COUNT(*) FROM pro_login_tokens WHERE digest = @digest AND user_id = @id",
-            new { digest = ProLoginDigest(token, row.PasswordHash), id }, tx) == 0) return null;
+            new { digest = AppLoginDigest(app, token, row.PasswordHash), id }, tx) == 0) return null;
         c.Execute("UPDATE users SET last_login = @now WHERE id = @id", new { now = LibraryDb.Now(), id }, tx);
         tx.Commit();
         return user;
     }
 
-    public void RevokeProLogin(long id, string token)
+    public void RevokeAppLogin(SignInApp app, long id, string token)
     {
         using var c = db.Connect();
         var hash = c.ExecuteScalar<string?>("SELECT password_hash FROM users WHERE id = @id", new { id });
         if (hash != null) c.Execute("DELETE FROM pro_login_tokens WHERE digest = @digest AND user_id = @id",
-            new { digest = ProLoginDigest(token, hash), id });
+            new { digest = AppLoginDigest(app, token, hash), id });
     }
 
-    static string ProLoginDigest(string token, string passwordHash) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token + ":" + passwordHash)));
+    static string AppLoginDigest(SignInApp app, string token, string passwordHash)
+    {
+        // Keep the digests already issued by Pro in the existing pro_login_tokens table.
+        string credential = app == SignInApp.Production ? token : $"broadcast:{token}";
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(credential + ":" + passwordHash)));
+    }
 
     /// <summary>Users still with their first password (admin/admin, dj/dj): worth changing.</summary>
     public List<string> WithDefaultPasswords()

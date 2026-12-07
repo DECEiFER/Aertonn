@@ -6,28 +6,28 @@ the daily playlists and the play history):
 | Program | Who uses it | What for |
 | --- | --- | --- |
 | [**Aertonn Broadcast**](#1-aertonn-broadcast-on-air) | the host, in the studio | what goes on air: the playlist, cartwall, microphone, streaming |
-| [**Aertonn Pro**](#2-aertonn-pro) | programming, the commercial department, whoever runs the station | the station's settings, categories and cartwalls; events, ad breaks, clients and campaigns, hour templates, and the **daily playlists** song by song |
+| [**Aertonn Production**](#2-aertonn-pro) | programming, the commercial department, whoever runs the station | the station's settings, categories and cartwalls; events, ad breaks, clients and campaigns, hour templates, and the **daily playlists** song by song |
 | [**Aertonn Import**](#3-aertonn-import) | whoever looks after the music | bringing folders of music into the library, in categories |
 | [**Aertonn Rec**](#4-aertonn-rec) | the technician, the station's management | records what the station broadcasts and keeps it (the law asks for 30 days); exports a stretch for the regulator, a client or a complaint |
 | [**Aertonn Tempo**](#5-aertonn-tempo) | the host, in the studio | the studio clock on a screen: the seconds in a ring of lights, the date, the ON AIR sign |
 | [**Aertonn Online**](#6-aertonn-online) | the technician | sends the station's sound to the streaming server (Icecast, Shoutcast) and keeps it there |
-| [**radio-import**](#7-radio-import-command-line) | the technician | the same scan from the command line, e.g. every night |
+| [**aertonn-import**](#7-aertonn-import-command-line) | the technician | the same scan from the command line, e.g. every night |
 
 Each has its own entry in the app menu (Linux), the Start menu and desktop (Windows) or Applications (macOS). Only one
-copy of each runs on a computer. With a MySQL / MariaDB library, Pro and Import can run on other computers (the
+copy of each runs on a computer. With a MySQL / MariaDB library, Production and Import can run on other computers (the
 commercial department, a music office): the studio sees their changes within seconds.
 
 The **on-air program's Settings** only has what belongs to that computer (sound cards,
-microphone, the database, keys); **everything about the station is set in Aertonn Pro**, once for every
+microphone, the database, keys); **everything about the station is set in Aertonn Production**, once for every
 studio.
 
 The screens follow the language chosen in the on-air program's Settings → General (English, Português, Français).
 
-**Users.** Every program asks for a **user and password** — the on-air program, Pro, Import, the on-air program's
+**Users.** Every program asks for a **user and password** — the on-air program, Production, Import, the on-air program's
 Settings and the web remote — the station's users, the same in every studio (see
 [Users and permissions](#users-and-permissions)). A new library has two: **admin** / **admin** (may do everything)
-and **dj** / **dj** (a presenter: on air, voice tracks and the web remote). Change those passwords first (Pro →
-Station → Users); until then Pro's Home reminds you.
+and **dj** / **dj** (a presenter: on air, voice tracks and the web remote). Change those passwords first (Production →
+Station → Users); until then Production's Home reminds you.
 
 ---
 
@@ -43,7 +43,7 @@ library is set up it asks for a user with *This computer's settings*, e.g. admin
 3. **Safety** → *Carry on playing when the app starts, if it is in AUTO*, *Start the app again if it crashes*, *Start
    the app when I log in*, and the daily backups.
 
-Then once, for the whole station, in [**Aertonn Pro**](#2-aertonn-pro) (log in as **admin** / **admin**):
+Then once, for the whole station, in [**Aertonn Production**](#2-aertonn-pro) (log in as **admin** / **admin**):
 
 4. **Station settings** → name, logo, *FM* (mic through the desk) or *Web radio* (mic through the computer),
    crossfades, silence detection and **fill music** (what plays if the playlist ever runs out), time signal,
@@ -54,15 +54,22 @@ Then once, for the whole station, in [**Aertonn Pro**](#2-aertonn-pro) (log in a
    playlists, the ad breaks and events at their times, and keeps each hour on time.
 
 The first studio started after updating to this version publishes its own settings as the station's; from then on
-they are changed in Pro only.
+they are changed in Production only.
 
 ---
 
 ## 1. Aertonn Broadcast (on air)
 
-Double-click either waveform to jump to the point under the cursor, between Cue In and Cue Out. Enable **Blend deck waveforms during track mixes** in **Settings → Screen** to keep both waveforms moving through the handoff during overlapping playback. The standard view switches directly to the new waveform.
+Double-click the waveform of the track on air to jump to the point under the cursor, between Cue In and Cue Out.
+Enable **Blend deck waveforms during track mixes** in **Settings → Screen** to preview the next queued file
+as it approaches the Mix point. Reordering or removing files updates the preview, and the waveforms keep
+moving through the handoff.
 
-Broadcast and Pro each remember their window size and whether they were maximized when closed.
+Broadcast and Production each remember their window size and whether they were maximized when closed.
+
+After signing in to Broadcast, use **Sign-in preferences…** beside **Log out** to choose a default DJ and
+optionally enable automatic sign-in on this computer. Automatic sign-in requires that DJ's password and
+permission to work on air at this station. **Log out** disables it and keeps the selected DJ as the default.
 
 ### The screen
 
@@ -73,11 +80,11 @@ Broadcast and Pro each remember their window size and whether they were maximize
   The mode button cycles through **AUTO**, **ASSISTED** and **MANUAL**. Assisted advances and honours playlist pauses, while its plays go to history without affecting rotation. Manual waits for you to start each item. In Manual,
   each song in the playlist has a green **▶** that puts it on air at once, and the song on air an orange **fade-out**
   button: it fades out over 3 seconds, and the next item waits for you.
-- **Notes for the presenter** (from the daily playlists, Pro): under **NEXT**, the note of the item on air and of the
+- **Notes for the presenter** (from the daily playlists, Production): under **NEXT**, the note of the item on air and of the
   next one — what to announce, the sponsor to mention; an hour's note comes with its first item.
 - **Top right — the station.** Clock, *TOP OF HOUR* countdown, *PLAYLIST ENDS*, *PLAYED TODAY*, **NEXT EVENT** — the
   next thing with a fixed time (an event, an ad break, a timed item), with a large countdown that turns amber in the
-  last minute and red in the last 10 seconds — stream time, and the level meters. **STREAM** starts and stops the internet stream (server: Pro → Station settings → Streaming).
+  last minute and red in the last 10 seconds — stream time, and the level meters. **STREAM** starts and stops the internet stream (server: Production → Station settings → Streaming).
 - **Bottom left — the playlist.** **Bottom right — Cartwall / Library / Folders** tabs.
 - **The ON AIR sign** (in the station panel, above the meters). It lights red with **MIC LIVE** while the microphone
   is open (the MIC button, or the desk's mic fader by GPIO), **ON AIR · show** during a live show (once its presenter has said they are there) and **ON AIR · LIVE
@@ -108,7 +115,7 @@ station can still be run, and says so on the status line.
 ### The playlist
 
 - Each row: number, type icon (♫ song, ✦ jingle, € advert, 🎙 programme, stream), title and artist, **START**
-  (expected start time) and **LENGTH**. Non-songs have their own background (colours in Pro → Station settings → Playlist). The
+  (expected start time) and **LENGTH**. Non-songs have their own background (colours in Production → Station settings → Playlist). The
   item on air fills with red as it plays; a line marks where each hour starts.
 - **This hour** (on by default): the hour before, this hour and the first 30 minutes of the next (Settings →
   Playlist). Off: everything still to play. What played before the previous hour is never shown (it is in Reports).
@@ -130,14 +137,14 @@ station can still be run, and says so on the status line.
   (or nudge the first one's **Mix** and **Cue Out** and the next one's **Cue In**) and **Play the join** — exactly as
   on air, on the Preview output. Moving the Mix makes a Mix marker (the first song then plays on at full level to its
   Cue Out); *Automatic* goes back to the usual crossfade. Saved as the songs' cue points, for every studio.
-- Rows tagged **SCHEDULED** are ad breaks and events coming up (from Aertonn Pro), shown where they will play.
+- Rows tagged **SCHEDULED** are ad breaks and events coming up (from Aertonn Production), shown where they will play.
 - **Adverts are protected:** while one is on air, Next, Pause, Stop and putting another item on air ask first, and
   only a click on the button in the question does it.
 
-Where the songs come from: the **daily playlists** made in Aertonn Pro. The playout puts each hour in the
+Where the songs come from: the **daily playlists** made in Aertonn Production. The playout puts each hour in the
 playlist about half an hour before it plays, and near the end of every hour it keeps time: when the next hour would
 start late it leaves out an *optional* item, when it would start early it adds songs from the hour's template. What
-it does is written back to the plan, so Aertonn Pro shows what really plays. You can still change the playlist
+it does is written back to the plan, so Aertonn Production shows what really plays. You can still change the playlist
 on air; the plan isn't changed by that, and the as-run log has what really played.
 
 ### Cartwall
@@ -145,8 +152,8 @@ on air; the plan isn't changed by that, and the as-run log has what really playe
 - Click a cart to play it; click again to stop. Carts play over the music on the Cartwall output. Each cart shows how
   long it lasts, and while it plays the time left.
 - Several cartwalls: choose one in the list next to the tab. Keys for carts: Settings → Shortcuts.
-- Drop one audio file on a tile to assign it. Right-click a tile to choose or clear its file. Broadcast and Pro push
-  saved assignments to each other. Pro → **Cartwalls** manages wall names, colours and icons.
+- Drop one audio file on a tile to assign it. Right-click a tile to choose or clear its file. Broadcast and Production push
+  saved assignments to each other. Production → **Cartwalls** manages wall names, colours and icons.
 
 ### Library tab (Ctrl/Cmd+F)
 
@@ -168,7 +175,7 @@ losing its existing memberships. A duplicate in the selected category shows a no
   end, Mix where a fade-out has gone quiet, made from each song's sound and saved as cue points set by hand (every
   studio uses them, also with auto cue off). Songs whose cue points were set by hand keep them unless you tick
   *Also songs whose cue points were set by hand*; Intro and Outro always stay. Also in the daily playlists' library and
-  Aertonn Pro's Songs.
+  Aertonn Production's Songs.
 - **✎** next to the filter: the categories editor. **Scan**: bring the library up to date now.
 
 ### Folders tab
@@ -197,7 +204,7 @@ from outside only through the station's VPN — never open the port on the route
 
 ### Microphone (web radio)
 
-With *Web radio* chosen (Pro → Station settings), **MIC** (F9) opens the microphone: music and carts fade down while it
+With *Web radio* chosen (Production → Station settings), **MIC** (F9) opens the microphone: music and carts fade down while it
 is open. Hold to talk, or press on / press off (Settings → Microphone). With *FM radio* the mic goes through the desk.
 
 ### Reports
@@ -208,7 +215,7 @@ print / save as PDF.
 
 ### Settings at a glance
 
-This computer's only (the station's are in Pro → Station settings). Settings asks for a user with *This computer's
+This computer's only (the station's are in Production → Station settings). Settings asks for a user with *This computer's
 settings* (once logged in it stays open for 5 minutes); while the library can't be reached it opens without asking, so
 the database can be fixed.
 
@@ -243,7 +250,7 @@ paths**:
 looked). Then **Save**. From then on everything on that computer — playing, previews, waveforms, cue points, tags,
 scans, Aertonn Import, category folders, takes, the time signal, voice tracks — opens the files where they are on
 it, and whatever it adds (a scan, a file picked or dropped) is kept as the library's path, so every studio finds it.
-The other programs on the computer (Pro, Rec, Import) use the same settings. A computer that sees the music under
+The other programs on the computer (Production, Rec, Import) use the same settings. A computer that sees the music under
 the library's own paths leaves it empty.
 
 The share has to be a folder on the computer: on Linux mount it (e.g. in `/etc/fstab`:
@@ -259,10 +266,10 @@ or with its own copy of the music (its paths pointing at the copy).
 ### Several computers on air: one on air, the others standby
 
 **Several stations in one library.** One library can hold several stations: the music and the users are shared,
-and each station has its own schedule, daily playlists, settings, cartwalls and history. In Aertonn Pro,
+and each station has its own schedule, daily playlists, settings, cartwalls and history. In Aertonn Production,
 **Station → New station…** makes one (it starts with a copy of the current station's settings, without its stream
-server, RDS name or website upload, and an empty schedule). Pro's log-in has a **Station** list when there are
-several, and **Station → Work on** switches later (Pro starts again on it, still logged in). Each studio's on-air program
+server, RDS name or website upload, and an empty schedule). Production's log-in has a **Station** list when there are
+several, and **Station → Work on** switches later (Production starts again on it, still logged in). Each studio's on-air program
 chooses its station in **Settings → General → Station**; it applies the next time it starts, and the playlist saved for
 the old station isn't put back (the box shows once there are two stations). In **Users**, a user can be limited to some
 stations. An admin of all stations manages everyone; an admin limited to one station (its own admin) does everything
@@ -275,7 +282,7 @@ air**; the others are **standby**: ready and silent — no playlist, no time sig
 history — with an amber **STANDBY** bar at the top saying which computer is on air and what it is playing. One going on
 air in another's place streams if that one was streaming. The
 first to start goes on air. On the one on air the **STUDIO** lamp lists the standby computers;
-Aertonn Pro's status bar shows them too.
+Aertonn Production's status bar shows them too.
 
 - **Take on air** (or Play) on a standby computer puts it on air, after asking: the one on air stops and goes
   standby. In AUTO it starts the hour now from the item planned for now (what you put in its playlist yourself
@@ -323,7 +330,7 @@ install (Windows: the app restarts on the new version; Linux: it asks for the pa
 
 ---
 
-## 2. Aertonn Pro
+## 2. Aertonn Production
 
 The station's production program, laid out as a workstation: a **menu** (File, Library, Programming, Traffic,
 Station, Help) and a **toolbar** at the top; the **tools** on the left (Home · Library: songs, categories, import ·
@@ -358,7 +365,7 @@ computer is on air and which are standby.
   playout takes them within a minute. The **time zone** is where the station is on air (*Each computer's own* by
   default): with one set, the schedule, daily playlists, time signal and takes, clock, logs, as-run and reports go by
   the station's time whatever a studio's or server's clock says, and the date line shows it (*· Atlantic/Azores*);
-  each program takes a change the next time it starts (Broadcast and Pro say so), and backups keep the computer's clock.
+  each program takes a change the next time it starts (Broadcast and Production say so), and backups keep the computer's clock.
   History kept before the zone was set stays in the computer's time it was written in.
 - **Categories** — the library's categories. Every station has the same eight at the top, which can't be renamed,
   moved or deleted: **Music**, **Jingles**, **Promos**, **ProgAutor** (shows recorded outside), **Fillers**,
@@ -372,18 +379,18 @@ computer is on air and which are standby.
   to the category of a folder above (Music for Music/80s), if there is one. Their other categories stay.
 - **Cartwalls** — the cartwalls every studio plays: New, Copy, Rename, Delete; click a cart to give it a file
   (or drop one on it), a colour and an icon, and listen to it.
-- **Import music** — Aertonn Import, inside Pro.
+- **Import music** — Aertonn Import, inside Production.
 - **Users** — the station's users and what each may do (below).
 
 ### Users and permissions
 
-Pro opens with a log-in. **File → Sign-in preferences** can prefill your account or sign in automatically on this
+Production opens with a log-in. **File → Sign-in preferences** can prefill your account or sign in automatically on this
 computer. Enter the account password once to enable automatic sign-in. Choose **No default account** to clear it.
 Signing out disables automatic sign-in and keeps the default account available to prefill the form.
 
-File → **Switch user…** changes the user, File → **Log out** saves the changes and covers Pro
+File → **Switch user…** changes the user, File → **Log out** saves the changes and covers Production
 with the log-in until someone logs in (or **Close**). Each user has a name, a password and the
-**permissions** ticked for them; Pro shows only the tools, menus and buttons they may use:
+**permissions** ticked for them; Production shows only the tools, menus and buttons they may use:
 
 | Permission | Lets them |
 | --- | --- |
@@ -425,7 +432,7 @@ a number of days, the songs not played in that time or never, those rested longe
 
 ### The studios' logs
 
-Each studio computer (on air or standby) sends its log to the library every 15 seconds (also what its watchdog, Aertonn Rec and Pro
+Each studio computer (on air or standby) sends its log to the library every 15 seconds (also what its watchdog, Aertonn Rec and Production
 write in it on that computer), and what it couldn't send while the database was away once it is back. **Station →
 Studios**: a computer and a day, its lines with the problems in red (the sound stalling, the database or the stream
 lost, silence, restarts, alerts, errors), **Only problems**, a search, and **Save as file…** to send them on. Kept 14
@@ -461,7 +468,7 @@ to a whole category in **Categories** (e.g. Music › Portuguese: Portuguese mus
 ones too, and the categories under it take them. A song can say otherwise: **Songs** → select → right-click → **ERC
 classification…** (several at once: what differs between them can be left as it is).
 
-**Pro → Programming → ERC quotas** shows, for a period (*Last month*, *This month* or any dates), the three quotas for
+**Production → Programming → ERC quotas** shows, for a period (*Last month*, *This month* or any dates), the three quotas for
 the whole period and for Monday–Friday 7–20h, green when met and red when not, with how many songs of how many.
 When the period isn't over yet it also shows them **with the daily playlists still to play**, so a shortfall can be
 fixed before the month ends. **Songs to classify** lists what went on air (or is planned) without the ERC's details —
@@ -525,7 +532,7 @@ takes folder*). A time-and-temperature take with only one of them says that one:
 temperature; without the temperature, the time.
 
 A category or folder line of takes kept *at random* plays **one of its files at random** (any temperature, any hour) —
-Pro warns about such a line on Home and in the template. The takes
+Production warns about such a line on Home and in the template. The takes
 folder can also be the time signal's hour folder (Station settings → Time signal): it says the hour with the `HRS`
 file of that hour, never a temperature or minute file.
 
@@ -585,7 +592,7 @@ day; AUTO goes on). Either way the show and the presenter go to RDS and the webs
 - Logging out during the show: AUTO again, and the playlist starts if it was waiting (also when paused). The show
   over, or another starting straight after it: AUTO again if it was ASSISTED, and the playlist starts if it was waiting.
   **Keep AUTO** switches AUTO on even if it was ASSISTED before the show.
-- Times one after the other (every half hour, an hour each) are one show. Over the show's settings Pro warns about a
+- Times one after the other (every half hour, an hour each) are one show. Over the show's settings Production warns about a
   show that starts again before it ends, two shows at the same time and a live show without a presenter, and says how
   many hours a day live shows are on; also when saving, on Home and in tomorrow's check.
 
@@ -761,7 +768,7 @@ feed's web address: podcast apps need it for the episodes' links.
 
 The studio clock, for a screen the presenter can see: hours and minutes large, the seconds under them and in a ring of
 60 lights lit round to the second, the hours as marks outside it, the station's name, the date and the time to the top
-of the hour. On a studio computer it goes by the station's time and name as Broadcast keeps them there (the time zone in Pro →
+of the hour. On a studio computer it goes by the station's time and name as Broadcast keeps them there (the time zone in Production →
 Station settings → General; from its next start); on a computer without Broadcast, by the computer's clock. When Broadcast runs on
 the same computer, its red sign shows over the clock (**MIC LIVE**, **ON AIR · show**; out as soon as Broadcast closes).
 Double-click or **F11**: full screen (**Esc** leaves it); it opens again on the screen it was on, full screen there if
@@ -813,14 +820,14 @@ day's events keep who did what: started, stopped and closed by hand, settings ch
 
 ---
 
-## 7. radio-import (command line)
+## 7. aertonn-import (command line)
 
 ```
-radio-import                          scan the library's folders (Pro → Station settings → Library)
-radio-import /music /jingles          scan these folders
-radio-import --db /path/library.db    an SQLite library file
-radio-import --mysql user:password@server[:port]/database
-radio-import --stats                  what is in the library
+aertonn-import                          scan the library's folders (Production → Station settings → Library)
+aertonn-import /music /jingles          scan these folders
+aertonn-import --db /path/library.db    an SQLite library file
+aertonn-import --mysql user:password@server[:port]/database
+aertonn-import --stats                  what is in the library
 ```
 
 Only new and changed files are read, so it can run every few minutes from cron or Task Scheduler. Deleted files and
@@ -830,18 +837,18 @@ the songs of deleted folders are taken out; a drive or share that isn't connecte
 
 ## How do I…
 
-- **…set up a weekday morning show?** Pro → Playlists → New → name it, add its lines (e.g. Music, Music,
+- **…set up a weekday morning show?** Production → Playlists → New → name it, add its lines (e.g. Music, Music,
   Jingles, Gold), click the hours 07–10 Monday to Friday → Save. Check it on Daily playlists.
-- **…put the adverts last in the hour?** Pro → Ad breaks → New → running order with a section → Add row
+- **…put the adverts last in the hour?** Production → Ad breaks → New → running order with a section → Add row
   `*:00:00` and click it for every day → choose *Ends at its time*: it ends exactly on the hour, the last thing of the
   hour before → book the campaigns on the Clients tab.
-- **…change a song in tomorrow's 09:00?** Pro → Daily playlists → ▶ to tomorrow → 09:00 → select the song →
+- **…change a song in tomorrow's 09:00?** Production → Daily playlists → ▶ to tomorrow → 09:00 → select the song →
   Another song (or Remove and double-click one in the library).
 - **…put a folder of songs in Gold?** Aertonn Import with that folder, *Into the category* Gold, no sub-categories.
   Or in the on-air program: Folders tab → right-click the folder → Category → Gold.
-- **…give a presenter their own login?** Pro → Station → Users → New user → their name and a password → **Presenter**
-  → Save user. They can work on air, record voice tracks in Pro and use the web remote, nothing else.
-- **…send the ERC last month's music?** Pro → ERC quotas → *Last month* → check the quotas and classify what is
+- **…give a presenter their own login?** Production → Station → Users → New user → their name and a password → **Presenter**
+  → Save user. They can work on air, record voice tracks in Production and use the web remote, nothing else.
+- **…send the ERC last month's music?** Production → ERC quotas → *Last month* → check the quotas and classify what is
   listed under *Songs to classify* → **Export for the ERC (XML)…** → upload the file in the ERC's portal.
 - **…get the music report for the collecting society?** On-air program → Reports → Music played (royalties) → the
   month → Save as CSV.
@@ -850,11 +857,11 @@ the songs of deleted folders are taken out; a drive or share that isn't connecte
 
 ## When something isn't right
 
-- **The playlist doesn't match Aertonn Pro.** Press **Clear** in the on-air program: the playlist refills from
+- **The playlist doesn't match Aertonn Production.** Press **Clear** in the on-air program: the playlist refills from
   the plan, from the item planned for that moment. If it runs ahead or behind, the line above the hour in Daily
   playlists says by how much; it catches up by the next hour.
-- **Only jingles and adverts play.** The songs' files have moved or been deleted: fix the categories' folders (Pro → Categories)
+- **Only jingles and adverts play.** The songs' files have moved or been deleted: fix the categories' folders (Production → Categories)
   and click **Scan** in the on-air program's Library tab; songs that are gone are taken out of the library.
 - **A song is skipped with "FileOpen".** The file isn't where the library says: scan again.
 - **Something went wrong on air.** Settings → Safety → **Open log folder**: one file a day of what played, warnings and
-  restarts. Pro → Station settings → Alerts can tell you by Telegram or e-mail.
+  restarts. Production → Station settings → Alerts can tell you by Telegram or e-mail.

@@ -184,7 +184,7 @@ public sealed class ScheduleData
     /// <summary>
     /// The automatic adverts of a section in an order where none clashes with the one before it (<see
     /// cref="AdClient.Clashes"/>), between <paramref name="before"/> and <paramref name="after"/> (the placed ones), as
-    /// close to the booking order as that allows. A clash that can't be helped stays (Aertonn Pro warns of it).
+    /// close to the booking order as that allows. A clash that can't be helped stays (Aertonn Production warns of it).
     /// </summary>
     static List<BookedAdvert> Apart(List<BookedAdvert> left, BookedAdvert? before, BookedAdvert? after)
     {
@@ -475,7 +475,7 @@ public sealed class AdBreak : ScheduleEntry
 
     public List<BreakPart> Parts { get; set; } = new();
 
-    /// <summary>The longest it should be, in seconds (Aertonn Pro warns when what is booked makes it longer); 0 = no limit.</summary>
+    /// <summary>The longest it should be, in seconds (Aertonn Production warns when what is booked makes it longer); 0 = no limit.</summary>
     public double MaxSeconds { get; set; }
 
     /// <summary>Breaks saved before the running order: <see cref="Normalize"/> puts these jingles in it.</summary>

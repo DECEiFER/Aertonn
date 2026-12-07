@@ -94,7 +94,7 @@ public partial class RecSettingsWindow : Window
             _podcastShows[name] = box;
             PodcastShows.Children.Add(box);
         }
-        PodcastShowsNote.Text = shows.Count == 0 ? L.T("No shows here yet: the on-air program on this computer brings them from the schedule (Aertonn Pro → Shows).") : "";
+        PodcastShowsNote.Text = shows.Count == 0 ? L.T("No shows here yet: the on-air program on this computer brings them from the schedule (Aertonn Production → Shows).") : "";
         PodcastFolderButton.Click += async (_, _) => { if (await Pick(L.T("Folder for the podcast episodes")) is { } f) PodcastFolderBox.Text = f; };
         PodcastMakeButton.IsVisible = makeLatest != null;
         PodcastMakeButton.Click += async (_, _) =>

@@ -317,12 +317,15 @@
             </Button>
             <Button Grid.Column="2" x:Name="ReportsButton" Classes="tool" Content="Reports" Margin="8,0,0,0"
                     ToolTip.Tip="Music played (royalties) and proof of broadcast for advertisers" />
-            <Button Grid.Column="3" x:Name="LogoutButton" Classes="tool" Margin="8,0,0,0" IsVisible="False">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <PathIcon Width="10" Height="12" Data="{StaticResource IconLock}" />
-                    <TextBlock x:Name="LogoutText" Text="Log out" />
-                </StackPanel>
-            </Button>
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
+                <Button x:Name="SignInPreferencesButton" Classes="tool" Content="Sign-in preferences…" IsVisible="False" />
+                <Button x:Name="LogoutButton" Classes="tool" IsVisible="False">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Width="10" Height="12" Data="{StaticResource IconLock}" />
+                        <TextBlock x:Name="LogoutText" Text="Log out" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
             <Button Grid.Column="4" x:Name="UpdateButton" Classes="tool update" Margin="8,0,0,0" IsVisible="False" />
             <!-- Status lights: stream, RDS, Aertonn Rec, the library, alerts (filled in by the window) -->
             <StackPanel Grid.Column="5" x:Name="Lights" Orientation="Horizontal" Spacing="6" Margin="14,0,0,0" VerticalAlignment="Center" />

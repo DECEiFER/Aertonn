@@ -60,7 +60,7 @@ public sealed class StationSettings
     public int StreamFormat { get; set; }
     public int StreamBitrateIndex { get; set; } = 2;
     public bool Shoutcast { get; set; }
-    /// <summary>Files fetched again and again, such as the news (Aertonn Pro → Station → Downloads).</summary>
+    /// <summary>Files fetched again and again, such as the news (Aertonn Production → Station → Downloads).</summary>
     public List<DownloadSettings> Downloads { get; set; } = new();
     /// <summary>Auto cue: songs with no cue points get them from their sound.</summary>
     public bool AutoCue { get; set; }

@@ -10,7 +10,7 @@ namespace Playout.App;
 public sealed record LogRow(string Time, string Text, IBrush Brush);
 
 /// <summary>
-/// Aertonn Pro → Station → Studios: what each computer on air wrote in its log, a day at a time (sent by
+/// Aertonn Production → Station → Studios: what each computer on air wrote in its log, a day at a time (sent by
 /// <see cref="LogShipper"/>), the problems in red; only the problems, or a search; saved as a file to send on.
 /// </summary>
 public partial class StudiosLogView : UserControl

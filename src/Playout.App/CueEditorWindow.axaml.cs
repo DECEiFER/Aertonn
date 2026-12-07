@@ -47,7 +47,7 @@ public partial class CueEditorWindow : Window
 
     public CueEditorWindow(PlayoutEngine engine, string path, string title) : this(SegueHost.For(engine), path, title) { }
 
-    /// <summary>With what opens, reads and saves the file's cue points: the playout's, or Aertonn Pro's (the library).</summary>
+    /// <summary>With what opens, reads and saves the file's cue points: the playout's, or Aertonn Production's (the library).</summary>
     public CueEditorWindow(SegueHost host, string path, string title)
     {
         InitializeComponent();

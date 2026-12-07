@@ -13,12 +13,12 @@ public partial class SettingsWindow
     readonly List<MetadataOutput> _webOutputs = new();
 
     /// <summary>
-    /// For the Test buttons where nothing plays (Aertonn Pro): what is on air, as the studios last said (null: nothing
+    /// For the Test buttons where nothing plays (Aertonn Production): what is on air, as the studios last said (null: nothing
     /// lately; the station's name is sent). Asked off the UI thread.
     /// </summary>
     internal Func<WebTestNow?>? OnAirForTest { get; set; }
 
-    /// <summary>For the Test buttons in Aertonn Pro: whether the song with this file is kept off the website.</summary>
+    /// <summary>For the Test buttons in Aertonn Production: whether the song with this file is kept off the website.</summary>
     internal Func<string, bool>? NotForWebForTest { get; set; }
 
     const string WebFields = "{artist} {title} {type} {duration} {started} {next_artist} {next_title} {station} {show} {presenter}";
@@ -46,7 +46,7 @@ public partial class SettingsWindow
             _webOutputs.Add(new MetadataOutput { Kind = MetadataOutputKind.Cover, Template = "" });
             ShowWebOutputs();
         };
-        // Only the on-air program has something to send; Aertonn Pro (where this tab is) has nothing on air.
+        // Only the on-air program has something to send; Aertonn Production (where this tab is) has nothing on air.
         WebTestButton.IsVisible = WebTestText.IsVisible = _engine != null;
         WebTestButton.Click += async (_, _) => await TestWeb();
         WebPostTestButton.Click += async (_, _) => await TestPost();
@@ -292,5 +292,5 @@ public partial class SettingsWindow
     }
 }
 
-/// <summary>What is on air for a Test button: the item, when it started (UTC), what is next and the live show; Partial: next and the show aren't known (Aertonn Pro).</summary>
+/// <summary>What is on air for a Test button: the item, when it started (UTC), what is next and the live show; Partial: next and the show aren't known (Aertonn Production).</summary>
 internal sealed record WebTestNow(Track? OnAir, DateTime? Started, Track? Next, ShowInfo? Show, bool Partial = false);

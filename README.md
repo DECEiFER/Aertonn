@@ -4,7 +4,7 @@ Aertonn combines the Irish words *aer* (air) and *tonn* (wave). The name evokes 
 
 Aertonn is a fork of [Sintoniza Radio Automation Software](https://github.com/BrixSat/Sintoniza-Radio-automation-software) by César Araújo and contributors.
 
-The suite includes **Aertonn Broadcast** for on-air playout, **Aertonn Pro** for production, **Aertonn Rec** for
+The suite includes **Aertonn Broadcast** for on-air playout, **Aertonn Production** for production, **Aertonn Rec** for
 recording, **Aertonn Tempo** for the studio clock, **Aertonn Online** for stream sending, and **Aertonn Import**
 for adding audio to the library.
 A broadcast radio automation / playout app for **Linux, macOS and Windows**, with the same look on all three.
@@ -15,16 +15,38 @@ engine for decoding, mixing and streaming.
 
 > **Status:** in use, still growing. It plays a playlist on air with crossfades, fires jingles from a cartwall,
 > streams to Icecast/Shoutcast, plays events and ad breaks at set times, makes each hour's playlist from hour
-> templates and music rules ahead of time (Aertonn Pro), takes voice tracks, levels loudness, sends now playing to
+> templates and music rules ahead of time (Aertonn Production), takes voice tracks, levels loudness, sends now playing to
 > an RDS encoder and the station's website, keeps a music library, play history and as-run log (music reports, ERC
 > quotas and proof of broadcast), records what goes out (Aertonn Rec), and guards against dead air. What comes next
 > is in the [Roadmap](#roadmap).
 
+## What's changed from Sintoniza v1.2.32
+
+Aertonn forked from the upstream commit immediately after version 1.2.32. [View the fork point](https://github.com/BrixSat/Sintoniza-Radio-automation-software/commit/97d459187fe05b548d44da34d21b05d08af8c2c4).
+
+- **Aertonn Broadcast** is the on-air app. **Aertonn Production** is the station and library app. The suite's
+  executables, installers, and manuals use the Aertonn names.
+- **Audio and startup.** The playback buffer is configurable in **Settings → Audio**, with a 50 ms default.
+  The option to resume playback in Auto at startup is on by default.
+- **Deck and playlist.** Double-click the on-air waveform to seek. The optional waveform blend previews the
+  next file ahead of the Mix point and updates as the playlist changes. **INTRO (S)** shows each track's intro cue.
+- **DJ modes.** Auto advances and counts plays toward rotation. Assisted advances and respects playlist pauses,
+  with plays in Reports. Manual waits for you to start the next item.
+- **File drops.** Enable the playlist import option to cue familiar files at the drop point and get import choices
+  for new ones. Drop files into Library to choose or confirm categories. A file can belong to several categories.
+- **Cartwall.** Tiles show waveforms and trim leading and trailing silence. Drop files onto tiles in Broadcast.
+  Cartwall edits push both ways between the apps, with polling as a fallback for shared libraries.
+- **Workstation preferences.** Search categories in a dropdown that keeps its width as you scroll. Broadcast
+  and Production remember window size and maximized state. Each app can remember a default account and optionally
+  sign in as that account at startup.
+- **Data and backups.** Aertonn migrates local data into the **Aertonn** app data folder. The default database
+  backup destination is its **backups** subfolder.
+
 ## Features
 
-- **Window layout** remembers each main window's size and maximized state separately in Broadcast and Pro.
+- **Window layout** remembers each main window's size and maximized state separately in Broadcast and Production.
 - **On-air deck**: title and artist, the album cover (when the file has one), a scrolling waveform with a playhead, a full-track overview with the
-  crossfade zone marked, elapsed/remaining time (turns red in the last 10 s), and the next item. Enable **Blend deck waveforms during track mixes** in Settings → Screen for an eased transition between overlapping tracks.
+  crossfade zone marked, elapsed/remaining time (turns red in the last 10 s), and the next item. Enable **Blend deck waveforms during track mixes** in Settings → Screen to see the next queued file's waveform approaching the Mix point. The preview follows playlist edits and glides into the incoming track.
 - **Status lamps and the ON AIR sign**: in the status bar, a lamp for the studio, stream, listeners (with their number), RDS, website, Aertonn Rec,
   library, today's daily playlists, dead air, the mic, GPIO and alerts (point at one for what it is doing, click it for
   its settings; or a panel under the deck that says it); a red **MIC LIVE / ON AIR** sign above the meters while the
@@ -80,10 +102,11 @@ engine for decoding, mixing and streaming.
   follows moved or renamed files, keeping their category, cue points and history. The app also scans by itself:
   a minute after it starts, every hour, and shortly after files in the music folders change (all adjustable in
   Settings → Library). Every item that goes on air is written to the play history. Studios sharing a MySQL
-  library share categories, cue points and history. `radio-import` does the scanning from the command line. The
+  library share categories, cue points and history. Run `AertonnImport.exe` on Windows or `aertonn-import` on Linux
+  to scan from the command line. The
   tables are documented for other programs in [docs/library-database.md](docs/library-database.md).
 - **Aertonn Import** — a separate program (its own entry in the app menu / Start menu, or
-  `radio-playout --import`) that brings a folder of audio into the library in categories. Choose the folder, the
+  `aertonn-broadcast --import`) that brings a folder of audio into the library in categories. Choose the folder, the
   category (new or existing, at the top or under another one), and whether the folders inside it become
   sub-categories, 1 to 3 levels deep (`Music/80s/Rock` → *Music › 80s › Rock*). **Preview import** shows the
   categories it will make, which are already there, and how many files go in each, how many are in the library
@@ -91,7 +114,7 @@ engine for decoding, mixing and streaming.
   keep it and are also in the new one, move to it, or are left alone (your choice). **Import** makes the
   categories, reads the songs into the library, puts each in its category, and keeps every folder for its
   category so songs put there later get it too. It can be stopped and run again.
-- **Daily playlists** — the **Daily playlists** tab of Aertonn Pro (or `sintoniza-pro --playlists` to
+- **Daily playlists** — the **Daily playlists** tab of Aertonn Production (or `aertonn-production --playlists` to
   open on it): place hour templates for your shows on the calendar (Playlists tab), then build each hour song by
   song or let your rules fill it. **Seasons** (summer, Christmas: days of the year, every year) have templates of
   their own that play on those days instead of the all-year ones. Each hour is made ahead of time from the hour template placed there: its lines in
@@ -122,7 +145,7 @@ engine for decoding, mixing and streaming.
   playout keeps a copy of the next day of plans for when the database can't be reached).
 - **Everything in the database**: the schedule (events, ad breaks, hour templates, clients and campaigns), the daily playlists, the
   folders of each category and the as-run log are in the library database, with the music. With MySQL, Aertonn
-  Pro can run on another computer (the commercial department) and the studio picks up a save within seconds.
+  Production can run on another computer (the commercial department) and the studio picks up a save within seconds.
   If the database can't be reached, the playout carries on with its copy of the last schedule and its own as-run
   files, and puts in what the database missed when it is back. The first start with this version moves an older
   `schedule.json` into the database. The tables are in [docs/library-database.md](docs/library-database.md).
@@ -140,26 +163,26 @@ engine for decoding, mixing and streaming.
 - **Cartwall**: 12 instant buttons that play over the music. Each cart shows its waveform and playable length.
   The countdown and progress fill follow the waveform during playback, with leading and trailing silence trimmed.
   Drop an audio file on a tile in Broadcast to assign it. Right-click a tile to assign or clear its file.
-  Pro and Broadcast push cartwall changes to each other. SQLite uses loopback. Shared MySQL or MariaDB libraries
+  Production and Broadcast push cartwall changes to each other. SQLite uses loopback. Shared MySQL or MariaDB libraries
   use direct UDP with a 30-second recovery check. Update the apps together when you upgrade a shared library to schema 33.
 - **Several stations in one library**: the music and the users are shared; each station has its own schedule,
-  daily playlists, settings, cartwalls, studios and history. Aertonn Pro makes stations (Station → New station…,
+  daily playlists, settings, cartwalls, studios and history. Aertonn Production makes stations (Station → New station…,
   starting from a copy of the settings, without the stream server, RDS name or website upload) and works on one at a time (chosen in its log-in, or Station → Work on, still logged in), without moving a studio's
   on-air program; each studio chooses the station it puts on air (Settings → General → Station). A user can be
   limited to some stations (Users). Each station has its **time zone** (Station settings; each computer's own by
   default): its schedule, time signal, clock, logs and reports go by the station's time, whatever the clock of the
   studio or server playing it says.
-- **Users and permissions**: the on-air program, Aertonn Pro, Aertonn Import, the playout's Settings and the web
+- **Users and permissions**: the on-air program, Aertonn Production, Aertonn Import, the playout's Settings and the web
   remote log in with the station's users (kept in the library, the same in every studio; passwords only as a salted PBKDF2 hash). Each user
   gets what they may do — on air, library, programming, voice tracks, traffic, station, users, this computer's settings, web
-  remote — and Pro shows them only those tools. A new library has **admin** / **admin** (everything) and **dj** / **dj**
-  (on air, voice tracks and the web remote); Pro's Home reminds you to change those passwords. The on-air program
+  remote — and Production shows them only those tools. A new library has **admin** / **admin** (everything) and **dj** / **dj**
+  (on air, voice tracks and the web remote); Production's Home reminds you to change those passwords. The on-air program
   opens locked behind its log-in — what is on air carries on, and in AUTO it starts playing by itself — and
-  **Log out** locks it again; Pro has File → Log out.
-  In Pro, **File → Sign-in preferences** can prefill a default account and optionally sign in automatically on
-  this computer. Enabling automatic sign-in requires the account password once. **No default account** clears
-  the preference. **Log out** turns automatic sign-in off and keeps the default account.
-- **ERC quotas (Portuguese music)** (Aertonn Pro → Programming → ERC quotas): the Lei da Rádio's quotas for a period —
+  **Log out** locks it again. Open **File → Sign-in preferences** in Production or **Sign-in preferences…**
+  beside **Log out** in Broadcast to choose an eligible account for that app. You can prefill the account or
+  turn on automatic sign-in by entering the selected account's password. **No default account** clears the
+  preference. **Log out** turns automatic sign-in off for that app and keeps the default account.
+- **ERC quotas (Portuguese music)** (Aertonn Production → Programming → ERC quotas): the Lei da Rádio's quotas for a period —
   at least 30 % Portuguese music, of it 60 % in Portuguese by EU performers and 35 % recent — over the whole month and
   Monday–Friday 7–20h, from what went on air and the daily playlists still to play, with the songs still to classify;
   and the monthly XML file for the ERC's portal. Songs are classified one by one or through their category's defaults,
@@ -168,13 +191,13 @@ engine for decoding, mixing and streaming.
   kept by the daily playlists and fill music.
 - **Takes**: the time and the temperature (from Open-Meteo) put together from recorded files (HRS10 + MIN15, TMP18)
   the moment they go on air; a take line in an hour template.
-- **Shows** (Aertonn Pro → Shows): a show has a name, a presenter, a length and notes, is **live** (a presenter
+- **Shows** (Aertonn Production → Shows): a show has a name, a presenter, a length and notes, is **live** (a presenter
   in the studio) or **automated** (it only names that part of the day), and is placed on the week like an event; the
   show and presenter go to RDS and the website. A live one asks whoever is logged in on air whether they are
   presenting it (a bar over the playlist and the **presenter view**, which opens): **I'm here** puts Broadcast in ASSISTED
   (automatic advance with plays excluded from rotation) until the show ends or they log out, then AUTO again and, if nothing is
   on air, the playlist starts. Nobody logged in, nobody saying so, or **Keep AUTO**: AUTO goes on, with an alert when
-  nobody said so in 2 minutes. Pro warns about shows that start again before they end, two shows at the same time
+  nobody said so in 2 minutes. Production warns about shows that start again before they end, two shows at the same time
   and a live show without a presenter (on the Shows page, when saving, on Home and in tomorrow's check). Ad breaks
   and events play as usual.
 - **Presenter view** (opens with a live show, or **Presenter view** above the playlist): a large, simple screen —
@@ -193,8 +216,8 @@ engine for decoding, mixing and streaming.
   passwords lock it for a minute. Plain HTTP: for the station's own network or its VPN only.
 - **Station panel**: logo, station name, clock and date, countdown to the top of the hour, playlist end time,
   tracks played today, stream time (when streaming is used), the next scheduled event, and stereo peak meters.
-- **Pro** — a separate program, **Aertonn Pro** (the station's production program; its own executable,
-  `SintonizaPro` / `sintoniza-pro`, with its own entry in the app menu / Start menu and on the desktop):
+- **Production** — a separate program, **Aertonn Production** (the station's production program; its own executable,
+  `AertonnProduction` / `aertonn-production`, with its own entry in the app menu / Start menu and on the desktop):
   the **station's settings** (name, logo, crossfades, fill music, time signal, streaming, RDS texts, website, alerts),
   the **categories** (under eight fixed ones: Music, Jingles, Promos, ProgAutor, Fillers, Redação, Spots, Takes), the
   **cartwalls**, music import, and events, ad breaks, clients, hour templates and the daily playlists, for whoever
@@ -274,21 +297,21 @@ engine for decoding, mixing and streaming.
   (`{artist}`, `{title}`, `{next_title}`, `{show}`, `{presenter}`…: a line for the website or a streaming encoder, an
   XML or HTML page) and the **cover picture** (or the station's logo when a song has none), to a file, by **FTP / FTPS**
   or by **HTTP PUT**. Every change can be **held back** by the stream's delay, so the website changes when listeners
-  hear it. A **Test** button beside the page's address and on each text and the cover (also in Aertonn Pro) sends that
+  hear it. A **Test** button beside the page's address and on each text and the cover (also in Aertonn Production) sends that
   one once and says what the page or the FTP server answered. Songs marked **Not on the website** in the library
   (right-click) are never sent: the website keeps what it had. [docs/now-playing](docs/now-playing) has the format and a PHP page that keeps it in `nowplaying.txt` and
   `nowplaying.json`, and takes the uploaded files.
-- **Listener counts** (Aertonn Pro → Station settings → Streaming → *Count the listeners*): every minute the computer on
+- **Listener counts** (Aertonn Production → Station settings → Streaming → *Count the listeners*): every minute the computer on
   air reads how many listen from the Icecast or Shoutcast server's public statistics (several mount points added up, also
   for a stream from another encoder) and keeps it in the database; the status bar shows the number now, and Aertonn
-  Pro → Station → **Listeners** shows a day hour by hour (average, most, fewest) with what played in each hour and the
+  Production → Station → **Listeners** shows a day hour by hour (average, most, fewest) with what played in each hour and the
   listeners when each item started. Reports has *Listeners per hour*, and the as-run log a listeners column.
-- **The studios' logs in Aertonn Pro** (Station → **Studios**): each studio computer (on air or standby) sends its log to the database every
-  15 seconds (also its watchdog's, and Rec's and Pro's on that computer; what it couldn't send while the database was
+- **The studios' logs in Aertonn Production** (Station → **Studios**): each studio computer (on air or standby) sends its log to the database every
+  15 seconds (also its watchdog's, and Rec's and Production's on that computer; what it couldn't send while the database was
   away, once it is back), kept 14 days: a computer and a day, the problems in red (the sound stalling, the database or
   the stream lost, silence, restarts, alerts, errors), only the problems, a search, saved as a file. Home → *Needs
   attention* lists each computer with problems in the last hour.
-- **Downloads** (Aertonn Pro → Station → **Downloads**): files fetched again and again, such as the news bulletin an
+- **Downloads** (Aertonn Production → Station → **Downloads**): files fetched again and again, such as the news bulletin an
   agency puts on its website every hour, always saved under the same name, so the playlists and events that play that
   file get the latest. From the file's own address, from a **page** with a link to it (the first link on the page
   that matches a pattern, by default the first address ending in `.mp3`, also when it is written in the page's
@@ -298,11 +321,11 @@ engine for decoding, mixing and streaming.
   the player; the copy read ahead is let go, and auto cue's cue points made again); the same file again only counts as
   fresh. A failed fetch is tried again every 2 minutes, and the old file stays. Not fetched for its *too old* time
   (90 minutes by default), it is passed over on air (no yesterday's news), the log says so and an alert goes out
-  (Station settings → Alerts). **Test** fetches it in Pro and says what it found and how long it plays. A fetch takes
+  (Station settings → Alerts). **Test** fetches it in Production and says what it found and how long it plays. A fetch takes
   at most 5 minutes and 200 MB (a live stream behind the link isn't a bulletin). `ftps://` is FTP with explicit TLS.
   On a Windows computer on air writing to a share, the file is put in place only when no other computer has it open
   (else tried again).
-- **Music report** (Aertonn Pro → Library → Music report): for the last 7, 30 or 90 days, the songs and artists played
+- **Music report** (Aertonn Production → Library → Music report): for the last 7, 30 or 90 days, the songs and artists played
   most (from the as-run log), each category's share of the songs played, how many hours of the daily playlists kept
   each hour template's targets (by what played in each hour that went by), and the songs of a category not played for so many days (or never).
 - **Shows as podcasts** (Aertonn Rec → Settings → Podcasts): once a show has ended and the recording file holding its
@@ -310,7 +333,7 @@ engine for decoding, mixing and streaming.
   lists the latest episodes (older ones deleted), and both can be sent to an FTP folder or a folder; which shows, how
   many kept, the bitrate, the feed's name and the address it is published at; **Make the last one now** to try it.
 - **A risky setup is said**: on Wi-Fi with no network cable, on battery, or (Windows) a Wi-Fi adapter Windows may switch
-  off to save power — the STUDIO lamp turns amber with what to do, the log says it, and Pro's Home (and, with a shared library, its studios list) shows it.
+  off to save power — the STUDIO lamp turns amber with what to do, the log says it, and Production's Home (and, with a shared library, its studios list) shows it.
 - **Streaming**: MP3 or OGG to Icecast 2 or Shoutcast v1, with "now playing" titles sent to the server.
 - **Aertonn Online** (the stream sender, a program of its own): an input of the computer (the desk's programme output,
   with the microphones) or another stream, relayed, to Icecast or Shoutcast, MP3 or Ogg Vorbis. It stays on air by
@@ -331,7 +354,7 @@ engine for decoding, mixing and streaming.
   stream goes on with silence, so the server keeps its listeners, and after so many seconds with a fallback file (a
   station ID or "we'll be right back", looped, read into memory when the stream starts: Station settings → Streaming →
   *When the sound card stops*). Once the card plays again the stream follows it; the STREAM lamp is amber meanwhile
-  and the log (and Pro's studios' logs) says it.
+  and the log (and Production's studios' logs) says it.
 - **Playback buffer** (Settings → Audio): defaults to 50 ms. Increase it if audio breaks up under load.
   The value is local to each Broadcast computer and takes effect on restart.
 - **Separate outputs for the mixing desk**: music and cartwall can each go to their own sound card or output pair
@@ -352,7 +375,7 @@ engine for decoding, mixing and streaming.
   database is unavailable, a disk is nearly full, the computer's clock is off (checked against a time server), a
   backup fails, or — from an hour you choose, 18:00 by default, and only from the computer on air — tomorrow's daily
   playlists aren't ready (hours with no playlist, empty or short, files not found, an ad break or event that would be
-  left out; a news folder that gets a fresh file each hour isn't counted); and again when it is fixed. Aertonn Pro's
+  left out; a news folder that gets a fresh file each hour isn't counted); and again when it is fixed. Aertonn Production's
   Home lists the same about tomorrow. *Send a test alert* checks the setup.
 - **Graphics on Linux with NVIDIA**: the app tells the driver to sleep instead of spinning a CPU core while it waits
   for the screen (`__GL_YIELD=USLEEP`, unless set already).
@@ -474,7 +497,7 @@ folders is added to the library for this. Each computer also keeps its own copy 
 settings, which is used while the library can't be reached. Cue points apply wherever the file is used, and
 changes to the item on air take effect straight away.
 
-**Auto cue** (Aertonn Pro → Station settings → Audio, off by default): the computer on air gives the songs coming
+**Auto cue** (Aertonn Production → Station settings → Audio, off by default): the computer on air gives the songs coming
 up that have no cue points theirs from their sound, one at a time in the background (from the waveform it reads
 anyway): Cue In past silence at the start (up to 10 s), Cue Out before silence at the end, and Mix where a fade-out
 has gone quiet (on a hard ending none: the crossfade, from the new Cue Out). They are kept in the library like the
@@ -482,7 +505,7 @@ rest, marked as auto cue's (`cues_auto`, with the file's size: another file unde
 bulletin fetched again, has them made again; schema 30), so every studio has them and the daily playlists
 made after count them. Only the computer on air looks at the songs (a standby one has them from the library).
 Cue points set by hand are never touched (auto cue never writes over them, also in the library), and editing auto
-cue's makes them set by hand. With it off, auto cue's cue points are left out (in the studios and in Pro). A file
+cue's makes them set by hand. With it off, auto cue's cue points are left out (in the studios and in Production). A file
 whose cue points are all cleared gets auto cue's again; to keep a song as it is, type 0:00 as its Cue In in the cue
 editor.
 
@@ -532,7 +555,7 @@ This sends every output to that device and ignores the routing in Settings.
 first: a `.zip` and a `-setup.exe` installer for Windows, and a `.tar.gz`, a `.deb` (Debian, Ubuntu, Mint…) and an
 `.rpm` (Fedora, RHEL, Rocky, AlmaLinux, openSUSE…) for Linux. The installer needs NSIS (`sudo apt install nsis`) and
 the `.rpm` needs rpmbuild (`sudo apt install rpm`); without them the script skips that step. Install the `.rpm` with
-`sudo dnf install ./radio-playout-1.0.0-1.x86_64.rpm` (or `zypper install`).
+`sudo dnf install ./aertonn-1.0.0-1.x86_64.rpm` (or `zypper install`).
 
 Use `./build.sh win` or `./build.sh linux` for one platform, and
 `./build.sh all 1.0.0` to set the version (by default it comes from `git describe`).
@@ -541,14 +564,14 @@ To publish a GitHub Release, commit and push your changes, then run `./release.s
 tags the commit `v1.0.0` and uploads them to the repository's Releases page. It needs the
 [GitHub CLI](https://cli.github.com/) (`sudo apt install gh`, then `gh auth login`). First it runs
 `scripts/check.sh` — everything builds with no warnings, every text is translated, and the headless checks in
-`tests/Sintoniza.Checks` pass (the on-air engine, the on-air program and Aertonn Pro, with no sound and settings of
+`tests/Sintoniza.Checks` pass (the on-air engine, the on-air program and Aertonn Production, with no sound and settings of
 their own) — and after building it opens the Windows and Linux packages to check that the programs in them can start.
 Nothing is published if any of it fails. `scripts/check.sh` can be run on its own at any time (about a minute).
 
 #### macOS
 
 `./build.sh mac 1.0.0` builds, for Apple Silicon (`arm64`) and Intel (`x64`) Macs, **Aertonn Broadcast.app**,
-**Aertonn Pro.app**, **Aertonn Rec.app**, **Aertonn Tempo.app**, **Aertonn Online.app** and **Aertonn Import.app** (which start the
+**Aertonn Production.app**, **Aertonn Rec.app**, **Aertonn Tempo.app**, **Aertonn Online.app** and **Aertonn Import.app** (which start the
 first's production, recorder, clock or stream sender program, or it as the import program; keep them in the same folder, normally Applications), with their icons and the
 microphone permission text. When upgrading from Sintoniza, open each renamed app you use once to refresh its login item.
 You can then remove the older Sintoniza bundles.
@@ -558,7 +581,7 @@ You can then remove the older Sintoniza bundles.
   Mac, `git pull`, then `./release-mac.sh 1.0.0` (needs `brew install gh` and `gh auth login`).
 - **On Linux**: they go in `.zip` files. An Apple Silicon Mac only starts signed apps, so these are signed ad hoc if
   [`rcodesign`](https://github.com/indygreg/apple-platform-rs) is installed; otherwise sign them once on the Mac after
-  copying them to Applications: `codesign --force --deep --sign - "/Applications/Aertonn Broadcast.app" "/Applications/Aertonn Pro.app" "/Applications/Aertonn Rec.app" "/Applications/Aertonn Tempo.app" "/Applications/Aertonn Online.app" "/Applications/Aertonn Import.app"`.
+  copying them to Applications: `codesign --force --deep --sign - "/Applications/Aertonn Broadcast.app" "/Applications/Aertonn Production.app" "/Applications/Aertonn Rec.app" "/Applications/Aertonn Tempo.app" "/Applications/Aertonn Online.app" "/Applications/Aertonn Import.app"`.
 
 **Signed so macOS opens them without a warning (no "Move to Trash").** macOS only trusts apps downloaded from the
 internet when they are signed with an Apple **Developer ID** and **notarized** by Apple; nothing else avoids the
@@ -603,16 +626,20 @@ The build copies the matching libraries into the output folder automatically.
 
 Then start the app:
 
-- **Windows:** `dist\win-x64\SintonizaEmi.exe`
-- **macOS:** `dist/osx-arm64/SintonizaEmi` (for an app to install, use `./build.sh mac`, above). The build is
+- **Windows:** `dist\win-x64\AertonnBroadcast.exe`
+- **macOS:** `dist/osx-arm64/AertonnBroadcast` (for an app to install, use `./build.sh mac`, above). The build is
   unsigned, so if macOS blocks it, run `xattr -dr com.apple.quarantine dist/osx-arm64` once.
-- **Linux:** `dist/linux-x64/SintonizaEmi`. Audio goes through ALSA, which works with PulseAudio and PipeWire.
+- **Linux:** `dist/linux-x64/AertonnBroadcast`. Audio goes through ALSA, which works with PulseAudio and PipeWire.
+
+The Windows ZIP also includes `AertonnProduction.exe`, `AertonnRec.exe`, `AertonnTempo.exe`,
+`AertonnOnline.exe`, and the `AertonnImport.exe` command-line scanner. For the graphical Import app from the ZIP,
+run `AertonnBroadcast.exe --import` or use the Import shortcut from the installer.
 
 ## Using it
 
-**The user manual (PDF, with screenshots):** [English](docs/manual/Sintoniza-Manual.pdf) ·
-[Português](docs/manual/Sintoniza-Manual-PT.pdf) — each
-program step by step: first setup, the on-air screen, Aertonn Pro with the daily playlists, Aertonn Import,
+**The user manual (PDF, with screenshots):** [English](docs/manual/Aertonn-Manual.pdf) ·
+[Português](docs/manual/Aertonn-Manual-PT.pdf) — each
+program step by step: first setup, the on-air screen, Aertonn Production with the daily playlists, Aertonn Import,
 everyday tasks and what to do when something isn't right. The same in text: [docs/user-guide.md](docs/user-guide.md).
 
 It is installed with the program: Settings → About → **User manual** opens it in the program's language; Windows has
@@ -629,12 +656,12 @@ or `docs/manual/make-manual.sh en` / `pt`.
 src/Playout.Engine   Audio engine: BASS, main mixer, playlist automation, carts, streaming, waveforms.
                      Runs on its own thread; the UI only calls its public API.
 src/Playout.Library  The database (SQLite / MySQL): music library, schema, backups, and the folder scanner.
-src/Playout.App      Avalonia desktop UI: every window of Aertonn Broadcast, Pro, Rec, Tempo, Online and Import.
-src/Sintoniza.Pro    Starts Playout.App as Aertonn Pro (SintonizaPro).
-src/Sintoniza.Rec    Starts Playout.App as Aertonn Rec (SintonizaRec).
-src/Sintoniza.Tempo  Starts Playout.App as Aertonn Tempo, the studio clock (SintonizaTempo).
-src/Sintoniza.Online Starts Playout.App as Aertonn Online, the stream sender (SintonizaOnline).
-src/Sintoniza.Import radio-import: command-line library scanner.
+src/Playout.App      Avalonia desktop UI: every window of Aertonn Broadcast, Production, Rec, Tempo, Online and Import.
+src/Aertonn.Production    Starts Playout.App as Aertonn Production (AertonnProduction).
+src/Aertonn.Rec    Starts Playout.App as Aertonn Rec (AertonnRec).
+src/Aertonn.Tempo  Starts Playout.App as Aertonn Tempo, the studio clock (AertonnTempo).
+src/Aertonn.Online Starts Playout.App as Aertonn Online, the stream sender (AertonnOnline).
+src/Aertonn.Import aertonn-import: command-line library scanner.
 scripts/             fetch-bass.sh / fetch-bass.ps1: download the BASS native libraries.
 native/<platform>/   BASS libraries (downloaded, not committed).
 ```
@@ -658,7 +685,7 @@ The same folder has the schedule (`schedule.json`), the as-run log (`as-run`), t
 
 You can support the original Sintoniza project at
 [buymeacoffee.com/sintoniza](https://buymeacoffee.com/sintoniza) — also from the programs: Aertonn Broadcast's Settings →
-About, Aertonn Pro's Help menu and the ☕ button in Aertonn Rec.
+About, Aertonn Production's Help menu and the ☕ button in Aertonn Rec.
 
 ## Licensing
 

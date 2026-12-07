@@ -5,7 +5,7 @@ using Avalonia.Threading;
 using Playout.Engine;
 namespace Playout.App;
 
-/// <summary>Aertonn Pro's station tools: its settings, categories, cartwalls and music import.</summary>
+/// <summary>Aertonn Production's station tools: its settings, categories, cartwalls and music import.</summary>
 public partial class ScheduleWindow
 {
     readonly Dictionary<TabItem, PageWindow> _pages = new();

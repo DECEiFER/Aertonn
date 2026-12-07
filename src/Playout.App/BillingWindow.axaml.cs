@@ -21,7 +21,7 @@ public sealed class BillingRow(BillingLine line)
     public string Time => Format.Duration(line.Seconds);
 }
 
-/// <summary>What to invoice over a period: every client's campaigns, from the schedule and the as-run log (Aertonn Pro → Clients → Billing…).</summary>
+/// <summary>What to invoice over a period: every client's campaigns, from the schedule and the as-run log (Aertonn Production → Clients → Billing…).</summary>
 public partial class BillingWindow : Window
 {
     readonly ScheduleData _data;

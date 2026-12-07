@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Builds self-contained release packages into dist/ (Aertonn Broadcast, Pro, Rec, Tempo, Online and Import in each):
-#   dist/RadioPlayout-<version>-win-x64.zip
-#   dist/RadioPlayout-<version>-win-x64-setup.exe   (needs NSIS: apt install nsis)
-#   dist/RadioPlayout-<version>-linux-x64.tar.gz
-#   dist/radio-playout_<version>_amd64.deb          (needs dpkg-deb and fakeroot)
-#   dist/radio-playout-<version>-1.x86_64.rpm       (needs rpmbuild: apt install rpm)
+#   dist/Aertonn-<version>-win-x64.zip
+#   dist/Aertonn-<version>-win-x64-setup.exe   (needs NSIS: apt install nsis)
+#   dist/Aertonn-<version>-linux-x64.tar.gz
+#   dist/aertonn_<version>-1_amd64.deb              (needs dpkg-deb and fakeroot)
+#   dist/aertonn-<version>-1.x86_64.rpm             (needs rpmbuild: apt install rpm)
 #   dist/Aertonn-<version>-macos-arm64.dmg / -x64.dmg   (on a Mac; a .zip when built on Linux)
 # Usage: ./build.sh [win|linux|mac|all] [version]   (defaults: all, version from git; all = win and linux, and mac on a Mac)
 # Fetches the BASS libraries for each platform first if they are missing.
@@ -13,8 +13,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 PROJECT="$ROOT/src/Playout.App"
 DIST="$ROOT/dist"
-NAME=RadioPlayout # the packages' names (the in-app updater looks for these)
-EXE=SintonizaEmi  # the on-air program (Aertonn Broadcast); RadioPlayout before
+NAME=Aertonn # the packages' names (the in-app updater looks for these)
+EXE=AertonnBroadcast
 
 target=${1:-all}
 version=${2:-$(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || echo dev)}
@@ -25,7 +25,7 @@ appver=${appver:-0.0.0}
 command -v dotnet >/dev/null || { echo "dotnet not found. Install the .NET 10 SDK (see README)." >&2; exit 1; }
 
 build() { # $1 = win|linux
-  local plat=$1 rid native flac out pkg
+  local plat=$1 rid native flac out pkg archive
   case $plat in
     win)   rid=win-x64;   native="$ROOT/native/win-x64";   flac=bassflac.dll ;;
     linux) rid=linux-x64; native="$ROOT/native/linux-x64"; flac=libbassflac.so ;;
@@ -42,40 +42,48 @@ build() { # $1 = win|linux
   rm -rf "$out"
 
   echo "▶ Publishing $rid"
-  # Aertonn Broadcast, Pro, Rec, Tempo, Online and radio-import (library scanner) share one folder and one .NET runtime.
-  for project in "$PROJECT" "$ROOT/src/Sintoniza.Pro" "$ROOT/src/Sintoniza.Rec" "$ROOT/src/Sintoniza.Tempo" "$ROOT/src/Sintoniza.Online" "$ROOT/src/Sintoniza.Import"; do
+  # Aertonn Broadcast, Pro, Rec, Tempo, Online and the library scanner share one folder and one .NET runtime.
+  for project in "$PROJECT" "$ROOT/src/Aertonn.Production" "$ROOT/src/Aertonn.Rec" "$ROOT/src/Aertonn.Tempo" "$ROOT/src/Aertonn.Online" "$ROOT/src/Aertonn.Import"; do
     # ReadyToRun: compiled ahead, so the programs open quickly (Windows most) instead of compiling as they start.
     dotnet publish "$project" -c Release -r "$rid" --self-contained -p:PublishReadyToRun=true \
       -p:DebugType=none -p:DebugSymbols=false -p:Version="$appver" -p:InformationalVersion="${version#v}" -o "$out"
   done
   # Without its compiled windows the program stops as it starts ("No precompiled XAML found"): 1.2.6 for Windows
   # went out so, from a build made while another was building the same project. Never package one.
-  if ! grep -aq CompiledAvaloniaXaml "$out/SintonizaEmi.dll"; then
-    echo "✗ $out/SintonizaEmi.dll has no compiled XAML: the programs would not start. Build again (with no other build running)." >&2
+  if ! grep -aq CompiledAvaloniaXaml "$out/AertonnBroadcast.dll"; then
+    echo "✗ $out/AertonnBroadcast.dll has no compiled XAML: the programs would not start. Build again (with no other build running)." >&2
     exit 1
   fi
 
   cp "$ROOT/README.md" "$out/"
-  cp "$ROOT"/docs/manual/Sintoniza-Manual*.pdf "$out/" 2>/dev/null || echo "⚠ No user manual in docs/manual (make it with docs/manual/make-manual.sh)" >&2
+  cp "$ROOT"/docs/manual/Aertonn-Manual*.pdf "$out/" 2>/dev/null || echo "⚠ No user manual in docs/manual (make it with docs/manual/make-manual.sh)" >&2
 
   echo "▶ Packaging $pkg"
   case $plat in
     win)
-      rm -f "$DIST/$pkg.zip"
+      archive=".$pkg.tmp.zip"
+      rm -f "$DIST/$archive"
       if command -v zip >/dev/null; then
-        (cd "$DIST" && zip -qr "$pkg.zip" "$pkg")
+        (cd "$DIST" && zip -qr "$archive" "$pkg")
       elif command -v 7z >/dev/null; then
-        (cd "$DIST" && 7z a -tzip -bd "$pkg.zip" "$pkg" >/dev/null)
+        (cd "$DIST" && 7z a -tzip -bd "$archive" "$pkg" >/dev/null)
       else
         echo "Neither zip nor 7z found; cannot create the Windows package." >&2; exit 1
       fi
+      mv -f "$DIST/$archive" "$DIST/$pkg.zip"
       echo "→ $DIST/$pkg.zip"
       installer "$out" "$DIST/$pkg-setup.exe"
       ;;
     linux)
-      chmod +x "$out/$EXE" "$out/SintonizaPro" "$out/SintonizaRec" "$out/SintonizaTempo" "$out/SintonizaOnline" "$out/radio-import"
-      # Its name before, for what still starts it so (autostart entries, the updater of an older version).
-      ln -sf "$EXE" "$out/RadioPlayout"
+      chmod +x "$out/$EXE" "$out/AertonnProduction" "$out/AertonnRec" "$out/AertonnTempo" "$out/AertonnOnline" "$out/AertonnImport"
+      # Previous executable paths are still used by autostart entries and older updaters.
+      ln -s "$EXE" "$out/RadioPlayout"
+      ln -s "$EXE" "$out/SintonizaEmi"
+      ln -s AertonnProduction "$out/SintonizaPro"
+      ln -s AertonnRec "$out/SintonizaRec"
+      ln -s AertonnTempo "$out/SintonizaTempo"
+      ln -s AertonnOnline "$out/SintonizaOnline"
+      ln -s AertonnImport "$out/radio-import"
       tar -C "$DIST" -czf "$DIST/$pkg.tar.gz" "$pkg"
       echo "→ $DIST/$pkg.tar.gz"
       deb "$out"
@@ -100,48 +108,34 @@ linux_tree() { # $1 = publish dir, $2 = root to fill
   mkdir -p "$root/opt/$pkg" "$root/usr/bin" "$root/usr/share/applications" \
     "$root/usr/share/icons/hicolor/256x256/apps" "$root/usr/share/icons/hicolor/scalable/apps"
   cp -r "$1"/. "$root/opt/$pkg/"
-  cat > "$root/usr/bin/$pkg" <<SH
-#!/bin/sh
-exec /opt/$pkg/$EXE "\$@"
-SH
-  ln -sf $pkg "$root/usr/bin/sintoniza-emi"
-  for tool in radio-import; do
-    cat > "$root/usr/bin/$tool" <<SH
-#!/bin/sh
-exec /opt/$pkg/$tool "\$@"
-SH
-  done
+  ln -s "/opt/$pkg/$EXE" "$root/usr/bin/aertonn-broadcast"
+  ln -s "/opt/$pkg/AertonnProduction" "$root/usr/bin/aertonn-production"
+  ln -s "/opt/$pkg/AertonnRec" "$root/usr/bin/aertonn-rec"
+  ln -s "/opt/$pkg/AertonnTempo" "$root/usr/bin/aertonn-tempo"
+  ln -s "/opt/$pkg/AertonnOnline" "$root/usr/bin/aertonn-online"
+  ln -s "/opt/$pkg/AertonnImport" "$root/usr/bin/aertonn-import"
+  ln -s aertonn-broadcast "$root/usr/bin/$pkg"
+  ln -s aertonn-broadcast "$root/usr/bin/sintoniza-emi"
+  ln -s aertonn-production "$root/usr/bin/sintoniza-pro"
+  ln -s aertonn-production "$root/usr/bin/sintoniza-schedule"
+  ln -s aertonn-production "$root/usr/bin/sintoniza-production"
+  ln -s aertonn-rec "$root/usr/bin/sintoniza-rec"
+  ln -s aertonn-tempo "$root/usr/bin/sintoniza-tempo"
+  ln -s aertonn-online "$root/usr/bin/sintoniza-online"
+  ln -s aertonn-import "$root/usr/bin/radio-import"
   # The user manual: in the package's documentation folder, and a menu entry that opens it in the desktop's language.
   mkdir -p "$root/usr/share/doc/$pkg"
-  cp "$1"/Sintoniza-Manual*.pdf "$root/usr/share/doc/$pkg/" 2>/dev/null || true
-  cat > "$root/usr/bin/sintoniza-manual" <<'SH'
+  cp "$1"/Aertonn-Manual*.pdf "$root/usr/share/doc/$pkg/" 2>/dev/null || true
+  cat > "$root/usr/bin/aertonn-manual" <<'SH'
 #!/bin/sh
 # Opens the Aertonn user manual, in Portuguese when the desktop is in Portuguese.
 doc=/usr/share/doc/radio-playout
 case "${LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-$LANG}}}" in
-  pt*) [ -f "$doc/Sintoniza-Manual-PT.pdf" ] && exec xdg-open "$doc/Sintoniza-Manual-PT.pdf" ;;
+  pt*) [ -f "$doc/Aertonn-Manual-PT.pdf" ] && exec xdg-open "$doc/Aertonn-Manual-PT.pdf" ;;
 esac
-exec xdg-open "$doc/Sintoniza-Manual.pdf"
+exec xdg-open "$doc/Aertonn-Manual.pdf"
 SH
-  cat > "$root/usr/bin/sintoniza-pro" <<SH
-#!/bin/sh
-exec /opt/$pkg/SintonizaPro "\$@"
-SH
-  cat > "$root/usr/bin/sintoniza-rec" <<SH
-#!/bin/sh
-exec /opt/$pkg/SintonizaRec "\$@"
-SH
-  cat > "$root/usr/bin/sintoniza-tempo" <<SH
-#!/bin/sh
-exec /opt/$pkg/SintonizaTempo "\$@"
-SH
-  cat > "$root/usr/bin/sintoniza-online" <<SH
-#!/bin/sh
-exec /opt/$pkg/SintonizaOnline "\$@"
-SH
-  # Its names before: Sintoniza Schedule, Sintoniza Production.
-  ln -s sintoniza-pro "$root/usr/bin/sintoniza-schedule"
-  ln -s sintoniza-pro "$root/usr/bin/sintoniza-production"
+  ln -s aertonn-manual "$root/usr/bin/sintoniza-manual"
   cp "$ROOT/packaging/linux/$pkg.desktop" "$ROOT/packaging/linux/$pkg-schedule.desktop" "$ROOT/packaging/linux/$pkg-import.desktop" \
     "$ROOT/packaging/linux/$pkg-rec.desktop" "$ROOT/packaging/linux/$pkg-tempo.desktop" "$ROOT/packaging/linux/$pkg-online.desktop" \
     "$ROOT/packaging/linux/$pkg-manual.desktop" \
@@ -158,10 +152,8 @@ SH
 
   find "$root" -type d -exec chmod 755 {} +
   find "$root" -type f -exec chmod 644 {} +
-  chmod 755 "$root/opt/$pkg/$EXE" "$root/opt/$pkg/SintonizaPro" "$root/opt/$pkg/SintonizaRec" "$root/opt/$pkg/SintonizaTempo" "$root/opt/$pkg/SintonizaOnline" \
-    "$root/opt/$pkg/radio-import" "$root/usr/bin/$pkg" "$root/usr/bin/radio-import" "$root/usr/bin/sintoniza-pro" \
-    "$root/usr/bin/sintoniza-rec" "$root/usr/bin/sintoniza-tempo" "$root/usr/bin/sintoniza-online" \
-    "$root/usr/bin/sintoniza-manual"
+  chmod 755 "$root/opt/$pkg/$EXE" "$root/opt/$pkg/AertonnProduction" "$root/opt/$pkg/AertonnRec" "$root/opt/$pkg/AertonnTempo" "$root/opt/$pkg/AertonnOnline" \
+    "$root/opt/$pkg/AertonnImport" "$root/usr/bin/aertonn-manual"
 }
 
 # Package versions must start with a digit; untagged builds are 0.0.0~git<hash>. $1 = what may not appear (- for rpm).
@@ -174,7 +166,7 @@ package_version() {
 deb() { # $1 = publish dir
   local pkg=radio-playout debver root file
   debver="$(package_version _)-1"
-  file="$DIST/${pkg}_${debver}_amd64.deb"
+  file="$DIST/aertonn_${debver}_amd64.deb"
   root="$(mktemp -d)"
 
   echo "▶ Building $pkg $debver .deb"
@@ -192,7 +184,7 @@ Section: sound
 Priority: optional
 Description: Aertonn - radio automation, production and recording
  Aertonn Broadcast (on-air playout with crossfades, cartwall, cue points and
- Icecast/Shoutcast streaming), Aertonn Pro (library, schedule and
+ Icecast/Shoutcast streaming), Aertonn Production (library, schedule and
  advertising), Aertonn Rec (the broadcast recorder), Aertonn Tempo
  (the studio clock) and Aertonn Online (the stream sender).
 CTL
@@ -214,7 +206,7 @@ rpm_package() { # $1 = publish dir
   rpmver="$(package_version -)"
   top="$(mktemp -d)"
   stage="$top/stage"
-  file="$DIST/$pkg-$rpmver-1.x86_64.rpm"
+  file="$DIST/aertonn-$rpmver-1.x86_64.rpm"
 
   echo "▶ Building $pkg $rpmver .rpm"
   linux_tree "$1" "$stage"
@@ -247,6 +239,7 @@ cp -a "$stage"/. %{buildroot}/
 %files
 /opt/$pkg
 /usr/bin/$pkg
+/usr/bin/aertonn-*
 /usr/bin/radio-import
 /usr/bin/sintoniza-emi
 /usr/bin/sintoniza-rec
@@ -284,9 +277,9 @@ SPEC
   echo "→ $file"
 }
 
-# macOS: six apps per Mac type (Apple Silicon arm64, Intel x64): Aertonn Broadcast.app, and Aertonn Pro.app,
+# macOS: six apps per Mac type (Apple Silicon arm64, Intel x64): Aertonn Broadcast.app, and Aertonn Production.app,
 # Aertonn Rec.app, Aertonn Tempo.app, Aertonn Online.app and Aertonn Import.app (launchers that start its
-# SintonizaPro, SintonizaRec, SintonizaTempo or SintonizaOnline program, or it
+# AertonnProduction, AertonnRec, AertonnTempo or AertonnOnline program, or it
 # with --import). On a Mac they are signed (ad hoc, or with
 # the Developer ID in MAC_SIGN_IDENTITY) and put in a .dmg; on Linux they go in a .zip, signed ad hoc only if rcodesign
 # is installed: an Apple Silicon Mac won't start an unsigned app (sign it there with codesign, see the README).
@@ -374,7 +367,7 @@ mac() {
     out="$DIST/$pkg"
     rm -rf "$out"
     app="$out/$appname.app"
-    sched="$out/Aertonn Pro.app"
+    sched="$out/Aertonn Production.app"
     imp="$out/Aertonn Import.app"
     rec="$out/Aertonn Rec.app"
     tempo="$out/Aertonn Tempo.app"
@@ -385,35 +378,35 @@ mac() {
       "$imp/Contents/MacOS" "$imp/Contents/Resources"
 
     echo "▶ Publishing $rid"
-    for project in "$PROJECT" "$ROOT/src/Sintoniza.Pro" "$ROOT/src/Sintoniza.Rec" "$ROOT/src/Sintoniza.Tempo" "$ROOT/src/Sintoniza.Online" "$ROOT/src/Sintoniza.Import"; do
+    for project in "$PROJECT" "$ROOT/src/Aertonn.Production" "$ROOT/src/Aertonn.Rec" "$ROOT/src/Aertonn.Tempo" "$ROOT/src/Aertonn.Online" "$ROOT/src/Aertonn.Import"; do
       dotnet publish "$project" -c Release -r "$rid" --self-contained -p:PublishReadyToRun=true \
         -p:DebugType=none -p:DebugSymbols=false -p:Version="$appver" -p:InformationalVersion="${version#v}" -o "$app/Contents/MacOS"
     done
     cp "$ROOT/README.md" "$out/"
     # The user manual: next to the apps on the disk image, and inside the main app (Settings → About opens it).
-    cp "$ROOT"/docs/manual/Sintoniza-Manual*.pdf "$out/" 2>/dev/null || true
-    cp "$ROOT"/docs/manual/Sintoniza-Manual*.pdf "$app/Contents/MacOS/" 2>/dev/null || true
+    cp "$ROOT"/docs/manual/Aertonn-Manual*.pdf "$out/" 2>/dev/null || true
+    cp "$ROOT"/docs/manual/Aertonn-Manual*.pdf "$app/Contents/MacOS/" 2>/dev/null || true
     sed "s/@VERSION@/$appver/g" "$ROOT/packaging/macos/Info.plist" > "$app/Contents/Info.plist"
     cp "$ROOT/packaging/macos/icon.icns" "$app/Contents/Resources/"
     sed "s/@VERSION@/$appver/g" "$ROOT/packaging/macos/Schedule-Info.plist" > "$sched/Contents/Info.plist"
     cp "$ROOT/packaging/macos/schedule.icns" "$sched/Contents/Resources/"
-    launcher "$sched/Contents/MacOS/sintoniza-schedule" SintonizaPro "" "Aertonn Pro" "$ROOT/packaging/macos/sintoniza-schedule"
+    launcher "$sched/Contents/MacOS/aertonn-production" AertonnProduction "" "Aertonn Production" "$ROOT/packaging/macos/aertonn-production"
     sed "s/@VERSION@/$appver/g" "$ROOT/packaging/macos/Import-Info.plist" > "$imp/Contents/Info.plist"
     cp "$ROOT/packaging/macos/import.icns" "$imp/Contents/Resources/"
-    launcher "$imp/Contents/MacOS/sintoniza-import" "$EXE" --import "Aertonn Import" "$ROOT/packaging/macos/sintoniza-import"
+    launcher "$imp/Contents/MacOS/aertonn-import" "$EXE" --import "Aertonn Import" "$ROOT/packaging/macos/aertonn-import"
     sed "s/@VERSION@/$appver/g" "$ROOT/packaging/macos/Rec-Info.plist" > "$rec/Contents/Info.plist"
     cp "$ROOT/packaging/macos/rec.icns" "$rec/Contents/Resources/"
-    launcher "$rec/Contents/MacOS/sintoniza-rec" SintonizaRec "" "Aertonn Rec" "$ROOT/packaging/macos/sintoniza-rec"
+    launcher "$rec/Contents/MacOS/aertonn-rec" AertonnRec "" "Aertonn Rec" "$ROOT/packaging/macos/aertonn-rec"
     sed "s/@VERSION@/$appver/g" "$ROOT/packaging/macos/Tempo-Info.plist" > "$tempo/Contents/Info.plist"
     cp "$ROOT/packaging/macos/tempo.icns" "$tempo/Contents/Resources/"
-    launcher "$tempo/Contents/MacOS/sintoniza-tempo" SintonizaTempo "" "Aertonn Tempo" "$ROOT/packaging/macos/sintoniza-tempo"
+    launcher "$tempo/Contents/MacOS/aertonn-tempo" AertonnTempo "" "Aertonn Tempo" "$ROOT/packaging/macos/aertonn-tempo"
     sed "s/@VERSION@/$appver/g" "$ROOT/packaging/macos/Online-Info.plist" > "$online/Contents/Info.plist"
     cp "$ROOT/packaging/macos/online.icns" "$online/Contents/Resources/"
-    launcher "$online/Contents/MacOS/sintoniza-online" SintonizaOnline "" "Aertonn Online" "$ROOT/packaging/macos/sintoniza-online"
-    chmod +x "$app/Contents/MacOS/$EXE" "$app/Contents/MacOS/SintonizaPro" "$app/Contents/MacOS/SintonizaRec" \
-      "$app/Contents/MacOS/SintonizaTempo" "$app/Contents/MacOS/SintonizaOnline" "$app/Contents/MacOS/radio-import" "$sched/Contents/MacOS/sintoniza-schedule" \
-      "$imp/Contents/MacOS/sintoniza-import" "$rec/Contents/MacOS/sintoniza-rec" "$tempo/Contents/MacOS/sintoniza-tempo" \
-      "$online/Contents/MacOS/sintoniza-online"
+    launcher "$online/Contents/MacOS/aertonn-online" AertonnOnline "" "Aertonn Online" "$ROOT/packaging/macos/aertonn-online"
+    chmod +x "$app/Contents/MacOS/$EXE" "$app/Contents/MacOS/AertonnProduction" "$app/Contents/MacOS/AertonnRec" \
+      "$app/Contents/MacOS/AertonnTempo" "$app/Contents/MacOS/AertonnOnline" "$app/Contents/MacOS/AertonnImport" "$sched/Contents/MacOS/aertonn-production" \
+      "$imp/Contents/MacOS/aertonn-import" "$rec/Contents/MacOS/aertonn-rec" "$tempo/Contents/MacOS/aertonn-tempo" \
+      "$online/Contents/MacOS/aertonn-online"
 
     echo "▶ Signing $pkg"
     if command -v codesign >/dev/null; then
@@ -422,7 +415,7 @@ mac() {
       rcodesign sign "$app" >/dev/null && rcodesign sign "$sched" >/dev/null && rcodesign sign "$rec" >/dev/null && rcodesign sign "$tempo" >/dev/null && rcodesign sign "$online" >/dev/null && rcodesign sign "$imp" >/dev/null
     elif [[ $rid == osx-arm64 ]]; then
       echo "⚠ Not signed (no codesign or rcodesign): on an Apple Silicon Mac run once" >&2
-      echo "    codesign --force --deep --sign - \"/Applications/$appname.app\" \"/Applications/Aertonn Pro.app\" \"/Applications/Aertonn Rec.app\" \"/Applications/Aertonn Tempo.app\" \"/Applications/Aertonn Online.app\" \"/Applications/Aertonn Import.app\"" >&2
+      echo "    codesign --force --deep --sign - \"/Applications/$appname.app\" \"/Applications/Aertonn Production.app\" \"/Applications/Aertonn Rec.app\" \"/Applications/Aertonn Tempo.app\" \"/Applications/Aertonn Online.app\" \"/Applications/Aertonn Import.app\"" >&2
     fi
 
     echo "▶ Packaging $pkg"
@@ -430,7 +423,7 @@ mac() {
       # The disk image: the apps and a link to Applications to drag them onto.
       stage="$(mktemp -d)"
       cp -R "$app" "$sched" "$rec" "$tempo" "$online" "$imp" "$out/README.md" "$stage/"
-      cp "$out"/Sintoniza-Manual*.pdf "$stage/" 2>/dev/null || true
+      cp "$out"/Aertonn-Manual*.pdf "$stage/" 2>/dev/null || true
       ln -s /Applications "$stage/Applications"
       file="$DIST/$pkg.dmg"
       rm -f "$file"
@@ -440,7 +433,7 @@ mac() {
     else
       file="$DIST/$pkg.zip"
       rm -f "$file"
-      (cd "$out" && zip -qry "$file" "$appname.app" "Aertonn Pro.app" "Aertonn Rec.app" "Aertonn Tempo.app" "Aertonn Online.app" "Aertonn Import.app" README.md Sintoniza-Manual*.pdf)
+      (cd "$out" && zip -qry "$file" "$appname.app" "Aertonn Production.app" "Aertonn Rec.app" "Aertonn Tempo.app" "Aertonn Online.app" "Aertonn Import.app" README.md Aertonn-Manual*.pdf)
     fi
     echo "→ $file"
   done

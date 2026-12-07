@@ -7,7 +7,7 @@ namespace Playout.App;
 
 /// <summary>
 /// The log-in: a user and password checked against the station's users. In the log-in window, and on the screen of a
-/// program that is locked (the on-air program before anyone logs in, Aertonn Pro after Log out).
+/// program that is locked (the on-air program before anyone logs in, Aertonn Production after Log out).
 /// </summary>
 public partial class LoginPanel : UserControl
 {
@@ -19,13 +19,22 @@ public partial class LoginPanel : UserControl
     /// <summary>A per-panel prefill, including an explicit empty name.</summary>
     internal string? PreferredUser { get; set; }
 
+    internal void Prefill(string? name)
+    {
+        if (UserBox.Text == (PreferredUser ?? LastUser) && string.IsNullOrEmpty(PasswordBox.Text))
+            UserBox.Text = name ?? LastUser;
+        PreferredUser = name;
+    }
+
+    internal bool IsSigningIn => !LoginButton.IsEnabled;
+
     /// <summary>Only users with it get in (null: any user).</summary>
     public string? Permission { get; set; }
     /// <summary>The program works on the whole library, not a station (Aertonn Import): any station's user may log in.</summary>
     public bool AnyStation { get; set; }
 
     /// <summary>
-    /// Aertonn Pro: with several stations in the library, which one to work on is chosen here too (each user may
+    /// Aertonn Production: with several stations in the library, which one to work on is chosen here too (each user may
     /// work on some of them). Set before the panel is shown.
     /// </summary>
     public bool ChooseStation { get; set; }
@@ -78,7 +87,7 @@ public partial class LoginPanel : UserControl
         CancelButton.IsVisible = cancel != null;
         if (cancel != null) CancelButton.Content = cancel;
         Clear();
-        LoadStations().Report(); // set up after it was shown (the lock screen of Aertonn Pro)
+        LoadStations().Report(); // set up after it was shown (the lock screen of Aertonn Production)
     }
 
     /// <summary>The station's users (null: not reachable yet; Log in waits).</summary>
@@ -141,15 +150,15 @@ public partial class LoginPanel : UserControl
         }
         if (!AnyStation && !StationPanel.IsVisible && !user.MayUse(CurrentStation.Id))
         {
-            // Aertonn Pro, on a station this user may not work on: it opens again on one they may.
+            // Aertonn Production, on a station this user may not work on: it opens again on one they may.
             if (AppSettings.ForPro && user.Stations.Count > 0)
             {
                 long to = user.Stations.Min();
                 AppSettings.Change(s => s.ProStation = to);
-                AppLog.Write($"Aertonn Pro: {user.Name} may not work on station {CurrentStation.Id}; opening on station {to}");
+                AppLog.Write($"Aertonn Production: {user.Name} may not work on station {CurrentStation.Id}; opening on station {to}");
                 if (ScheduleWindow.RestartPro(user) == null)
                 {
-                    Show(L.F("{0} works on another station: Aertonn Pro opens again on it.", user.Name));
+                    Show(L.F("{0} works on another station: Aertonn Production opens again on it.", user.Name));
                     (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Shutdown();
                     return;
                 }

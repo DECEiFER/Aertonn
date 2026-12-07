@@ -6,7 +6,7 @@
     <key>CFBundleName</key>                 <string>Aertonn Import</string>
     <key>CFBundleDisplayName</key>          <string>Aertonn Import</string>
     <key>CFBundleIdentifier</key>           <string>net.cesararaujo.sintoniza.import</string>
-    <key>CFBundleExecutable</key>           <string>sintoniza-import</string>
+    <key>CFBundleExecutable</key>           <string>aertonn-import</string>
     <key>CFBundleIconFile</key>             <string>import</string>
     <key>CFBundlePackageType</key>          <string>APPL</string>
     <key>CFBundleShortVersionString</key>   <string>@VERSION@</string>

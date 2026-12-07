@@ -207,7 +207,8 @@ public readonly record struct PlayerStatus(
     double Silence,
     double StreamStalled = 0,
     bool StreamOnFallback = false,
-    DeckOverlap? Overlap = null);
+    DeckOverlap? Overlap = null,
+    double? MixAt = null);
 
 /// <summary>Which file is mixing out and how long it overlaps the incoming deck, in seconds.</summary>
 public readonly record struct DeckOverlap(Guid OutgoingId, long Started, double Seconds);

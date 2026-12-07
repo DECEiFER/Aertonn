@@ -22,7 +22,7 @@ CHAPTERS = [
           "the music and its categories, the schedule, the daily playlists and the history of everything that went on air."),
     ("icons", [
         ("radio-playout.png", "Aertonn Broadcast", "The on-air program, in the studio. Presenters use it for the playlist, the cartwall, the microphone and the stream."),
-        ("radio-playout-schedule.png", "Aertonn Pro", "The station's production program. Whoever runs the station uses it for the settings, categories and cartwalls, the events and ad breaks, clients and campaigns, the hour templates for your shows and the daily playlists."),
+        ("radio-playout-schedule.png", "Aertonn Production", "The station's production program. Whoever runs the station uses it for the settings, categories and cartwalls, the events and ad breaks, clients and campaigns, the hour templates for your shows and the daily playlists."),
         ("radio-playout-import.png", "Aertonn Import", "Brings folders of music into the library and sorts them into categories."),
         ("radio-playout-rec.png", "Aertonn Rec", "Records everything the station broadcasts and keeps it for as long as the law asks. It works on its own and doesn't need the library."),
         ("radio-playout-tempo.png", "Aertonn Tempo", "The studio clock, for a screen in the studio: the seconds in a ring of lights, the date, and the ON AIR sign."),
@@ -30,17 +30,17 @@ CHAPTERS = [
     ]),
     ("p", "Each program has its own entry in the app menu on Linux, in the Start menu and on the desktop on Windows, and in "
           "Applications on a Mac. Only one copy of each can run on a computer at a time."),
-    ("p", "If the library lives on a shared MySQL or MariaDB server, Pro and Import can run on other computers too. The "
+    ("p", "If the library lives on a shared MySQL or MariaDB server, Production and Import can run on other computers too. The "
           "commercial department can book adverts from its own office, and the music office can import new songs. The studio "
           "sees their changes within seconds."),
     ("tip", "The on-air program's <b>Settings</b> only holds what belongs to that one computer: its sound cards, the microphone, "
             "the database and the keys. Everything about the station itself, such as its name and logo, crossfades, fill music, "
-            "the time signal, streaming, RDS, the website, alerts, categories and cartwalls, is set once in Aertonn Pro and "
+            "the time signal, streaming, RDS, the website, alerts, categories and cartwalls, is set once in Aertonn Production and "
             "reaches every studio."),
     ("h2", "How the day is planned and played"),
     ("steps", [
         "<b>Import</b> the music into categories. Every station has eight fixed categories at the top, and your own go under them, such as Music › Current, Music › Gold or Music › 80s.",
-        "In <b>Pro</b>, make an <b>hour template</b> for each of your shows. A template says which categories play, in which order. Place the templates on the week, then set up the <b>ad breaks</b> and book your <b>clients</b> into them.",
+        "In <b>Production</b>, make an <b>hour template</b> for each of your shows. A template says which categories play, in which order. Place the templates on the week, then set up the <b>ad breaks</b> and book your <b>clients</b> into them.",
         "Aertonn makes the <b>daily playlists</b> from the templates, for today and the next few days. You can look through them, swap songs by hand, or simply let the rules fill them.",
         "The <b>on-air program</b> plays the daily playlists. It starts the ad breaks and events at their times and keeps every hour on time.",
     ]),
@@ -79,19 +79,19 @@ CHAPTERS = [
     ], True),
     ("tip", "From then on, everything on that computer opens the files where they really are: playing, listening, waveforms, "
             "tags, scans, takes and voice tracks. Whatever it adds is stored with the library's path, so every studio finds it. "
-            "Pro, Rec and Import on the same computer use this setting too. The share has to appear as a folder: a mapped drive "
+            "Production, Rec and Import on the same computer use this setting too. The share has to appear as a folder: a mapped drive "
             "or <i>\\\\server\\share</i> on Windows, a folder mounted under /mnt on Linux, or /Volumes on a Mac. An <i>smb://</i> "
             "address from the file manager won't do."),
     ("fig", "settings-safety", "Settings → Safety", [
         ("ResumeBox", "Three switches for a station that is never off air. With them on, Aertonn carries on playing when it starts in AUTO, starts itself again after a crash, and starts when you log in to the computer."),
         ("BackupBox", "<b>Backups</b> of the database and the station's files, made every day.")]),
     ("h2", "Once, for the whole station"),
-    ("p", "Open <b>Aertonn Pro</b> and go to <b>Station settings</b>. Log in as <b>admin</b> with the password <b>admin</b>, "
+    ("p", "Open <b>Aertonn Production</b> and go to <b>Station settings</b>. Log in as <b>admin</b> with the password <b>admin</b>, "
           "and change that password straight away in Station → Users."),
     ("fig", "station-station", "Station settings → Station", [("StationNameBox", "The <b>station name</b>, <b>logo</b>, genre and website. They appear next to the clock and go out with the stream and RDS. "
         "Below them, the <b>time zone</b>: where the station is on air. Leave it at <i>Each computer's own</i> when the studios' clocks are set to the station's time; "
         "choose one when a studio or a server is somewhere else, and the schedule, the time signal, the clock, the logs and the reports go by the station's time. "
-        "Each program takes a change the next time it starts (Broadcast and Pro say so); backups keep the computer's clock. "
+        "Each program takes a change the next time it starts (Broadcast and Production say so); backups keep the computer's clock. "
         "Then the <b>station type</b>: <i>FM radio</i> if the microphones go through a mixing desk, <i>Web radio</i> if they go through the computer.")]),
     ("fig", "station-audio", "Station settings → Audio", [("CrossfadeBox", "How long one song overlaps the next, in seconds."),
         ("OtherCrossfadeBox", "The crossfade into or out of jingles, adverts and programmes. Zero gives a clean cut, which is usual."),
@@ -128,11 +128,13 @@ CHAPTERS = [
     ("tip", "<b>Log out</b>, at the bottom left, locks the screen again, for example between shows. While it is locked the window "
             "can't be closed. If the library can't be reached, there are no users to check, so the program opens without a "
             "log-in and the station can still be run."),
+    ("p", "Use <b>Sign-in preferences…</b> beside <b>Log out</b> to choose a default DJ for Broadcast. Enter that DJ's "
+          "password to enable automatic sign-in on this computer. Logging out turns it off and keeps the selected DJ."),
     ("h2", "The screen"),
     ("fig", "main", "The on-air screen", [
         ("OnAirBadge", "The state of the playout: <b>ON AIR</b>, <b>STOPPED</b>, <b>SILENCE</b> when nothing is heard, or a countdown to the next ad break."),
         ("NowTitle", "The title and artist on air."),
-        ("WaveMain", "The waveform. The red part has already played. The thin bar underneath is the whole song. Double-click either waveform to seek. Enable waveform blending during track mixes in Settings → Screen."),
+        ("WaveMain", "The waveform. The red part has already played. The thin bar underneath is the whole song. Double-click the on-air waveform to seek. In Settings → Screen, enable waveform blending to preview the next track ahead of Mix. The preview follows playlist changes."),
         ("Elapsed", "How long it has played. The <b>NEXT</b> item is shown below."),
         ("NoteBox", "<b>Notes for the presenter</b>, written in the daily playlists: for example, which sponsor to mention before the next song."),
         ("PlayButton", "<b>Play</b> (F5)."),
@@ -175,7 +177,7 @@ CHAPTERS = [
          "Green: recording. Amber: it is recording silence. Red: it is open but NOT recording. Grey: it isn't running."],
         ["LIBRARY", "The connection to the database with the songs, the playlists and the station's settings.",
          "Green: open. Red: it doesn't answer (the playout carries on with what it has). Grey: no library."],
-        ["TODAY'S PLAYLIST", "The daily playlists for the hours left today, made in Aertonn Pro.",
+        ["TODAY'S PLAYLIST", "The daily playlists for the hours left today, made in Aertonn Production.",
          "Green: all made. Amber: one is missing later on. Red: this hour's or the next one's is missing. Grey: no hour templates."],
         ["DEAD AIR", "Silence detection: the air going quiet for too long.",
          "Green: watching. Red: silence on air (in AUTO the next item plays). Grey: detection is off."],
@@ -244,7 +246,7 @@ CHAPTERS = [
           "but it never goes out on RDS, the stream or the website. There is no crossfade into or out of a pause, and silence "
           "detection leaves it alone. To change a pause before it plays, right-click it and choose <b>Edit pause…</b>."),
     ("h3", "Where the songs come from"),
-    ("p", "The songs come from the daily playlists, which are made in Aertonn Pro (chapter 4). About half an hour before each "
+    ("p", "The songs come from the daily playlists, which are made in Aertonn Production (chapter 4). About half an hour before each "
           "hour, its songs are put into the playlist."),
     ("p", "Near the end of the hour, the playout keeps time. If the next hour would start late, it leaves out an item marked "
           "<i>optional</i>. If it would start early, it adds songs. You can still change the playlist on air whenever you like."),
@@ -258,7 +260,7 @@ CHAPTERS = [
     ("list", [
         "<b>Click</b> a cart to play it, and click again to stop it. Carts play over the music, on the Cartwall output.",
         "Each cart shows how long it lasts, and while it plays, how much is left.",
-        "Drop a file onto a tile in Broadcast to assign it. Assignments from Broadcast or Aertonn Pro are pushed to the other app.",
+        "Drop a file onto a tile in Broadcast to assign it. Assignments from Broadcast or Aertonn Production are pushed to the other app.",
         "You can give each cart a key in Settings → Shortcuts.",
     ]),
     ("h2", "Library"),
@@ -283,12 +285,12 @@ CHAPTERS = [
     ]),
     ("p", "<b>Auto-detect</b> finds the first and last sound and a good Mix point for you. Space plays and pauses on the Preview "
           "output. The arrow keys move one second, or a tenth with Shift held, and the mouse wheel zooms."),
-    ("tip", "With <b>auto cue</b> on (Aertonn Pro → Station settings → Audio), the songs coming up that have no cue points get "
+    ("tip", "With <b>auto cue</b> on (Aertonn Production → Station settings → Audio), the songs coming up that have no cue points get "
             "them by themselves, from their sound: Cue In, Cue Out and, on a fade-out, Mix. Cue points you set by hand always stay, "
             "and editing auto cue's makes them yours. To keep a song exactly as it is, type 0:00 as its Cue In in the cue editor."),
     ("h2", "Segues"),
     ("p", "The segue editor shows exactly how one song runs into the next, and lets you shape the join by ear. Right-click a "
-          "playlist item and choose <b>Segue with the next…</b> (Ctrl+G). In Aertonn Pro, the same editor is under "
+          "playlist item and choose <b>Segue with the next…</b> (Ctrl+G). In Aertonn Production, the same editor is under "
           "<b>Segue…</b> in Daily playlists."),
     ("fig", "segue", "Segue with the next…", [
         ("Join", "The end of the first song on top, the start of the next below, joined at zero. <b>Drag</b> either song to move the join. The yellow line is the first song's level as it fades."),
@@ -319,7 +321,7 @@ CHAPTERS = [
     ("h2", "Live shows, the presenter view and requests"),
     ("p", "When a presenter is live, they want a calm screen with only what matters, and a simple way to deal with listeners "
           "who call in. That is what the presenter view and the requests list are for."),
-    ("p", "<b>Live shows</b> are set up in Aertonn Pro → <b>Shows</b> (chapter 4). When one starts, the show and the "
+    ("p", "<b>Live shows</b> are set up in Aertonn Production → <b>Shows</b> (chapter 4). When one starts, the show and the "
           "presenter's name go out on RDS and the website, but the playout stays in AUTO until the presenter says they are "
           "there. If someone is logged in on air, a blue <b>SHOW</b> bar over the playlist and the presenter view, which opens "
           "by itself, ask whether they are presenting it. <b>I'm here: ASSISTED</b> switches to ASSISTED, so the playlist advances without counting plays toward rotation; <b>Keep AUTO</b> lets the show run by itself. If nobody is logged in, nothing "
@@ -347,7 +349,7 @@ CHAPTERS = [
           "requests list belongs to the studio, and nothing is open to the internet."),
     ("h2", "The microphone (web radio)"),
     ("p", "On an FM station the microphones go through the mixing desk, and Aertonn doesn't handle them. On a web radio, with "
-          "<i>Web radio</i> chosen in Pro → Station settings, the microphone goes through the computer instead."),
+          "<i>Web radio</i> chosen in Production → Station settings, the microphone goes through the computer instead."),
     ("p", "The <b>MIC</b> button (F9) then opens the microphone, and the music and carts fade down while it is open. You can "
           "hold it to talk, or set it in Settings → Microphone to press once to open and again to close."),
     ("fig", "settings-microphone", "Settings → Microphone", []),
@@ -407,7 +409,7 @@ CHAPTERS = [
           "running Aertonn Broadcast for the station knows about the others."),
     ("p", "<b>One computer is on air.</b> The others are on <b>standby</b>: ready and silent. They have no playlist, play no "
           "time signal, send no stream and write nothing to the play history. The first one to start goes on air. On that "
-          "computer, the STUDIO lamp lists the ones on standby, and Aertonn Pro's status bar shows them too. A standby "
+          "computer, the STUDIO lamp lists the ones on standby, and Aertonn Production's status bar shows them too. A standby "
           "computer that goes on air in another's place streams if that one was streaming."),
     ("fig", "main-standby", "A computer on standby", [
         ("StandbyBanner", "An amber <b>STANDBY</b> bar across the top."),
@@ -438,7 +440,7 @@ CHAPTERS = [
         ["Remote", "The web remote: on or off, its port and its address"],
         ["About", "The version, updates and this manual"],
     ]),
-    ("p", "These belong to the whole station, in <b>Aertonn Pro → Station settings</b>:"),
+    ("p", "These belong to the whole station, in <b>Aertonn Production → Station settings</b>:"),
     ("table", ["Tab", "What it is for"], [
         ["Station", "Name, logo, genre, website, FM or web radio, and the money sign"],
         ["Audio", "Crossfades, auto cue (songs with no cue points get them from their sound) and loudness levelling"],
@@ -454,12 +456,12 @@ CHAPTERS = [
     ]),
 ]),
 
-("Aertonn Pro", "schedule", [
-    ("p", "Aertonn Pro is where the station is run from: the programme director, the music office and the commercial "
+("Aertonn Production", "schedule", [
+    ("p", "Aertonn Production is where the station is run from: the programme director, the music office and the commercial "
           "department all work here. This chapter covers the library and its categories, the cartwalls, users, the website, "
           "and then the schedule: events, shows, ad breaks, clients, hour templates and the daily playlists."),
-    ("p", "Pro opens on <b>Home</b>, which shows the station at a glance and anything that needs your attention."),
-    ("fig", "production", "Aertonn Pro: Home", [
+    ("p", "Production opens on <b>Home</b>, which shows the station at a glance and anything that needs your attention."),
+    ("fig", "production", "Aertonn Production: Home", [
         ("MainMenu", "The <b>menu</b>: File, Library, Programming, Traffic, Station and Help."),
         ("SaveButton", "The <b>toolbar</b>, with Save (Ctrl+S) and the tools you use most."),
         ("NavPanel", "The <b>tools</b>, grouped as on the menu: the library, the programming, traffic for advertising, and the station."),
@@ -541,23 +543,25 @@ CHAPTERS = [
     ("p", "One library can hold several stations, for example a music station and a news station of the same group. "
           "They share the music and the users. Each keeps its own schedule, daily playlists, settings, cartwalls and history."),
     ("list", [
-        "<b>Station → New station…</b> in Aertonn Pro makes one. It starts with a copy of the current station's settings and an empty schedule. Its stream server, RDS name and website upload start blank, so it never goes out as the other station.",
-        "Aertonn Pro's log-in has a <b>Station</b> list when there are several: choose the one to work on as you log in. <b>Station → Work on</b> switches later. Pro starts again on it, and you stay logged in. The studio's on-air program on the same computer keeps its own station.",
+        "<b>Station → New station…</b> in Aertonn Production makes one. It starts with a copy of the current station's settings and an empty schedule. Its stream server, RDS name and website upload start blank, so it never goes out as the other station.",
+        "Aertonn Production's log-in has a <b>Station</b> list when there are several: choose the one to work on as you log in. <b>Station → Work on</b> switches later. Production starts again on it, and you stay logged in. The studio's on-air program on the same computer keeps its own station.",
         "In each studio, <b>Settings → General → Station</b> chooses the station it puts on air. It only shows once the library has two stations, and applies the next time Aertonn Broadcast starts.",
         "In <b>Users</b>, a user can be limited to some stations. Logging in to another station is then refused.",
         "An admin of <b>All stations</b> manages every user. An admin limited to one station, the station's own admin, can do everything on that station, and nothing with the other stations' schedules, settings or users. The music library, its categories and importing are shared by every station, so changes there reach all of them. In Users they only see and manage that station's users, and every user they add is for it. A user who also works on another station, or on all of them, isn't theirs to change, and nobody changes their own stations.",
     ]),
     ("h2", "Users and permissions"),
-    ("p", "Every program asks for a <b>user and password</b>: the on-air program, Aertonn Pro, Aertonn Import, the on-air "
+    ("p", "Every program asks for a <b>user and password</b>: the on-air program, Aertonn Production, Aertonn Import, the on-air "
           "program's Settings and the web remote. They are the station's users, the same in every studio."),
     ("p", "A new library comes with two: <b>admin</b> with the password <b>admin</b>, who may do everything, and <b>dj</b> "
           "with the password <b>dj</b>, a presenter who may work on air, record voice tracks and use the web remote. "
-          "<b>Change both passwords first.</b> Until you do, Pro's Home reminds you."),
+          "<b>Change both passwords first.</b> Until you do, Production's Home reminds you."),
     ("fig", "login", "Logging in", [
-        ("UserBox", "The user. Pro remembers the last one…"),
+        ("UserBox", "The user. Production remembers the last one…"),
         ("PasswordBox", "…and the password."),
-        ("LoginButton", "<b>Log in</b>. Later, File → <b>Switch user…</b> changes the user, and File → <b>Log out</b> covers Pro with the log-in again."),
+        ("LoginButton", "<b>Log in</b>. Later, File → <b>Switch user…</b> changes the user, and File → <b>Log out</b> covers Production with the log-in again."),
     ]),
+    ("p", "In Production, <b>File → Sign-in preferences…</b> chooses a default account and optionally enables "
+          "automatic sign-in. Choose an eligible user for this station and enter their password if you turn it on."),
     ("fig", "users", "Station → Users", [
         ("UserList", "The station's users."),
         ("AddButton", "<b>New user</b>, with <b>Delete</b> next to it."),
@@ -565,7 +569,7 @@ CHAPTERS = [
         ("PasswordBox", "…and a new password. Leave it empty to keep the old one."),
         ("EnabledBox", "<b>May log in</b>. Untick it to stop someone without deleting them."),
         ("AdminPresetButton", "<b>Everything</b> or <b>Presenter</b> tick the usual sets of permissions in one go."),
-        ("PermissionPanel", "What they may use. Pro only shows them those tools, menus and buttons."),
+        ("PermissionPanel", "What they may use. Production only shows them those tools, menus and buttons."),
         ("SaveUserButton", "<b>Save user</b>."),
     ]),
     ("table", ["Permission", "Lets them"], [
@@ -614,8 +618,8 @@ CHAPTERS = [
           "now, with the same rules as on air: with <b>Songs only</b> a jingle or an advert isn't sent, nor is a song marked "
           "<i>Not on the website</i>. If nothing is on air, a text gets the station's name, never made-up test words on your "
           "website. The cover test sends the cover of the song on air, or else the picture for songs without a cover; with "
-          "neither, it says nothing was written, as on air. The tests work in Aertonn Pro too, so you can set everything "
-          "up from the office. From Pro they don't know what is next or the live show; the studio sends those with the next song."),
+          "neither, it says nothing was written, as on air. The tests work in Aertonn Production too, so you can set everything "
+          "up from the office. From Production they don't know what is next or the live show; the studio sends those with the next song."),
     ("p", "In the studio, the on-air program also has <b>Send now</b>, which sends to all of them at once. If the website or "
           "the FTP server can't be reached, Aertonn tries again every 30 seconds, and the WEBSITE lamp in the studio turns red."),
     ("tip", "Songs marked <b>Not on the website</b> in the library are never sent. A pause isn't either. The website simply "
@@ -662,7 +666,7 @@ CHAPTERS = [
     ("p", "If your stream comes from another encoder, not from Aertonn, type the server's address under <b>Statistics from</b>, "
           "for example <code>http://stream.example.com:8000</code>. With more than one mount point, say an MP3 and an AAC stream, "
           "list them: <code>/live, /live.aac</code>. They are added up, and <code>*</code> counts every mount on the server."),
-    ("p", "In the studio, the <b>LISTENERS</b> lamp in the status bar shows the number now. In Aertonn Pro, <b>Station → "
+    ("p", "In the studio, the <b>LISTENERS</b> lamp in the status bar shows the number now. In Aertonn Production, <b>Station → "
           "Listeners</b> shows a day hour by hour: each bar is the hour's average, and pointing at it gives the most and the "
           "fewest. Click an hour to see what played in it, with how many were listening when each song started. So you can see "
           "which shows and which songs keep people listening. The Home page shows the listeners now too."),
@@ -677,7 +681,7 @@ CHAPTERS = [
           "rested longest first: the ones to bring back, or to take out of the rotation."),
     ("h2", "The studios' logs"),
     ("p", "Each studio computer, on air or standby, sends its log to the database every 15 seconds, including what its watchdog, Aertonn Rec "
-          "and Pro write in it. In <b>Station → Studios</b>, choose the computer and the day to read what happened there "
+          "and Production write in it. In <b>Station → Studios</b>, choose the computer and the day to read what happened there "
           "without going to the studio. Problems are in red: the sound stalling, the database or the stream lost, silence, "
           "restarts, alerts and errors. <b>Only problems</b> and the search help you find things, and <b>Save as file…</b> "
           "makes a file to send to whoever looks after the station. Lines are kept for 14 days."),
@@ -731,7 +735,7 @@ CHAPTERS = [
     ("p", "The schedule is everything planned ahead: events, shows, ad breaks, clients and campaigns, hour templates and the "
           "daily playlists. You choose each one on the left."),
     ("p", "<b>Save</b> in the toolbar lights up when something has changed. It writes your changes to the database, and the "
-          "on-air program picks them up within a few seconds. If someone else saved in the meantime, Pro asks before replacing "
+          "on-air program picks them up within a few seconds. If someone else saved in the meantime, Production asks before replacing "
           "their changes."),
     ("tip", "<b>The week calendars</b> work the same everywhere. <b>Click a cell</b> to place the selected item at that day and "
             "time, and click again to take it out. <b>Drag</b> to fill many cells at once, or <b>click a time</b> to fill it "
@@ -788,7 +792,7 @@ CHAPTERS = [
           "only names part of the day, such as the night music. A live show asks the presenter logged in on air whether they "
           "are there, and switches to ASSISTED once they say so. An automated one stays in AUTO. Either way the show and the "
           "presenter go out on RDS and the website. Chapter 3 describes this from the presenter's side."),
-    ("p", "A show that starts every half hour for an hour is one long show, not several. Over the show's settings, Pro "
+    ("p", "A show that starts every half hour for an hour is one long show, not several. Over the show's settings, Production "
           "warns you about a show that starts again before it ends, two shows on at the same time and a live show without a "
           "presenter, and shows how many hours a day the live ones are on. The same warnings appear when you save, on the "
           "Home page and in tomorrow's check."),
@@ -804,7 +808,7 @@ CHAPTERS = [
     ("p", "A jingle can be set to play only when the section after it has adverts, which makes it a section opener. A break with "
           "nothing booked is skipped. Breaks are locked in the playlist by default, so they can't be removed by accident."),
     ("p", "<b>Longest</b> sets how long a break may run, in seconds. If the adverts booked for today would make it longer, "
-          "Pro's Home page warns you, so you can move some. Nothing is ever left out on air."),
+          "Production's Home page warns you, so you can move some. Nothing is ever left out on air."),
     ("h2", "Clients and campaigns"),
     ("p", "This is where the commercial department books adverts. Each client, such as the local bakery, has one or more "
           "campaigns, and each campaign is booked into ad breaks."),
@@ -960,13 +964,13 @@ CHAPTERS = [
     ]),
     ("p", "Each folder stays linked to its category, so songs you put there later get the category too. The on-air program "
           "scans those folders by itself. <b>Stop</b> halts an import, and importing again finishes the job."),
-    ("h2", "radio-import, on the command line"),
+    ("h2", "aertonn-import, on the command line"),
     ("p", "The same scan can run without a window. Technicians use it to scan every night from cron or the Task Scheduler:"),
-    ("pre", "radio-import                          scan the library's folders\n"
-            "radio-import /music /jingles          scan these folders\n"
-            "radio-import --db /path/library.db    an SQLite library file\n"
-            "radio-import --mysql user:password@server[:port]/database\n"
-            "radio-import --stats                  what is in the library"),
+    ("pre", "aertonn-import                          scan the library's folders\n"
+            "aertonn-import /music /jingles          scan these folders\n"
+            "aertonn-import --db /path/library.db    an SQLite library file\n"
+            "aertonn-import --mysql user:password@server[:port]/database\n"
+            "aertonn-import --stats                  what is in the library"),
     ("p", "Only new and changed files are read. Deleted files, and the songs of a deleted folder, are taken out of the library. "
           "A drive or share that isn't connected is left alone, so nothing is lost if a server is down."),
 ]),
@@ -1029,7 +1033,7 @@ CHAPTERS = [
           "ones are deleted, here and where it is published, so the folder never grows without end. An episode is made once "
           "the recording file that holds the show's end has closed, so with hour-long files it can take up to an hour."),
     ("p", "Tick the shows you want, or none for every show. They are the shows of the schedule that the on-air program on "
-          "this computer has, as set in Aertonn Pro → Shows. Give the feed a name and the web address where the folder is "
+          "this computer has, as set in Aertonn Production → Shows. Give the feed a name and the web address where the folder is "
           "published, so its links work. To publish it, Rec can send each episode and the feed to an FTP folder or to a shared "
           "folder. <b>Make the last one now</b> makes the latest show that ended, so you can try it straight away."),
 ]),
@@ -1109,50 +1113,50 @@ CHAPTERS = [
 ("How do I…", "howto", [
     ("p", "Short recipes for the jobs that come up most often."),
     ("h3", "…give a presenter their own login?"),
-    ("steps", ["In Pro, go to Station → <b>Users</b> and click <b>New user</b>.", "Type their name and a password, then click <b>Presenter</b>.",
-               "Click <b>Save user</b>. They can now work on air, record voice tracks in Pro and use the web remote, and nothing else."]),
+    ("steps", ["In Production, go to Station → <b>Users</b> and click <b>New user</b>.", "Type their name and a password, then click <b>Presenter</b>.",
+               "Click <b>Save user</b>. They can now work on air, record voice tracks in Production and use the web remote, and nothing else."]),
     ("h3", "…set up a weekday morning show?"),
-    ("steps", ["In Pro, open <b>Hour templates</b>, click <b>New</b> and name it.", "Add its lines, for example Music › Current, Gold, Jingles, Current, 80s.",
+    ("steps", ["In Production, open <b>Hour templates</b>, click <b>New</b> and name it.", "Add its lines, for example Music › Current, Gold, Jingles, Current, 80s.",
                "Drag over the hours 07 to 10, Monday to Friday, and click <b>Save</b>.", "Check the result in <b>Daily playlists</b>. The hours are made within minutes.",
                "If the show is presented live, also add it in <b>Shows</b> with its presenter, so the studio opens the presenter view."]),
     ("h3", "…play a different horoscope every morning?"),
-    ("steps", ["In Pro, open <b>Events</b>, click <b>New</b>, name it Horoscope, and place it at 08:15 every day.",
+    ("steps", ["In Production, open <b>Events</b>, click <b>New</b>, name it Horoscope, and place it at 08:15 every day.",
                "Under <i>A series</i>, give a file for each day from Sunday to Saturday.",
                "To skip a day, such as Christmas Day, pick the date, click <b>Add a date</b> and leave its file empty. <b>Save</b>."]),
     ("h3", "…put the adverts last in the hour?"),
-    ("steps", ["In Pro, open <b>Ad breaks</b>, click <b>New</b>, and give it a running order with a section.", "<b>Add row</b> <code>*:00:00</code> and click that time to place it on every day.",
+    ("steps", ["In Production, open <b>Ad breaks</b>, click <b>New</b>, and give it a running order with a section.", "<b>Add row</b> <code>*:00:00</code> and click that time to place it on every day.",
                "Choose <b>Ends at its time</b>. The break then ends exactly on the hour, as the last thing in the hour before.", "Book the campaigns in <b>Clients and campaigns</b>, then <b>Save</b>."]),
     ("h3", "…keep two car dealers out of the same stretch of adverts?"),
-    ("p", "In Pro → <b>Clients and campaigns</b>, give both clients the same <b>sector</b>, such as Cars, and <b>Save</b>. "
+    ("p", "In Production → <b>Clients and campaigns</b>, give both clients the same <b>sector</b>, such as Cars, and <b>Save</b>. "
           "Aertonn keeps them apart wherever it can."),
     ("h3", "…change a song in tomorrow's 09:00 hour?"),
-    ("steps", ["In Pro, open <b>Daily playlists</b>, press ▶ to go to tomorrow, and select <b>09:00</b>.", "Select the song and click <b>Another song</b>. Or <b>Remove</b> it and double-click one in the library."]),
+    ("steps", ["In Production, open <b>Daily playlists</b>, press ▶ to go to tomorrow, and select <b>09:00</b>.", "Select the song and click <b>Another song</b>. Or <b>Remove</b> it and double-click one in the library."]),
     ("h3", "…put a folder of songs in Gold?"),
     ("p", "Run Aertonn Import with that folder, into the category Gold, with no sub-categories. Or, in the on-air program, "
           "go to the Folders tab, right-click the folder and choose Category → Gold."),
     ("h3", "…show the song on air on our website?"),
-    ("p", "In Pro → Station settings → <b>Website</b>, tick <b>Send now playing to the station's website</b>. Fill in the "
+    ("p", "In Production → Station settings → <b>Website</b>, tick <b>Send now playing to the station's website</b>. Fill in the "
           "address of your page and its key, or add a text to be sent by FTP. Click <b>Test</b> beside each one to check it, then <b>Save</b>."),
     ("h3", "…send the ERC last month's music?"),
-    ("steps", ["In Pro, open <b>ERC quotas</b> and choose <b>Last month</b>.", "Check the quotas, and classify anything under <i>Songs to classify</i>.",
+    ("steps", ["In Production, open <b>ERC quotas</b> and choose <b>Last month</b>.", "Check the quotas, and classify anything under <i>Songs to classify</i>.",
                "Click <b>Export for the ERC (XML)…</b>, then upload the file on the ERC's portal."]),
     ("h3", "…get the music report for the collecting society?"),
     ("p", "In the on-air program, click <b>Reports</b>, choose <i>Music played</i> and the month, then <b>Save as CSV…</b>."),
     ("h3", "…send an advertiser proof of broadcast?"),
     ("p", "In <b>Reports</b>, choose <i>Adverts</i>, the advertiser and the dates, then <b>Save as a page to print…</b> and "
-          "print it to PDF. In Pro, <b>Certificate…</b> under the clients does the same, comparing each spot with what was booked."),
+          "print it to PDF. In Production, <b>Certificate…</b> under the clients does the same, comparing each spot with what was booked."),
 ]),
 
 ("When something isn't right", "trouble", [
     ("p", "The most common problems, and what to do about them."),
     ("table", ["What you see", "What to do"], [
         ["The on-air playlist doesn't match Daily playlists", "Press <b>Clear</b> in the on-air program. It fills again from the plan, starting with the item planned for now. If the studio runs ahead or behind, Daily playlists shows by how much; it catches up by the next hour."],
-        ["Only jingles and adverts play", "The songs' files were moved or deleted. Fix the categories' folders in Pro → Categories, then click <b>Scan</b> in the Library tab."],
+        ["Only jingles and adverts play", "The songs' files were moved or deleted. Fix the categories' folders in Production → Categories, then click <b>Scan</b> in the Library tab."],
         ["A song is skipped with “FileOpen”", "The file isn't where the library says it is. <b>Scan</b> again."],
         ["Listening is heard on air", "In Settings → Audio, set <b>Preview</b> to an output that isn't on air, such as headphones or the desk's PFL."],
         ["A status lamp is red", "Point at it to read what is wrong, and click it to go straight to its settings."],
-        ["The website doesn't change", "Look at the WEBSITE lamp. In Pro → Station settings → Website, click <b>Test</b> on the page and on each text, and read what it says. Remember that songs marked <i>Not on the website</i> are never sent."],
-        ["Something went wrong on air", "In Settings → Safety, click <b>Open log folder</b>: there is one file a day. Pro → Station settings → Alerts can warn you by Telegram or e-mail next time."],
+        ["The website doesn't change", "Look at the WEBSITE lamp. In Production → Station settings → Website, click <b>Test</b> on the page and on each text, and read what it says. Remember that songs marked <i>Not on the website</i> are never sent."],
+        ["Something went wrong on air", "In Settings → Safety, click <b>Open log folder</b>: there is one file a day. Production → Station settings → Alerts can warn you by Telegram or e-mail next time."],
         ["A Windows or Mac studio doesn't find the songs", "In Settings → Library → <b>This computer's paths</b>, say where the library's music is on that computer. <b>Test</b> tells you how many songs it finds."],
         ["The on-air program shows STANDBY", "Another computer is on air, and the bar says which. Press <b>Take on air</b> if this one should be."],
     ]),

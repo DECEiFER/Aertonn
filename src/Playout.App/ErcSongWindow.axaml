@@ -36,7 +36,7 @@
             <TextBox x:Name="ReleaseBox" PlaceholderText="yyyy-mm-dd, yyyy-mm or yyyy (empty: the year tag)" />
         </StackPanel>
         <TextBlock Classes="note"
-                   Text="&quot;As its category says&quot; takes the defaults of the song's categories (Aertonn Pro → Categories). Portuguese music in Portuguese by an EU performer counts for the language quota; music first edited in the last 12 months counts as recent." />
+                   Text="&quot;As its category says&quot; takes the defaults of the song's categories (Aertonn Production → Categories). Portuguese music in Portuguese by an EU performer counts for the language quota; music first edited in the last 12 months counts as recent." />
         <TextBlock x:Name="ErrorText" Foreground="{StaticResource OnAir}" FontSize="12" TextWrapping="Wrap" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
             <Button x:Name="CancelButton" Content="Cancel" MinWidth="90" HorizontalContentAlignment="Center" IsCancel="True" />

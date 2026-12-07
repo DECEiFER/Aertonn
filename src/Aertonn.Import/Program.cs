@@ -1,11 +1,11 @@
 using Playout.Library;
 
-// radio-import: brings the music library up to date with folders on disk. Can run while the app is on air,
+// AertonnImport: brings the music library up to date with folders on disk. Can run while the app is on air,
 // and on a schedule (cron, Task Scheduler) to pick up new music.
 
 const string Usage = """
-    Usage: radio-import [library] [FOLDER...]
-           radio-import [library] --stats
+    Usage: AertonnImport [library] [FOLDER...]
+           AertonnImport [library] --stats
 
     Adds new music files in the folders (and their subfolders) to the library, reads changed ones again, follows
     files that were moved or renamed, and takes files that are gone (or in a deleted folder) out of the library. Only new and changed files are

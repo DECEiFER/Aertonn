@@ -1,18 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Aertonn Tempo: its own program (process, executable, icon): the studio clock. -->
+  <!-- Aertonn Online: its own program (process, executable, icon): sends the station's sound to the streaming server with Playout.App's sender. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>..\Playout.App\app.manifest</ApplicationManifest>
-    <AssemblyName>SintonizaTempo</AssemblyName>
-    <RootNamespace>Sintoniza.Tempo</RootNamespace>
-    <ApplicationIcon>..\Playout.App\Assets\tempo.ico</ApplicationIcon>
+    <AssemblyName>AertonnOnline</AssemblyName>
+    <RootNamespace>Aertonn.Online</RootNamespace>
+    <ApplicationIcon>..\Playout.App\Assets\online.ico</ApplicationIcon>
     <!-- build.sh sets the real version. -->
     <Version>0.0.0</Version>
     <Product>Aertonn</Product>
-    <AssemblyTitle>Aertonn Tempo</AssemblyTitle>
+    <AssemblyTitle>Aertonn Online</AssemblyTitle>
     <Company>César Araújo</Company>
   </PropertyGroup>
   <ItemGroup>

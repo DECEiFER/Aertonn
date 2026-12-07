@@ -31,6 +31,7 @@ public readonly record struct CueMarkers(double CueIn, double? Intro, double? Ou
 public sealed class WaveformView : Control
 {
     static readonly IBrush Background = new ImmutableSolidColorBrush(Color.Parse("#13161C"));
+    static readonly IBrush UpcomingBackdrop = new ImmutableSolidColorBrush(Color.Parse("#13161C"), 0.65);
     static readonly IBrush CenterLine = new ImmutableSolidColorBrush(Color.Parse("#262B35"));
     static readonly IBrush UpcomingPeak = new ImmutableSolidColorBrush(Color.Parse("#34507F"));
     static readonly IBrush UpcomingRms = new ImmutableSolidColorBrush(Color.Parse("#78A2F5"));
@@ -63,11 +64,17 @@ public sealed class WaveformView : Control
     OverviewColumns? _columns;
     sealed record OverviewColumns(double Width, float[] Values);
 
-    sealed record OutgoingWave(Waveform Wave, double Duration, CueMarkers? Markers, double Position, long Started, double Seconds)
+    sealed record OutgoingWave(Waveform Wave, double Duration, CueMarkers? Markers, double Position, long Started, double Seconds,
+        double? IncomingStart)
     {
         public OverviewColumns? Columns;
     }
     OutgoingWave? _outgoing;
+
+    internal readonly record struct UpcomingWave(Waveform Wave, double CueIn, double CueOut, double MixAt);
+    internal UpcomingWave? Upcoming { get; set; }
+
+    const double PreviewOpacity = 0.8;
 
     public WaveformMode Mode { get; set; } = WaveformMode.Scrolling;
 
@@ -84,10 +91,11 @@ public sealed class WaveformView : Control
 
     internal bool IsBlending => _outgoing != null;
 
-    internal void BeginBlend(double seconds)
+    internal void BeginBlend(double seconds, UpcomingWave? handoff = null)
     {
         _outgoing = seconds > 0 && _wave != null && _playing
-            ? new(_wave, _duration, _markers, DisplayPosition(), Stopwatch.GetTimestamp(), seconds) { Columns = _columns }
+            ? new(_wave, _duration, _markers, handoff?.MixAt ?? DisplayPosition(), Stopwatch.GetTimestamp(), seconds,
+                handoff?.CueIn) { Columns = _columns }
             : null;
         InvalidateVisual();
     }
@@ -135,6 +143,8 @@ public sealed class WaveformView : Control
     double DisplayPosition() =>
         _playing ? _anchorPos + Stopwatch.GetElapsedTime(_anchorTicks).TotalSeconds : _anchorPos;
 
+    internal bool IsNearMix(double mixAt) => Math.Abs(DisplayPosition() - mixAt) < 0.6;
+
     void StartAnimating()
     {
         // Animating, unless its last frame is long gone (a frame asked for and never given): then asked again.
@@ -174,22 +184,27 @@ public sealed class WaveformView : Control
         if (scrolling || (!hasWave && _outgoing == null))
             ctx.FillRectangle(CenterLine, new Rect(0, mid - 0.5, b.Width, 1));
 
+        double pos = DisplayPosition();
         if (_outgoing is { } old)
         {
             double elapsed = Stopwatch.GetElapsedTime(old.Started).TotalSeconds;
             // Ease both ends of the dissolve while the waveforms continue moving at playback speed.
             progress = progress * progress * (3 - 2 * progress);
             using var opacity = ctx.PushOpacity(1 - progress);
-            if (scrolling) RenderScrolling(ctx, b, mid, old.Wave, old.Duration, old.Position + elapsed, old.Markers);
+            if (scrolling)
+            {
+                double oldPosition = old.Position + (old.IncomingStart is { } start ? Math.Max(0, pos - start) : elapsed);
+                RenderScrolling(ctx, b, mid, old.Wave, old.Duration, oldPosition, old.Markers);
+            }
             else RenderOverview(ctx, b, mid, old.Wave, old.Duration, old.Position + elapsed, old.Markers, ref old.Columns);
         }
 
         if (hasWave)
         {
-            double pos = DisplayPosition();
-            if (_outgoing != null)
+            if (_outgoing is { } fading)
             {
-                using var opacity = ctx.PushOpacity(progress);
+                double firstOpacity = fading.IncomingStart == null ? 0 : PreviewOpacity;
+                using var opacity = ctx.PushOpacity(firstOpacity + (1 - firstOpacity) * progress);
                 DrawIncoming();
             }
             else DrawIncoming();
@@ -199,6 +214,8 @@ public sealed class WaveformView : Control
                 if (scrolling) RenderScrolling(ctx, b, mid, _wave!, _duration, pos, _markers);
                 else RenderOverview(ctx, b, mid, _wave!, _duration, pos, _markers, ref _columns);
             }
+            if (scrolling && Upcoming is { } upcoming)
+                RenderUpcoming(ctx, b, mid, upcoming, Math.Clamp(pos, 0, _duration));
         }
         if (scrolling && (hasWave || _outgoing != null))
             ctx.FillRectangle(Playhead, new Rect(HeadX(b.Width) - 1, 0, 2, b.Height));
@@ -206,38 +223,61 @@ public sealed class WaveformView : Control
 
     static double HeadX(double width) => Math.Round(width * PlayheadFraction);
 
+    void RenderUpcoming(DrawingContext ctx, Rect b, double mid, UpcomingWave upcoming, double pos)
+    {
+        double scale = b.Width / WindowSeconds;
+        double origin = HeadX(b.Width) + (upcoming.MixAt - pos) * scale;
+        double from = Math.Max(0, origin);
+        double to = Math.Min(b.Width, origin + (upcoming.CueOut - upcoming.CueIn) * scale);
+        if (to <= from) return;
+
+        // The current track's tail stays visible beneath the incoming audio.
+        ctx.FillRectangle(UpcomingBackdrop, new Rect(from, 0, to - from, b.Height));
+        ctx.FillRectangle(CenterLine, new Rect(from, mid - 0.5, to - from, 1));
+        using var clip = ctx.PushClip(new Rect(from, 0, to - from, b.Height));
+        using var opacity = ctx.PushOpacity(PreviewOpacity);
+        RenderBars(ctx, b, mid, upcoming.Wave, upcoming.CueIn, upcoming.CueOut, origin, scale,
+            upcoming.CueIn - 1);
+        Line(ctx, b, origin, MixLine, "MIX");
+    }
+
     void RenderScrolling(DrawingContext ctx, Rect b, double mid, Waveform wave, double duration, double pos, CueMarkers? markers)
     {
         pos = Math.Clamp(pos, 0, duration);
         double pxPerSec = b.Width / WindowSeconds;
         double headX = HeadX(b.Width);
-        const double step = 3, bar = 2;
-        double amp = mid - 3;
-
         double X(double t) => headX + (t - pos) * pxPerSec;
         DrawZones(ctx, b, X, markers);
 
+        RenderBars(ctx, b, mid, wave, 0, duration, X(0), pxPerSec, pos);
+
+        // End of track.
+        double endX = X(duration);
+        if (endX < b.Width) ctx.FillRectangle(OverviewPlayed, new Rect(endX, 0, 2, b.Height));
+
+        DrawLines(ctx, b, X, markers, duration, labels: true);
+    }
+
+    static void RenderBars(DrawingContext ctx, Rect b, double mid, Waveform wave, double start, double end,
+        double origin, double pxPerSec, double pos)
+    {
+        const double step = 3, bar = 2;
+        double amp = mid - 3;
         // Align bars to absolute time so they don't shimmer as the view moves.
         double secPerStep = step / pxPerSec;
-        double firstT = Math.Floor((pos - headX / pxPerSec) / secPerStep) * secPerStep;
-        for (double t = firstT; ; t += secPerStep)
+        double firstT = Math.Max(Math.Floor((start - origin / pxPerSec) / secPerStep) * secPerStep, start - secPerStep);
+        for (double t = firstT; t < end; t += secPerStep)
         {
-            double x = headX + (t - pos) * pxPerSec;
+            double x = origin + (t - start) * pxPerSec;
             if (x > b.Width) break;
-            if (t < 0 || t >= duration) continue;
+            if (t < start) continue;
 
-            var (peak, rms) = Range(wave, t, t + secPerStep);
+            var (peak, rms) = Range(wave, t, Math.Min(end, t + secPerStep));
             bool played = t + secPerStep <= pos;
             double hp = Math.Max(1, peak * amp), hr = Math.Max(0.5, rms * amp);
             ctx.FillRectangle(played ? PlayedPeak : UpcomingPeak, new Rect(x, mid - hp, bar, hp * 2));
             ctx.FillRectangle(played ? PlayedRms : UpcomingRms, new Rect(x, mid - hr, bar, hr * 2));
         }
-
-        // End of track.
-        double endX = headX + (duration - pos) * pxPerSec;
-        if (endX < b.Width) ctx.FillRectangle(OverviewPlayed, new Rect(endX, 0, 2, b.Height));
-
-        DrawLines(ctx, b, X, markers, duration, labels: true);
     }
 
     static void RenderOverview(DrawingContext ctx, Rect b, double mid, Waveform wave, double duration, double pos,
@@ -326,7 +366,9 @@ public sealed class WaveformView : Control
         }
         else if (!SeekOnDoubleClick || _wave == null || e.ClickCount != 2) return;
 
-        SeekRequested?.Invoke(TimeAt(e.GetPosition(this).X));
+        double time = TimeAt(e.GetPosition(this).X);
+        if (Mode == WaveformMode.Scrolling && Upcoming is { } preview && time >= preview.MixAt) return;
+        SeekRequested?.Invoke(time);
         e.Handled = true;
     }
 

@@ -6,7 +6,7 @@ for app in "$here/Aertonn Broadcast.app" "/Applications/Aertonn Broadcast.app" "
            "$here/Sintoniza Emi.app" "/Applications/Sintoniza Emi.app" "$HOME/Applications/Sintoniza Emi.app" \
            "$here/Sintoniza Radio Broadcast system.app" "/Applications/Sintoniza Radio Broadcast system.app" \
            "$HOME/Applications/Sintoniza Radio Broadcast system.app"; do
-  for exe in SintonizaEmi RadioPlayout; do
+  for exe in AertonnBroadcast SintonizaEmi RadioPlayout; do
     if [ -x "$app/Contents/MacOS/$exe" ]; then exec "$app/Contents/MacOS/$exe" --import "$@"; fi
   done
 done

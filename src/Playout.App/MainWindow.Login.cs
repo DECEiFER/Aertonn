@@ -4,15 +4,15 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// Who is working on air. The program opens locked: what is on air carries on (AUTO plays, the schedule runs, the web
-/// remote works), but nothing on screen or on the keyboard can be used until a user with the On air permission logs
-/// in. Log out locks it again. Without the library there are no users to ask for: it stays open, so the station can
-/// still be run.
+/// Who is working on air. Playback carries on while the screen is locked, until a user with the On air permission
+/// signs in. Without the library there are no users to ask for, so the station can still be run.
 /// </summary>
 public partial class MainWindow
 {
     SintonizaUser? _user;
     bool _locked;
+    bool _tryStartupSignIn = true;
+    SignInPreferences? _broadcastSignIn;
 
     void WireLogin()
     {
@@ -25,10 +25,34 @@ public partial class MainWindow
             AppLog.Write($"On air: {user.Name} logged in");
             LogIn(user);
         };
-        LogoutButton.Click += (_, _) =>
+        SignInPreferencesButton.Click += async (_, _) =>
         {
+            if (_user is not { } current || _library.Db is not { } db) return;
+            var signIn = new SignInPreferences(SignInApp.Broadcast, _settings.Library, new UserStore(db));
+            SignInPreferencesButton.IsEnabled = false;
+            try
+            {
+                if (await SignInPreferencesWindow.ShowFor(this, signIn, current, CurrentStation.Id))
+                {
+                    _broadcastSignIn = signIn;
+                    LastLog.Text = L.T("Sign-in preferences saved.");
+                }
+            }
+            catch (Exception ex) { LastLog.Text = L.F("The users can't be read: {0}", ex.Message); }
+            finally { SignInPreferencesButton.IsEnabled = true; }
+        };
+        LogoutButton.Click += async (_, _) =>
+        {
+            var signIn = _user != null ? _broadcastSignIn : null;
             if (_user != null) AppLog.Write($"On air: {_user.Name} logged out");
             Lock();
+            if (signIn == null) return;
+            try { await Task.Run(signIn.OnLogOut); }
+            catch (Exception ex)
+            {
+                AppLog.Write($"Broadcast sign-out: {ex.Message}");
+                if (_locked) LockLogin.Show(L.F("Sign-in preferences couldn't be saved: {0}", ex.Message));
+            }
         };
         _library.Changed += LibraryForLogin;
         // Closing the program would take the station off air: only someone logged in may (the computer shutting
@@ -55,6 +79,7 @@ public partial class MainWindow
         Studio.IsEnabled = false;
         LockOverlay.IsVisible = true;
         LogoutButton.IsVisible = false;
+        SignInPreferencesButton.IsVisible = false;
         LockNote.Text = L.T("The station stays on air while nobody is logged in.");
         LockLogin.Station = _settings.StationName;
         LockLogin.Clear();
@@ -65,11 +90,13 @@ public partial class MainWindow
     /// <summary>Logged in (null: without the library, nobody can be asked for).</summary>
     internal void LogIn(SintonizaUser? user)
     {
+        _tryStartupSignIn = false;
         _user = user;
         _locked = false;
         LockOverlay.IsVisible = false;
         Studio.IsEnabled = true;
         LogoutButton.IsVisible = true;
+        SignInPreferencesButton.IsVisible = user != null;
         LogoutText.Text = user != null ? L.F("Log out ({0})", user.Name) : L.T("Log in");
         ToolTip.SetTip(LogoutButton, user != null ? L.T("Lock the screen: on air carries on") : L.T("Nobody is logged in: the library couldn't be reached"));
         LastLog.Text = user != null ? L.F("{0} logged in", user.Name) : LastLog.Text;
@@ -84,6 +111,15 @@ public partial class MainWindow
         {
             LockLogin.Db = db;
             LockLogin.Reason = L.T("Log in to work on air.");
+            var signIn = new SignInPreferences(SignInApp.Broadcast, _settings.Library, new UserStore(db));
+            _broadcastSignIn = signIn;
+            var preference = signIn.Read();
+            LockLogin.Prefill(preference?.Name);
+            if (_tryStartupSignIn)
+            {
+                _tryStartupSignIn = false;
+                if (preference?.Token != null) TryStartupSignIn(db, signIn, preference, CurrentStation.Id).Report();
+            }
         }
         else if (_library.Error != null)
         {
@@ -96,5 +132,18 @@ public partial class MainWindow
             LockLogin.Db = null;
             LockLogin.Reason = L.T("Opening the library…");
         }
+    }
+
+    async Task TryStartupSignIn(LibraryDb db, SignInPreferences signIn, SignInPreferences.Preference preference, long station)
+    {
+        try
+        {
+            var user = await Task.Run(() => signIn.TrySignIn(preference, station));
+            if (user == null || !_locked || LockLogin.IsSigningIn || _library.Db != db || CurrentStation.Id != station) return;
+            _settings.LastUser = user.Name;
+            AppLog.Write($"On air: {user.Name} logged in automatically");
+            LogIn(user);
+        }
+        catch (Exception ex) { AppLog.Write($"Broadcast automatic sign-in unavailable: {ex.Message}"); }
     }
 }

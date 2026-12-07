@@ -1,4 +1,4 @@
-namespace Sintoniza.Tempo;
+namespace Aertonn.Tempo;
 
 /// <summary>Aertonn Tempo: the studio clock, as its own program.</summary>
 static class Program

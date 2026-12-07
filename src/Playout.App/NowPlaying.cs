@@ -149,7 +149,7 @@ public sealed record NowPlayingInfo(
     [property: JsonPropertyName("show")] ShowInfo? Show = null,
     [property: JsonPropertyName("cover"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Cover = null);
 
-/// <summary>The live show on air (Aertonn Pro → Shows): for RDS ({show}, {presenter}) and the website. Ends: UTC.</summary>
+/// <summary>The live show on air (Aertonn Production → Shows): for RDS ({show}, {presenter}) and the website. Ends: UTC.</summary>
 public sealed record ShowInfo(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("presenter")] string Presenter,

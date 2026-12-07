@@ -93,7 +93,7 @@ public partial class MainWindow : Window, IShowsProblems
         _library.Changed += () => ScanButton.Content = _library.IsScanning ? L.T("Stop") : L.T("Scan");
         Tracks.Attach(_library);
         Tracks.CategoryFolders = () => CategoryFolders();
-        Tracks.CanEditCategories = false; // Aertonn Pro edits them
+        Tracks.CanEditCategories = false; // Aertonn Production edits them
         Tracks.AuthorizeDropImport = AuthorizeDropImport;
         _library.Changed += MoveFolderCategories;
         _asRun.Database = () => _library.Db;
@@ -240,7 +240,7 @@ public partial class MainWindow : Window, IShowsProblems
         Playlist.ContextMenu = new ContextMenu { Items = { editCues, editSegue, editTags, editPause, remove } };
         Playlist.ContextMenu.Opening += (_, _) =>
         {
-            // Only what can be done to the row: a scheduled one still to come is changed in Aertonn Pro; a stream has no file.
+            // Only what can be done to the row: a scheduled one still to come is changed in Aertonn Production; a stream has no file.
             var row = Playlist.SelectedItem as PlaylistRow;
             bool file = row is { IsPreview: false, Track.IsStream: false };
             editCues.IsEnabled = editSegue.IsEnabled = editTags.IsEnabled = file;
@@ -367,7 +367,7 @@ public partial class MainWindow : Window, IShowsProblems
         };
         Closed += (_, _) => _rds?.Dispose();
         Closed += (_, _) => StudioSign.Clear(); // the studio clock's sign goes out with the on-air program
-        // This computer's log, for Aertonn Pro → Station → Studios.
+        // This computer's log, for Aertonn Production → Station → Studios.
         var lib = _settings.Library;
         _logShipper = new LogShipper(() => _library.Db, $"{CurrentStation.Id}|{(lib.IsMySql ? $"{lib.Server}/{lib.Database}" : lib.SqliteFile)}");
         Closed += (_, _) => _logShipper.Dispose();
@@ -803,7 +803,7 @@ public partial class MainWindow : Window, IShowsProblems
         }
     }
 
-    string? _prefetchedWavePath;
+    (Guid Id, string Path, Task<Waveform?> Loading)? _nextWave;
 
     void UpdateWaveforms(PlayerStatus st)
     {
@@ -818,7 +818,10 @@ public partial class MainWindow : Window, IShowsProblems
             double seconds = blend && st.Overlap is { } overlap && overlap.OutgoingId == old
                 ? Math.Min(overlap.Seconds, 2.5) - Stopwatch.GetElapsedTime(overlap.Started).TotalSeconds
                 : 0;
-            WaveMain.BeginBlend(seconds >= 0.2 ? seconds : 0);
+            // A scheduled handoff keeps the incoming waveform in the same position as its preview.
+            WaveformView.UpcomingWave? handoff = _nextWave?.Id == st.Current?.Id && WaveMain.Upcoming is { } preview
+                && WaveMain.IsNearMix(preview.MixAt) ? preview : null;
+            WaveMain.BeginBlend(seconds >= 0.2 ? seconds : 0, handoff);
             WaveOverview.BeginBlend(seconds >= 0.2 ? seconds : 0);
             WaveMain.SetTrack(null, 0);
             WaveOverview.SetTrack(null, 0);
@@ -846,18 +849,30 @@ public partial class MainWindow : Window, IShowsProblems
         {
             WaveMain.EndBlend();
             WaveOverview.EndBlend();
-            _prefetchedWavePath = null;
-        }
-        else if (next is { IsStream: false, IsTake: false, IsPause: false } && next.Path != _prefetchedWavePath)
-        {
-            _prefetchedWavePath = next.Path;
-            _ = _engine?.LoadWaveformAsync(next.Path);
         }
 
+        WaveMain.Upcoming = null;
+        if (blend && _engine is { AutoAdvance: true } engine && st.MixAt is { } mixAt
+            && next is { IsStream: false, IsTake: false } && next.Id != st.Current?.Id)
+        {
+            if (_nextWave is not { } queued || queued.Id != next.Id || queued.Path != next.Path)
+                _nextWave = (next.Id, next.Path, engine.LoadWaveformAsync(next.Path));
+            var loading = _nextWave.Value.Loading;
+            if (loading.IsCompletedSuccessfully && loading.Result is { Peak.Length: > 0 } wave && mixAt >= st.Position)
+            {
+                double outPoint = Math.Min(next.End, wave.Duration);
+                if (outPoint > next.Start) WaveMain.Upcoming = new(wave, next.Start, outPoint, mixAt);
+            }
+        }
+        else _nextWave = null;
+
         var markers = st.Current is { } t ? CueMarkers.For(t, _engine?.CrossfadeBetween(t, next) ?? 0) : (CueMarkers?)null;
+        if (blend && st.MixAt is { } actualMix && markers is { } cueMarkers)
+            markers = cueMarkers with { Mix = actualMix };
         WaveMain.SetMarkers(markers);
         WaveOverview.SetMarkers(markers);
-        WaveMain.UpdatePosition(st.Position, playing, changed);
+        double position = blend && st.Current is { } current ? Math.Max(st.Position, current.Start) : st.Position;
+        WaveMain.UpdatePosition(position, playing, changed);
         WaveOverview.UpdatePosition(st.Position, playing, changed);
     }
 
@@ -1449,7 +1464,7 @@ public partial class MainWindow : Window, IShowsProblems
 
     /// <summary>Why a scheduled item still to come can't be changed here.</summary>
     static string ScheduledNote(PlaylistRow row) =>
-        L.F("{0} is scheduled: it is changed in Aertonn Pro (Events, Ad breaks), and comes into the playlist when it is due", row.Track.Event ?? row.Track.Display);
+        L.F("{0} is scheduled: it is changed in Aertonn Production (Events, Ad breaks), and comes into the playlist when it is due", row.Track.Event ?? row.Track.Display);
 
     /// <summary>The selected row for an editor, or null and why not (said in the status line).</summary>
     PlaylistRow? FileRow()
@@ -1894,7 +1909,7 @@ public partial class MainWindow : Window, IShowsProblems
     bool MayToggleStream()
     {
         if (_user == null || _user.Can(Permission.Stream)) return true; // no log-in (no library): the station can still be run
-        LastLog.Text = L.F("{0} may not start or stop the stream (the Stream permission, Aertonn Pro → Users)", _user.Name);
+        LastLog.Text = L.F("{0} may not start or stop the stream (the Stream permission, Aertonn Production → Users)", _user.Name);
         return false;
     }
 

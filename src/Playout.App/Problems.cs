@@ -5,7 +5,7 @@ using Avalonia.Threading;
 
 namespace Playout.App;
 
-/// <summary>A window with a line that says what went wrong (the on-air program's last message, Aertonn Pro's status bar).</summary>
+/// <summary>A window with a line that says what went wrong (the on-air program's last message, Aertonn Production's status bar).</summary>
 public interface IShowsProblems
 {
     void ShowProblem(string text);

@@ -3,31 +3,33 @@
 Unicode true
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
+!include "LogicLib.nsh"
 
 !define APPNAME "Aertonn Broadcast" ; the on-air program
 !define OLDNAME "Radio Playout" ; shortcuts made by versions before the rename
 !define OLDAPPNAME "Sintoniza Radio Broadcast system" ; an earlier playout name
-!define EXENAME "SintonizaEmi.exe"
+!define EXENAME "AertonnBroadcast.exe"
 !define OLDEXE "RadioPlayout" ; its executable before (.exe, .dll…)
 !define RECNAME "Aertonn Rec" ; the recorder: its own exe and icon
-!define RECEXE "SintonizaRec.exe"
+!define RECEXE "AertonnRec.exe"
 !define TEMPONAME "Aertonn Tempo" ; the studio clock: its own exe and icon
-!define TEMPOEXE "SintonizaTempo.exe"
+!define TEMPOEXE "AertonnTempo.exe"
 !define ONLINENAME "Aertonn Online" ; the stream sender: its own exe and icon
-!define ONLINEEXE "SintonizaOnline.exe"
-!define SCHEDNAME "Aertonn Pro" ; the production program: its own exe (SintonizaPro.exe) and icon
-!define SCHEDEXE "SintonizaPro.exe"
+!define ONLINEEXE "AertonnOnline.exe"
+!define SCHEDNAME "Aertonn Production"
+!define SCHEDEXE "AertonnProduction.exe"
+!define IMPORTCLI "AertonnImport.exe"
 !define OLDSCHEDNAME "Sintoniza Schedule" ; its names before
 !define OLDSCHEDEXE "SintonizaSchedule.exe"
 !define OLDPRODNAME "Sintoniza Production"
 !define OLDPRODEXE "SintonizaProduction.exe"
 !define IMPORTNAME "Aertonn Import" ; the import program: the same exe with --import, its own icon
-!define PLAYLISTSNAME "Sintoniza Playlists" ; shortcuts of versions that had it apart (now in Aertonn Pro)
+!define PLAYLISTSNAME "Sintoniza Playlists" ; shortcuts of versions that had it apart (now in Aertonn Production)
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\RadioPlayout"
 
 Name "${APPNAME}"
 OutFile "${OUTFILE}"
-InstallDir "$PROGRAMFILES64\${OLDNAME}" ; kept, so updates install over the same folder
+InstallDir "$PROGRAMFILES64\Aertonn"
 InstallDirRegKey HKLM "Software\RadioPlayout" "InstallDir"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
@@ -49,6 +51,8 @@ SetCompressor /SOLID lzma
   Delete "$DESKTOP\Sintoniza Emi.lnk"
   Delete "$SMPROGRAMS\Sintoniza Pro.lnk"
   Delete "$DESKTOP\Sintoniza Pro.lnk"
+  Delete "$SMPROGRAMS\Aertonn Pro.lnk"
+  Delete "$DESKTOP\Aertonn Pro.lnk"
   Delete "$SMPROGRAMS\Sintoniza Rec.lnk"
   Delete "$DESKTOP\Sintoniza Rec.lnk"
   Delete "$SMPROGRAMS\Sintoniza Tempo.lnk"
@@ -61,33 +65,57 @@ SetCompressor /SOLID lzma
   Delete "$SMPROGRAMS\Manual do Sintoniza (Português).lnk"
 !macroend
 
+!macro WaitForFile NAME
+  ${If} ${FileExists} "$INSTDIR\${NAME}"
+    ClearErrors
+    FileOpen $0 "$INSTDIR\${NAME}" a
+    IfErrors busy
+    FileClose $0
+  ${EndIf}
+!macroend
+
+!macro CloseApp EXE FLAGS RESTART
+  nsExec::Exec 'taskkill /F ${FLAGS} /IM "${EXE}"'
+  Pop $0
+  !if "${RESTART}" != ""
+    ${If} $0 == "0"
+      StrCpy ${RESTART} 1
+    ${EndIf}
+  !endif
+!macroend
+
+!macro RemoveOldProgram PROGRAM
+  Delete "$INSTDIR\${PROGRAM}.exe"
+  Delete "$INSTDIR\${PROGRAM}.dll"
+  Delete "$INSTDIR\${PROGRAM}.deps.json"
+  Delete "$INSTDIR\${PROGRAM}.runtimeconfig.json"
+!macroend
+
+!macro RefreshAutostart KEY PROGRAM
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${KEY}"
+  ${If} $0 != ""
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${KEY}" '"$INSTDIR\${PROGRAM}"'
+  ${EndIf}
+!macroend
+
 Section "Install"
   SetShellVarContext all
   ; An in-app update starts this silently and then closes the app: its files come free in a few seconds (the app as
-  ; it is now, or under its name before when updating from an older version). SintonizaEmi.dll is loaded by every
-  ; program (Broadcast, Pro, Rec, Tempo, Online, Import): free only when they are all closed.
+  ; it is now, or under a previous name). The Broadcast DLL is loaded by all the desktop apps.
   StrCpy $1 0
   StrCpy $3 0 ; Aertonn Rec was closed here: started again after
   StrCpy $4 0 ; Aertonn Broadcast was closed here: started again after
   StrCpy $5 0 ; Aertonn Tempo was closed here: started again after
   StrCpy $6 0 ; Aertonn Online was closed here: started again after (the station back on the internet)
   wait:
-    IfFileExists "$INSTDIR\SintonizaEmi.dll" 0 waitexe
-    ClearErrors
-    FileOpen $0 "$INSTDIR\SintonizaEmi.dll" a
-    IfErrors busy
-    FileClose $0
-  waitexe:
-    IfFileExists "$INSTDIR\${EXENAME}" 0 waitold
-    ClearErrors
-    FileOpen $0 "$INSTDIR\${EXENAME}" a
-    IfErrors 0 opened
-    Goto busy
-  waitold:
-    IfFileExists "$INSTDIR\${OLDEXE}.exe" 0 ready
-    ClearErrors
-    FileOpen $0 "$INSTDIR\${OLDEXE}.exe" a
-    IfErrors 0 opened
+    !insertmacro WaitForFile "AertonnBroadcast.dll"
+    !insertmacro WaitForFile "${EXENAME}"
+    !insertmacro WaitForFile "${IMPORTCLI}"
+    !insertmacro WaitForFile "SintonizaEmi.dll"
+    !insertmacro WaitForFile "SintonizaEmi.exe"
+    !insertmacro WaitForFile "radio-import.exe"
+    !insertmacro WaitForFile "${OLDEXE}.exe"
+    Goto ready
   busy:
     IntOp $1 $1 + 1
     ; After 5 s, whatever part of Aertonn is still open is closed, and again every half second until its files are free:
@@ -96,36 +124,25 @@ Section "Install"
     ; Tempo and Online are started again after the update.
     IntCmp $1 10 close notyet close
   close:
-    nsExec::Exec 'taskkill /F /T /IM ${EXENAME}'
-    Pop $0
-    StrCmp $0 "0" 0 +2
-    StrCpy $4 1
-    nsExec::Exec 'taskkill /F /T /IM ${OLDEXE}.exe'
-    Pop $0
-    nsExec::Exec 'taskkill /F /IM ${SCHEDEXE}'
-    Pop $0
-    nsExec::Exec 'taskkill /F /IM ${OLDSCHEDEXE}'
-    Pop $0
-    nsExec::Exec 'taskkill /F /IM ${OLDPRODEXE}'
-    Pop $0
-    nsExec::Exec 'taskkill /F /IM ${RECEXE}'
-    Pop $0
-    StrCmp $0 "0" 0 +2
-    StrCpy $3 1
-    nsExec::Exec 'taskkill /F /IM ${TEMPOEXE}'
-    Pop $0
-    StrCmp $0 "0" 0 +2
-    StrCpy $5 1
-    nsExec::Exec 'taskkill /F /IM ${ONLINEEXE}'
-    Pop $0
-    StrCmp $0 "0" 0 +2
-    StrCpy $6 1
+    !insertmacro CloseApp "${EXENAME}" "/T" $4
+    !insertmacro CloseApp "SintonizaEmi.exe" "/T" $4
+    !insertmacro CloseApp "${OLDEXE}.exe" "/T" $4
+    !insertmacro CloseApp "${SCHEDEXE}" "" ""
+    !insertmacro CloseApp "SintonizaPro.exe" "" ""
+    !insertmacro CloseApp "${OLDSCHEDEXE}" "" ""
+    !insertmacro CloseApp "${OLDPRODEXE}" "" ""
+    !insertmacro CloseApp "${RECEXE}" "" $3
+    !insertmacro CloseApp "SintonizaRec.exe" "" $3
+    !insertmacro CloseApp "${TEMPOEXE}" "" $5
+    !insertmacro CloseApp "SintonizaTempo.exe" "" $5
+    !insertmacro CloseApp "${ONLINEEXE}" "" $6
+    !insertmacro CloseApp "SintonizaOnline.exe" "" $6
+    !insertmacro CloseApp "${IMPORTCLI}" "" ""
+    !insertmacro CloseApp "radio-import.exe" "" ""
   notyet:
     IntCmp $1 120 ready
     Sleep 500
     Goto wait
-  opened:
-    FileClose $0
   ready:
 
   SetOutPath "$INSTDIR"
@@ -139,14 +156,20 @@ Section "Install"
   ; Remove the old RadioPlayout executable and shortcuts.
   Delete "$SMPROGRAMS\${OLDAPPNAME}.lnk"
   Delete "$DESKTOP\${OLDAPPNAME}.lnk"
-  Delete "$INSTDIR\${OLDEXE}.exe"
-  Delete "$INSTDIR\${OLDEXE}.dll"
-  Delete "$INSTDIR\${OLDEXE}.deps.json"
-  Delete "$INSTDIR\${OLDEXE}.runtimeconfig.json"
+  !insertmacro RemoveOldProgram "${OLDEXE}"
+  !insertmacro RemoveOldProgram "SintonizaEmi"
+  !insertmacro RemoveOldProgram "SintonizaPro"
+  !insertmacro RemoveOldProgram "SintonizaRec"
+  !insertmacro RemoveOldProgram "SintonizaTempo"
+  !insertmacro RemoveOldProgram "SintonizaOnline"
+  !insertmacro RemoveOldProgram "radio-import"
+  Delete "$INSTDIR\Sintoniza-Manual.pdf"
+  Delete "$INSTDIR\Sintoniza-Manual-PT.pdf"
   ; Starting at login, set by an older version: now the new executable.
-  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "RadioPlayout"
-  StrCmp $0 "" +2
-    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "RadioPlayout" '"$INSTDIR\${EXENAME}"'
+  !insertmacro RefreshAutostart "RadioPlayout" "${EXENAME}"
+  !insertmacro RefreshAutostart "SintonizaRec" "${RECEXE}"
+  !insertmacro RefreshAutostart "SintonizaTempo" "${TEMPOEXE}"
+  !insertmacro RefreshAutostart "SintonizaOnline" "${ONLINEEXE}"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\${APPNAME}.lnk" "$INSTDIR\${EXENAME}"
   CreateShortcut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXENAME}"
@@ -161,10 +184,10 @@ Section "Install"
   CreateShortcut "$SMPROGRAMS\${IMPORTNAME}.lnk" "$INSTDIR\${EXENAME}" "--import" "$INSTDIR\import.ico" 0
   CreateShortcut "$DESKTOP\${IMPORTNAME}.lnk" "$INSTDIR\${EXENAME}" "--import" "$INSTDIR\import.ico" 0
   ; The user manual (PDF), in English and in Portuguese.
-  IfFileExists "$INSTDIR\Sintoniza-Manual.pdf" 0 +2
-    CreateShortcut "$SMPROGRAMS\Aertonn Manual (English).lnk" "$INSTDIR\Sintoniza-Manual.pdf"
-  IfFileExists "$INSTDIR\Sintoniza-Manual-PT.pdf" 0 +2
-    CreateShortcut "$SMPROGRAMS\Manual do Aertonn (Português).lnk" "$INSTDIR\Sintoniza-Manual-PT.pdf"
+  IfFileExists "$INSTDIR\Aertonn-Manual.pdf" 0 +2
+    CreateShortcut "$SMPROGRAMS\Aertonn Manual (English).lnk" "$INSTDIR\Aertonn-Manual.pdf"
+  IfFileExists "$INSTDIR\Aertonn-Manual-PT.pdf" 0 +2
+    CreateShortcut "$SMPROGRAMS\Manual do Aertonn (Português).lnk" "$INSTDIR\Aertonn-Manual-PT.pdf"
   Delete "$SMPROGRAMS\${PLAYLISTSNAME}.lnk"
   Delete "$DESKTOP\${PLAYLISTSNAME}.lnk"
   Delete "$SMPROGRAMS\${OLDSCHEDNAME}.lnk"
@@ -218,6 +241,7 @@ Section "Uninstall"
   Pop $0
   nsExec::Exec 'taskkill /F /IM ${ONLINEEXE}'
   Pop $0
+  !insertmacro CloseApp "${IMPORTCLI}" "" ""
   Sleep 1000
   Delete "$SMPROGRAMS\${APPNAME}.lnk"
   Delete "$DESKTOP\${APPNAME}.lnk"

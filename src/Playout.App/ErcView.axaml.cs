@@ -8,7 +8,7 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// Aertonn Pro → ERC quotas: the Portuguese music quotas of a period (usually last month) as the ERC counts them —
+/// Aertonn Production → ERC quotas: the Portuguese music quotas of a period (usually last month) as the ERC counts them —
 /// the whole month and Monday to Friday 7–20h — from what went on air and, to the end of the period, the daily
 /// playlists still to play; the songs that still need classifying; and the file the ERC's portal takes.
 /// </summary>

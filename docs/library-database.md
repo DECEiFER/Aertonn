@@ -3,7 +3,7 @@
 The station's database: an SQLite file on the studio computer, or a MySQL / MariaDB server that several studios
 (and the schedule program on another computer) share (Settings → Library). It holds the music library, the
 schedule and advertising traffic, the folders of each category, and the as-run log. The app reads and edits it, and
-`radio-import` fills the library from the music folders. Other programs may read it and write to it too. This page
+`aertonn-import` fills the library from the music folders. Other programs may read it and write to it too. This page
 is the contract they rely on.
 
 What stays on each computer: its settings (audio devices, the database login…), and, so the station keeps playing
@@ -205,8 +205,8 @@ advertisers) are made from. Each studio also keeps its own CSV files and puts in
 ### `listeners`
 
 How many listened to the stream, minute by minute (schema 25): the studio on air reads it from the Icecast or
-Shoutcast server's public statistics every minute, when Aertonn Pro → Station settings → Streaming → Count the
-listeners is on. Aertonn Pro shows them hour by hour beside what played.
+Shoutcast server's public statistics every minute, when Aertonn Production → Station settings → Streaming → Count the
+listeners is on. Aertonn Production shows them hour by hour beside what played.
 
 | Column | Type | |
 | --- | --- | --- |
@@ -220,7 +220,7 @@ listeners is on. Aertonn Pro shows them hour by hour beside what played.
 logo (base64), crossfades, loudness, silence detection, fill music, time signal, RDS texts, website now playing,
 alerts, streaming server, `Listeners` (`Enabled`, `Server`, `Mounts`), cartwalls, the library's other folders, and for the ERC its `ErcAlias` (the programme
 service's name in the ERC's file), `ErcCountries` (`Name`, `Code` — the ERC's code — and `Eu`) and `ErcPlan` (the daily
-playlists are made to meet the quotas), and the `Takes` (`Folder`, `Latitude`, `Longitude`) — saved by Aertonn Pro; `version` goes up
+playlists are made to meet the quotas), and the `Takes` (`Folder`, `Latitude`, `Longitude`) — saved by Aertonn Production; `version` goes up
 by one on every save and the playouts read it again; `updated_at` (UTC) and `updated_by`. What belongs to one
 computer (sound cards, microphone, the database login, keys) stays in that computer's settings file.
 
@@ -229,13 +229,13 @@ computer (sound cards, microphone, the database login, keys) stays in that compu
 `stations`: the stations in the library (`id`, `name`, `time_zone`, `active`). The music (tracks, categories, folders)
 and the users are shared; everything else is the station's own, by `station_id`: its schedule and seasons, daily
 playlists, settings and cartwalls (`station_settings`), studios, play history and as-run log. Each computer's on-air
-program works for one station (its Settings → General → Station; 1 by default), and Aertonn Pro for the one chosen
+program works for one station (its Settings → General → Station; 1 by default), and Aertonn Production for the one chosen
 in it (Station → Work on). A new station (Station → New station…) starts with a copy of the station's settings it
 was made from (its stream server, RDS PS and website upload blank) and an empty schedule. The name follows the station name in its settings.
 
 ## Users
 
-`users`: who may log in to the on-air program, Aertonn Pro, Aertonn Import, a playout's Settings and the web remote — the same in
+`users`: who may log in to the on-air program, Aertonn Production, Aertonn Import, a playout's Settings and the web remote — the same in
 every studio.
 
 | Column | Type | |
@@ -254,7 +254,7 @@ password as it is.
 
 ## The schedule
 
-What the schedule program (Aertonn Pro) edits, for each station (`station_id`; one station, 1, for now).
+What the schedule program (Aertonn Production) edits, for each station (`station_id`; one station, 1, for now).
 It saves everything at once, as a new version in `schedule_versions`; the playout reads it again when the version
 changes. Ids are text (`CHAR(36)`, a GUID). Days: `weekday` 0 = Sunday … 6 = Saturday; times `HH:mm:ss`; dates
 `yyyy-MM-dd`.
@@ -277,7 +277,7 @@ changes. Ids are text (`CHAR(36)`, a GUID). Days: `weekday` 0 = Sunday … 6 = S
 
 ## The daily playlists
 
-Made ahead of time from the hour templates by the playout and by Aertonn Pro (its Daily playlists tab), which also edits them; the
+Made ahead of time from the hour templates by the playout and by Aertonn Production (its Daily playlists tab), which also edits them; the
 playout plays them. One row per hour in `plan_hours`, its items in `plan_items`. Ad breaks and events aren't stored
 here: they come from the schedule, as booked at air time. Hours are local times `yyyy-MM-ddTHH:00:00`.
 
@@ -314,17 +314,17 @@ not seen for 30 days are removed. A library in an SQLite file is one computer's:
 ## Adding music from another program
 
 Insert into `tracks` with at least `path`, `title`, `artist`, `duration`, `added_at`, `updated_at` and
-`search = ''`. Set `file_size` and `file_modified` too if you can. Otherwise `radio-import` reads the file again the
+`search = ''`. Set `file_size` and `file_modified` too if you can. Otherwise `aertonn-import` reads the file again the
 next time it scans that folder, keeping its id, category and attributes.
 
-## radio-import
+## aertonn-import
 
 ```
-radio-import                          scan the folders set in Settings → Library into the app's library
-radio-import /music /jingles          scan these folders
-radio-import --db /path/library.db …  an SQLite library file
-radio-import --mysql user:password@server[:port]/database …
-radio-import --stats                  what is in the library
+aertonn-import                          scan the folders set in Settings → Library into the app's library
+aertonn-import /music /jingles          scan these folders
+aertonn-import --db /path/library.db …  an SQLite library file
+aertonn-import --mysql user:password@server[:port]/database …
+aertonn-import --stats                  what is in the library
 ```
 
 Only new and changed files are opened, and only their tags and headers are read, so it can run every few minutes

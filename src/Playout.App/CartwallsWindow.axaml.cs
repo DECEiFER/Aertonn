@@ -11,7 +11,7 @@ using System.Text.Json;
 namespace Playout.App;
 
 /// <summary>
-/// Aertonn Pro's cartwall editor: the station's cartwalls (every studio plays them), each with
+/// Aertonn Production's cartwall editor: the station's cartwalls (every studio plays them), each with
 /// <see cref="AppSettings.CartCount"/> carts: a file, a colour and an icon. Saved with the station's settings.
 /// </summary>
 public partial class CartwallsWindow : PageWindow

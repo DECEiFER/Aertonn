@@ -27,18 +27,18 @@ git fetch -q origin
 "$ROOT/build.sh" all "$version"
 
 files=(
-  "$DIST/RadioPlayout-$version-win-x64-setup.exe"
-  "$DIST/RadioPlayout-$version-win-x64.zip"
-  "$DIST/radio-playout_$version-1_amd64.deb"
-  "$DIST/radio-playout-$version-1.x86_64.rpm"
-  "$DIST/RadioPlayout-$version-linux-x64.tar.gz"
+  "$DIST/Aertonn-$version-win-x64-setup.exe"
+  "$DIST/Aertonn-$version-win-x64.zip"
+  "$DIST/aertonn_$version-1_amd64.deb"
+  "$DIST/aertonn-$version-1.x86_64.rpm"
+  "$DIST/Aertonn-$version-linux-x64.tar.gz"
 )
 for f in "${files[@]}"; do [[ -f $f ]] || fail "Missing $f"; done
 # The packages as they will be downloaded: the programs inside can start (their compiled windows are there).
 check=$(mktemp -d)
-unzip -q "$DIST/RadioPlayout-$version-win-x64.zip" "*/SintonizaEmi.dll" -d "$check"
+unzip -q "$DIST/Aertonn-$version-win-x64.zip" "*/AertonnBroadcast.dll" -d "$check"
 grep -aqr CompiledAvaloniaXaml "$check" || { rm -rf "${check:?}"; fail "The Windows package's programs would not start (no compiled XAML)"; }
-tar -xzf "$DIST/RadioPlayout-$version-linux-x64.tar.gz" -C "$check" --wildcards "*/SintonizaEmi.dll"
+tar -xzf "$DIST/Aertonn-$version-linux-x64.tar.gz" -C "$check" --wildcards "*/AertonnBroadcast.dll"
 [[ $(grep -alr CompiledAvaloniaXaml "$check" | wc -l) -ge 2 ]] || { rm -rf "${check:?}"; fail "The Linux package's programs would not start (no compiled XAML)"; }
 rm -rf "${check:?}"
 

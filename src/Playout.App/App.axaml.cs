@@ -18,7 +18,7 @@ public partial class App : Application
         PlaylistLook.Apply(settings.PlaylistColors);
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            // The schedule program (its own program, Aertonn Pro): events, ad breaks, clients, hour templates and
+            // The schedule program (its own program, Aertonn Production): events, ad breaks, clients, hour templates and
             // the daily playlists. Not part of the on-air screen. --playlists opens it on the daily playlists.
             bool playlists = desktop.Args?.Contains(AppInfo.PlaylistsArg) == true;
             bool schedule = playlists || desktop.Args?.Contains(AppInfo.ScheduleArg) == true;
@@ -41,7 +41,7 @@ public partial class App : Application
             // One of each per computer: a second start says so instead of opening another (two playouts would fight
             // over the sound card and the playlist).
             bool locked = SingleInstance.Acquire(lockName);
-            // Started again by itself (Aertonn Pro on another station): the copy that started it is closing.
+            // Started again by itself (Aertonn Production on another station): the copy that started it is closing.
             if (!locked && desktop.Args?.Contains(AppInfo.RestartedArg) == true) locked = SingleInstance.Wait(lockName, 20);
             // The watchdog's first start: a copy closed a moment ago may still be letting go (opened again at once).
             if (!locked && desktop.Args?.Contains(Watchdog.ChildArg) == true && desktop.Args?.Contains(Watchdog.RetryArg) != true)
@@ -115,7 +115,7 @@ public partial class App : Application
             AppLog.Write($"{program}: database unavailable: {error}");
             return offline(error);
         }
-        ProSignIn.Preference? preference = null;
+        SignInPreferences.Preference? preference = null;
         // A deliberate switch to another station takes precedence over startup auto-login.
         if (program == AppInfo.ScheduleName)
         {
@@ -130,7 +130,7 @@ public partial class App : Application
             }
             try
             {
-                var signIn = new ProSignIn(settings.Library, users);
+                var signIn = new SignInPreferences(SignInApp.Production, settings.Library, users);
                 preference = signIn.Read();
                 if (desktop.Args?.Contains(AppInfo.RestartedArg) != true && signIn.TrySignIn(preference, CurrentStation.Id) is { } automatic)
                 {
@@ -153,7 +153,7 @@ public partial class App : Application
         }
         login.LoggedIn += user =>
         {
-            // Aertonn Pro on the station chosen in the log-in (nothing is open yet: no need to start again).
+            // Aertonn Production on the station chosen in the log-in (nothing is open yet: no need to start again).
             if (program == AppInfo.ScheduleName && login.ChosenStation != CurrentStation.Id)
             {
                 long chosen = login.ChosenStation;
@@ -193,10 +193,10 @@ public partial class App : Application
                 var station = new StationStore(db).Load().Settings;
                 LibraryDb.UseAutoCues = station?.AutoCue == true; // the daily playlists' lengths from auto cue's cue points, or not
                 string zone = (station?.TimeZone ?? "").Trim();
-                if (!StationTime.Use(zone)) AppLog.Write($"Aertonn Pro: the station's time zone ({zone}) isn't known on this computer: its own clock is used");
-                else if (!StationTime.IsComputers) AppLog.Write($"Aertonn Pro: the station's time: {StationTime.Name}, {StationTime.Now:HH:mm}");
+                if (!StationTime.Use(zone)) AppLog.Write($"Aertonn Production: the station's time zone ({zone}) isn't known on this computer: its own clock is used");
+                else if (!StationTime.IsComputers) AppLog.Write($"Aertonn Production: the station's time: {StationTime.Name}, {StationTime.Now:HH:mm}");
             }
-            catch (Exception ex) { AppLog.Write($"Aertonn Pro: the station's time zone not read ({ex.Message}): as the settings here say"); }
+            catch (Exception ex) { AppLog.Write($"Aertonn Production: the station's time zone not read ({ex.Message}): as the settings here say"); }
             var store = new ScheduleStore(db);
             var (data, version) = store.Load();
             // The music library: the daily playlists' library panel (songs to put in, listen to, tag).
@@ -222,7 +222,7 @@ public partial class App : Application
 
     /// <summary>
     /// The station's clock from the start: its time zone as this computer's copy of its settings says (only if that
-    /// copy is this station's; Aertonn Pro on another station takes that one's once it has read its settings).
+    /// copy is this station's; Aertonn Production on another station takes that one's once it has read its settings).
     /// </summary>
     internal static void UseStationTime(AppSettings settings)
     {

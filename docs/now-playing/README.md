@@ -13,7 +13,7 @@ one) changes, the app sends a `POST` to the address you set, with this JSON body
 }
 ```
 
-- `show` is the live show on air (Aertonn Pro → Shows), with when it ends; `null` when none is.
+- `show` is the live show on air (Aertonn Production → Shows), with when it ends; `null` when none is.
 - `cover` is there only with **Send the song's cover picture too** ticked and when the file has one: the picture as a
   `data:image/jpeg;base64,…` (or `image/png`) address, at most 1 MB. The PHP example saves it as `cover.jpg` (or
   `cover.png`) and puts that file's address from the website's root (`/nowplaying/cover.jpg?…`) in `nowplaying.json`

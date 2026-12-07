@@ -11,7 +11,7 @@ public sealed class AppSettings
     public const int CartCount = 12;
 
     public string StationName { get; set; } = "";
-    /// <summary>The station's time zone (IANA, e.g. "Atlantic/Azores"); "" = this computer's. A station setting (Aertonn Pro); from the next start.</summary>
+    /// <summary>The station's time zone (IANA, e.g. "Atlantic/Azores"); "" = this computer's. A station setting (Aertonn Production); from the next start.</summary>
     public string TimeZone { get; set; } = "";
     /// <summary>Interface language: "en", "pt", "fr"; "" = the computer's (Portuguese, French, else English). From the next start.</summary>
     public string Language { get; set; } = "";
@@ -95,7 +95,7 @@ public sealed class AppSettings
     public long Station { get; set; } = 1;
 
     /// <summary>
-    /// The station Aertonn Pro works on, on this computer (0: the same as <see cref="Station"/>). Its own, so choosing
+    /// The station Aertonn Production works on, on this computer (0: the same as <see cref="Station"/>). Its own, so choosing
     /// another station in Pro never moves the studio's on-air program to it.
     /// </summary>
     public long ProStation { get; set; }
@@ -106,7 +106,7 @@ public sealed class AppSettings
     /// <summary>The station whose playlist <see cref="PlaylistItems"/> is (0: from before stations could be chosen).</summary>
     public long PlaylistStation { get; set; }
 
-    /// <summary>This process is Aertonn Pro: <see cref="ProStation"/> is its station.</summary>
+    /// <summary>This process is Aertonn Production: <see cref="ProStation"/> is its station.</summary>
     public static bool ForPro { get; set; }
 
     /// <summary>The music library database and the folders scanned into it (radio-import reads this too).</summary>
@@ -247,7 +247,7 @@ public sealed class AppSettings
         var s = SafeFile.Read(FilePath, json => JsonSerializer.Deserialize<AppSettings>(json)) ?? new();
         s.SavedAtUtc = File.Exists(RunningFile) ? File.GetLastWriteTimeUtc(RunningFile) : File.Exists(FilePath) ? File.GetLastWriteTimeUtc(FilePath) : null;
         s.Normalize();
-        // Every program on this computer works for its station. Aertonn Pro's is set once, when it starts: settings
+        // Every program on this computer works for its station. Aertonn Production's is set once, when it starts: settings
         // read again later (another window, a new login) never move it to another station halfway.
         if (!ForPro) CurrentStation.Id = s.Station;
         s._saved = JsonSerializer.Serialize(s, Json);
@@ -308,7 +308,7 @@ public sealed class AppSettings
 
     /// <summary>Saves, if anything changed since the last save. Crash-safe: see <see cref="SafeFile"/>.</summary>
     /// <summary>
-    /// For Aertonn Pro, Rec and Import, which share this computer's settings with the on-air program: the file is read
+    /// For Aertonn Production, Rec and Import, which share this computer's settings with the on-air program: the file is read
     /// afresh, only <paramref name="change"/> is made to it and it is saved, so what the on-air program saved meanwhile
     /// (its playlist and where it was) is never put back to an older copy.
     /// </summary>
@@ -323,7 +323,7 @@ public sealed class AppSettings
     {
         try
         {
-            // Aertonn Pro's station is Pro's, the on-air program's is the on-air program's: each takes the other's as
+            // Aertonn Production's station is Pro's, the on-air program's is the on-air program's: each takes the other's as
             // the file has it now, so neither puts back an old one (Broadcast writes the file every few seconds).
             if (File.Exists(FilePath) && SafeFile.Read(FilePath, j => JsonSerializer.Deserialize<AppSettings>(j)) is { } onDisk)
             {

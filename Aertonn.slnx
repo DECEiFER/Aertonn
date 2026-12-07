@@ -2,12 +2,12 @@
   <Folder Name="/src/">
     <Project Path="src/Playout.App/Playout.App.csproj" />
     <Project Path="src/Playout.Engine/Playout.Engine.csproj" />
-    <Project Path="src/Sintoniza.Import/Sintoniza.Import.csproj" />
+    <Project Path="src/Aertonn.Import/Aertonn.Import.csproj" />
     <Project Path="src/Playout.Library/Playout.Library.csproj" />
-    <Project Path="src/Sintoniza.Rec/Sintoniza.Rec.csproj" />
-    <Project Path="src/Sintoniza.Tempo/Sintoniza.Tempo.csproj" />
-    <Project Path="src/Sintoniza.Online/Sintoniza.Online.csproj" />
-    <Project Path="src/Sintoniza.Pro/Sintoniza.Pro.csproj" />
+    <Project Path="src/Aertonn.Rec/Aertonn.Rec.csproj" />
+    <Project Path="src/Aertonn.Tempo/Aertonn.Tempo.csproj" />
+    <Project Path="src/Aertonn.Online/Aertonn.Online.csproj" />
+    <Project Path="src/Aertonn.Production/Aertonn.Production.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Sintoniza.Checks/Sintoniza.Checks.csproj" />

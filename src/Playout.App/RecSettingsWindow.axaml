@@ -152,7 +152,7 @@
                         <Button x:Name="PodcastMakeButton" Content="Make the last one now" ToolTip.Tip="With the settings as saved (Save first after changing them)" />
                         <TextBlock x:Name="PodcastMakeText" Classes="note" VerticalAlignment="Center" MaxWidth="460" />
                     </StackPanel>
-                    <TextBlock Classes="note" Text="A few minutes after a show ends (its times one after the other are one show), its stretch of the recordings is saved as an MP3 and the feed is written with the latest episodes; older ones are deleted. The shows are those of the schedule the on-air program on this computer has (Aertonn Pro → Shows). Podcast apps subscribe to the feed's address (the folder's address + podcast.xml)." />
+                    <TextBlock Classes="note" Text="A few minutes after a show ends (its times one after the other are one show), its stretch of the recordings is saved as an MP3 and the feed is written with the latest episodes; older ones are deleted. The shows are those of the schedule the on-air program on this computer has (Aertonn Production → Shows). Podcast apps subscribe to the feed's address (the folder's address + podcast.xml)." />
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>

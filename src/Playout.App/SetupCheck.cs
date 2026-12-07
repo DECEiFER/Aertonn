@@ -12,7 +12,7 @@ public sealed record SetupWarning(string Short, string Text);
 /// <summary>
 /// Looks at how this computer is set up for being on air (every minute, off the screen): on Wi-Fi with no cable (a
 /// share or the database dropping for a few seconds), on battery (the power cable out), and on Windows a Wi-Fi adapter
-/// Windows may switch off to save power. Said on the STUDIO lamp, in the log and in Aertonn Pro.
+/// Windows may switch off to save power. Said on the STUDIO lamp, in the log and in Aertonn Production.
 /// </summary>
 public static class SetupCheck
 {

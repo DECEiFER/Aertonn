@@ -8,7 +8,7 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// Aertonn Pro → ERC quotas → Look up on MusicBrainz: each song's performer country, language and first edition from
+/// Aertonn Production → ERC quotas → Look up on MusicBrainz: each song's performer country, language and first edition from
 /// MusicBrainz, and what that suggests for the ERC; what is ticked is saved. Closes with true when something was saved.
 /// </summary>
 public partial class ErcLookupWindow : Window

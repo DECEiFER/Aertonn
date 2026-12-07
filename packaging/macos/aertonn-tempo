@@ -1,14 +1,14 @@
 #!/bin/sh
-# Aertonn Online: the stream sender, inside Aertonn Broadcast.app (SintonizaOnline). Aertonn Broadcast.app is looked for next to this app (both in Applications),
+# Aertonn Tempo: the studio clock, inside Aertonn Broadcast.app (AertonnTempo). Aertonn Broadcast.app is looked for next to this app (both in Applications),
 # then in the user's Applications; then under the previous bundle names.
 here="$(cd "$(dirname "$0")/../../.." && pwd)"
 for app in "$here/Aertonn Broadcast.app" "/Applications/Aertonn Broadcast.app" "$HOME/Applications/Aertonn Broadcast.app" \
            "$here/Sintoniza Emi.app" "/Applications/Sintoniza Emi.app" "$HOME/Applications/Sintoniza Emi.app" \
            "$here/Sintoniza Radio Broadcast system.app" "/Applications/Sintoniza Radio Broadcast system.app" \
            "$HOME/Applications/Sintoniza Radio Broadcast system.app"; do
-  for exe in SintonizaOnline; do
+  for exe in AertonnTempo SintonizaTempo; do
     if [ -x "$app/Contents/MacOS/$exe" ]; then exec "$app/Contents/MacOS/$exe" "$@"; fi
   done
 done
-osascript -e 'display alert "Aertonn Online" message "Put Aertonn Online in the same folder as Aertonn Broadcast (Applications)."'
+osascript -e 'display alert "Aertonn Tempo" message "Put Aertonn Tempo in the same folder as Aertonn Broadcast (Applications)."'
 exit 1

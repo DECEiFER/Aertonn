@@ -1,7 +1,7 @@
 namespace Playout.Engine;
 
 /// <summary>
-/// The station's clock: what time it is where the station is on air (its time zone, Aertonn Pro → Station settings),
+/// The station's clock: what time it is where the station is on air (its time zone, Aertonn Production → Station settings),
 /// which may not be this computer's (a server in another country, a studio for a station in the Azores). Every time
 /// the programs plan, show, log or keep is the station's; UTC is turned into it and back here. Without a time zone of
 /// its own (the usual case): the computer's, exactly as <see cref="DateTime.Now"/>.

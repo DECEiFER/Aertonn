@@ -128,7 +128,7 @@ static class Updates
     /// <summary>Downloads the package to a temporary folder, checking its SHA-256 when GitHub publishes one.</summary>
     public static async Task<string> DownloadAsync(UpdateAsset asset, IProgress<double> progress, CancellationToken cancel)
     {
-        string dir = Path.Combine(Path.GetTempPath(), "RadioPlayout-update");
+        string dir = Path.Combine(Path.GetTempPath(), "Aertonn-update");
         Directory.CreateDirectory(dir);
         string file = Path.Combine(dir, asset.Name);
 
@@ -215,7 +215,7 @@ static class Updates
     /// <summary>Starts the newly installed version (Linux); the caller then shuts down.</summary>
     public static void Restart()
     {
-        string exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "SintonizaEmi");
+        string exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "AertonnBroadcast");
         Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false });
     }
 

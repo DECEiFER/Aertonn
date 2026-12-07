@@ -6,7 +6,7 @@
     <key>CFBundleName</key>                 <string>Aertonn Broadcast</string>
     <key>CFBundleDisplayName</key>          <string>Aertonn Broadcast</string>
     <key>CFBundleIdentifier</key>           <string>net.cesararaujo.sintoniza</string>
-    <key>CFBundleExecutable</key>           <string>SintonizaEmi</string>
+    <key>CFBundleExecutable</key>           <string>AertonnBroadcast</string>
     <key>CFBundleIconFile</key>             <string>icon</string>
     <key>CFBundlePackageType</key>          <string>APPL</string>
     <key>CFBundleShortVersionString</key>   <string>@VERSION@</string>

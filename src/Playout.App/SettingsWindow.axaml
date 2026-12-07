@@ -38,7 +38,7 @@
                 <StackPanel Spacing="14" Margin="0,12,0,0">
                     <Border Classes="computer" Background="#1A2233" CornerRadius="6" Padding="12,10">
                         <TextBlock TextWrapping="Wrap" Foreground="#AFC4F2" FontSize="13"
-                                   Text="Here: what belongs to this computer (sound cards, microphone, the library database, keys, the RDS encoder's connection). The station's settings — name and logo, crossfades, fill music, time signal, streaming, RDS texts, website, alerts, cartwalls, library folders and categories — are set in Aertonn Pro, for every studio." />
+                                   Text="Here: what belongs to this computer (sound cards, microphone, the library database, keys, the RDS encoder's connection). The station's settings — name and logo, crossfades, fill music, time signal, streaming, RDS texts, website, alerts, cartwalls, library folders and categories — are set in Aertonn Production, for every studio." />
                     </Border>
                     <StackPanel Classes="station">
                         <TextBlock Classes="label" Text="Station name" />
@@ -95,7 +95,7 @@
                                 <StackPanel x:Name="StationChoicePanel" IsVisible="False" Margin="0,12,0,0">
                                     <TextBlock Classes="label" Text="Station" />
                                     <ComboBox x:Name="StationBox" MinWidth="200"
-                                              ToolTip.Tip="The station this computer puts on air, when the library has several (Aertonn Pro → Station → New station). Applies the next time the app starts." />
+                                              ToolTip.Tip="The station this computer puts on air, when the library has several (Aertonn Production → Station → New station). Applies the next time the app starts." />
                                     <TextBlock x:Name="StationNote" Classes="note" MaxWidth="260" TextWrapping="Wrap" />
                                 </StackPanel>
                             </StackPanel>
@@ -603,7 +603,7 @@
                             <TextBox x:Name="ListenersMountsBox" PlaceholderText="Empty: the mount point above" />
                         </StackPanel>
                     </Grid>
-                    <TextBlock Classes="note" Text="The computer on air reads the server's public statistics (no password needed), also when the stream comes from another encoder: give its address, e.g. http://stream.example.com:8000. Several mount points are added up: /live, /live.aac (* counts them all). The status bar shows the listeners now; Aertonn Pro shows them hour by hour, beside what played." />
+                    <TextBlock Classes="note" Text="The computer on air reads the server's public statistics (no password needed), also when the stream comes from another encoder: give its address, e.g. http://stream.example.com:8000. Several mount points are added up: /live, /live.aac (* counts them all). The status bar shows the listeners now; Aertonn Production shows them hour by hour, beside what played." />
                 </StackPanel>
             </TabItem>
             <!-- ───────── RDS ───────── -->
@@ -935,7 +935,7 @@
                             <SelectableTextBlock x:Name="RemoteAddressText" FontSize="15" FontWeight="SemiBold" />
                         </StackPanel>
                         <TextBlock Classes="note"
-                                   Text="It shows what is on air and next, and has Play, Pause, Next, Stop, AUTO, the cartwall, play now / remove and adding a song. An advert on air is only cut after a question, as on screen. The page asks for a Aertonn user with the Web remote permission (Aertonn Pro → Users); five wrong passwords lock it for a minute. It is plain HTTP: use it on the station's own network, or from outside only through the station's VPN — never open the port on the router." />
+                                   Text="It shows what is on air and next, and has Play, Pause, Next, Stop, AUTO, the cartwall, play now / remove and adding a song. An advert on air is only cut after a question, as on screen. The page asks for a Aertonn user with the Web remote permission (Aertonn Production → Users); five wrong passwords lock it for a minute. It is plain HTTP: use it on the station's own network, or from outside only through the station's VPN — never open the port on the router." />
                     </StackPanel>
                 </StackPanel>
             </TabItem>

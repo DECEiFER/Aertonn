@@ -1,4 +1,4 @@
-// Sintoniza's checks before a release (scripts/check.sh): the on-air engine, the on-air program and Aertonn Pro,
+// Sintoniza's checks before a release (scripts/check.sh): the on-air engine, the on-air program and Aertonn Production,
 // headless and with no sound (the "no sound" device), on a library and audio files of their own. Each check says what
 // it looks at; the program ends with 1 if any failed. Run it with its own settings folder (XDG_CONFIG_HOME): it writes
 // settings there.
@@ -658,24 +658,51 @@ Console.WriteLine("Settings");
     long id = users.Save(new SintonizaUser { Name = "Studio operator", Stations = [1], Permissions = [Permission.Library] }, "password");
     var account = users.LogIn("Studio operator", "password")!;
     string folder = Path.Combine(work, "local-pro-sign-in");
-    var signIn = new ProSignIn(library, users, folder);
+    var signIn = new SignInPreferences(SignInApp.Production, library, users, folder);
+    var broadcast = new SignInPreferences(SignInApp.Broadcast, library, users, folder);
+    long presenter = users.Save(new SintonizaUser { Name = "Second DJ", Stations = [1], Permissions = [Permission.OnAir] }, "presenter password");
+    long otherStation = users.Save(new SintonizaUser { Name = "Other studio", Stations = [2], Permissions = [Permission.OnAir] }, "password");
+    var disabledPresenter = new SintonizaUser { Name = "Former DJ", Permissions = [Permission.OnAir] };
+    disabledPresenter.Id = users.Save(disabledPresenter, "password");
+    disabledPresenter.Enabled = false;
+    users.Save(disabledPresenter, null);
+    Check(signIn.Accounts(1).Any(u => u.Id == presenter) && signIn.Accounts(1).All(u => u.Id != otherStation && u.Id != disabledPresenter.Id),
+        "Production lists the second DJ and filters unavailable accounts");
+    Check(broadcast.Accounts(1).Any(u => u.Id == presenter) && broadcast.Accounts(1).All(u => u.Can(Permission.OnAir)),
+        "Broadcast only lists eligible on-air accounts");
     Check(signIn.Save(account, false, null, 1) && signIn.Read()?.Name == account.Name && signIn.TrySignIn(signIn.Read(), 1) == null,
         "Pro can remember the account without enabling automatic sign-in");
     Check(!signIn.Save(account, true, "wrong password", 1) && signIn.Read()?.Token == null,
         "a password check is required to enable automatic sign-in");
     Check(signIn.Save(account, true, "password", 1) &&
-        new ProSignIn(library, users, folder).TrySignIn(signIn.Read(), 1)?.Id == id,
+        new SignInPreferences(SignInApp.Production, library, users, folder).TrySignIn(signIn.Read(), 1)?.Id == id,
         "automatic sign-in survives a fresh Pro session");
     string? token = signIn.Read()?.Token;
-    Check(token is { Length: 64 } && users.LogInToPro(id, token, 99) == null &&
-        users.LogInToPro(id, new string('A', 64), 1) == null,
+    Check(token is { Length: 64 } && users.LogInToApp(SignInApp.Production, id, token, 99) == null &&
+        users.LogInToApp(SignInApp.Production, id, new string('A', 64), 1) == null,
         "Pro tokens require a matching credential and current access to the selected station");
+    var dj = broadcast.Accounts(1).Single(u => u.Id == presenter);
+    bool djEnrolled = !broadcast.Save(dj, true, "password", 1) && broadcast.Save(dj, true, "presenter password", 1);
+    var djPref = broadcast.Read();
+    Check(djEnrolled && broadcast.TrySignIn(djPref, 1)?.Id == presenter &&
+        users.LogInToApp(SignInApp.Production, presenter, djPref!.Token!, 1) == null &&
+        signIn.TrySignIn(signIn.Read(), 1)?.Id == id,
+        "the second DJ's password enables Broadcast sign-in and the apps keep separate credentials");
+    signIn.Save(dj, true, "presenter password", 1);
+    Check(users.LogInToApp(SignInApp.Broadcast, presenter, signIn.Read()!.Token!, 1) == null,
+        "Broadcast does not accept a Production credential even for the same on-air DJ");
+    signIn.Save(account, true, "password", 1);
+    token = signIn.Read()?.Token;
+    dj.Permissions.Clear();
+    users.Save(dj, null);
+    Check(broadcast.TrySignIn(djPref, 1) == null && broadcast.Read()?.Token == null,
+        "Broadcast requires the On air permission each time it uses a saved credential");
     account.Permissions.Clear();
     users.Save(account, null);
     Check(signIn.TrySignIn(signIn.Read(), 1)?.Permissions.Count == 0,
         "automatic sign-in uses the account's latest permissions");
     signIn.OnLogOut();
-    Check(token != null && users.LogInToPro(id, token, 1) == null && signIn.Read() is { Name: "Studio operator", Token: null },
+    Check(token != null && users.LogInToApp(SignInApp.Production, id, token, 1) == null && signIn.Read() is { Name: "Studio operator", Token: null },
         "explicit sign-out revokes automatic sign-in and keeps the default account");
     signIn.Save(account, true, "password", 1);
     var changingPassword = signIn.Read();
@@ -688,7 +715,7 @@ Console.WriteLine("Settings");
     users.Save(account, null);
     account.Enabled = true;
     users.Save(account, null);
-    Check(disabled != null && users.LogInToPro(id, disabled, 1) == null, "re-enabled accounts require a new automatic sign-in credential");
+    Check(disabled != null && users.LogInToApp(SignInApp.Production, id, disabled, 1) == null, "re-enabled accounts require a new automatic sign-in credential");
     Check(signIn.Save(null, false, null, 1) && signIn.Read() == null, "Pro can also clear the default account");
 }
 {
@@ -701,7 +728,7 @@ Console.WriteLine("Settings");
     AppSettings.Change(s => s.LastUser = "ana");
     var after = AppSettings.Load();
     Check(after.PlaylistItems.Count == 2 && after.OnAirIndex == 1 && after.LastUser == "ana",
-        "Aertonn Pro saving its settings keeps the on-air program's playlist");
+        "Aertonn Production saving its settings keeps the on-air program's playlist");
     after.PlaylistItems = [];
     after.OnAirIndex = -1;
     after.Save();
@@ -808,12 +835,53 @@ Console.WriteLine("The on-air program (a library of its own)");
               && backAll.Any(x => x is { Name: "Noites", Live: false }),
             "a live show is kept when the schedule is saved, and is on air at its time; an automated one stays automated");
     }
+    var startupUsers = new UserStore(LibraryDb.Open(settings.Library));
+    var startupDj = new SintonizaUser { Name = "Startup DJ", Permissions = [Permission.OnAir] };
+    startupDj.Id = startupUsers.Save(startupDj, "presenter password");
+    var startupSignIn = new SignInPreferences(SignInApp.Broadcast, settings.Library, startupUsers);
+    startupSignIn.Save(startupDj, true, "presenter password", CurrentStation.Id);
     var win = new MainWindow { Width = 1400, Height = 860 };
     win.Show();
     var engine = (PlayoutEngine)typeof(MainWindow).GetField("_engine", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(win)!;
     WaitUi(() => !engine.Standby, 10);
     Pump(40);
     Check(!win.FindControl<Border>("StandbyBanner")!.IsVisible && !engine.Standby, "it is on air (never standby with a library of its own)");
+    var logout = win.FindControl<Button>("LogoutButton")!;
+    Check(WaitUi(() => logout.IsVisible && win.FindControl<TextBlock>("LogoutText")?.Text?.Contains(startupDj.Name) == true, 5),
+        "Broadcast automatically unlocks as the selected DJ when the library opens");
+    logout.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Check(WaitUi(() => !logout.IsVisible && startupSignIn.Read() is { Token: null, Name: "Startup DJ" }, 5),
+        "Broadcast Log out locks the screen and disables its own auto-login");
+    startupSignIn.Save(null, false, null, CurrentStation.Id);
+    {
+        var liveSettings = (AppSettings)typeof(MainWindow).GetField("_settings",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(win)!;
+        var wave = win.FindControl<Playout.App.Controls.WaveformView>("WaveMain")!;
+        string longTrack = Audio.Make(Path.Combine(work, "waveform-preview"), 1, seconds: 24)[0];
+        engine.AddFiles([longTrack, songs[0], songs[1]]);
+        liveSettings.Screen.BlendWaveforms = true;
+        engine.Play();
+        var firstWave = engine.LoadWaveformAsync(songs[0]).GetAwaiter().GetResult();
+        var secondWave = engine.LoadWaveformAsync(songs[1]).GetAwaiter().GetResult();
+        Check(firstWave != null && WaitUi(() => wave.Upcoming?.Wave == firstWave, 5) &&
+            engine.GetStatus() is { Current.Path: var path, MixAt: { } mix, Position: var position } && path == longTrack && mix > position,
+            "the deck loads the upcoming waveform before crossing the Mix point");
+        var rows = win.FindControl<ListBox>("Playlist")!;
+        var first = rows.Items.OfType<PlaylistRow>().First(r => r.Track.Path == songs[0]);
+        var second = rows.Items.OfType<PlaylistRow>().First(r => r.Track.Path == songs[1]);
+        engine.Move([second.Id], 1);
+        Check(secondWave != null && WaitUi(() => wave.Upcoming?.Wave == secondWave, 5),
+            "moving a different song into the next slot updates the waveform preview");
+        engine.Remove(second.Id);
+        Check(firstWave != null && WaitUi(() => wave.Upcoming?.Wave == firstWave, 5),
+            "removing the next song shows its replacement");
+        engine.Remove(first.Id);
+        Check(WaitUi(() => wave.Upcoming == null, 5), "the preview clears when nothing follows");
+        liveSettings.Screen.BlendWaveforms = false;
+        engine.Stop();
+        engine.Clear();
+        WaitUi(() => rows.ItemCount == 0, 5);
+    }
     {
         var pro = new StationStore(LibraryDb.Open(settings.Library));
         var (station, version) = pro.Load();
@@ -1341,7 +1409,7 @@ Console.WriteLine("Hour templates' targets (at least, at most, in a row)");
     var tooMany = Make(new HourTarget { Kind = TargetKind.AtLeast, Count = 12, CategoryId = portugal, CategoryName = "Portugal" });
     Check(tooMany.Problems.Any(p => p.Contains("Portugal") && p.Contains("at least 12")), $"a target the library can't meet is said ({string.Join("; ", tooMany.Problems)})");
 
-    // The music report (Aertonn Pro → Library → Music report): an hour made to its target, counted; what played most;
+    // The music report (Aertonn Production → Library → Music report): an hour made to its target, counted; what played most;
     // the songs not played for a while.
     {
         // Yesterday at 10: an hour gone by, with five Portuguese songs in it (its target: at least 5).
@@ -1459,9 +1527,9 @@ Console.WriteLine("Tomorrow's daily playlists looked over (Pro's Home, the alert
     Check(PlanCheck.Day(db, data, tomorrow, options) is { AllGood: true } fine && fine.Lines("Tomorrow").Count == 0, "…all made and there: nothing to tell");
 }
 
-// ───────────────────────── Aertonn Pro ─────────────────────────
+// ───────────────────────── Aertonn Production ─────────────────────────
 
-Console.WriteLine("Aertonn Pro");
+Console.WriteLine("Aertonn Production");
 {
     var settings = AppSettings.Load();
     var db = LibraryDb.Open(settings.Library);
@@ -2036,7 +2104,7 @@ Console.WriteLine("Now playing for the website (templates, files, the delay, son
 
 // ───────────────────────── The website's Test buttons ─────────────────────────
 
-Console.WriteLine("Station settings → Website: Test buttons (the page, each text and the cover), also in Aertonn Pro");
+Console.WriteLine("Station settings → Website: Test buttons (the page, each text and the cover), also in Aertonn Production");
 {
     string logo = Path.Combine(work, "web-test", "station-logo.png");
     Directory.CreateDirectory(Path.GetDirectoryName(logo)!);
@@ -2207,7 +2275,7 @@ Console.WriteLine("Aertonn Tempo (the studio clock)");
     Pump(5);
 }
 
-Console.WriteLine("The studios' logs in Aertonn Pro, and what is risky in a setup");
+Console.WriteLine("The studios' logs in Aertonn Production, and what is risky in a setup");
 {
     var ldb = LibraryDb.Open(new LibrarySettings { File = Path.Combine(work, "studio-log.db") });
     Directory.CreateDirectory(AppLog.Folder);
@@ -2248,7 +2316,7 @@ Console.WriteLine("The studios' logs in Aertonn Pro, and what is risky in a setu
     int all = list.ItemCount;
     view.FindControl<CheckBox>("ProblemsBox")!.IsChecked = true;
     Pump(3);
-    Check(all >= 5 && list.ItemCount >= 2 && list.ItemCount < all, $"Aertonn Pro → Station → Studios shows them, only the problems when asked ({list.ItemCount} of {all})");
+    Check(all >= 5 && list.ItemCount >= 2 && list.ItemCount < all, $"Aertonn Production → Station → Studios shows them, only the problems when asked ({list.ItemCount} of {all})");
     host.Close();
     var setup = SetupCheck.Now();
     Check(setup.All(w => w.Short.Length > 0 && w.Text.Length > 0), $"what is risky in this computer's setup is looked at ({(setup.Count == 0 ? "nothing" : string.Join("; ", setup.Select(w => w.Short)))})");
@@ -2385,7 +2453,7 @@ Console.WriteLine("Listener counts (Icecast and Shoutcast statistics, every minu
         lock (asked) Check(asked.Count == 3 && asked[0].StartsWith("/statistics") && asked[1] == "/7.html" && asked[2] == "/status-json.xsl", $"…a Shoutcast stream on an Icecast server: Shoutcast's pages, then Icecast's ({string.Join(", ", asked)})");
     }
     var now = ListenersDb.Now(db, DateTime.Now);
-    Check(now is { Listeners: 17 } && ListenersDb.Read(db, DateTime.Today, DateTime.Today).Any(l => l.Listeners == 17), "…and keeps the count in the library, for Aertonn Pro");
+    Check(now is { Listeners: 17 } && ListenersDb.Read(db, DateTime.Today, DateTime.Today).Any(l => l.Listeners == 17), "…and keeps the count in the library, for Aertonn Production");
     Check(ListenersDb.Now(db, DateTime.Now, station + 1) == null, "…for its own station only");
     using (var down = new ListenerCounter(new ListenerSettings { Enabled = true, Server = $"http://127.0.0.1:{free}/nothing" }, "", 0, "/live", false, () => db))
         Check(Wait(() => down.Error != null, 10) && down.Count == null, $"a server that doesn't give statistics: an error, no count ({down.Error})");
@@ -2413,13 +2481,13 @@ Console.WriteLine("Listener counts (Icecast and Shoutcast statistics, every minu
         "the as-run report: the listeners beside each item (no column without counts)");
     Check(perHour.Rows.Count == 2 && perHour.Rows[0][1] == "08:00" && perHour.Rows[0][3] == "30", "the listeners report: one row per hour");
 
-    // Aertonn Pro: the day's chart and what played in an hour.
+    // Aertonn Production: the day's chart and what played in an hour.
     AsRunDb.Add(db, entries);
     var view = new ListenersView(db);
     var holder = new Window { Content = view, Width = 900, Height = 600 };
     holder.Show();
     view.DayBox.SelectedDate = day;
-    Check(WaitUi(() => view.Chart.Children.OfType<Panel>().Count(c => c.Children.Count > 0) == 2, 5), "Aertonn Pro → Listeners: a bar for each hour counted");
+    Check(WaitUi(() => view.Chart.Children.OfType<Panel>().Count(c => c.Children.Count > 0) == 2, 5), "Aertonn Production → Listeners: a bar for each hour counted");
     view.ShowHour(8);
     Check(view.PlayedList.ItemsSource is IEnumerable<object> rows && rows.Cast<string>().Any(r => r.Contains("24") && r.Contains("Check 1 - Tone 1")),
         "…and for an hour, what played with the listeners when it started");
@@ -2502,7 +2570,7 @@ Console.WriteLine("Stations");
     Check(allView.UserList.ItemCount == users.All().Count, "…the admin of every station sees everyone");
     allHolder.Close();
 
-    // The log-in of Aertonn Pro: with several stations, which one is chosen there, for a user who may work on it.
+    // The log-in of Aertonn Production: with several stations, which one is chosen there, for a user who may work on it.
     var proLogin = new LoginWindow(db, AppInfo.ScheduleName, null, null) { ChooseStation = true };
     proLogin.Show();
     var picker = proLogin.Panel.StationPicker;
@@ -2553,7 +2621,7 @@ Console.WriteLine("Stations");
     users.Delete(twoDj);
     users.Delete(both);
 
-    // Aertonn Pro on another station than this computer's on-air program: each keeps its own when saving.
+    // Aertonn Production on another station than this computer's on-air program: each keeps its own when saving.
     var emiCopy = AppSettings.Load(); // the on-air program's settings, read before Pro chose its station
     AppSettings.ForPro = true;
     AppSettings.Change(x => x.ProStation = second);
@@ -2561,7 +2629,7 @@ Console.WriteLine("Stations");
     emiCopy.LastUser = "on air " + Guid.NewGuid().ToString("N"); // the on-air program saves (as it does every few seconds)
     emiCopy.Save();
     var computer = AppSettings.Load();
-    Check(computer.ProStation == second && CurrentStation.Id == first, $"Aertonn Pro's station stays when the on-air program saves; this computer's stays the on-air one's ({computer.ProStation}, {CurrentStation.Id})");
+    Check(computer.ProStation == second && CurrentStation.Id == first, $"Aertonn Production's station stays when the on-air program saves; this computer's stays the on-air one's ({computer.ProStation}, {CurrentStation.Id})");
     Check(AppSettings.StationFile("as-run").EndsWith("as-run") && (CurrentStation.Id = second) == second && AppSettings.StationFile("as-run").EndsWith("as-run-" + second),
         "the as-run log and local copies are each station's own (as-run, as-run-2…)");
     CurrentStation.Id = first;

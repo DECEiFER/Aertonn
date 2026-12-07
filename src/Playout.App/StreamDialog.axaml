@@ -47,7 +47,7 @@
             <TextBlock Classes="note" Text="Timed streams crossfade into the next item when the time is up. If the stream drops, the playlist moves on." />
         </StackPanel>
         <CheckBox x:Name="PlayNextBox" Content="Play next (right after the item on air)" />
-        <!-- In a day's playlist (Aertonn Pro): when it starts -->
+        <!-- In a day's playlist (Aertonn Production): when it starts -->
         <StackPanel x:Name="WhenPanel" Spacing="6" IsVisible="False">
             <TextBlock Classes="label" Text="Starts at" />
             <StackPanel Orientation="Horizontal" Spacing="8">

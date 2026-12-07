@@ -11,11 +11,11 @@ using Playout.Library;
 
 namespace Playout.App;
 
-/// <summary>Which settings the window shows: this computer's (the playout) or the station's (Aertonn Pro).</summary>
+/// <summary>Which settings the window shows: this computer's (the playout) or the station's (Aertonn Production).</summary>
 public enum SettingsScope { Computer, Station }
 
 /// <summary>
-/// Settings. In the playout: this computer's (sound cards, microphone, database, keys…). In Aertonn Pro: the
+/// Settings. In the playout: this computer's (sound cards, microphone, database, keys…). In Aertonn Production: the
 /// station's (saved to the database for every studio). The parts of the other kind are hidden (classes "computer" and
 /// "station" in the layout). Edits a copy; <see cref="AppSettings"/> is only changed on Save.
 /// </summary>
@@ -31,7 +31,7 @@ public partial class SettingsWindow : PageWindow
     readonly MainWindow? _main;
     readonly Func<LibraryDb?>? _database;
 
-    /// <summary>The library: the on-air program's, or the one Aertonn Pro gave (null: not reachable).</summary>
+    /// <summary>The library: the on-air program's, or the one Aertonn Production gave (null: not reachable).</summary>
     LibraryDb? Db => _main?.MusicLibrary.Db ?? _database?.Invoke();
     UpdateInfo? _update;
     string? _logoPath;

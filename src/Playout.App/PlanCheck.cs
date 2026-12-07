@@ -4,7 +4,7 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// A day's daily playlists looked over ahead of time (tomorrow's, for Aertonn Pro's Home and the alerts): hours with
+/// A day's daily playlists looked over ahead of time (tomorrow's, for Aertonn Production's Home and the alerts): hours with
 /// an hour template but no daily playlist, hours that came out empty or short (fill music plays the rest), and the
 /// files the day plays that aren't there, in the playlists and in the ad breaks and events; and its shows (two on at
 /// the same time, a live one without a presenter).

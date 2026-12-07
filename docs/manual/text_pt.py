@@ -24,7 +24,7 @@ CHAPTERS = [
           "suas categorias, a programação, as playlists diárias e o histórico de tudo o que foi emitido."),
     ("icons", [
         ("radio-playout.png", "Aertonn Broadcast", "O programa de emissão, no estúdio. É o que o locutor tem à frente: a playlist, o cartwall, o microfone e o stream."),
-        ("radio-playout-schedule.png", "Aertonn Pro", "O programa de produção. Aqui se definem a estação, as categorias e as cartwalls, os eventos, a publicidade, os programas e as playlists de cada dia."),
+        ("radio-playout-schedule.png", "Aertonn Production", "O programa de produção. Aqui se definem a estação, as categorias e as cartwalls, os eventos, a publicidade, os programas e as playlists de cada dia."),
         ("radio-playout-import.png", "Aertonn Import", "Traz pastas de música para a biblioteca, já arrumadas em categorias."),
         ("radio-playout-rec.png", "Aertonn Rec", "Grava tudo o que a estação emite e guarda as gravações durante o tempo que a lei pede. Trabalha sozinho, sem a biblioteca."),
         ("radio-playout-tempo.png", "Aertonn Tempo", "O relógio de estúdio, para um ecrã no estúdio: os segundos num anel de luzes, a data e o sinal NO AR."),
@@ -32,16 +32,16 @@ CHAPTERS = [
     ]),
     ("p", "Cada programa tem a sua entrada no menu das aplicações em Linux, no menu Iniciar e no ambiente de trabalho em "
           "Windows, e em Aplicações no macOS. Só corre uma cópia de cada programa por computador."),
-    ("p", "Com uma biblioteca MySQL ou MariaDB partilhada, a Pro e o Import podem trabalhar noutros computadores, por "
+    ("p", "Com uma biblioteca MySQL ou MariaDB partilhada, a Production e o Import podem trabalhar noutros computadores, por "
           "exemplo no departamento comercial ou na discoteca. O estúdio vê as alterações em poucos segundos."),
     ("tip", "As <b>Definições</b> do programa de emissão só guardam o que é desse computador: as placas de som, o microfone, "
             "a base de dados e as teclas. <b>Tudo o que é da estação</b>, como o nome e o logótipo, os crossfades, a música de "
             "enchimento, o sinal horário, o streaming, o RDS, o site, os alertas, as categorias e as cartwalls, <b>define-se uma "
-            "só vez na Aertonn Pro</b> e chega a todos os estúdios."),
+            "só vez na Aertonn Production</b> e chega a todos os estúdios."),
     ("h2", "Como o dia é planeado e emitido"),
     ("steps", [
         "<b>Importe</b> a música para categorias, debaixo das oito categorias da estação: Music › Atuais, Gold, Anos 80, Jingles, Spots e as que precisar.",
-        "Na <b>Pro</b>, crie <b>modelos de hora</b> para os seus programas, que dizem que categorias tocam e por que ordem, e coloque-os na semana. Marque também os <b>blocos publicitários</b> e os anúncios dos <b>clientes</b>.",
+        "Na <b>Production</b>, crie <b>modelos de hora</b> para os seus programas, que dizem que categorias tocam e por que ordem, e coloque-os na semana. Marque também os <b>blocos publicitários</b> e os anúncios dos <b>clientes</b>.",
         "A partir dos modelos são feitas as <b>playlists diárias</b> de hoje e dos dias seguintes. Pode revê-las e trocar músicas à mão, ou deixar que as regras as preencham.",
         "O <b>programa de emissão</b> toca as playlists diárias, lança os blocos e os eventos à hora marcada e garante que cada hora começa a horas.",
     ]),
@@ -78,19 +78,19 @@ CHAPTERS = [
     ], True),
     ("tip", "A partir daí, esse computador abre cada ficheiro onde ele realmente está, seja para tocar, ouvir, desenhar formas de "
             "onda, editar etiquetas ou gravar voice tracks. O que ele acrescentar fica guardado com o caminho da biblioteca, para "
-            "todos os estúdios o encontrarem. A Pro, o Rec e o Import desse computador usam a mesma definição. A partilha tem de "
+            "todos os estúdios o encontrarem. A Production, o Rec e o Import desse computador usam a mesma definição. A partilha tem de "
             "aparecer como uma pasta: no Windows, uma unidade mapeada ou <i>\\\\servidor\\partilha</i>; no Linux, montada em /mnt, "
             "e não um endereço <i>smb://</i> do gestor de ficheiros; no Mac, em /Volumes."),
     ("fig", "settings-safety", "Definições → Segurança", [
         ("ResumeBox", "Para uma estação que nunca sai do ar, ligue <b>Continuar a tocar ao arrancar, se estiver em AUTO</b>, <b>Voltar a arrancar se falhar</b> e <b>Arrancar quando inicio sessão</b>."),
         ("BackupBox", "<b>Cópias de segurança</b> diárias da base de dados e dos ficheiros da estação.")]),
     ("h2", "Uma vez para toda a estação"),
-    ("p", "O resto define-se na <b>Aertonn Pro</b>, em <b>Definições da estação</b>. Entre como <b>admin</b> com a "
+    ("p", "O resto define-se na <b>Aertonn Production</b>, em <b>Definições da estação</b>. Entre como <b>admin</b> com a "
           "palavra-passe <b>admin</b> e, antes de mais nada, mude essa palavra-passe em Estação → Utilizadores."),
     ("fig", "station-station", "Definições da estação → Estação", [("StationNameBox", "O <b>nome da estação</b>, o <b>logótipo</b>, o género e o site. Aparecem ao lado do relógio e seguem para o stream e o RDS. "
         "Por baixo, o <b>fuso horário</b>: onde a estação está no ar. Deixe <i>O de cada computador</i> quando os relógios dos estúdios estão na hora da estação; "
         "escolha um quando um estúdio ou um servidor está noutro sítio, e a programação, o sinal horário, o relógio, os registos e os relatórios seguem a hora da estação. "
-        "Cada programa só passa a usar uma alteração quando voltar a arrancar (o Broadcast e a Pro avisam); as cópias de segurança seguem a hora do computador. "
+        "Cada programa só passa a usar uma alteração quando voltar a arrancar (o Broadcast e a Production avisam); as cópias de segurança seguem a hora do computador. "
         "Em <b>Tipo de estação</b>, escolha <i>Rádio FM</i> se o microfone passa pela mesa de mistura, ou <i>Rádio web</i> se passa pelo computador.")]),
     ("fig", "station-audio", "Definições da estação → Áudio", [("CrossfadeBox", "Quantos segundos uma música se cruza com a seguinte."),
         ("OtherCrossfadeBox", "O crossfade à entrada e à saída de jingles, anúncios e programas. Com 0, a música acaba e o jingle entra limpo."),
@@ -99,7 +99,7 @@ CHAPTERS = [
         ("SilenceBox", "<b>Detetar silêncio</b>: se nada se ouvir durante algum tempo, soa um alarme e, em AUTO, o programa salta para o item seguinte."),
         ("FillBox", "A <b>música de enchimento</b> toca se a playlist alguma vez acabar. Aqui também se definem os tempos de descanso: quantas horas até a mesma música voltar e quantos minutos até o mesmo artista voltar. As playlists diárias respeitam os mesmos tempos.")]),
     ("p", "Os restantes separadores são o <b>Sinal horário</b>, a <b>Biblioteca</b> com outras pastas de música, o "
-          "<b>Streaming</b>, os textos do <b>RDS</b>, o <b>Site</b>, que tem secção própria no capítulo da Aertonn Pro, os "
+          "<b>Streaming</b>, os textos do <b>RDS</b>, o <b>Site</b>, que tem secção própria no capítulo da Aertonn Production, os "
           "<b>Alertas</b> e a <b>Playlist</b>, com quantos dias de playlists se fazem com antecedência e as cores das linhas."),
     ("p", "Depois de guardar, todos os estúdios recebem as definições da estação no espaço de um minuto. Depois de uma "
           "atualização, o primeiro estúdio a arrancar com a nova versão publica as suas."),
@@ -125,11 +125,13 @@ CHAPTERS = [
     ]),
     ("tip", "<b>Sair</b>, em baixo à esquerda, volta a bloquear o ecrã, por exemplo entre dois programas. Bloqueada, a janela não se fecha. "
             "Se a biblioteca não estiver acessível não há utilizadores para verificar, e o programa abre sem pedir entrada para a estação poder continuar a trabalhar."),
+    ("p", "Nas <b>Preferências de início de sessão…</b>, ao lado de <b>Sair</b>, pode escolher a conta predefinida "
+          "para o Broadcast. Introduza a palavra-passe dessa conta para ativar o início de sessão automático. Sair desativa essa opção e mantém a conta."),
     ("h2", "O ecrã"),
     ("fig", "main", "O ecrã de emissão", [
         ("OnAirBadge", "O estado da emissão: <b>NO AR</b>, <b>PARADO</b>, <b>SILÊNCIO</b> quando nada se ouve, ou a contagem para o próximo bloco."),
         ("NowTitle", "O que está no ar, com o artista."),
-        ("WaveMain", "A forma de onda. A parte vermelha já tocou. A barra fina por baixo mostra a música inteira. Faça duplo clique em qualquer uma das formas de onda para saltar para o ponto sob o cursor."),
+        ("WaveMain", "A forma de onda. A parte vermelha já tocou. A barra fina por baixo mostra a música inteira. Faça duplo clique na forma de onda da faixa no ar para saltar para esse ponto. Em Definições → Ecrã, ative a mistura das formas de onda para ver a próxima faixa antes do ponto de mistura. A pré-visualização acompanha as alterações da playlist."),
         ("Elapsed", "O tempo decorrido e, por baixo, o que vem a <b>SEGUIR</b>."),
         ("NoteBox", "As <b>notas para o locutor</b> que vêm das playlists diárias: a do item no ar e a do seguinte. Servem para lembrar o que anunciar ou o patrocinador a referir."),
         ("PlayButton", "<b>Play</b>, ou F5."),
@@ -173,7 +175,7 @@ CHAPTERS = [
          "Verde: a gravar. Âmbar: está a gravar silêncio. Vermelho: está aberto mas NÃO grava. Cinzento: não está a correr."],
         ["BIBLIOTECA", "A ligação à base de dados com as músicas, as playlists e as definições da estação.",
          "Verde: aberta. Vermelho: não responde (a emissão continua com o que já tem). Cinzento: não há biblioteca."],
-        ["PLAYLIST DE HOJE", "As playlists diárias das horas que faltam hoje, feitas no Aertonn Pro.",
+        ["PLAYLIST DE HOJE", "As playlists diárias das horas que faltam hoje, feitas no Aertonn Production.",
          "Verde: todas feitas. Âmbar: falta alguma mais tarde. Vermelho: falta a desta hora ou da próxima. Cinzento: não há modelos de hora."],
         ["SILÊNCIO", "A deteção de silêncio: o ar sem som durante demasiado tempo.",
          "Verde: a vigiar. Vermelho: há silêncio no ar (em AUTO passa ao item seguinte). Cinzento: a deteção está desligada."],
@@ -227,7 +229,7 @@ CHAPTERS = [
     ("warn", "<b>Os anúncios estão protegidos.</b> Enquanto um anúncio está no ar, Seguinte, Pausa, Parar ou pôr outro item no ar "
              "perguntam primeiro, e só um clique no botão da pergunta o faz. Assim um spot pago não é cortado por engano, mas "
              "numa emergência ainda pode ser."),
-    ("p", "<b>De onde vêm as músicas?</b> Das playlists diárias, preparadas na Aertonn Pro (capítulo 4). Cerca de meia hora "
+    ("p", "<b>De onde vêm as músicas?</b> Das playlists diárias, preparadas na Aertonn Production (capítulo 4). Cerca de meia hora "
           "antes de cada hora, as músicas dessa hora entram na playlist."),
     ("p", "Perto do fim da hora, o programa acerta o horário. Se a hora seguinte fosse começar atrasada, deixa de fora um item "
           "marcado como <i>opcional</i>. Se fosse começar adiantada, junta músicas. O locutor pode sempre mexer na playlist "
@@ -240,7 +242,7 @@ CHAPTERS = [
           "nunca vai para o RDS, o site nem o stream. Não há crossfade a entrar nem a sair, e a deteção de silêncio deixa-a em "
           "paz. Para a mudar antes de tocar, use o botão direito e <i>Editar pausa…</i>."),
     ("h2", "Programas em direto e a vista do locutor"),
-    ("p", "Quando um programa ao vivo marcado na Pro começa (capítulo 4, Programas), o nome do programa e do locutor seguem "
+    ("p", "Quando um programa ao vivo marcado na Production começa (capítulo 4, Programas), o nome do programa e do locutor seguem "
           "para o RDS e para o site, mas a emissão continua em AUTO até o locutor dizer que está. Se alguém tiver sessão "
           "iniciada no ar, uma barra azul <b>PROGRAMA</b> por cima da playlist e a <b>vista do locutor</b>, que se abre sozinha, "
           "perguntam se é quem o apresenta. <b>Estou aqui: ASSISTIDO</b> passa para <b>ASSISTIDO</b>, e a playlist avança sem contar as passagens para a rotação; <b>Manter AUTO</b> deixa o programa correr sozinho. Se ninguém tiver sessão iniciada, nada "
@@ -269,7 +271,7 @@ CHAPTERS = [
     ], True),
     ("list", [
         "<b>Clique</b> num cart para o tocar e outra vez para o parar. Os carts tocam por cima da música, na saída do Cartwall. Cada um mostra quanto dura e, enquanto toca, quanto lhe falta.",
-        "Largue um ficheiro num cart do Broadcast para o atribuir. As alterações do Broadcast e da Aertonn Pro são enviadas para a outra aplicação.",
+        "Largue um ficheiro num cart do Broadcast para o atribuir. As alterações do Broadcast e da Aertonn Production são enviadas para a outra aplicação.",
         "Pode dar uma tecla a cada cart em Definições → Atalhos.",
     ]),
     ("h2", "Biblioteca"),
@@ -287,7 +289,7 @@ CHAPTERS = [
           "onde entra o item seguinte; e o <b>Cue Out</b>, onde a música para."),
     ("p", "<i>Detetar</i> encontra o primeiro e o último som e propõe um bom ponto de Mix. A barra de espaços toca e pausa na "
           "saída de pré-escuta, as setas avançam um segundo, ou uma décima com Shift, e a roda do rato faz zoom."),
-    ("tip", "Com o <b>auto cue</b> ligado (Aertonn Pro → Definições da estação → Áudio), as músicas que aí vêm sem pontos de cue "
+    ("tip", "Com o <b>auto cue</b> ligado (Aertonn Production → Definições da estação → Áudio), as músicas que aí vêm sem pontos de cue "
             "recebem-nos sozinhas, a partir do som: Cue In, Cue Out e, num fade-out, Mix. Os pontos de cue que marcar à mão ficam "
             "sempre, e editar os do auto cue torna-os seus. Para deixar uma música exatamente como está, escreva 0:00 no Cue In, no editor de pontos de cue."),
     ("h2", "Transições"),
@@ -361,7 +363,7 @@ CHAPTERS = [
     ("p", "Com uma biblioteca MySQL partilhada, cada computador com o Aertonn Broadcast da estação conhece os outros. <b>Um está "
           "no ar</b> e os restantes ficam <b>de reserva</b>, prontos e calados: sem playlist, sem sinal horário, sem stream e "
           "sem nada no histórico. O primeiro a arrancar vai para o ar."),
-    ("p", "No computador que está no ar, a luz <b>ESTÚDIO</b> mostra quais estão de reserva. A barra de estado da Aertonn Pro mostra o mesmo. Um computador de reserva que vai para o ar no lugar de outro liga o stream se esse o tinha ligado."),
+    ("p", "No computador que está no ar, a luz <b>ESTÚDIO</b> mostra quais estão de reserva. A barra de estado da Aertonn Production mostra o mesmo. Um computador de reserva que vai para o ar no lugar de outro liga o stream se esse o tinha ligado."),
     ("fig", "main-standby", "Um computador de reserva", [
         ("StandbyBanner", "A barra <b>RESERVA</b> aparece no topo quando outro computador está no ar."),
         ("StandbyText", "A primeira linha diz que computador está no ar e o que está a tocar. A segunda diz o que este fará: <i>Este computador vai para o ar automaticamente se o principal deixar de responder por 15 s</i>, ou que só vai para o ar quando carregar em Ir para o ar."),
@@ -376,7 +378,7 @@ CHAPTERS = [
              "tocar, mas não entram no histórico. Todos os estúdios têm de ter a mesma versão: o primeiro a arrancar uma versão "
              "nova atualiza a base de dados, e uma versão mais antiga deixa de a conseguir abrir."),
     ("h2", "O microfone numa rádio web"),
-    ("p", "Numa rádio web o microfone passa pelo computador. Com <i>Rádio web</i> escolhido em Pro → Definições da estação, "
+    ("p", "Numa rádio web o microfone passa pelo computador. Com <i>Rádio web</i> escolhido em Production → Definições da estação, "
           "aparece o botão <b>MIC</b>, também na tecla F9. Enquanto o microfone está aberto, a música e os carts baixam."),
     ("p", "Em Definições → Microfone escolhe se o botão funciona enquanto o mantém premido ou se carrega uma vez para abrir e "
           "outra para fechar. Numa rádio FM o microfone passa pela mesa e este botão não aparece."),
@@ -396,7 +398,7 @@ CHAPTERS = [
         ["Remoto", "O controlo remoto web: ligar e desligar, a porta e o endereço"],
         ["Acerca de", "A versão, as atualizações e este manual"],
     ]),
-    ("p", "As da estação ficam na <b>Aertonn Pro → Definições da estação</b>:"),
+    ("p", "As da estação ficam na <b>Aertonn Production → Definições da estação</b>:"),
     ("table", ["Separador", "Para que serve"], [
         ["Estação", "Nome, logótipo, género, site, rádio FM ou web, símbolo da moeda"],
         ["Áudio", "Os crossfades, o auto cue (as músicas sem pontos de cue recebem-nos a partir do som) e o nivelamento de volume"],
@@ -412,12 +414,12 @@ CHAPTERS = [
     ]),
 ]),
 
-("Aertonn Pro", "schedule", [
-    ("p", "A Aertonn Pro é o programa de produção da estação. Neste capítulo vê como se gerem as músicas, as categorias e "
+("Aertonn Production", "schedule", [
+    ("p", "A Aertonn Production é o programa de produção da estação. Neste capítulo vê como se gerem as músicas, as categorias e "
           "as cartwalls, os utilizadores, as quotas da ERC, o site, os eventos, os programas em direto, a publicidade, os "
           "modelos de hora, as playlists diárias e os voice tracks."),
     ("p", "O programa abre no <b>Início</b>, que mostra a estação num relance."),
-    ("fig", "production", "Aertonn Pro: Início", [
+    ("fig", "production", "Aertonn Production: Início", [
         ("MainMenu", "O <b>menu</b>: Ficheiro, Biblioteca, Programação, Publicidade, Estação e Ajuda."),
         ("SaveButton", "A <b>barra de ferramentas</b>, com Guardar (Ctrl+S) e as ferramentas mais usadas."),
         ("NavPanel", "As <b>ferramentas</b>, por grupos: Início; Biblioteca, com músicas, categorias e importação; Programação, com modelos de hora, playlists diárias, eventos e programas; Publicidade, com blocos, clientes e campanhas; Estação, com definições, cartwalls e utilizadores."),
@@ -512,8 +514,8 @@ CHAPTERS = [
           "mesmas regras do ar: com <b>Só músicas</b> não envia um jingle nem um anúncio, nem uma música marcada <i>Fora do "
           "site</i>. Sem nada no ar, um texto leva o nome da estação, nunca palavras de teste inventadas no seu site. O teste "
           "da capa envia a capa da música no ar, senão a imagem para músicas sem capa; sem nenhuma, diz que nada foi escrito, "
-          "como no ar. Os testes funcionam também no Aertonn Pro, para poder configurar tudo a partir do escritório. A partir "
-          "da Pro não se sabe o que vem a seguir nem o programa em direto; o estúdio envia-os com a próxima música. No estúdio, o programa de "
+          "como no ar. Os testes funcionam também no Aertonn Production, para poder configurar tudo a partir do escritório. A partir "
+          "da Production não se sabe o que vem a seguir nem o programa em direto; o estúdio envia-os com a próxima música. No estúdio, o programa de "
           "emissão tem ainda <b>Enviar agora</b>, que envia para todos de uma vez."),
     ("p", "O projeto inclui uma página PHP de exemplo, na pasta docs/now-playing, que recebe o JSON e o guarda em "
           "nowplaying.txt e nowplaying.json para o site mostrar. A mesma página aceita os ficheiros enviados por HTTP PUT, "
@@ -525,22 +527,22 @@ CHAPTERS = [
     ("p", "Uma biblioteca pode ter várias estações, por exemplo uma rádio de música e uma de informação do mesmo grupo. "
           "Partilham a música e os utilizadores. Cada uma tem a sua programação, playlists diárias, definições, cartwalls e histórico."),
     ("list", [
-        "<b>Estação → Nova estação…</b> no Aertonn Pro cria uma. Começa com uma cópia das definições da estação atual e uma programação vazia. O servidor de stream, o nome RDS e o envio para o site começam em branco, para nunca sair para o ar como a outra estação.",
-        "Com várias estações, a entrada no Aertonn Pro tem uma lista <b>Estação</b>: escolha ao entrar aquela em que vai trabalhar. <b>Estação → Trabalhar em</b> muda depois. O Pro abre de novo nela e continua com a sessão iniciada. O programa de emissão do estúdio no mesmo computador fica com a sua estação.",
+        "<b>Estação → Nova estação…</b> no Aertonn Production cria uma. Começa com uma cópia das definições da estação atual e uma programação vazia. O servidor de stream, o nome RDS e o envio para o site começam em branco, para nunca sair para o ar como a outra estação.",
+        "Com várias estações, a entrada no Aertonn Production tem uma lista <b>Estação</b>: escolha ao entrar aquela em que vai trabalhar. <b>Estação → Trabalhar em</b> muda depois. O Production abre de novo nela e continua com a sessão iniciada. O programa de emissão do estúdio no mesmo computador fica com a sua estação.",
         "Em cada estúdio, <b>Definições → Geral → Estação</b> escolhe a estação que ele põe no ar. Só aparece quando a biblioteca tem duas estações, e vale a partir da próxima vez que o Aertonn Broadcast abrir.",
         "Em <b>Utilizadores</b>, um utilizador pode ficar limitado a algumas estações. Entrar noutra estação é então recusado.",
         "Um administrador de <b>Todas as estações</b> gere todos os utilizadores. Um administrador limitado a uma estação, o administrador dessa rádio, pode fazer tudo nela e nada com a programação, as definições ou os utilizadores das outras. A biblioteca de música, as categorias e a importação são de todas as estações, por isso o que muda aí muda para todas. Em Utilizadores só vê e gere os utilizadores dessa estação, e quem acrescentar fica para ela. Um utilizador que trabalha também noutra estação, ou em todas, não é seu para alterar, e ninguém muda as suas próprias estações.",
     ]),
     ("h2", "Utilizadores e permissões"),
-    ("p", "O programa de emissão, a Aertonn Pro, o Aertonn Import, as Definições do programa de emissão e o controlo remoto "
+    ("p", "O programa de emissão, a Aertonn Production, o Aertonn Import, as Definições do programa de emissão e o controlo remoto "
           "web pedem um <b>utilizador e uma palavra-passe</b>. São os utilizadores da estação, os mesmos em todos os estúdios."),
     ("p", "Uma biblioteca nova traz dois: <b>admin</b>, com a palavra-passe <b>admin</b>, que pode fazer tudo, e <b>dj</b>, com "
           "a palavra-passe <b>dj</b>, que é um locutor: trabalha no ar, grava voice tracks e usa o controlo remoto web. "
-          "<b>Mude primeiro essas palavras-passe.</b> Até o fazer, o Início da Pro vai lembrá-lo."),
+          "<b>Mude primeiro essas palavras-passe.</b> Até o fazer, o Início da Production vai lembrá-lo."),
     ("fig", "login", "Entrar", [
         ("UserBox", "O utilizador. O programa lembra-se do último…"),
         ("PasswordBox", "…e a palavra-passe."),
-        ("LoginButton", "<b>Entrar</b>. Na Pro, Ficheiro → <b>Mudar de utilizador…</b> troca de utilizador e Ficheiro → <b>Sair</b> volta a cobrir a Pro com o quadro de entrada."),
+        ("LoginButton", "<b>Entrar</b>. Na Production, Ficheiro → <b>Mudar de utilizador…</b> troca de utilizador e Ficheiro → <b>Sair</b> volta a cobrir a Production com o quadro de entrada."),
     ]),
     ("fig", "users", "Estação → Utilizadores", [
         ("UserList", "Os utilizadores da estação."),
@@ -549,7 +551,7 @@ CHAPTERS = [
         ("PasswordBox", "…e uma nova palavra-passe. Se a deixar vazia, fica a que estava."),
         ("EnabledBox", "<b>Pode entrar</b>. Desmarque para impedir alguém de entrar sem o apagar."),
         ("AdminPresetButton", "<b>Tudo</b> e <b>Locutor</b> marcam de uma vez os conjuntos de permissões habituais."),
-        ("PermissionPanel", "O que esta pessoa pode usar. A Pro só lhe mostra essas ferramentas, menus e botões."),
+        ("PermissionPanel", "O que esta pessoa pode usar. A Production só lhe mostra essas ferramentas, menus e botões."),
         ("SaveUserButton", "<b>Guardar utilizador</b>."),
     ]),
     ("table", ["Permissão", "O que deixa fazer"], [
@@ -605,7 +607,7 @@ CHAPTERS = [
     ("p", "Se o stream sai de outro codificador e não do Aertonn, escreva o endereço do servidor em <b>Estatísticas de</b>, "
           "por exemplo <code>http://stream.example.com:8000</code>. Com mais de um ponto de montagem, um stream MP3 e outro AAC, "
           "por exemplo, escreva-os todos: <code>/live, /live.aac</code>. São somados, e <code>*</code> conta todos os do servidor."),
-    ("p", "No estúdio, a luz <b>OUVINTES</b> na barra de estado mostra o número de agora. No Aertonn Pro, <b>Estação → "
+    ("p", "No estúdio, a luz <b>OUVINTES</b> na barra de estado mostra o número de agora. No Aertonn Production, <b>Estação → "
           "Ouvintes</b> mostra um dia hora a hora: cada barra é a média da hora, e com o rato por cima vê o máximo e o mínimo. "
           "Clique numa hora para ver o que passou nela e quantos estavam a ouvir quando cada música começou. Assim percebe que "
           "programas e que músicas seguram os ouvintes. A página Início também mostra os ouvintes de agora."),
@@ -620,7 +622,7 @@ CHAPTERS = [
           "paradas há mais tempo primeiro: as que convém trazer de volta, ou tirar da rotação."),
     ("h2", "Os registos dos estúdios"),
     ("p", "Cada computador de estúdio, no ar ou de reserva, envia o seu registo para a base de dados a cada 15 segundos, incluindo o que escrevem nele o "
-          "vigilante, a Aertonn Rec e a Pro. Em <b>Estação → Estúdios</b>, escolha o computador e o dia para ler o que lá se "
+          "vigilante, a Aertonn Rec e a Production. Em <b>Estação → Estúdios</b>, escolha o computador e o dia para ler o que lá se "
           "passou, sem ir ao estúdio. Os problemas aparecem a vermelho: o som a encravar, a base de dados ou o stream perdidos, "
           "silêncio, reinícios, alertas e erros. <b>Só problemas</b> e a procura ajudam a encontrar, e <b>Guardar em ficheiro…</b> "
           "faz um ficheiro para enviar a quem cuida da estação. Guarda-se 14 dias."),
@@ -722,7 +724,7 @@ CHAPTERS = [
           "programa e do locutor vão para o RDS e para o site. Nos modelos do RDS e do site, os campos {show} e {presenter} "
           "trazem-nos. O capítulo 3 explica o que o locutor vê."),
     ("p", "Um programa que começa a cada meia hora e dura uma hora é um só programa longo, não vários. Por cima das definições "
-          "do programa, a Pro avisa de um programa que começa de novo antes de acabar, de dois programas no ar à mesma hora e "
+          "do programa, a Production avisa de um programa que começa de novo antes de acabar, de dois programas no ar à mesma hora e "
           "de um programa ao vivo sem locutor, e diz quantas horas por dia estão no ar os programas ao vivo. Os mesmos avisos "
           "aparecem ao guardar, na página Início e na verificação de amanhã."),
     ("h2", "Blocos publicitários"),
@@ -881,13 +883,13 @@ CHAPTERS = [
     ]),
     ("p", "Cada pasta fica associada à sua categoria, por isso as músicas que lá forem postas mais tarde também entram nela. "
           "O programa de emissão analisa essas pastas sozinho. <b>Parar</b> interrompe uma importação, e importar de novo termina-a."),
-    ("h2", "radio-import, na linha de comandos"),
+    ("h2", "aertonn-import, na linha de comandos"),
     ("p", "A mesma análise pode correr sem janela, por exemplo todas as noites pelo cron ou pelo Agendador de Tarefas:"),
-    ("pre", "radio-import                          analisa as pastas da biblioteca\n"
-            "radio-import /musica /jingles         analisa estas pastas\n"
-            "radio-import --db /caminho/library.db um ficheiro de biblioteca SQLite\n"
-            "radio-import --mysql utilizador:palavra-passe@servidor[:porta]/basededados\n"
-            "radio-import --stats                  o que está na biblioteca"),
+    ("pre", "aertonn-import                          analisa as pastas da biblioteca\n"
+            "aertonn-import /musica /jingles         analisa estas pastas\n"
+            "aertonn-import --db /caminho/library.db um ficheiro de biblioteca SQLite\n"
+            "aertonn-import --mysql utilizador:palavra-passe@servidor[:porta]/basededados\n"
+            "aertonn-import --stats                  o que está na biblioteca"),
     ("p", "Só são lidos os ficheiros novos e os alterados. Os ficheiros apagados, e as músicas de uma pasta apagada, saem da biblioteca. Um disco ou uma partilha que não esteja ligado fica como está."),
 ]),
 
@@ -947,7 +949,7 @@ CHAPTERS = [
           "Um episódio é feito quando o ficheiro da gravação que tem o fim do programa fecha; com ficheiros de uma hora, pode "
           "demorar até uma hora."),
     ("p", "Marque os programas que quer, ou nenhum para todos. São os programas da programação que o programa de emissão deste "
-          "computador tem, como definidos na Aertonn Pro → Programas. Dê um nome ao feed e o endereço web onde a pasta está "
+          "computador tem, como definidos na Aertonn Production → Programas. Dê um nome ao feed e o endereço web onde a pasta está "
           "publicada, para as ligações funcionarem. Para o publicar, o Rec pode enviar cada episódio e o feed para uma pasta FTP "
           "ou uma pasta partilhada. <b>Fazer já o último</b> faz o último programa que acabou, para experimentar logo."),
 ]),
@@ -1027,42 +1029,42 @@ CHAPTERS = [
 ("Como faço…", "howto", [
     ("p", "Respostas rápidas às tarefas do dia a dia, passo a passo."),
     ("h3", "…para dar a um locutor o seu próprio acesso?"),
-    ("steps", ["Na Pro, abra Estação → <b>Utilizadores</b> e clique em <b>Novo utilizador</b>.", "Escreva o nome e uma palavra-passe e clique em <b>Locutor</b>.",
-               "Carregue em <b>Guardar utilizador</b>. A partir daí, essa pessoa pode trabalhar no ar, gravar voice tracks na Pro e usar o controlo remoto web, e mais nada."]),
+    ("steps", ["Na Production, abra Estação → <b>Utilizadores</b> e clique em <b>Novo utilizador</b>.", "Escreva o nome e uma palavra-passe e clique em <b>Locutor</b>.",
+               "Carregue em <b>Guardar utilizador</b>. A partir daí, essa pessoa pode trabalhar no ar, gravar voice tracks na Production e usar o controlo remoto web, e mais nada."]),
     ("h3", "…para criar o programa da manhã nos dias úteis?"),
-    ("steps", ["Na Pro, abra os <b>Modelos de hora</b>, clique em <b>Novo</b> e dê-lhe um nome.", "Junte as linhas, por exemplo Music › Atuais, Gold, Jingles, Atuais e Anos 80.",
+    ("steps", ["Na Production, abra os <b>Modelos de hora</b>, clique em <b>Novo</b> e dê-lhe um nome.", "Junte as linhas, por exemplo Music › Atuais, Gold, Jingles, Atuais e Anos 80.",
                "Arraste por cima das horas das 7 às 10, de segunda a sexta, e carregue em <b>Guardar</b>.", "Veja o resultado nas <b>Playlists diárias</b>: as horas ficam feitas em poucos minutos."]),
     ("h3", "…para pôr a publicidade no fim da hora?"),
-    ("steps", ["Na Pro, abra os <b>Blocos publicitários</b>, clique em <b>Novo</b> e dê ao bloco um alinhamento com uma secção.", "Com <b>Adicionar linha</b>, junte <code>*:00:00</code> e clique nessa hora para a marcar em todos os dias.",
+    ("steps", ["Na Production, abra os <b>Blocos publicitários</b>, clique em <b>Novo</b> e dê ao bloco um alinhamento com uma secção.", "Com <b>Adicionar linha</b>, junte <code>*:00:00</code> e clique nessa hora para a marcar em todos os dias.",
                "Escolha <b>Acaba à sua hora</b>. O bloco acaba exatamente à hora certa e é a última coisa da hora anterior.", "Marque as campanhas em <b>Clientes</b> e carregue em <b>Guardar</b>."]),
     ("h3", "…para pôr o horóscopo de cada manhã?"),
-    ("steps", ["Na Pro, abra os <b>Eventos</b>, crie um evento novo e marque-o na semana, por exemplo às 8:15 todos os dias.",
+    ("steps", ["Na Production, abra os <b>Eventos</b>, crie um evento novo e marque-o na semana, por exemplo às 8:15 todos os dias.",
                "Em <b>Uma série: outro ficheiro em certos dias</b>, dê a cada dia da semana a sua gravação, de segunda a domingo.",
                "Para não haver horóscopo no dia de Natal, clique em <b>Juntar uma data</b>, escolha 25 de dezembro e deixe o ficheiro vazio. Carregue em <b>Guardar</b>."]),
     ("h3", "…para mostrar no site a música que está a tocar?"),
-    ("steps", ["Na Pro, abra <b>Definições da estação → Site</b> e ligue <b>Enviar o que está a tocar para o site da estação</b>.",
+    ("steps", ["Na Production, abra <b>Definições da estação → Site</b> e ligue <b>Enviar o que está a tocar para o site da estação</b>.",
                "Ponha o endereço da página e a chave, ou junte um texto ou a capa em <b>FICHEIROS E FTP</b>.",
                "Em <b>Atrasar cada mudança</b>, ponha o atraso do stream, e carregue em <b>Testar</b> ao lado de cada um para experimentar."]),
     ("h3", "…para trocar uma música às 9:00 de amanhã?"),
-    ("steps", ["Na Pro, abra as <b>Playlists diárias</b>, avance com ▶ até amanhã e escolha a hora <b>09:00</b>.", "Selecione a música e carregue em <b>Outra música</b>, ou em <b>Remover</b>, e depois faça duplo clique numa música da biblioteca."]),
+    ("steps", ["Na Production, abra as <b>Playlists diárias</b>, avance com ▶ até amanhã e escolha a hora <b>09:00</b>.", "Selecione a música e carregue em <b>Outra música</b>, ou em <b>Remover</b>, e depois faça duplo clique numa música da biblioteca."]),
     ("h3", "…para pôr uma pasta de músicas no Gold?"),
     ("p", "Abra o Aertonn Import com essa pasta, escolha a categoria Gold e não crie subcategorias. Em alternativa, no programa de emissão, vá ao separador Pastas, clique na pasta com o botão direito e escolha Categoria e depois Gold."),
     ("h3", "…para enviar à ERC a música do mês passado?"),
-    ("steps", ["Na Pro, abra as <b>Quotas ERC</b> e escolha <b>Mês passado</b>.", "Veja as quotas e classifique as músicas que aparecem em <i>Músicas por classificar</i>.",
+    ("steps", ["Na Production, abra as <b>Quotas ERC</b> e escolha <b>Mês passado</b>.", "Veja as quotas e classifique as músicas que aparecem em <i>Músicas por classificar</i>.",
                "Carregue em <b>Exportar para a ERC (XML)…</b> e envie o ficheiro pelo portal da ERC."]),
     ("h3", "…para tirar o relatório de música para a sociedade de autores?"),
     ("p", "No programa de emissão, abra os <b>Relatórios</b>, escolha <i>Música emitida (direitos de autor)</i> e o mês, e carregue em <b>Guardar como CSV…</b>."),
     ("h3", "…para enviar a um anunciante o comprovativo de emissão?"),
-    ("p", "Nos <b>Relatórios</b>, escolha <i>Anúncios (comprovativo de emissão)</i>, o anunciante e as datas, carregue em <b>Guardar como página para imprimir…</b> e imprima para PDF. Na Pro, o <b>Certificado…</b> do cliente dá o mesmo, com o que foi marcado ao lado do que foi para o ar."),
+    ("p", "Nos <b>Relatórios</b>, escolha <i>Anúncios (comprovativo de emissão)</i>, o anunciante e as datas, carregue em <b>Guardar como página para imprimir…</b> e imprima para PDF. Na Production, o <b>Certificado…</b> do cliente dá o mesmo, com o que foi marcado ao lado do que foi para o ar."),
     ("h3", "…para fechar a faturação do mês?"),
-    ("p", "Na Pro, em <b>Clientes</b>, carregue em <b>Faturação…</b>. Vem o mês passado por omissão, com os spots de cada cliente campanha a campanha. Guarde em CSV para a contabilidade."),
+    ("p", "Na Production, em <b>Clientes</b>, carregue em <b>Faturação…</b>. Vem o mês passado por omissão, com os spots de cada cliente campanha a campanha. Guarde em CSV para a contabilidade."),
 ]),
 
 ("Quando algo não está bem", "trouble", [
     ("p", "Os problemas mais comuns e o que fazer em cada caso."),
     ("table", ["O que vê", "O que fazer"], [
         ["A playlist da emissão não corresponde às Playlists diárias", "Carregue em <b>Limpar</b> no programa de emissão. A playlist volta a encher-se a partir do plano, desde o item previsto para esse momento. Se a emissão vai adiantada ou atrasada, a linha vermelha nas Playlists diárias diz quanto, e o programa acerta até à hora seguinte."],
-        ["Só tocam jingles e anúncios", "Os ficheiros das músicas mudaram de sítio ou foram apagados. Corrija as pastas das categorias em Pro → Categorias e clique em <b>Analisar</b> no separador Biblioteca."],
+        ["Só tocam jingles e anúncios", "Os ficheiros das músicas mudaram de sítio ou foram apagados. Corrija as pastas das categorias em Production → Categorias e clique em <b>Analisar</b> no separador Biblioteca."],
         ["Uma música é saltada com “FileOpen”", "O ficheiro não está onde a biblioteca diz. Carregue de novo em <b>Analisar</b>."],
         ["O que oiço na pré-escuta vai para o ar", "Em Definições → Áudio → <b>Pré-escuta</b>, escolha uma saída que não vá para o ar, como os auscultadores ou o PFL."],
         ["Algo correu mal no ar", "Em Definições → Segurança, <b>Abrir a pasta dos registos</b> mostra um ficheiro por dia. Em Definições da estação → Alertas pode pedir que o avisem por Telegram ou e-mail."],

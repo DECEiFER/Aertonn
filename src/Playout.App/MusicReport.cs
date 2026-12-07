@@ -13,7 +13,7 @@ public sealed record PlayLine(string When, string Text, bool IsSong)
 }
 
 /// <summary>
-/// Aertonn Pro → Library → Music report, for a period: the songs and artists played most (the as-run log: what really
+/// Aertonn Production → Library → Music report, for a period: the songs and artists played most (the as-run log: what really
 /// went on air), each category's share of the songs played, and how many of the hours that went by kept each of the
 /// hour templates' targets (by what played in them).
 /// </summary>

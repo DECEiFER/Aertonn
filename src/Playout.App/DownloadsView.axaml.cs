@@ -5,7 +5,7 @@ using Playout.Engine;
 namespace Playout.App;
 
 /// <summary>
-/// Aertonn Pro → Station → Downloads: the files the computer on air fetches again and again (the news), kept in the
+/// Aertonn Production → Station → Downloads: the files the computer on air fetches again and again (the news), kept in the
 /// station's settings (<see cref="DownloadSettings"/>, run by <see cref="Downloader"/>). Test fetches one here, to a
 /// file of its own, without putting it in place.
 /// </summary>

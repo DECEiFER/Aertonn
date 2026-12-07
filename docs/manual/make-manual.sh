@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Makes the user manual, docs/manual/Sintoniza-Manual.pdf: a demo station in /tmp/sintoniza (its own settings, an SQLite
+# Makes the user manual, docs/manual/Aertonn-Manual.pdf: a demo station in /tmp/sintoniza (its own settings, an SQLite
 # library and generated audio; your own settings are never touched), every window photographed headless with no sound
 # (tools/ManualShots), then the pages put together and printed to PDF with Chromium (build.py).
 # Needs: the .NET SDK, ffmpeg, python3 with Pillow, chromium (or google-chrome).
@@ -10,7 +10,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 manual() { # $1 = en | pt
   # The demo station lives at a neutral path (it shows in the screenshots: no user or computer names in the manual).
   local lang=$1 work="${SINTONIZA_DEMO:-/tmp/sintoniza}/$1" shots="$ROOT/build/manual/shots-$1" pdf
-  pdf="$ROOT/docs/manual/Sintoniza-Manual$([[ $lang == en ]] || echo "-${lang^^}").pdf"
+  pdf="$ROOT/docs/manual/Aertonn-Manual$([[ $lang == en ]] || echo "-${lang^^}").pdf"
   mkdir -p "$work/config" "$shots"
   rm -rf "$work/config/Aertonn" "$work/config/RadioPlayout" # a fresh demo station each time (generated audio is kept)
   echo "▶ Screenshots ($lang)"

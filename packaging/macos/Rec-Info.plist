@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Aertonn Rec.app: the recorder (SintonizaRec, inside Aertonn Broadcast.app); build.sh fills in @VERSION@. -->
+<!-- Aertonn Rec.app: the recorder (AertonnRec, inside Aertonn Broadcast.app); build.sh fills in @VERSION@. -->
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>                 <string>Aertonn Rec</string>
     <key>CFBundleDisplayName</key>          <string>Aertonn Rec</string>
     <key>CFBundleIdentifier</key>           <string>net.cesararaujo.sintoniza.rec</string>
-    <key>CFBundleExecutable</key>           <string>sintoniza-rec</string>
+    <key>CFBundleExecutable</key>           <string>aertonn-rec</string>
     <key>CFBundleIconFile</key>             <string>rec</string>
     <key>CFBundlePackageType</key>          <string>APPL</string>
     <key>CFBundleShortVersionString</key>   <string>@VERSION@</string>

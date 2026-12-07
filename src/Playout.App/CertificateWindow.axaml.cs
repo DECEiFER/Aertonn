@@ -31,7 +31,7 @@ public sealed class CertificateRow(CertificateLine line)
 }
 
 /// <summary>
-/// Aertonn Pro → Clients → Certificate…: what was booked for a client against what went on air, spot by spot, to
+/// Aertonn Production → Clients → Certificate…: what was booked for a client against what went on air, spot by spot, to
 /// print (or save as PDF) for them; and each advert as it went out, from Aertonn Rec's recordings.
 /// </summary>
 public partial class CertificateWindow : Window

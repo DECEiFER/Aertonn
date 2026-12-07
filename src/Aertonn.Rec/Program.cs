@@ -1,4 +1,4 @@
-namespace Sintoniza.Rec;
+namespace Aertonn.Rec;
 
 /// <summary>Aertonn Rec: records the station's sound around the clock, as its own program.</summary>
 static class Program

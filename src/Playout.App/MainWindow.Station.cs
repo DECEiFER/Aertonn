@@ -4,7 +4,7 @@ using Playout.Library;
 
 namespace Playout.App;
 
-/// <summary>The station's settings (Aertonn Pro): read from the database at start and when they change.</summary>
+/// <summary>The station's settings (Aertonn Production): read from the database at start and when they change.</summary>
 public partial class MainWindow
 {
     long _stationVersion = -1;

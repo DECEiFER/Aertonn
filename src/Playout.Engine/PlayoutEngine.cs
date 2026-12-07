@@ -1165,7 +1165,8 @@ public sealed class PlayoutEngine : IDisposable
         bool streaming = (StreamState)_streamState == StreamState.OnAir && keeper != null;
         return new PlayerStatus(State, deck?.Track, pos, len, left, right,
             (StreamState)_streamState, _streamError, Volatile.Read(ref _silenceSeconds),
-            streaming ? keeper!.Stalled : 0, streaming && keeper!.OnFallback, deck?.Overlap);
+            streaming ? keeper!.Stalled : 0, streaming && keeper!.OnFallback, deck?.Overlap,
+            deck is { Track.IsStream: false } ? deck.MixAt : null);
     }
 
     public PlayerState State => (PlayerState)_state;

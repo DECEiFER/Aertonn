@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <AssemblyName>SintonizaEmi</AssemblyName>
+    <AssemblyName>AertonnBroadcast</AssemblyName>
     <RootNamespace>Playout.App</RootNamespace>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <!-- build.sh sets the real version; a build from source is 0.0.0 and never offers updates. -->

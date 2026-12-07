@@ -5,12 +5,16 @@ using Playout.Library;
 
 namespace Playout.App;
 
-/// <summary>Pro sign-in preferences for one library on this OS account.</summary>
-internal sealed class ProSignIn(LibrarySettings library, UserStore users, string? folder = null)
+/// <summary>Sign-in preferences for one app and library on this OS account.</summary>
+internal sealed class SignInPreferences(SignInApp app, LibrarySettings library, UserStore users, string? folder = null)
 {
     internal sealed record Preference(long UserId, string Name, string? Token);
 
-    readonly string _file = Path.Combine(folder ?? AertonnData.LocalFolder, $"pro-sign-in-{LibraryKey(library)}.json");
+    readonly string _file = Path.Combine(folder ?? AertonnData.LocalFolder,
+        $"{(app == SignInApp.Production ? "pro" : "broadcast")}-sign-in-{LibraryKey(library)}.json");
+
+    internal List<SintonizaUser> Accounts(long station) =>
+        users.All().Where(account => UserStore.CanSignIn(account, app, station)).ToList();
 
     static string LibraryKey(LibrarySettings settings)
     {
@@ -28,7 +32,7 @@ internal sealed class ProSignIn(LibrarySettings library, UserStore users, string
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            AppLog.Write($"Pro sign-in preferences couldn't be read: {ex.Message}");
+            AppLog.Write($"{app} sign-in preferences couldn't be read: {ex.Message}");
             return null;
         }
     }
@@ -36,7 +40,7 @@ internal sealed class ProSignIn(LibrarySettings library, UserStore users, string
     internal SintonizaUser? TrySignIn(Preference? saved, long station)
     {
         if (saved?.Token == null) return null;
-        var user = saved.Token.Length == 64 ? users.LogInToPro(saved.UserId, saved.Token, station) : null;
+        var user = saved.Token.Length == 64 ? users.LogInToApp(app, saved.UserId, saved.Token, station) : null;
         if (user == null)
         {
             try { Write(saved with { Token = null }); }
@@ -51,7 +55,8 @@ internal sealed class ProSignIn(LibrarySettings library, UserStore users, string
         string? token = null;
         if (automatic && account != null)
         {
-            token = account.Id == before?.UserId && password == null ? before?.Token : users.CreateProLogin(account.Id, password ?? "", station);
+            token = account.Id == before?.UserId && password == null ? before?.Token
+                : users.CreateAppLogin(app, account.Id, password ?? "", station);
             if (token == null) return false;
         }
         var after = account == null ? null : new Preference(account.Id, account.Name, token);
@@ -76,8 +81,8 @@ internal sealed class ProSignIn(LibrarySettings library, UserStore users, string
     void Revoke(Preference? saved)
     {
         if (saved?.Token == null) return;
-        try { users.RevokeProLogin(saved.UserId, saved.Token); }
-        catch (Exception ex) { AppLog.Write($"Pro sign-in credential couldn't be revoked: {ex.Message}"); }
+        try { users.RevokeAppLogin(app, saved.UserId, saved.Token); }
+        catch (Exception ex) { AppLog.Write($"{app} sign-in credential couldn't be revoked: {ex.Message}"); }
     }
 
     void Write(Preference? saved)

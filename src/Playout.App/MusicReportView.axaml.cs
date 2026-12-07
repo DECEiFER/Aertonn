@@ -5,7 +5,7 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// Aertonn Pro → Library → Music report: the most played songs and artists of a period, each category's share, how
+/// Aertonn Production → Library → Music report: the most played songs and artists of a period, each category's share, how
 /// many hours kept the templates' targets, and the songs of a category not played for a while (<see cref="MusicReport"/>).
 /// </summary>
 public partial class MusicReportView : UserControl

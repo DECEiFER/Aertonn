@@ -4,7 +4,7 @@ using Avalonia.Platform.Storage;
 namespace Playout.App;
 
 /// <summary>
-/// A window that can also be a page of another window (Aertonn Pro shows Categories, Station settings, Cartwalls and
+/// A window that can also be a page of another window (Aertonn Production shows Categories, Station settings, Cartwalls and
 /// Import music in its right-hand area): <see cref="Embed"/> moves its content, styles and resources into a host
 /// control, and from then on its dialogs, file pickers and "close" go through the window it is shown in.
 /// </summary>

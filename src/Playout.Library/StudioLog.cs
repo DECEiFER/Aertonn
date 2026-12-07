@@ -7,7 +7,7 @@ namespace Playout.Library;
 public sealed record StudioLogLine(string Computer, DateTime At, bool Problem, string Line);
 
 /// <summary>
-/// The studios' logs (Aertonn Pro → Station → Studios): each on-air computer sends the lines of its own log here, so
+/// The studios' logs (Aertonn Production → Station → Studios): each on-air computer sends the lines of its own log here, so
 /// what happened on any studio can be read from the office. Kept <see cref="StudioLogKeepDays"/> days.
 /// </summary>
 public sealed partial class LibraryDb

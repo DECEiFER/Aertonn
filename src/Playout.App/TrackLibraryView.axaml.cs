@@ -48,14 +48,14 @@ public partial class TrackLibraryView : UserControl
         TrackList.DoubleTapped += (_, e) =>
         {
             if ((e.Source as Control)?.DataContext is not LibraryRow row) return;
-            // On air it goes in the playlist; in Aertonn Pro (nothing to add to) it is listened to.
+            // On air it goes in the playlist; in Aertonn Production (nothing to add to) it is listened to.
             if (AddRequested != null) AddRequested.Invoke([row.Path], false);
             else ListenRequested?.Invoke(row.Path);
         };
         TrackList.KeyDown += (_, e) =>
         {
             if (e.Key != Key.Enter || Selected() is not { Count: > 0 } rows) return;
-            // Into the playlist where there is one; in Aertonn Pro's Songs (none), Enter listens, as a double-click does.
+            // Into the playlist where there is one; in Aertonn Production's Songs (none), Enter listens, as a double-click does.
             if (AddRequested != null) AddRequested(rows.Select(r => r.Path).ToList(), false);
             else ListenRequested?.Invoke(rows[0].Path);
             e.Handled = true;
@@ -200,7 +200,7 @@ public partial class TrackLibraryView : UserControl
             menu.Items.Add(Item(L.T("Listen"), () => ListenRequested?.Invoke(paths[0])));
             menu.Items.Add(new Separator());
         }
-        // A playlist to add to (on air, the daily playlists); none in Aertonn Pro's Songs.
+        // A playlist to add to (on air, the daily playlists); none in Aertonn Production's Songs.
         if (AddRequested != null)
         {
             menu.Items.Add(Item(L.T("Add to playlist"), () => AddRequested?.Invoke(paths, false)));
@@ -320,7 +320,7 @@ public partial class TrackLibraryView : UserControl
                 StatusText.Text = paths[0];
             }));
         }
-        // Aertonn Pro (it edits the library): songs whose files are gone, or that shouldn't be in it.
+        // Aertonn Production (it edits the library): songs whose files are gone, or that shouldn't be in it.
         if (CanEditCategories)
         {
             menu.Items.Add(new Separator());
@@ -346,7 +346,7 @@ public partial class TrackLibraryView : UserControl
     /// <summary>The folders of each category, for the editor (set by the main window).</summary>
     internal Func<CategoryFolders>? CategoryFolders { get; set; }
 
-    /// <summary>The categories can be edited from here (false in the playout: they are Aertonn Pro's).</summary>
+    /// <summary>The categories can be edited from here (false in the playout: they are Aertonn Production's).</summary>
     public bool CanEditCategories
     {
         get => EditCategoriesButton.IsVisible;

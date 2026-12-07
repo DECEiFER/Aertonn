@@ -41,15 +41,15 @@ table=$(
   echo
   echo "<table>"
   section Windows \
-    "Installer" "RadioPlayout-$version-win-x64-setup.exe" \
-    ".zip (no installer)" "RadioPlayout-$version-win-x64.zip"
+    "Installer" "Aertonn-$version-win-x64-setup.exe" \
+    ".zip (no installer)" "Aertonn-$version-win-x64.zip"
   section macOS \
     "Apple Silicon (M1 and later)" "Aertonn-$version-macos-arm64.dmg" \
     "Intel" "Aertonn-$version-macos-x64.dmg"
   section Linux \
-    ".deb (Debian, Ubuntu, Mint)" "radio-playout_$version-1_amd64.deb" \
-    ".rpm (Fedora, openSUSE, RHEL)" "radio-playout-$version-1.x86_64.rpm" \
-    ".tar.gz (any distribution)" "RadioPlayout-$version-linux-x64.tar.gz"
+    ".deb (Debian, Ubuntu, Mint)" "aertonn_$version-1_amd64.deb" \
+    ".rpm (Fedora, openSUSE, RHEL)" "aertonn-$version-1.x86_64.rpm" \
+    ".tar.gz (any distribution)" "Aertonn-$version-linux-x64.tar.gz"
   echo "</table>"
   echo "$end"
 )

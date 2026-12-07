@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Aertonn Tempo.app: the studio clock (SintonizaTempo, inside Aertonn Broadcast.app); build.sh fills in @VERSION@. -->
+<!-- Aertonn Tempo.app: the studio clock (AertonnTempo, inside Aertonn Broadcast.app); build.sh fills in @VERSION@. -->
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>                 <string>Aertonn Tempo</string>
     <key>CFBundleDisplayName</key>          <string>Aertonn Tempo</string>
     <key>CFBundleIdentifier</key>           <string>net.cesararaujo.sintoniza.tempo</string>
-    <key>CFBundleExecutable</key>           <string>sintoniza-tempo</string>
+    <key>CFBundleExecutable</key>           <string>aertonn-tempo</string>
     <key>CFBundleIconFile</key>             <string>tempo</string>
     <key>CFBundlePackageType</key>          <string>APPL</string>
     <key>CFBundleShortVersionString</key>   <string>@VERSION@</string>

@@ -9,7 +9,7 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// Aertonn Pro's frame (as professional radio software is laid out): a menu and a toolbar, the tools on the left
+/// Aertonn Production's frame (as professional radio software is laid out): a menu and a toolbar, the tools on the left
 /// (with what is on air and the station under them), the tool chosen in the middle, and a status bar. It opens on a
 /// Home page: the clock, what is on air, today's plan, what needs attention, the library, the database and this computer.
 /// </summary>
@@ -147,9 +147,15 @@ public partial class ScheduleWindow
         MenuSignIn.Click += async (_, _) =>
         {
             if (store == null || _user is not { } current || _settings == null) return;
-            var signIn = new ProSignIn(_settings.Library, new UserStore(store.Db));
-            if (await new ProSignInWindow(signIn, current).ShowDialog<bool>(this))
-                SavedText.Text = L.T("Sign-in preferences saved.");
+            var signIn = new SignInPreferences(SignInApp.Production, _settings.Library, new UserStore(store.Db));
+            MenuSignIn.IsEnabled = false;
+            try
+            {
+                if (await SignInPreferencesWindow.ShowFor(this, signIn, current, CurrentStation.Id))
+                    SavedText.Text = L.T("Sign-in preferences saved.");
+            }
+            catch (Exception ex) { ErrorText.Text = L.F("The users can't be read: {0}", ex.Message); }
+            finally { MenuSignIn.IsEnabled = true; }
         };
         ApplyUser(_user);
         string database = _settings?.Library is { } l ? (l.IsMySql ? $"MySQL · {l.Server}/{l.Database}" : $"SQLite · {Path.GetFileName(l.SqliteFile)}") : "";
@@ -238,8 +244,8 @@ public partial class ScheduleWindow
             if (f.station is { } read && (read.TimeZone ?? "").Trim() is var zone && zone != StationTime.Name && zone != _zoneTried)
             {
                 _zoneTried = zone;
-                AppLog.Write($"Aertonn Pro: the station's time zone is now {(zone.Length > 0 ? zone : "each computer's own")}: from the next start");
-                SavedText.Text = L.F("The station's time zone is now {0}: Aertonn Pro and the studios go by it when they start again",
+                AppLog.Write($"Aertonn Production: the station's time zone is now {(zone.Length > 0 ? zone : "each computer's own")}: from the next start");
+                SavedText.Text = L.F("The station's time zone is now {0}: Aertonn Production and the studios go by it when they start again",
                     zone.Length > 0 ? zone : L.T("each computer's own"));
             }
             _listening = f.listening;
@@ -546,7 +552,7 @@ public partial class ScheduleWindow
         string? signOutError = null;
         if (_settings != null)
         {
-            var signIn = new ProSignIn(_settings.Library, new UserStore(store.Db));
+            var signIn = new SignInPreferences(SignInApp.Production, _settings.Library, new UserStore(store.Db));
             try { await Task.Run(signIn.OnLogOut); }
             catch (Exception ex) { signOutError = L.F("Sign-in preferences couldn't be saved: {0}", ex.Message); }
             defaultName = signIn.Read()?.Name;

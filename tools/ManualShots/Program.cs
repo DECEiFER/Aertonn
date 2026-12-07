@@ -122,7 +122,7 @@ settings.Cartwalls = [new CartwallPage { Name = T("Morning show", "Manhãs"), Ca
 settings.ActiveCartwall = T("Morning show", "Manhãs");
 // A logo: the app's own icon
 string logo = Path.Combine(work, "logo.png");
-if (!File.Exists(logo)) using (var s = File.Create(logo)) new Avalonia.Media.Imaging.Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://SintonizaEmi/Assets/icon.ico"))).Save(s);
+if (!File.Exists(logo)) using (var s = File.Create(logo)) new Avalonia.Media.Imaging.Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://AertonnBroadcast/Assets/icon.ico"))).Save(s);
 settings.LogoPath = logo;
 // Takes: the hours, some minutes and temperatures (silent: only their names matter here)
 string takesDir = Path.Combine(media, "Takes");
@@ -336,7 +336,7 @@ Shot(main, "main-folders", "FoldersTab", "Library");
 main.FindControl<Avalonia.Controls.Primitives.ToggleButton>("CartwallTab")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 Pump(10);
 
-// Settings, tab by tab: this computer's (the on-air program) and the station's (Aertonn Pro)
+// Settings, tab by tab: this computer's (the on-air program) and the station's (Aertonn Production)
 string[] settingsTabs = ["station", "audio", "microphone", "timesignal", "takes", "safety", "library", "shortcuts", "streaming", "rds", "website", "alerts", "playlist", "screen", "gpio", "remote", "about"];
 void SettingsShots(SettingsWindow sw, string prefix)
 {
@@ -634,7 +634,7 @@ Pump(20);
 Shot(schedule, "users", "UserList", "AddButton", "NameBox", "PasswordBox", "EnabledBox", "AdminPresetButton", "PermissionPanel", "SaveUserButton");
 schedule.Close();
 
-// The log-in, as Aertonn Pro opens
+// The log-in, as Aertonn Production opens
 var login = new LoginWindow(db, AppInfo.ScheduleName, null, null, station.StationName) { Width = 420 };
 login.FindControl<LoginPanel>("Panel")!.FindControl<TextBox>("UserBox")!.Text = "ana";
 login.Show();

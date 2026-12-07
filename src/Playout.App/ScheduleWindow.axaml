@@ -4,7 +4,7 @@
         xmlns:c="using:Playout.App.Controls"
         x:Class="Playout.App.ScheduleWindow"
         Icon="/Assets/schedule.ico"
-        Title="Aertonn Pro"
+        Title="Aertonn Production"
         Width="1440" Height="880" MinWidth="1180" MinHeight="680"
         WindowStartupLocation="CenterScreen">
 
@@ -46,7 +46,7 @@
             <Setter Property="CornerRadius" Value="6" />
             <Setter Property="ClipToBounds" Value="True" />
         </Style>
-        <!-- Aertonn Pro's frame: menu, toolbar, the tools on the left, the status bar -->
+        <!-- Aertonn Production's frame: menu, toolbar, the tools on the left, the status bar -->
         <Style Selector="TabControl#Tabs /template/ ItemsPresenter#PART_ItemsPresenter">
             <Setter Property="IsVisible" Value="False" />
         </Style>
@@ -142,7 +142,7 @@
             <MenuItem Header="_Help">
                 <MenuItem x:Name="MenuManual" Header="User manual" />
                 <MenuItem x:Name="MenuSupport" Header="☕ Support upstream Sintoniza" />
-                <MenuItem x:Name="MenuAbout" Header="About Aertonn Pro" />
+                <MenuItem x:Name="MenuAbout" Header="About Aertonn Production" />
             </MenuItem>
         </Menu>
 

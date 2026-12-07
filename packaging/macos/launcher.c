@@ -1,7 +1,7 @@
-// Aertonn Pro.app, Aertonn Rec.app, Aertonn Tempo.app, Aertonn Online.app, Aertonn Import.app: start their program inside Aertonn Broadcast.app (one
+// Aertonn Production.app, Aertonn Rec.app, Aertonn Tempo.app, Aertonn Online.app, Aertonn Import.app: start their program inside Aertonn Broadcast.app (one
 // .NET runtime for all). Aertonn Broadcast.app is looked for next to this app (both in Applications), then in
 // /Applications and ~/Applications, also under its name before. build.sh compiles it once per app:
-//   clang -DPROGRAM='"SintonizaPro"' -DARGUMENT='""' -DTITLE='"Aertonn Pro"' launcher.c -o sintoniza-schedule
+//   clang -DPROGRAM='"AertonnProduction"' -DARGUMENT='""' -DTITLE='"Aertonn Production"' launcher.c -o aertonn-production
 // A small program rather than a script, so it is signed and notarized like any other.
 #include <libgen.h>
 #include <limits.h>
@@ -36,7 +36,7 @@ int main(int argc, char **argv)
     char self[PATH_MAX], real[PATH_MAX];
     uint32_t size = sizeof self;
     if (_NSGetExecutablePath(self, &size) != 0 || realpath(self, real) == NULL) strcpy(real, "/Applications/x.app/Contents/MacOS/x");
-    // …/Applications/Aertonn Pro.app/Contents/MacOS/sintoniza-schedule → …/Applications
+    // …/Applications/Aertonn Production.app/Contents/MacOS/aertonn-production → …/Applications
     char *dir = dirname(dirname(dirname(dirname(real))));
     const char *home = getenv("HOME");
     const char *apps[] = { "Aertonn Broadcast.app", "Sintoniza Emi.app", "Sintoniza Radio Broadcast system.app" };

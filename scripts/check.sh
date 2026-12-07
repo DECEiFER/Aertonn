@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sintoniza's checks before a release (release.sh runs this first; run it any time): everything builds with no
 # warnings, the translations are complete, and the headless checks pass (tests/Sintoniza.Checks: the on-air engine,
-# the on-air program and Aertonn Pro, with no sound, on a library and settings of their own — yours are never
+# the on-air program and Aertonn Production, with no sound, on a library and settings of their own — yours are never
 # touched). Ends with an error if anything isn't right.
 # Usage: scripts/check.sh
 set -euo pipefail
@@ -10,7 +10,7 @@ cd "$ROOT"
 
 echo "▶ Build"
 log=$(mktemp)
-if ! dotnet build RadioPlayout.slnx -nologo -v q >"$log" 2>&1; then
+if ! dotnet build Aertonn.slnx -nologo -v q >"$log" 2>&1; then
   grep -E "error" "$log" | sort -u | head -20 >&2
   rm -f "$log"
   echo "✗ The build failed." >&2
