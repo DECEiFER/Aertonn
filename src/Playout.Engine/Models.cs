@@ -215,6 +215,10 @@ public readonly record struct PlayerStatus(
 /// <summary>Which file is mixing out and how long it overlaps the incoming deck, in seconds.</summary>
 public readonly record struct DeckOverlap(Guid OutgoingId, long Started, double Seconds);
 
+/// <summary>Playback on one hardware output, including an outgoing track during a segue.</summary>
+public readonly record struct PlayoutDeckStatus(Track Track, PlayerState State, double Position, double Length,
+    double? MixAt, long PlaybackId, bool IsCurrent);
+
 /// <summary>
 /// Dead air: while an item is playing and the output stays under <paramref name="ThresholdDb"/> (peak, dBFS) for
 /// <paramref name="Seconds"/>, AUTO and ASSISTED skip to the next queued item. MANUAL only warns.

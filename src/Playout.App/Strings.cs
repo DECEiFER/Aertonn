@@ -11,7 +11,7 @@ public static class Strings
     public static string InternetStream => L.T("Internet stream");
     public static string PauseItem => L.T("Pause (the presenter talks)");
     public static string Programme => L.T("Programme (news, shows)");
-    public static string HasCues => L.T("Has cue points");
+    public static string EditCues => L.T("Edit cue points…");
     public static string Cue => L.T("CUE");
     public static string ScheduledTip => L.T("From the schedule: it goes into the playlist when it is due");
     public static string Scheduled => L.T("SCHEDULED");

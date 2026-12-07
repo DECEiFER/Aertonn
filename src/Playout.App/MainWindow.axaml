@@ -170,6 +170,13 @@
                         </Grid>
                     </Grid>
 
+                    <Grid x:Name="DeckPlayers" Grid.Row="1" Grid.RowSpan="3" ColumnDefinitions="*,*,*"
+                          ColumnSpacing="8" Margin="0,6,0,0" IsVisible="False">
+                        <c:DeckPlayerView x:Name="DeckA" />
+                        <c:DeckPlayerView Grid.Column="1" x:Name="DeckB" />
+                        <c:DeckPlayerView Grid.Column="2" x:Name="DeckC" />
+                    </Grid>
+
                     <!-- Transport bar -->
                     <Grid Grid.Row="4" ColumnDefinitions="*,Auto,*" Margin="0,10,0,0">
                         <!-- Cue points that are set (Intro, Outro, Mix) count down next to the times; dimmed once passed -->
@@ -425,9 +432,11 @@
                                         </Panel>
                                         <StackPanel Grid.Column="3" VerticalAlignment="Center">
                                             <DockPanel>
-                                                <Border DockPanel.Dock="Right" Classes="cue-tag" Margin="6,0,0,0" IsVisible="{Binding HasCues}" ToolTip.Tip="{x:Static app:Strings.HasCues}">
+                                                <Button DockPanel.Dock="Right" Classes="cue-tag" Margin="6,0,0,0" IsVisible="{Binding ShowCueEditor}"
+                                                        Click="PlaylistCueClicked" ToolTip.Tip="{x:Static app:Strings.EditCues}"
+                                                        AutomationProperties.Name="{x:Static app:Strings.EditCues}">
                                                     <TextBlock Text="{x:Static app:Strings.Cue}" />
-                                                </Border>
+                                                </Button>
                                                 <Border DockPanel.Dock="Right" Classes="preview-tag" Margin="6,0,0,0" IsVisible="{Binding IsPreview}"
                                                         ToolTip.Tip="{x:Static app:Strings.ScheduledTip}">
                                                     <TextBlock Text="{x:Static app:Strings.Scheduled}" />

@@ -10,6 +10,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Playout.App;
 using Playout.Engine;
 using Playout.Library;
@@ -149,6 +150,46 @@ bool WaitUi(Func<bool> until, double seconds)
 Console.WriteLine("The on-air engine");
 PlayoutEngine NewEngine() => new(AudioRouting.Default, new CueStore(Path.Combine(work, $"cues-{Guid.NewGuid():N}.json")), 0);
 string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
+{
+    var outputA = new OutputRoute("Deck test A", 0);
+    var outputB = new OutputRoute("Deck test B", 2);
+    var outputC = new OutputRoute("Deck test C", 4);
+    var settings = new AppSettings { DeckMode = true, DeckOutputRoutes = new(outputA, outputB, outputC) };
+    var routing = settings.Routing;
+    Check(routing.Decks == new DeckOutputs(outputA, outputB, outputC) && new AppSettings().Routing.Decks == null,
+        "Deck mode is optional and has a separate route for each of the three decks");
+    using var engine = new PlayoutEngine(routing, new CueStore(Path.Combine(work, "deck-cues.json")), forceDevice: 0);
+    engine.CrossfadeSeconds = 0.75;
+    engine.SetCues(songs[0], new CuePoints(CueIn: 0.3, Intro: 0.75, Mix: 1.5, CueOut: 3.75));
+    PlaylistSnapshot? snapshot = null;
+    engine.PlaylistChanged += state => Volatile.Write(ref snapshot, state);
+    engine.AddItems([new(songs[0], Tag: "deck"), new(songs[1], Tag: "deck"),
+        new(songs[2], Tag: "deck", Overlap: 1.5), new(songs[3], Tag: "deck"), new(songs[1])]);
+    engine.Play();
+    Check(Wait(() => engine.GetDeckStatus(0) is { IsCurrent: true, MixAt: 1.5, Track.Cues.Intro: 0.75 }, 3),
+        "Deck A uses the first song's Intro and Mix cues");
+    var first = engine.GetStatus();
+    engine.Play(first.Current?.Id, restartCurrent: false);
+    engine.TogglePause();
+    Check(Wait(() => engine.GetDeckStatus(0) is { IsCurrent: true, State: PlayerState.Paused } paused && paused.PlaybackId == first.PlaybackId, 3),
+        "activating the on-air row with restart disabled keeps the same playback, including while paused");
+    engine.TogglePause();
+    Check(Wait(() => engine.GetDeckStatus(1) is { IsCurrent: true, MixAt: 2.5 } &&
+        engine.GetDeckStatus(0) is { IsCurrent: false, MixAt: 1.5, Position: >= 1.3 }, 4),
+        "the Mix cue starts Deck B while Deck A plays out, and Deck B uses the saved segue overlap");
+    Check(Wait(() => engine.GetDeckStatus(2) is { IsCurrent: true, MixAt: 3.25 } &&
+        engine.GetDeckStatus(1) is { IsCurrent: false, Position: >= 2.3 }, 5),
+        "the saved overlap starts Deck C while Deck B plays out, then Deck C uses the normal crossfade setting");
+    Check(Wait(() => engine.GetDeckStatus(0) is { IsCurrent: true, Track.Path: var path } && path == songs[3], 5),
+        "the normal crossfade hands back to Deck A after Deck C");
+    engine.Clear(keepPlayed: true);
+    Check(Wait(() => Volatile.Read(ref snapshot) is { Items.Count: 4, Played.Count: 4, NextId: null }, 3),
+        "clearing with history enabled keeps played rows and removes upcoming unlocked items");
+    engine.Stop();
+    engine.Clear();
+    Check(Wait(() => Volatile.Read(ref snapshot) is { Items.Count: 0, Played.Count: 0 }, 3),
+        "clearing with the default behavior removes the history from the playlist");
+}
 {
     using var engine = NewEngine();
     Check(ManagedBass.Bass.PlaybackBufferLength == 50 && ManagedBass.Bass.UpdatePeriod < 50,
@@ -947,6 +988,23 @@ Console.WriteLine("The on-air program (a library of its own)");
             "removing the next song while paused shows its replacement");
         engine.Remove(first.Id);
         Check(WaitUi(() => PausedPreviewShows(null), 5), "the preview clears when nothing follows while paused");
+        var applyScreen = typeof(MainWindow).GetMethod("ApplyScreen",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        liveSettings.DeckMode = true;
+        engine.ApplyRouting(liveSettings.Routing);
+        applyScreen.Invoke(win, null);
+        var deckA = win.FindControl<Playout.App.Controls.DeckPlayerView>("DeckA")!;
+        var deckWave = deckA.FindControl<Playout.App.Controls.WaveformView>("ScrollingWave")!;
+        Check(WaitUi(() =>
+        {
+            updateWaveforms.Invoke(win, [engine.GetStatus()]);
+            return win.FindControl<Grid>("DeckPlayers")!.IsVisible && !win.FindControl<Grid>("DeckWithCover")!.IsVisible
+                && deckA.FindControl<TextBlock>("TrackTitle")!.Text == current.Title
+                && deckWave.SeekOnDoubleClick && deckWave.Upcoming == null;
+        }, 3), "Deck mode replaces the merged solo player and keeps the current track on a seekable deck waveform");
+        liveSettings.DeckMode = false;
+        engine.ApplyRouting(liveSettings.Routing);
+        applyScreen.Invoke(win, null);
         liveSettings.Screen.BlendWaveforms = false;
         engine.Stop();
         engine.Clear();
@@ -1093,6 +1151,22 @@ Console.WriteLine("The on-air program (a library of its own)");
     editor.FindControl<Button>("SaveButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     Pump(20);
     Check(editor.Saved && engine.GetCues(songs[0]).CueIn is { } cueIn && Math.Abs(cueIn - 1) < 0.01, "Edit cue points saves them");
+    {
+        var list = win.FindControl<ListBox>("Playlist")!;
+        Button? cue = null;
+        bool found = WaitUi(() =>
+        {
+            cue = list.ContainerFromIndex(0)?.GetVisualDescendants().OfType<Button>()
+                .FirstOrDefault(b => b.Classes.Contains("cue-tag") && b.IsVisible);
+            return cue != null;
+        }, 5);
+        cue?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        CueEditorWindow? fromCue = null;
+        Check(found && WaitUi(() => (fromCue = win.OwnedWindows.OfType<CueEditorWindow>().FirstOrDefault(w => w.IsVisible)) != null, 5),
+            "the playlist CUE button opens that row's cue editor");
+        fromCue?.Close();
+        Pump(5);
+    }
     // From the library tab's menu, as the presenter does it (right-click a song → Edit cue points…).
     {
         win.FindControl<ToggleButton>("LibraryTab")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

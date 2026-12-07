@@ -37,12 +37,17 @@ public sealed class AppSettings
 
     /// <summary>Where the playlist (music) and the cartwall come out: sound card name (empty = default) + channel pair.</summary>
     public OutputRoute MusicOutput { get; set; } = new();
+    public bool DeckMode { get; set; }
+    public DeckOutputs? DeckOutputRoutes { get; set; }
     public OutputRoute CartOutput { get; set; } = new();
     /// <summary>Pre-listen output for the cue editor; should be a pair that is not on air (e.g. the desk's PFL/cue input).</summary>
     public OutputRoute PreviewOutput { get; set; } = new();
 
     [JsonIgnore]
-    public AudioRouting Routing => new(MusicOutput ?? new(), CartOutput ?? new(), PreviewOutput ?? new());
+    public AudioRouting Routing => new(MusicOutput ?? new(), CartOutput ?? new(), PreviewOutput ?? new())
+    {
+        Decks = DeckMode ? DeckOutputRoutes ?? new(MusicOutput ?? new(), MusicOutput ?? new(), MusicOutput ?? new()) : null,
+    };
 
     /// <summary>Named sets of carts; the picker above the cartwall switches between them.</summary>
     public List<CartwallPage> Cartwalls { get; set; } = new();
@@ -61,6 +66,7 @@ public sealed class AppSettings
     /// <summary>In that view, how much of the next hour shows (minutes, 0-60).</summary>
     public int PlaylistNextMinutes { get; set; } = 30;
     public bool ImportPlaylistDrops { get; set; }
+    public bool KeepPlayedOnClear { get; set; }
     /// <summary>The daily playlists are kept made for today and this many days after (the playlist manager shows them).</summary>
     public int PlanDaysAhead { get; set; } = 2;
     /// <summary>The tab open beside the playlist: cartwall, library or folders.</summary>

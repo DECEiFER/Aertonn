@@ -150,25 +150,40 @@
                     </StackPanel>
                     <StackPanel Classes="computer">
                         <TextBlock Classes="label" Text="Outputs (one desk channel each)" />
-                        <Grid ColumnDefinitions="90,*,10,110,10,Auto" RowDefinitions="Auto,8,Auto,8,Auto">
+                        <CheckBox x:Name="DeckModeBox" Content="Use Decks A, B and C" />
+                        <Grid x:Name="SoloOutputPanel" ColumnDefinitions="90,*,10,110,10,Auto">
                             <TextBlock Text="Music" VerticalAlignment="Center" FontWeight="SemiBold" />
                             <ComboBox Grid.Column="1" x:Name="MusicDeviceBox" HorizontalAlignment="Stretch" />
                             <ComboBox Grid.Column="3" x:Name="MusicChannelBox" HorizontalAlignment="Stretch" />
                             <Button Grid.Column="5" x:Name="MusicTestButton" Content="Test" ToolTip.Tip="1 second 1 kHz tone on this output" />
-
-                            <TextBlock Grid.Row="2" Text="Cartwall" VerticalAlignment="Center" FontWeight="SemiBold" />
-                            <ComboBox Grid.Row="2" Grid.Column="1" x:Name="CartDeviceBox" HorizontalAlignment="Stretch" />
-                            <ComboBox Grid.Row="2" Grid.Column="3" x:Name="CartChannelBox" HorizontalAlignment="Stretch" />
-                            <Button Grid.Row="2" Grid.Column="5" x:Name="CartTestButton" Content="Test" ToolTip.Tip="1 second 1 kHz tone on this output" />
-
-                            <TextBlock Grid.Row="4" Text="Preview" VerticalAlignment="Center" FontWeight="SemiBold"
+                        </Grid>
+                        <Grid x:Name="DeckOutputPanel" ColumnDefinitions="90,*,10,110,10,Auto" RowDefinitions="Auto,8,Auto,8,Auto" IsVisible="False">
+                            <TextBlock Text="Deck A" VerticalAlignment="Center" FontWeight="SemiBold" />
+                            <ComboBox Grid.Column="1" x:Name="DeckADeviceBox" HorizontalAlignment="Stretch" />
+                            <ComboBox Grid.Column="3" x:Name="DeckAChannelBox" HorizontalAlignment="Stretch" />
+                            <Button Grid.Column="5" x:Name="DeckATestButton" Content="Test" ToolTip.Tip="1 second 1 kHz tone on this output" />
+                            <TextBlock Grid.Row="2" Text="Deck B" VerticalAlignment="Center" FontWeight="SemiBold" />
+                            <ComboBox Grid.Row="2" Grid.Column="1" x:Name="DeckBDeviceBox" HorizontalAlignment="Stretch" />
+                            <ComboBox Grid.Row="2" Grid.Column="3" x:Name="DeckBChannelBox" HorizontalAlignment="Stretch" />
+                            <Button Grid.Row="2" Grid.Column="5" x:Name="DeckBTestButton" Content="Test" ToolTip.Tip="1 second 1 kHz tone on this output" />
+                            <TextBlock Grid.Row="4" Text="Deck C" VerticalAlignment="Center" FontWeight="SemiBold" />
+                            <ComboBox Grid.Row="4" Grid.Column="1" x:Name="DeckCDeviceBox" HorizontalAlignment="Stretch" />
+                            <ComboBox Grid.Row="4" Grid.Column="3" x:Name="DeckCChannelBox" HorizontalAlignment="Stretch" />
+                            <Button Grid.Row="4" Grid.Column="5" x:Name="DeckCTestButton" Content="Test" ToolTip.Tip="1 second 1 kHz tone on this output" />
+                        </Grid>
+                        <Grid ColumnDefinitions="90,*,10,110,10,Auto" RowDefinitions="Auto,8,Auto" Margin="0,8,0,0">
+                            <TextBlock Text="Cartwall" VerticalAlignment="Center" FontWeight="SemiBold" />
+                            <ComboBox Grid.Column="1" x:Name="CartDeviceBox" HorizontalAlignment="Stretch" />
+                            <ComboBox Grid.Column="3" x:Name="CartChannelBox" HorizontalAlignment="Stretch" />
+                            <Button Grid.Column="5" x:Name="CartTestButton" Content="Test" ToolTip.Tip="1 second 1 kHz tone on this output" />
+                            <TextBlock Grid.Row="2" Text="Preview" VerticalAlignment="Center" FontWeight="SemiBold"
                                        ToolTip.Tip="Pre-listen in the cue editor. Use an output that is not on air, e.g. the desk's PFL / cue input or headphones." />
-                            <ComboBox Grid.Row="4" Grid.Column="1" x:Name="PreviewDeviceBox" HorizontalAlignment="Stretch" />
-                            <ComboBox Grid.Row="4" Grid.Column="3" x:Name="PreviewChannelBox" HorizontalAlignment="Stretch" />
-                            <Button Grid.Row="4" Grid.Column="5" x:Name="PreviewTestButton" Content="Test" ToolTip.Tip="1 second 1 kHz tone on this output" />
+                            <ComboBox Grid.Row="2" Grid.Column="1" x:Name="PreviewDeviceBox" HorizontalAlignment="Stretch" />
+                            <ComboBox Grid.Row="2" Grid.Column="3" x:Name="PreviewChannelBox" HorizontalAlignment="Stretch" />
+                            <Button Grid.Row="2" Grid.Column="5" x:Name="PreviewTestButton" Content="Test" ToolTip.Tip="1 second 1 kHz tone on this output" />
                         </Grid>
                         <TextBlock Classes="note" Margin="0,6,0,0"
-                                   Text="Send music and cartwall to different sound cards or output pairs to get them on separate desk faders. Use Test to find which fader is which. Applies when you click Save. The stream always carries music and cartwall together. Preview (for the cue editor) is never streamed; give it an output that is not on air." />
+                                   Text="Deck mode rotates playlist tracks through A, B and C using the same cue points and segues. Use Test to identify the sound card and stereo pair for each desk fader. Changes apply when you save. The stream carries all decks and the cartwall. Use an off-air output for Preview." />
                     </StackPanel>
                     <StackPanel Spacing="8" Classes="station">
                         <CheckBox x:Name="LoudnessBox" Content="Level everything to the same loudness" FontWeight="SemiBold" />
@@ -874,6 +889,7 @@
                             <TextBlock Classes="note" Margin="0,4,0,0"
                                        Text="With it off, everything still to play. Either way, what played before the hour before isn't shown (it's in Reports)." />
                             <CheckBox x:Name="ImportPlaylistDropsBox" Margin="0,8,0,0" Content="Offer to import unknown files dropped on the playlist" />
+                            <CheckBox x:Name="KeepPlayedOnClearBox" Margin="0,8,0,0" Content="Keep played items when clearing the playlist" />
                         </StackPanel>
                         <StackPanel Classes="station">
                             <TextBlock Classes="label" Text="Daily playlists" />

@@ -160,6 +160,9 @@ public sealed class PlayoutEngine : IDisposable
 
     // Shared with polling readers; written only on the engine thread.
     volatile Deck? _current;
+    readonly Deck?[] _outgoingDecks = new Deck?[DeckOutputs.Count];
+    bool _deckMode;
+    volatile int _nextDeck;
     volatile int _state = (int)PlayerState.Stopped;
     volatile int _encoder;
     bool _closed;                        // Dispose has run: no keeper made after it (guarded by _streamLock)
@@ -181,7 +184,7 @@ public sealed class PlayoutEngine : IDisposable
     /// <param name="Started">When it went on air (UTC).</param>
     /// <param name="GainDb">Loudness levelling applied to it.</param>
     sealed record Deck(int Handle, Track Track, double Length, int MixSync, int CueOutSync, double? MixFade, DateTime Started = default, double GainDb = 0,
-        double MixAt = 0, DeckOverlap? Overlap = null, bool Repeat = false, long PlaybackId = 0);
+        double MixAt = 0, DeckOverlap? Overlap = null, bool Repeat = false, long PlaybackId = 0, int OutputDeck = 0);
     long _playbackId;
 
     public event Action<PlaylistSnapshot>? PlaylistChanged;
@@ -215,6 +218,7 @@ public sealed class PlayoutEngine : IDisposable
 
         _graph = new AudioGraph(forceDevice);
         _graph.Apply(routing);
+        _deckMode = routing.Decks != null;
         _mic = new Microphone(_graph, After, Emit);
 
         _crossfadeSync = (_, channel, _, _) => Post(() => OnCrossfadePoint(channel));
@@ -235,6 +239,8 @@ public sealed class PlayoutEngine : IDisposable
     public void ApplyRouting(AudioRouting routing) => Post(() =>
     {
         _graph.Apply(routing);
+        _deckMode = routing.Decks != null;
+        _nextDeck = _current is { } deck ? (deck.OutputDeck + 1) % DeckOutputs.Count : 0;
         Emit(L.T("Audio outputs updated"));
     });
 
@@ -349,10 +355,8 @@ public sealed class PlayoutEngine : IDisposable
         {
             if (deck.MixSync != 0) BassMix.ChannelRemoveSync(deck.Handle, deck.MixSync);
             if (deck.CueOutSync != 0) BassMix.ChannelRemoveSync(deck.Handle, deck.CueOutSync);
-            _current = Arm(deck.Handle, deck.Track with { Cues = cues.HasValues ? cues : null }, deck.Length) with
-            {
-                Started = deck.Started, GainDb = deck.GainDb, Overlap = deck.Overlap,
-            };
+            var armed = Arm(deck.Handle, deck.Track with { Cues = cues.HasValues ? cues : null }, deck.Length);
+            _current = deck with { Track = armed.Track, CueOutSync = armed.CueOutSync, MixSync = 0, MixAt = armed.MixAt, MixFade = null };
         }
     }
 
@@ -964,16 +968,16 @@ public sealed class PlayoutEngine : IDisposable
         else StopInternal();
     }
 
-    /// <summary>Empties the playlist, except the item on air and scheduled items the operator may not remove.</summary>
-    public void Clear() => Post(() =>
+    /// <summary>Clears the playlist, keeping the on-air item, protected scheduled items and optionally played items.</summary>
+    public void Clear(bool keepPlayed = false) => Post(() =>
     {
         bool connecting = _connecting is { } c && !_playlist.Any(t => t.Id == c && IsKept(t));
         var current = _current?.Track;
         var kept = _playlist.Where(IsKept).ToList();
-        _playlist.Clear();
-        _played.Clear();
-        if (current != null) { _playlist.Add(current); _played.Add(current.Id); _cursorIndex = 0; }
-        else _cursorIndex = -1;
+        _playlist.RemoveAll(t => !keepPlayed || !_played.Contains(t.Id) || t.Id == current?.Id);
+        _played.IntersectWith(_playlist.Select(t => t.Id));
+        if (current != null) { _playlist.Add(current); _played.Add(current.Id); }
+        _cursorIndex = _playlist.Count - 1;
         _playlist.AddRange(kept.Where(t => t.Id != current?.Id));
         if (kept.Count > 0) Emit(L.F("Playlist cleared; {0} scheduled items the schedule keeps are still there", kept.Count));
         if (connecting) CancelConnecting();
@@ -984,8 +988,9 @@ public sealed class PlayoutEngine : IDisposable
     bool IsKept(Track t) => t.Lock != ItemLock.Free && !_played.Contains(t.Id);
 
     /// <summary>Start playback. With an id, crossfade into that item now; otherwise resume or start the next item.</summary>
-    public void Play(Guid? id = null) => Post(() =>
+    public void Play(Guid? id = null, bool restartCurrent = true) => Post(() =>
     {
+        if (!restartCurrent && id is { } requested && _current?.Track.Id == requested) return;
         _breakThenStop = null; // the operator plays: the playlist goes on after a break
         if (id is { } target)
         {
@@ -1160,25 +1165,7 @@ public sealed class PlayoutEngine : IDisposable
     public PlayerStatus GetStatus()
     {
         var deck = _current;
-        double pos = 0, len = 0;
-        if (deck != null)
-        {
-            // Corrected for what is still queued on the card, so the display matches what is audible. When the mixer
-            // can't say (just after the item started, or a card that queues more than it remembers, as on macOS just
-            // after the card started), the position less the time queued: never stuck.
-            int delay = _graph.MusicDelay;
-            long p = BassMix.ChannelGetPosition(deck.Handle, PositionFlags.Bytes, delay);
-            if (p >= 0) pos = Bass.ChannelBytes2Seconds(deck.Handle, p);
-            else if (BassMix.ChannelGetPosition(deck.Handle, PositionFlags.Bytes) is var plain and >= 0)
-            {
-                double queued = delay / (double)(AudioGraph.SampleRate * 2 * sizeof(float));
-                double played = Bass.ChannelBytes2Seconds(deck.Handle, plain);
-                pos = Math.Max(0, played - queued);
-                if (played > queued + 1 && Interlocked.Exchange(ref _delayReported, 1) == 0)
-                    Emit($"Position: the mixer can't look back over the card's queue ({queued:0.00} s, {Bass.LastError}); worked out instead");
-            }
-            len = deck.Length;
-        }
+        double pos = deck == null ? 0 : DeckPosition(deck);
 
         var (left, right) = _graph.Levels();
         float mic = _mic.Level();
@@ -1187,10 +1174,37 @@ public sealed class PlayoutEngine : IDisposable
 
         var keeper = _keeper;
         bool streaming = (StreamState)_streamState == StreamState.OnAir && keeper != null;
-        return new PlayerStatus(State, deck?.Track, pos, len, left, right,
+        return new PlayerStatus(State, deck?.Track, pos, deck?.Length ?? 0, left, right,
             (StreamState)_streamState, _streamError, Volatile.Read(ref _silenceSeconds),
             streaming ? keeper!.Stalled : 0, streaming && keeper!.OnFallback, deck?.Overlap,
             deck is { MixSync: not 0 } ? deck.MixAt : null, deck?.Repeat == true, deck?.PlaybackId ?? 0);
+    }
+
+    public PlayoutDeckStatus? GetDeckStatus(int index)
+    {
+        var current = _current;
+        bool isCurrent = current?.OutputDeck == index;
+        var deck = isCurrent ? current : Volatile.Read(ref _outgoingDecks[index]);
+        return deck == null ? null : new(deck.Track, isCurrent ? State : PlayerState.Playing, DeckPosition(deck),
+            deck.Length, deck.MixSync != 0 ? deck.MixAt : null, deck.PlaybackId, isCurrent);
+    }
+
+    public int NextDeckIndex => _nextDeck;
+
+    double DeckPosition(Deck deck)
+    {
+        // Correct for what is queued on this deck's sound card. Fall back to the decoded position less that queue
+        // when the mixer has no frame history yet, or the card queues more audio than the mixer remembers.
+        int delay = _graph.MusicDelayFor(deck.OutputDeck);
+        long position = BassMix.ChannelGetPosition(deck.Handle, PositionFlags.Bytes, delay);
+        if (position >= 0) return Bass.ChannelBytes2Seconds(deck.Handle, position);
+        long decoded = BassMix.ChannelGetPosition(deck.Handle, PositionFlags.Bytes);
+        if (decoded < 0) return 0;
+        double queued = delay / (double)(AudioGraph.SampleRate * 2 * sizeof(float));
+        double played = Bass.ChannelBytes2Seconds(deck.Handle, decoded);
+        if (played > queued + 1 && Interlocked.Exchange(ref _delayReported, 1) == 0)
+            Emit($"Position: the mixer can't look back over the card's queue ({queued:0.00} s, {Bass.LastError}); worked out instead");
+        return Math.Max(0, played - queued);
     }
 
     public PlayerState State => (PlayerState)_state;
@@ -1477,6 +1491,7 @@ public sealed class PlayoutEngine : IDisposable
     void OnTrackEnd(int handle)
     {
         _playingOut.Remove(handle);
+        ClearOutgoingDeck(handle);
         if (_current is not { } deck || deck.Handle != handle) return; // a faded-out deck finishing, nothing to do
         if (deck.Repeat && RepeatDeck(deck, 0)) return;
         if (deck.Track is { IsStream: true, IsPause: false }) Emit(L.F("Stream ended: {0}", deck.Track.Title));
@@ -1699,10 +1714,11 @@ public sealed class PlayoutEngine : IDisposable
 
     bool Begin(Track track, int handle, double length, double? outgoingFade, bool repeat = false)
     {
+        int outputDeck = _deckMode ? (repeat ? _current!.OutputDeck : _nextDeck) : 0;
         // Mixer syncs can only be set on a channel that is already a mixer source,
         // so add it paused, attach the syncs, then let it go. Before the item on air is let go: if the mixer
         // won't take it, what is on air plays on and this one is passed over.
-        if (!BassMix.MixerAddChannel(_graph.MusicBus, handle, BassFlags.AutoFree | BassFlags.MixerChanPause))
+        if (!BassMix.MixerAddChannel(_graph.MusicBusFor(outputDeck), handle, BassFlags.AutoFree | BassFlags.MixerChanPause))
         {
             Emit(L.F("Mixer rejected {0}: {1}", track.Display, Bass.LastError));
             Bass.StreamFree(handle);
@@ -1750,11 +1766,12 @@ public sealed class PlayoutEngine : IDisposable
         var deck = (track.IsStream ? ArmStream(handle, track) : Arm(handle, track, length)) with
         {
             Started = repeat ? _current!.Started : DateTime.UtcNow, GainDb = gainDb, Overlap = overlap,
-            Repeat = repeat, PlaybackId = ++_playbackId,
+            Repeat = repeat, PlaybackId = ++_playbackId, OutputDeck = outputDeck,
         };
         BassMix.ChannelFlags(handle, BassFlags.Default, BassFlags.MixerChanPause);
 
         SetCurrent(deck);
+        if (_deckMode && !repeat && !track.IsPause) _nextDeck = (outputDeck + 1) % DeckOutputs.Count;
         _state = (int)PlayerState.Playing;
         _waitingForFill = false;
         _silentSince = null; // a new item gets the full time before it counts as silent
@@ -1779,8 +1796,17 @@ public sealed class PlayoutEngine : IDisposable
     void SetCurrent(Deck? deck)
     {
         var old = _current;
+        if (old != null && old.Handle != deck?.Handle && !old.Track.IsPause && (_playingOut.Contains(old.Handle) || _fading.Contains(old.Handle)))
+            Volatile.Write(ref _outgoingDecks[old.OutputDeck], old);
         _current = deck;
         if (old != null && old.Track.Id != deck?.Track.Id) OffAir?.Invoke(old.Track, old.Started, DateTime.UtcNow);
+    }
+
+    void ClearOutgoingDeck(int handle)
+    {
+        for (int i = 0; i < _outgoingDecks.Length; i++)
+            if (_outgoingDecks[i]?.Handle == handle)
+                Volatile.Write(ref _outgoingDecks[i], null);
     }
 
     // ───────────────────────── Loudness levelling ─────────────────────────
@@ -1904,13 +1930,14 @@ public sealed class PlayoutEngine : IDisposable
 
     void FadeOutAndFree(int handle, double seconds)
     {
-        if (seconds <= 0) { Bass.StreamFree(handle); return; }
+        if (seconds <= 0) { Bass.StreamFree(handle); ClearOutgoingDeck(handle); return; }
         Bass.ChannelSlideAttribute(handle, ChannelAttribute.Volume, 0, (int)(seconds * 1000));
         _fading.Add(handle);
         After(seconds + 0.2, () =>
         {
             _fading.Remove(handle);
             Bass.StreamFree(handle);
+            ClearOutgoingDeck(handle);
         });
     }
 

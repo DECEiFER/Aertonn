@@ -293,6 +293,7 @@ public partial class SettingsWindow : PageWindow
         BuildColourRows();
         NextMinutesBox.Value = Math.Clamp(settings.PlaylistNextMinutes, 0, 60);
         ImportPlaylistDropsBox.IsChecked = settings.ImportPlaylistDrops;
+        KeepPlayedOnClearBox.IsChecked = settings.KeepPlayedOnClear;
         PlanDaysBox.Value = Math.Clamp(settings.PlanDaysAhead, 0, 14);
         ShowAlerts(settings.Alerts ?? new());
         BuildGpio(settings.Gpio ?? new());
@@ -301,7 +302,21 @@ public partial class SettingsWindow : PageWindow
         AudioBufferBox.Maximum = PlayoutEngine.MaxAudioBufferMs;
         AudioBufferBox.Value = settings.AudioBufferMs;
         var devices = PlayoutEngine.GetOutputDevices().Prepend(DefaultDevice).ToList();
-        SetupOutput(MusicDeviceBox, MusicChannelBox, MusicTestButton, devices, settings.MusicOutput ?? new());
+        var music = settings.MusicOutput ?? new();
+        var decks = settings.DeckOutputRoutes ?? new(music, music, music);
+        SetupOutput(MusicDeviceBox, MusicChannelBox, MusicTestButton, devices, music);
+        SetupOutput(DeckADeviceBox, DeckAChannelBox, DeckATestButton, devices, decks.A);
+        SetupOutput(DeckBDeviceBox, DeckBChannelBox, DeckBTestButton, devices, decks.B);
+        SetupOutput(DeckCDeviceBox, DeckCChannelBox, DeckCTestButton, devices, decks.C);
+        DeckModeBox.IsChecked = settings.DeckMode;
+        void ShowDeckOutputs()
+        {
+            DeckOutputPanel.IsVisible = DeckModeBox.IsChecked == true;
+            SoloOutputPanel.IsVisible = !DeckOutputPanel.IsVisible;
+            BlendWaveformsBox.IsEnabled = !DeckOutputPanel.IsVisible;
+        }
+        DeckModeBox.IsCheckedChanged += (_, _) => ShowDeckOutputs();
+        ShowDeckOutputs();
         SetupOutput(CartDeviceBox, CartChannelBox, CartTestButton, devices, settings.CartOutput ?? new());
         SetupOutput(PreviewDeviceBox, PreviewChannelBox, PreviewTestButton, devices, settings.PreviewOutput ?? new());
 
@@ -1037,12 +1052,17 @@ public partial class SettingsWindow : PageWindow
         _settings.PlaylistColors = _colors;
         _settings.PlaylistNextMinutes = (int)(NextMinutesBox.Value ?? 30);
         _settings.ImportPlaylistDrops = ImportPlaylistDropsBox.IsChecked == true;
+        _settings.KeepPlayedOnClear = KeepPlayedOnClearBox.IsChecked == true;
         _settings.PlanDaysAhead = (int)(PlanDaysBox.Value ?? 2);
         _settings.Alerts = AlertsFromUi();
         _settings.Gpio = GpioFromUi();
         _settings.Screen = ScreenFromUi();
         _settings.AudioBufferMs = (int)(AudioBufferBox.Value ?? PlayoutEngine.DefaultAudioBufferMs);
         _settings.MusicOutput = RouteFrom(MusicDeviceBox, MusicChannelBox);
+        _settings.DeckMode = DeckModeBox.IsChecked == true;
+        if (_settings.DeckMode || _settings.DeckOutputRoutes != null)
+            _settings.DeckOutputRoutes = new(RouteFrom(DeckADeviceBox, DeckAChannelBox),
+                RouteFrom(DeckBDeviceBox, DeckBChannelBox), RouteFrom(DeckCDeviceBox, DeckCChannelBox));
         _settings.CartOutput = RouteFrom(CartDeviceBox, CartChannelBox);
         _settings.PreviewOutput = RouteFrom(PreviewDeviceBox, PreviewChannelBox);
 

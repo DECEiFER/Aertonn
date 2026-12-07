@@ -33,6 +33,11 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
   next file and its cue points, and updates as the playlist changes. The deck scrolls through the handoff.
   **INTRO (S)** shows each track's intro cue. **Repeat** loops the track on air with a crossfade.
   The last track or the track before a playlist pause plays through to Cue Out.
+- **Three-deck mode.** Enable **Settings → Audio → Use Decks A, B and C** to rotate playlist tracks across three
+  decks. Set a device and stereo pair for each deck. Each has its own waveform and cue markers, and uses the same
+  segue settings as the solo player. The stream still carries all decks and the cartwall.
+- **Playlist controls.** Click **CUE** to edit that track's cue points. Double-clicking the on-air row leaves playback
+  running. **Settings → Playlist** can keep played rows when you clear the queue. The setting is off by default.
 - **DJ modes.** Auto advances and counts plays toward rotation. Assisted works the same as Auto but doesn't automatically
   load up rotations into the playlist. Manual is fully self-operated and does not advance the playlist automatically.
 - **File drops.** Enable the playlist import option to cue familiar files at the drop point and get import choices

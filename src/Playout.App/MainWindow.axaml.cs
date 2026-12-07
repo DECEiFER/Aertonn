@@ -205,6 +205,7 @@ public partial class MainWindow : Window, IShowsProblems
         MicButton.Click += (_, _) => ToggleMic();
         WaveMain.SeekRequested += position => SeekOnAir(position).Report();
         WaveOverview.SeekRequested += position => SeekOnAir(position).Report();
+        WireDeckPlayers();
 
         AutoSwitch.Click += (_, _) => SetAutomationMode(NextMode(_settings.Mode));
         RepeatButton.Click += (_, _) =>
@@ -222,7 +223,7 @@ public partial class MainWindow : Window, IShowsProblems
         OpenListButton.Click += async (_, _) => await OpenPlaylist();
         SaveListButton.Click += async (_, _) => await SavePlaylist();
         RemoveButton.Click += (_, _) => RemoveSelected();
-        ClearButton.Click += (_, _) => _engine?.Clear();
+        ClearButton.Click += (_, _) => _engine?.Clear(_settings.KeepPlayedOnClear);
         UpButton.Click += (_, _) => MoveSelected(-1);
         DownButton.Click += (_, _) => MoveSelected(+1);
 
@@ -230,7 +231,8 @@ public partial class MainWindow : Window, IShowsProblems
         {
             // On a row's own button (MANUAL's ▶ or fade-out) the button did it: a double-click isn't Play now again.
             if (e.Source is Visual v && (v is Button || v.FindAncestorOfType<Button>() != null)) return;
-            if ((e.Source as Control)?.DataContext is PlaylistRow row) PlayNow(row).Report();
+            if ((e.Source as Control)?.DataContext is PlaylistRow { IsPlaying: false } row)
+                PlayNow(row, restartCurrent: false).Report();
         };
         var editCues = new MenuItem { Header = L.T("Edit cue points…"), InputGesture = new KeyGesture(Key.E, CommandModifiers) };
         editCues.Click += async (_, _) => await EditSelectedCues();
@@ -585,9 +587,10 @@ public partial class MainWindow : Window, IShowsProblems
         foreach (var row in _rowsById.Values) row.Assisted = on;
     }
 
-    async Task PlayNow(PlaylistRow row)
+    async Task PlayNow(PlaylistRow row, bool restartCurrent = true)
     {
-        if (await MayCutAdvert(L.T("Play now"), L.F("Cut it and put \"{0}\" on air now?", row.Track.Display))) _engine?.Play(row.Id);
+        if (await MayCutAdvert(L.T("Play now"), L.F("Cut it and put \"{0}\" on air now?", row.Track.Display)))
+            _engine?.Play(row.Id, restartCurrent);
     }
 
     void OnWindowKeyDown(object? sender, KeyEventArgs e)
@@ -660,7 +663,7 @@ public partial class MainWindow : Window, IShowsProblems
             NowArtist.Text = string.IsNullOrWhiteSpace(st.Current?.Artist) ? " " : st.Current!.Artist;
         });
         Part("waveform", () => UpdateWaveforms(st));
-        Part("cover", () => ShowCover(st.Current));
+        Part("cover", () => ShowCover(_settings.DeckMode ? null : st.Current));
         Part("times", () =>
         {
             // Times run from Cue In to Cue Out, not over the whole file.
@@ -799,9 +802,9 @@ public partial class MainWindow : Window, IShowsProblems
         AppLog.Write($"Screen update failed ({part}): {ex}");
     }
 
-    async Task SeekOnAir(double seconds)
+    async Task SeekOnAir(double seconds, Guid? expectedTrack = null)
     {
-        if (_engine is not { } engine || _waveTrackId is not { } id || engine.GetStatus().Current?.Id != id) return;
+        if (_engine is not { } engine || (expectedTrack ?? _waveTrackId) is not { } id || engine.GetStatus().Current?.Id != id) return;
         if (await MayCutAdvert(L.T("Seek"), L.T("Jump to this point in the advert anyway?")))
         {
             WaveMain.ClearPrevious();
@@ -813,8 +816,9 @@ public partial class MainWindow : Window, IShowsProblems
 
     void UpdateWaveforms(PlayerStatus st)
     {
+        bool solo = !_settings.DeckMode;
         bool playing = st.State == PlayerState.Playing;
-        bool blend = _settings.Screen.BlendWaveforms && st.State != PlayerState.Stopped;
+        bool blend = solo && _settings.Screen.BlendWaveforms && st.State != PlayerState.Stopped;
         var next = st.RepeatCurrent ? st.Current : NextItem();
         bool changed = st.PlaybackId != _wavePlaybackId;
         double? continuousPosition = null;
@@ -830,9 +834,12 @@ public partial class MainWindow : Window, IShowsProblems
                 continuousPosition = WaveMain.HandoffPosition(preview);
                 if (continuousPosition != null) handoff = preview;
             }
-            WaveMain.KeepPrevious(handoff);
-            WaveMain.SetTrack(null, 0);
-            WaveOverview.SetTrack(null, 0);
+            if (solo)
+            {
+                WaveMain.KeepPrevious(handoff);
+                WaveMain.SetTrack(null, 0);
+                WaveOverview.SetTrack(null, 0);
+            }
             if (st.Current is { } track && _engine != null)
             {
                 var id = track.Id;
@@ -843,8 +850,11 @@ public partial class MainWindow : Window, IShowsProblems
                 {
                     if (_wavePlaybackId != playbackId) return;
                     if (wave != null) _remoteWave = (id, wave);
-                    WaveMain.SetTrack(wave, length);
-                    WaveOverview.SetTrack(wave, length);
+                    if (solo && !_settings.DeckMode)
+                    {
+                        WaveMain.SetTrack(wave, length);
+                        WaveOverview.SetTrack(wave, length);
+                    }
                 }
                 if (blend && loading.IsCompletedSuccessfully) ShowWave(loading.Result);
                 else loading.ContinueWith(t =>
@@ -852,6 +862,12 @@ public partial class MainWindow : Window, IShowsProblems
                     if (t.IsCompletedSuccessfully) Dispatcher.UIThread.Post(() => ShowWave(t.Result));
                 });
             }
+        }
+
+        if (!solo)
+        {
+            UpdateDeckPlayers(st.RepeatCurrent ? null : next);
+            return;
         }
 
         if (!blend) WaveMain.ClearPrevious();
@@ -1791,6 +1807,12 @@ public partial class MainWindow : Window, IShowsProblems
     }
 
     // ───────────────────────── Cue points ─────────────────────────
+
+    void PlaylistCueClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: PlaylistRow { IsPreview: false, Track.IsStream: false } row })
+            EditCues(row.Track.Path, row.Track.Display).Report();
+    }
 
     async Task EditSelectedCues()
     {

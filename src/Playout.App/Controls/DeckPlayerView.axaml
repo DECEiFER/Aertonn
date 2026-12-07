@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Playout.App.Controls"
+             x:Class="Playout.App.Controls.DeckPlayerView">
+    <Border x:Name="Frame" BorderBrush="#343A46" BorderThickness="1" CornerRadius="6" Padding="8,6">
+        <Grid RowDefinitions="Auto,Auto,Auto,74,20" RowSpacing="4" ClipToBounds="True">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                <TextBlock x:Name="DeckLabel" Classes="caption" FontWeight="Bold" />
+                <TextBlock Grid.Column="1" x:Name="StateLabel" Classes="caption" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" x:Name="TimeLabel" Classes="digits" FontWeight="SemiBold" />
+            </Grid>
+            <TextBlock Grid.Row="1" x:Name="TrackTitle" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Row="2" x:Name="TrackArtist" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+            <c:WaveformView Grid.Row="3" x:Name="ScrollingWave" Mode="Scrolling" />
+            <c:WaveformView Grid.Row="4" x:Name="OverviewWave" Mode="Overview" />
+        </Grid>
+    </Border>
+</UserControl>

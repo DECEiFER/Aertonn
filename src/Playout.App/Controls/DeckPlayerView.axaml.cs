@@ -1,0 +1,85 @@
+using Avalonia.Controls;
+using Avalonia.Media;
+using Playout.Engine;
+
+namespace Playout.App.Controls;
+
+public partial class DeckPlayerView : UserControl
+{
+    static readonly IBrush ActiveBorder = new SolidColorBrush(Color.Parse("#E5484D"));
+    static readonly IBrush InactiveBorder = new SolidColorBrush(Color.Parse("#343A46"));
+
+    long _playbackId;
+    bool _isCurrent;
+    Track? _track;
+
+    public DeckPlayerView()
+    {
+        InitializeComponent();
+        ScrollingWave.SeekRequested += Seek;
+        OverviewWave.SeekRequested += Seek;
+    }
+
+    internal void SetLabel(string label) => DeckLabel.Text = label;
+
+    internal event Action<Guid, double>? SeekRequested;
+
+    void Seek(double position)
+    {
+        if (_isCurrent && _track is { } track) SeekRequested?.Invoke(track.Id, position);
+    }
+
+    internal void ShowTrack(PlayoutDeckStatus? status, Track? queued, PlayoutEngine? engine)
+    {
+        var track = status?.Track ?? queued;
+        long id = status?.PlaybackId ?? 0;
+        bool changed = id != _playbackId || track?.Id != _track?.Id;
+        if (changed)
+        {
+            _playbackId = id;
+            ScrollingWave.SetTrack(null, 0);
+            OverviewWave.SetTrack(null, 0);
+        }
+        _track = track;
+
+        _isCurrent = status?.IsCurrent == true;
+        StateLabel.Text = status switch
+        {
+            { State: PlayerState.Paused } => L.T("PAUSED"),
+            { IsCurrent: true } => L.T("ON AIR"),
+            not null => L.T("PLAYING OUT"),
+            _ when queued != null => L.T("NEXT"),
+            _ => "",
+        };
+        Frame.BorderBrush = _isCurrent ? ActiveBorder : InactiveBorder;
+        TrackTitle.Text = track?.Title ?? L.T("Empty deck");
+        TrackArtist.Text = string.IsNullOrWhiteSpace(track?.Artist) ? " " : track.Artist;
+
+        double position = status?.Position ?? track?.Start ?? 0;
+        double length = status?.Length ?? track?.Duration ?? 0;
+        double end = track == null ? 0 : Math.Min(track.End, length);
+        TimeLabel.Text = track?.IsOpenEnded == true ? "∞" : end > 0 && double.IsFinite(end)
+            ? "-" + Format.Duration(Math.Ceiling(Math.Max(0, end - position))) : "";
+        CueMarkers? markers = track is { IsStream: false } ? CueMarkers.For(track, 0) : null;
+        if (markers is { } cues && status is { } playing)
+            markers = cues with { Mix = playing.MixAt ?? end, MixIsMarker = playing.MixAt != null && cues.MixIsMarker };
+
+        bool seekable = _isCurrent && track is { IsStream: false };
+        ScrollingWave.SeekOnDoubleClick = OverviewWave.SeekOnDoubleClick = seekable;
+        bool advancing = status?.State == PlayerState.Playing;
+        ScrollingWave.SetMarkers(markers);
+        OverviewWave.SetMarkers(markers);
+        ScrollingWave.UpdatePosition(position, advancing, changed);
+        OverviewWave.UpdatePosition(position, advancing, changed);
+        if (changed && track is { IsStream: false, IsTake: false } && engine != null)
+            LoadWaveform(engine, track, length, id).Report();
+    }
+
+    async Task LoadWaveform(PlayoutEngine engine, Track track, double length, long id)
+    {
+        var wave = await engine.LoadWaveformAsync(track.Path);
+        if (_playbackId != id || _track?.Id != track.Id) return;
+        ScrollingWave.SetTrack(wave, length);
+        OverviewWave.SetTrack(wave, length);
+    }
+}
