@@ -56,7 +56,7 @@ public partial class PresenterWindow : Window
 
     static string Clock(TimeSpan t) => t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss");
 
-    void Refresh()
+    internal void Refresh()
     {
         var s = _main.PresenterNow();
         var now = StationTime.Now;
