@@ -46,6 +46,18 @@ bool WaitUi(Func<bool> until, double seconds)
 }
 
 {
+    var time = new TextBlock { Text = "-11:11", FontSize = 30, Classes = { "digits" } };
+    var window = new Window { Content = time };
+    window.Show();
+    Pump(4);
+    double width = time.DesiredSize.Width;
+    time.Text = "-88:88";
+    Pump(4);
+    Check(width > 0 && Math.Abs(time.DesiredSize.Width - width) < 0.1, "changing time digits keeps the counter width steady");
+    window.Close();
+}
+
+{
     var picker = new Playout.App.Controls.CategoryPicker { Width = 170 };
     var window = new Window { Width = 640, Height = 440, Content = picker };
     var options = new[] { "All" }.Concat(Enumerable.Range(1, 150).Select(i => $"Category {i}"))
@@ -1004,7 +1016,10 @@ Console.WriteLine("The on-air program (a library of its own)");
             return rows.Items.OfType<PlaylistRow>().Take(3).Select(r => r.Eta).SequenceEqual(["+00:00", "+00:19", "+00:38"]);
         }, 3), "while stopped the ETA starts from the next row and subtracts each configured crossfade");
         liveSettings.Screen.BlendWaveforms = true;
-        engine.Play(current.Id);
+        rows.SelectedItem = rows.Items.OfType<PlaylistRow>().Last(r => r.Track.Path == previewTracks[2]);
+        win.FindControl<Button>("PlayButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(WaitUi(() => engine.GetStatus().Current?.Id == current.Id, 5),
+            "Play starts at the head of a fresh queue even when the last added row is selected");
         var firstWave = engine.LoadWaveformAsync(previewTracks[1]).GetAwaiter().GetResult();
         var secondWave = engine.LoadWaveformAsync(previewTracks[2]).GetAwaiter().GetResult();
         // The headless display can stop granting timer frames. Tick the waveform update while checking the live engine.
@@ -1041,11 +1056,19 @@ Console.WriteLine("The on-air program (a library of its own)");
         Check(WaitUi(() => PausedPreviewShows(null), 5), "the preview clears when nothing follows while paused");
         var applyScreen = typeof(MainWindow).GetMethod("ApplyScreen",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        liveSettings.Screen.ReduceWaveformMotion = true;
+        applyScreen.Invoke(win, null);
+        Check(wave.Mode == Playout.App.Controls.WaveformMode.Overview && !wave.AnimatePlayhead
+            && !win.FindControl<Playout.App.Controls.WaveformView>("WaveOverview")!.IsVisible
+            && wave.Upcoming == null && !wave.HasPreviousWave,
+            "reduced motion gives the solo player a fixed track overview and discards the merged waveform");
         liveSettings.DeckMode = true;
         engine.ApplyRouting(liveSettings.Routing);
         applyScreen.Invoke(win, null);
         var deckA = win.FindControl<Playout.App.Controls.DeckPlayerView>("DeckA")!;
         var deckWave = deckA.FindControl<Playout.App.Controls.WaveformView>("ScrollingWave")!;
+        Check(deckWave.Mode == Playout.App.Controls.WaveformMode.Overview && !deckWave.AnimatePlayhead,
+            "reduced motion also gives Deck mode a fixed waveform");
         Check(WaitUi(() =>
         {
             updateWaveforms.Invoke(win, [engine.GetStatus()]);
@@ -1054,6 +1077,7 @@ Console.WriteLine("The on-air program (a library of its own)");
                 && deckWave.SeekOnDoubleClick && deckWave.Upcoming == null;
         }, 3), "Deck mode replaces the merged solo player and keeps the current track on a seekable deck waveform");
         liveSettings.DeckMode = false;
+        liveSettings.Screen.ReduceWaveformMotion = false;
         engine.ApplyRouting(liveSettings.Routing);
         applyScreen.Invoke(win, null);
         liveSettings.Screen.BlendWaveforms = false;
@@ -1207,12 +1231,29 @@ Console.WriteLine("The on-air program (a library of its own)");
     _ = editor.ShowDialog(win);
     Pump(20);
     var box = editor.GetLogicalDescendants().OfType<TextBox>().First(b => b.Classes.Contains("time"));
+    var zoomedWave = editor.FindControl<Playout.App.Controls.WaveformView>("WaveZoom")!;
+    for (int i = 0; i < 5; i++) editor.FindControl<Button>("ZoomInButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Check(zoomedWave.WindowSeconds == 0.5, "the cue editor can zoom in to a half-second view");
+    editor.FindControl<Button>("ZoomResetButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    editor.FindControl<Button>("FwdFineButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    editor.FindControl<StackPanel>("MarkerRows")!.Children.OfType<Grid>().First().Children.OfType<Button>().First()
+        .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Check(zoomedWave.WindowSeconds == 10 && box.Text == "0:00.01", "the cue editor captures a 10 ms nudge at the playhead");
     box.Text = "0:01.0";
     box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
     Pump(5);
+    var overview = editor.FindControl<Playout.App.Controls.WaveformView>("WaveFull")!;
+    double trackLength = AudioProbe.Duration(songs[0])!.Value;
+    var cueStart = overview.TranslatePoint(new Point(overview.Bounds.Width / trackLength, overview.Bounds.Height - 8), editor)!.Value;
+    var cueEnd = new Point(cueStart.X + overview.Bounds.Width * 0.2 / trackLength, cueStart.Y);
+    editor.MouseDown(cueStart, MouseButton.Left);
+    editor.MouseMove(cueEnd, RawInputModifiers.LeftMouseButton);
+    editor.MouseUp(cueEnd, MouseButton.Left);
+    Check(box.Text == "0:01.20", "dragging the Cue In line updates the exact time without seeking");
     editor.FindControl<Button>("SaveButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     Pump(20);
-    Check(editor.Saved && engine.GetCues(songs[0]).CueIn is { } cueIn && Math.Abs(cueIn - 1) < 0.01, "Edit cue points saves them");
+    Check(editor.Saved && engine.GetCues(songs[0]).CueIn is { } cueIn && Math.Abs(cueIn - 1.2) < 0.01,
+        "Edit cue points saves the dragged position");
     {
         var list = win.FindControl<ListBox>("Playlist")!;
         Button? cue = null;
@@ -1238,6 +1279,13 @@ Console.WriteLine("The on-air program (a library of its own)");
         WaitUi(() => trackList.ItemCount > 0, 20);
         trackList.SelectedIndex = 0;
         Pump(5);
+        var listen = win.FindControl<ListenBar>("LibraryListenBar")!;
+        var pfl = listen.FindControl<Button>("ListenButton")!;
+        Guid? onAir = engine.GetStatus().Current?.Id;
+        pfl.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(pfl.IsEnabled && engine.PreviewIsOnAir && listen.Path == null && engine.GetStatus().Current?.Id == onAir
+            && win.FindControl<TextBlock>("LastLog")!.Text!.Contains("Choose a separate Preview output"),
+            "Library PFL blocks the shared on-air output and leaves the transport alone");
         var libraryMenu = new ContextMenu();
         typeof(TrackLibraryView).GetMethod("BuildMenu", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(tracks, [libraryMenu]);
         var cueItem = libraryMenu.Items.OfType<MenuItem>().FirstOrDefault(m => (m.Header as string) == "Edit cue points…");
@@ -1432,7 +1480,36 @@ Console.WriteLine("The on-air program (a library of its own)");
             finally { File.Move(away, nextPath); }
         }
     }
-    win.Close();
+    var updateStationInfo = typeof(MainWindow).GetMethod("UpdateStationInfo", flags)!;
+    updateStationInfo.Invoke(win, [new DateTime(2026, 12, 7, 9, 0, 0)]);
+    Check(win.FindControl<TextBlock>("TopOfHourText")!.Text == "-60:00", "the hour countdown rolls over to a full hour");
+
+    var showRows = typeof(MainWindow).GetMethod("ShowRows", flags)!;
+    var now = StationTime.Now;
+    var upcomingHour = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0).AddHours(1);
+    var tag = PlanPlayer.Tag(upcomingHour, false);
+    var firstOfHour = new PlaylistRow(new Track(Guid.NewGuid(), songs[0], "", "one", 4, TrackKind.Music) { Tag = tag });
+    var after = new PlaylistRow(new Track(Guid.NewGuid(), songs[1], "", "two", 4, TrackKind.Music) { Tag = tag });
+    showRows.Invoke(win, [new List<PlaylistRow> { firstOfHour, after }]);
+    bool markedWithoutEstimates = firstOfHour.HasHourMark && !after.HasHourMark;
+    showRows.Invoke(win, [new List<PlaylistRow> { after }]);
+    Check(markedWithoutEstimates && after.HasHourMark && firstOfHour.HourMark == after.HourMark,
+        "planned hour dividers survive without ETAs and move to the next row if the first row is removed");
+
+    var handleClosing = typeof(Window).GetMethod("HandleClosing", flags)!;
+    bool CloseFromTitleBar() => (bool)handleClosing.Invoke(win, [WindowCloseReason.WindowClosing])!;
+    Check(CloseFromTitleBar() && WaitUi(() => win.OwnedWindows.Any(w => w.Title == "Close Broadcast?"), 2),
+        "the Broadcast title-bar close asks for confirmation");
+    var closePrompt = win.OwnedWindows.FirstOrDefault(w => w.Title == "Close Broadcast?");
+    closePrompt?.GetLogicalDescendants().OfType<Button>().First(b => b.IsCancel).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Check(WaitUi(() => win.IsVisible && Field("_exitPromptOpen") is false, 2),
+        "cancelling the close leaves Broadcast running");
+    CloseFromTitleBar();
+    var confirmClose = win.OwnedWindows.FirstOrDefault(w => w.Title == "Close Broadcast?");
+    confirmClose?.GetLogicalDescendants().OfType<Button>().First(b => Equals(b.Content, "Close Broadcast"))
+        .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Check(WaitUi(() => !win.IsVisible, 2), "explicitly confirming closes Broadcast");
+    if (win.IsVisible) win.Close();
     Pump(10);
 }
 
@@ -1572,8 +1649,8 @@ Console.WriteLine("Hour templates' targets (at least, at most, in a row)");
 {
     var tdb = LibraryDb.Open(new LibrarySettings { File = Path.Combine(work, "targets.db") });
     string folder = Path.Combine(work, "targets");
-    Audio.Make(folder, 24, seconds: 200, rate: 8000, channels: 1);
-    LibraryScanner.Scan(tdb, [folder]);
+    // These long test tones supply durations for the schedule. Cue analysis is covered by the import checks.
+    foreach (string song in Audio.Make(folder, 24, seconds: 200, rate: 8000, channels: 1)) tdb.Refresh(song);
     long music = tdb.Categories().First(c => c.ParentId == null && c.Kind == "music").Id;
     long pop = tdb.AddCategory("Pop", "music", null, music), portugal = tdb.AddCategory("Portugal", "music", null, music);
     var all = tdb.Search(null, CategoryFilter.All).Tracks.OrderBy(t => t.Id).ToList();
@@ -1649,8 +1726,7 @@ Console.WriteLine("The ERC quotas don't wear out the few songs of a category tha
     // (6 times as often as the others on a station); now only when their turn comes.
     var tdb = LibraryDb.Open(new LibrarySettings { File = Path.Combine(work, "quotas.db") });
     string folder = Path.Combine(work, "quotas");
-    Audio.Make(folder, 60, seconds: 200, rate: 8000, channels: 1);
-    LibraryScanner.Scan(tdb, [folder]);
+    foreach (string song in Audio.Make(folder, 60, seconds: 200, rate: 8000, channels: 1)) tdb.Refresh(song);
     long music = tdb.Categories().First(c => c.ParentId == null && c.Kind == "music").Id;
     long bailarico = tdb.AddCategory("Bailarico", "music", null, music);
     var all = tdb.Search(null, CategoryFilter.All).Tracks.OrderBy(t => t.Id).ToList();

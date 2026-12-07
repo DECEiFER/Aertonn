@@ -38,6 +38,8 @@ public partial class CueEditorWindow : Window
     readonly TextBox[] _boxes = new TextBox[Rows.Length];
     readonly DispatcherTimer? _timer;
     Waveform? _wave;
+    double? _pausedPosition;
+    double PlayheadPosition => _pausedPosition ?? _preview?.Position ?? 0;
 
     /// <summary>The cue points were saved.</summary>
     public bool Saved { get; private set; }
@@ -78,13 +80,27 @@ public partial class CueEditorWindow : Window
             AutoButton.IsEnabled = _wave != null;
         }));
 
-        WaveZoom.SeekRequested += Seek;
-        WaveFull.SeekRequested += Seek;
+        foreach (var waveform in new[] { WaveZoom, WaveFull })
+        {
+            waveform.SeekRequested += Seek;
+            waveform.EnableCueDragging(_values);
+            waveform.CueDragStarted += StartCueDrag;
+            waveform.CueMoved += (index, seconds) =>
+            {
+                _values[index] = Math.Round(Math.Clamp(seconds, 0, _length), 2);
+                Refresh(force: true);
+            };
+        }
         PlayButton.Click += (_, _) => TogglePlay();
         Back5Button.Click += (_, _) => Nudge(-5);
         Back1Button.Click += (_, _) => Nudge(-1);
+        BackFineButton.Click += (_, _) => Nudge(-0.01);
+        FwdFineButton.Click += (_, _) => Nudge(0.01);
         Fwd1Button.Click += (_, _) => Nudge(+1);
         Fwd5Button.Click += (_, _) => Nudge(+5);
+        ZoomOutButton.Click += (_, _) => WaveZoom.WindowSeconds *= 2;
+        ZoomResetButton.Click += (_, _) => WaveZoom.WindowSeconds = 10;
+        ZoomInButton.Click += (_, _) => WaveZoom.WindowSeconds /= 2;
 
         AutoButton.Click += async (_, _) =>
         {
@@ -190,7 +206,7 @@ public partial class CueEditorWindow : Window
             set.Click += (_, _) =>
             {
                 if (_preview == null) return;
-                _values[index] = Math.Round(_preview.Position, 2);
+                _values[index] = Math.Round(PlayheadPosition, 2);
                 Refresh();
             };
             Add(grid, 4, set);
@@ -200,7 +216,7 @@ public partial class CueEditorWindow : Window
             {
                 if (_preview == null || _values[index] is not { } at) return;
                 Seek(Rows[index].Marker == Marker.CueIn ? at : at - PreRoll);
-                _preview.Play();
+                PlayPreview();
             };
             Add(grid, 6, play);
 
@@ -251,7 +267,7 @@ public partial class CueEditorWindow : Window
     {
         for (int i = 0; i < Rows.Length; i++)
             if (force || !_boxes[i].IsFocused)
-                _boxes[i].Text = _values[i] is { } v ? Format.CueTime(v) : "";
+                _boxes[i].Text = _values[i] is { } v ? Format.CueTime(v, hundredths: true) : "";
 
         var preview = new Track(Guid.Empty, _path, "", "", _length, Cues: Current());
         var markers = CueMarkers.For(preview, _host.Crossfade(preview.Kind, preview.Kind));
@@ -272,7 +288,7 @@ public partial class CueEditorWindow : Window
         double cueIn = _values[(int)Marker.CueIn] ?? 0;
         double cueOut = _values[(int)Marker.CueOut] ?? _length;
         if (cueIn >= cueOut) return L.T("Cue In must be before Cue Out.");
-        if (_values[(int)Marker.Intro] is { } intro && (intro <= cueIn || intro >= cueOut)) return L.T("Intro must be between Cue In and Cue Out.");
+        if (_values[(int)Marker.Intro] is { } intro && (intro < cueIn || intro >= cueOut)) return L.T("Intro must be between Cue In and Cue Out.");
         if (_values[(int)Marker.Outro] is { } outro && (outro <= cueIn || outro >= cueOut)) return L.T("Outro must be between Cue In and Cue Out.");
         if (_values[(int)Marker.Intro] >= _values[(int)Marker.Outro]) return L.T("Intro must be before Outro.");
         if (_values[(int)Marker.Mix] is { } mix && (mix < cueIn || mix > cueOut)) return L.T("Mix must be between Cue In and Cue Out.");
@@ -284,14 +300,25 @@ public partial class CueEditorWindow : Window
     void TogglePlay()
     {
         if (_preview == null) return;
-        if (_preview.IsPlaying) _preview.Pause();
-        else _preview.Play();
+        if (_preview.IsPlaying)
+        {
+            _pausedPosition = _preview.Position;
+            _preview.Pause();
+        }
+        else PlayPreview();
+    }
+
+    void PlayPreview()
+    {
+        _pausedPosition = null;
+        _preview?.Play();
     }
 
     void Seek(double seconds)
     {
         if (_preview == null) return;
         seconds = Math.Clamp(seconds, 0, _length);
+        _pausedPosition = _preview.IsPlaying ? null : seconds;
         _preview.Seek(seconds);
         // Show the jump at once; the device buffer takes a moment to catch up.
         WaveZoom.UpdatePosition(seconds, false);
@@ -300,13 +327,22 @@ public partial class CueEditorWindow : Window
 
     void Nudge(double seconds)
     {
-        if (_preview != null) Seek(_preview.Position + seconds);
+        Seek(PlayheadPosition + seconds);
+    }
+
+    void StartCueDrag()
+    {
+        CommitFocusedBox();
+        if (_preview?.IsPlaying == true) TogglePlay();
+        double position = PlayheadPosition;
+        WaveZoom.UpdatePosition(position, false);
+        WaveFull.UpdatePosition(position, false);
     }
 
     void OnKey(object? sender, KeyEventArgs e)
     {
         if (e.Source is TextBox) return;
-        double step = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 0.1 : 1;
+        double step = e.KeyModifiers.HasFlag(KeyModifiers.Control) ? 0.01 : e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 0.1 : 1;
         switch (e.Key)
         {
             case Key.Space: TogglePlay(); break;
@@ -320,11 +356,11 @@ public partial class CueEditorWindow : Window
     void Tick()
     {
         if (_preview == null) return;
-        double pos = _preview.Position;
+        double pos = PlayheadPosition;
         bool playing = _preview.IsPlaying;
         WaveZoom.UpdatePosition(pos, playing);
         WaveFull.UpdatePosition(pos, playing);
-        PositionText.Text = $"{Format.CueTime(pos)} / {Format.CueTime(_length)}";
+        PositionText.Text = $"{Format.CueTime(pos, hundredths: true)} / {Format.CueTime(_length, hundredths: true)}";
         PlayIcon.Data = (Geometry)this.FindResource(playing ? "IconPause" : "IconPlay")!;
     }
 }

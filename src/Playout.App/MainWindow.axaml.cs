@@ -300,6 +300,12 @@ public partial class MainWindow : Window, IShowsProblems
 
         Library.AddRequested += (paths, asNext) => AddPaths(paths, asNext ? NextInsertIndex() : -1, reveal: true, analyze: true);
         Tracks.AddRequested += (paths, asNext) => AddPaths(paths, asNext ? NextInsertIndex() : -1, reveal: true);
+        LibraryListenBar.Selected = () => Tracks.SelectedSong;
+        LibraryListenBar.UseOffAir(path => _engine?.OpenOffAirPreview(path));
+        LibraryListenBar.Problem += message => LastLog.Text = message;
+        Tracks.SongSelectionChanged += LibraryListenBar.UpdateSelection;
+        Tracks.ListenRequested += path => LibraryListenBar.Listen(path,
+            Tracks.SelectedSong is { } selected && selected.Path == path ? selected.Title : Path.GetFileNameWithoutExtension(path));
         Tracks.EditCuesRequested += async path => await EditCues(path, Path.GetFileNameWithoutExtension(path));
         Tracks.EditTagsRequested += async paths => await EditTags(paths);
         Tracks.AutoCueRequested += async paths => await AutoCue(paths);
@@ -372,6 +378,7 @@ public partial class MainWindow : Window, IShowsProblems
             if (playlist + side > 0) _settings.SideShare = Math.Round(side / (playlist + side), 3);
             SaveSettings();
         };
+        Closed += (_, _) => LibraryListenBar.Close();
         Closed += (_, _) => _rds?.Dispose();
         Closed += (_, _) => StudioSign.Clear(); // the studio clock's sign goes out with the on-air program
         // This computer's log, for Aertonn Production → Station → Studios.
@@ -411,7 +418,7 @@ public partial class MainWindow : Window, IShowsProblems
         UpdateButton.Click += async (_, _) => { if (_update != null) await ShowUpdate(_update); };
     }
 
-    /// <summary>Play resumes or continues; when stopped, it starts from the selected item if there is one.</summary>
+    /// <summary>Play resumes or starts from the queue's playback position.</summary>
     void PlayPressed()
     {
         if (IsStandby)
@@ -426,8 +433,7 @@ public partial class MainWindow : Window, IShowsProblems
             LastLog.Text = L.T("Starting: it plays as soon as the playlist is back");
             return;
         }
-        bool stopped = _engine?.State == PlayerState.Stopped;
-        _engine?.Play(stopped && Playlist.SelectedItem is PlaylistRow row ? row.Id : null);
+        _engine?.Play();
     }
 
     static KeyModifiers CommandModifiers =>
@@ -818,7 +824,7 @@ public partial class MainWindow : Window, IShowsProblems
     {
         bool solo = !_settings.DeckMode;
         bool playing = st.State == PlayerState.Playing;
-        bool blend = solo && _settings.Screen.BlendWaveforms && st.State != PlayerState.Stopped;
+        bool blend = solo && _settings.Screen.BlendWaveforms && !_settings.Screen.ReduceWaveformMotion && st.State != PlayerState.Stopped;
         var next = st.RepeatCurrent ? st.Current : NextItem();
         bool changed = st.PlaybackId != _wavePlaybackId;
         double? continuousPosition = null;
@@ -983,25 +989,19 @@ public partial class MainWindow : Window, IShowsProblems
         var pending = new Queue<UpcomingEvent>(_upcoming.OrderBy(u => u.Start));
         _nextBreak = null;
         _nextFixed = null;
-        // Played items (and the one on air) show when they went on air, with a divider where a new hour started; then
-        // the first item starting in a later hour than that gets one, and so on.
-        DateTime? pastHour = null;
+        // Played items (and the one on air) show when they went on air.
         bool PlayedRow(int i) => items[i].PlayedAt != null && (i <= current || _snapshot.Played.Contains(items[i].Id));
         for (int i = 0; i < items.Count; i++)
         {
             if (!PlayedRow(i) || !_rowsById.TryGetValue(items[i].Id, out var row)) continue;
-            row.HourMark = "";
+            row.CutBy = null;
             row.IsOverHour = false;
             row.Eta = "";
             var played = items[i].PlayedAt!.Value;
             var local = StationTime.FromUtc(played);
             row.StartTime = local.Date == StationTime.Today ? local.ToString("HH:mm:ss") : local.ToString("ddd HH:mm");
             row.StartAt = local;
-            var h = new DateTime(local.Year, local.Month, local.Day, local.Hour, 0, 0);
-            if (pastHour is { } ph && h > ph) row.HourMark = h.Date == StationTime.Today ? h.ToString("HH:mm") : h.ToString("HH:mm  ddd");
-            if (pastHour == null || h > pastHour) pastHour = h;
         }
-        var lastHour = pastHour ?? new DateTime(clock.Year, clock.Month, clock.Day, clock.Hour, 0, 0);
         void Show(PlaylistRow row, DateTime t)
         {
             row.StartTime = t.ToString("HH:mm:ss");
@@ -1016,10 +1016,6 @@ public partial class MainWindow : Window, IShowsProblems
             if (_nextBreak == null && row.IsAdBreak && !row.IsEmptyBreak && !row.IsPlaying && !row.IsPlayed && t > StationTime.Now)
                 _nextBreak = (t, row.Track.Event ?? (row.IsPreview ? row.Title : L.T("Ad break")),
                     row.IsPreview ? _upcoming.FirstOrDefault(u => u.Label == (row.Track.Event ?? row.Title))?.How ?? "" : BreakHow(row.Track));
-            var hour = new DateTime(t.Year, t.Month, t.Day, t.Hour, 0, 0);
-            if (hour <= lastHour) return;
-            row.HourMark = hour.Date == StationTime.Today ? hour.ToString("HH:mm") : hour.ToString("HH:mm  ddd");
-            lastHour = hour;
         }
         // Scheduled events due by the time the playlist reaches t go in there: a soft one when the item before it
         // ends (t), a hard one at its time (cutting it), one that ends at its time at its start.
@@ -1058,7 +1054,7 @@ public partial class MainWindow : Window, IShowsProblems
                 order.Add(row); // shown above, with when it played
                 continue;
             }
-            row.HourMark = "";
+            row.CutBy = null;
             if (at != null && startFrom >= 0 && i >= startFrom)
             {
                 at = Scheduled(at.Value);
@@ -1067,7 +1063,6 @@ public partial class MainWindow : Window, IShowsProblems
                 var t = at.Value;
                 Show(row, t);
                 // One that would only start once a timed item ahead has to have started won't play here (jumped over).
-                row.CutBy = null;
                 if (items[i].StartBy == null && items[i].Event == null && NextTimed(i) is { } ahead && t >= ahead.At.AddSeconds(-0.5))
                 {
                     row.CutBy = ahead;
@@ -1265,6 +1260,10 @@ public partial class MainWindow : Window, IShowsProblems
     {
         _order = order;
         var visible = Visible(order);
+        DateTime? lastHour = null;
+        var today = StationTime.Today;
+        foreach (var row in visible)
+            row.HourMark = FormatHourMark(row, today, ref lastHour);
         if (!visible.SequenceEqual(_rows))
         {
             // Rows coming and going move the list: not the operator.
@@ -1273,6 +1272,15 @@ public partial class MainWindow : Window, IShowsProblems
             Dispatcher.UIThread.Post(() => _autoScrolling = false, DispatcherPriority.Background);
         }
         if (_follow) ScrollToPlaying();
+    }
+
+    static string FormatHourMark(PlaylistRow row, DateTime today, ref DateTime? lastHour)
+    {
+        // A daily playlist belongs to its planned hour even when the player is paused and start estimates are blank.
+        var start = PlanPlayer.ReadTag(row.Track.Tag)?.Hour ?? (row.CutBy == null ? row.StartAt : null);
+        if (start is not { } at || (lastHour is { } last && at.Date == last.Date && at.Hour == last.Hour)) return "";
+        lastHour = at;
+        return at.Date == today ? at.ToString("HH':00'") : at.ToString("HH':00'  ddd");
     }
 
     /// <summary>Puts the playlist's rows in this order, moving as few as it can (keeps the scroll position and selection).</summary>
@@ -1352,7 +1360,6 @@ public partial class MainWindow : Window, IShowsProblems
                 _previewRows[(u.EntryId, u.Due, index)] = row = new PlaylistRow(track with { Id = Guid.NewGuid() }) { IsPreview = true };
             else row.Track = track with { Id = row.Id };
             row.IsEmptyBreak = false;
-            row.HourMark = "";
             return row;
         }
     }
@@ -1398,8 +1405,8 @@ public partial class MainWindow : Window, IShowsProblems
     /// <summary>The info block under the clock: top-of-hour countdown, playlist end, plays today, stream time.</summary>
     void UpdateStationInfo(DateTime now)
     {
-        var toTop = TimeSpan.FromHours(1) - new TimeSpan(0, now.Minute, now.Second);
-        TopOfHourText.Text = "-" + toTop.ToString(@"mm\:ss");
+        int toTop = 3600 - (now.Minute * 60 + now.Second);
+        TopOfHourText.Text = $"-{toTop / 60:00}:{toTop % 60:00}";
 
         PlaylistEndsText.Text = _playlistEnds?.ToString("HH:mm:ss") ?? "—";
 
@@ -2071,7 +2078,11 @@ public partial class MainWindow : Window, IShowsProblems
             if (!saved) return;
             if (_engine != null)
             {
-                if (_settings.Routing != routingBefore) _engine.ApplyRouting(_settings.Routing);
+                if (_settings.Routing != routingBefore)
+                {
+                    LibraryListenBar.Stop();
+                    _engine.ApplyRouting(_settings.Routing);
+                }
                 if (_settings.ActiveMic != micBefore) _engine.ConfigureMic(_settings.ActiveMic);
             }
             _settings.Library.ApplyPathMap(); // where this computer sees the shared music
@@ -2368,7 +2379,8 @@ public partial class MainWindow : Window, IShowsProblems
         LibraryTab.IsChecked = tab == "library";
         FoldersTab.IsChecked = tab == "folders";
         CartwallPanel.IsVisible = CartwallTools.IsVisible = tab == "cartwall";
-        Tracks.IsVisible = ScanButton.IsVisible = tab == "library";
+        TrackLibraryPanel.IsVisible = ScanButton.IsVisible = tab == "library";
+        if (!TrackLibraryPanel.IsVisible) LibraryListenBar.Stop();
         Library.IsVisible = tab == "folders";
     }
 

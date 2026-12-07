@@ -24,6 +24,15 @@ public partial class DeckPlayerView : UserControl
 
     internal void SetLabel(string label) => DeckLabel.Text = label;
 
+    internal void SetReducedMotion(bool reduced)
+    {
+        ScrollingWave.Mode = reduced ? WaveformMode.Overview : WaveformMode.Scrolling;
+        ScrollingWave.AnimatePlayhead = OverviewWave.AnimatePlayhead = !reduced;
+        OverviewWave.IsVisible = !reduced;
+        DeckLayout.RowDefinitions[3].Height = new GridLength(reduced ? 94 : 74);
+        DeckLayout.RowDefinitions[4].Height = new GridLength(reduced ? 0 : 20);
+    }
+
     internal event Action<Guid, double>? SeekRequested;
 
     void Seek(double position)

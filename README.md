@@ -31,6 +31,8 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
   The option to resume playback in Auto at startup is on by default.
 - **Deck and playlist.** Double-click the on-air waveform to seek. The optional waveform blend previews the
   next file and its cue points, and updates as the playlist changes. The deck scrolls through the handoff.
+  **Settings → Screen → Reduce waveform motion** fixes the waveform in place and moves the playhead in solo
+  and Deck modes.
   **INTRO (S)** shows each track's intro cue. **Repeat** loops the track on air with a crossfade.
   The last track or the track before a playlist pause plays through to Cue Out.
 - **Three-deck mode.** Enable **Settings → Audio → Use Decks A, B and C** to rotate playlist tracks across three
@@ -42,7 +44,11 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
 - **Playlist controls.** Click **CUE** to edit that track's cue points. Double-clicking the on-air row leaves playback
   running. **Settings → Playlist** can keep played rows when you clear the queue. The setting is off by default.
   The **ETA** column shows each upcoming item's estimated time until it starts, with the next item at `+00:00`
-  when stopped.
+  when stopped. The main **Play** button follows the queue from the top on a fresh playlist. Planned hour dividers
+  remain visible while stopped or paused. Broadcast asks for confirmation before you close its window.
+- **Library preview and cue editing.** Select a library track and click **PFL** to audition it on a separate Preview
+  output configured in **Settings → Audio**. Drag a cue line to move it. The cue editor can zoom to a half-second
+  view and move the playhead in 10 ms increments.
 - **DJ modes.** Auto advances and counts plays toward rotation. Assisted works the same as Auto but doesn't automatically
   load up rotations into the playlist. Manual is fully self-operated and does not advance the playlist automatically.
 - **File drops and auto cue.** Drop files onto the playlist at the target position. Enable the category prompt if you
@@ -77,7 +83,7 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
   Manual waits for you to start the next item. In Manual each
   song in the playlist has a **▶** that puts it on air straight away, and the song on air a **fade-out** button
   (it fades out over 3 seconds and the next waits).
-- **Playlist**: drag and drop from the built-in music browser or your file manager. Files queue at the cursor by default. In Settings → Playlist, enable **Offer to import unknown files dropped on the playlist** to get import and category choices for new files. Drag rows to reorder. The playlist shows
+- **Playlist**: drag and drop from the built-in music browser or your file manager. Files queue at the cursor by default. In Settings → Playlist, enable **Ask for categories and import options for new files dropped on the playlist** to choose those options before the new file is added. Drag rows to reorder. The playlist shows
   estimated start time for each item, played/on-air/next markers, a type icon (music, jingle, commercial, stream,
   programme), a tag on items put there by a scheduled event or ad break, and an on-air row that fills from left
   to right as the track plays. Everything that isn't a song has its own background: ad breaks green, jingles and

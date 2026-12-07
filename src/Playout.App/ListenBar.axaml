@@ -3,7 +3,7 @@
              x:Class="Playout.App.ListenBar">
     <!-- Listening (on the Preview output, never on air) -->
     <Border Classes="panel" Padding="10,8">
-        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto">
+        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" RowDefinitions="Auto,Auto">
             <Button x:Name="ListenButton" Classes="tool" Content="▶" MinWidth="44" HorizontalContentAlignment="Center"
                     ToolTip.Tip="Listen to the selected item (double-click or Space); again to pause" />
             <Button Grid.Column="1" x:Name="ListenStopButton" Classes="tool" Content="■" MinWidth="44" Margin="4,0,0,0" HorizontalContentAlignment="Center"

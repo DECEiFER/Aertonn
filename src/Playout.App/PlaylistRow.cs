@@ -228,12 +228,12 @@ static class Format
         return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss");
     }
 
-    /// <summary>Cue point time with tenths, e.g. "1:23.4".</summary>
-    public static string CueTime(double seconds)
+    /// <summary>Cue point time with tenths or hundredths of a second.</summary>
+    public static string CueTime(double seconds, bool hundredths = false)
     {
-        seconds = Math.Max(0, Math.Round(seconds, 1));
+        seconds = Math.Max(0, Math.Round(seconds, hundredths ? 2 : 1));
         int minutes = (int)(seconds / 60);
-        return $"{minutes}:{(seconds - minutes * 60).ToString("00.0", System.Globalization.CultureInfo.InvariantCulture)}";
+        return $"{minutes}:{(seconds - minutes * 60).ToString(hundredths ? "00.00" : "00.0", System.Globalization.CultureInfo.InvariantCulture)}";
     }
 
     /// <summary>Reads "1:23.4", "83.4" or "0:01:23.4" (a comma works as the decimal point too); null if it isn't a time.</summary>

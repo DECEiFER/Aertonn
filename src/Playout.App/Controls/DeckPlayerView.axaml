@@ -3,7 +3,7 @@
              xmlns:c="using:Playout.App.Controls"
              x:Class="Playout.App.Controls.DeckPlayerView" DragDrop.AllowDrop="True">
     <Border x:Name="Frame" Background="Transparent" BorderBrush="#343A46" BorderThickness="1" CornerRadius="6" Padding="8,6">
-        <Grid RowDefinitions="Auto,Auto,Auto,74,20" RowSpacing="4" ClipToBounds="True">
+        <Grid x:Name="DeckLayout" RowDefinitions="Auto,Auto,Auto,74,20" RowSpacing="4" ClipToBounds="True">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
                 <TextBlock x:Name="DeckLabel" Classes="caption" FontWeight="Bold" />
                 <TextBlock Grid.Column="1" x:Name="StateLabel" Classes="caption" TextTrimming="CharacterEllipsis" />

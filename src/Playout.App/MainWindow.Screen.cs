@@ -19,6 +19,7 @@ public sealed class ScreenSettings
     /// <summary>Remaining, the cue points, the next event and the top of the hour in big digits, to be read across the studio.</summary>
     public bool BigCounters { get; set; }
     public bool BlendWaveforms { get; set; }
+    public bool ReduceWaveformMotion { get; set; }
     /// <summary>A red ON AIR / MIC LIVE sign while the mic is open or a live show or input is on air.</summary>
     public bool OnAirSign { get; set; } = true;
 }
@@ -55,8 +56,22 @@ public partial class MainWindow
     {
         var s = _settings.Screen;
         ApplyDeckView();
+        bool reduced = s.ReduceWaveformMotion;
+        WaveMain.Mode = reduced ? Controls.WaveformMode.Overview : Controls.WaveformMode.Scrolling;
+        WaveMain.AnimatePlayhead = WaveOverview.AnimatePlayhead = !reduced;
+        WaveOverview.IsVisible = !reduced;
+        SoloWaveforms.RowDefinitions[0].Height = new GridLength(reduced ? 104 : 78);
+        SoloWaveforms.RowDefinitions[1].Height = new GridLength(reduced ? 0 : 4);
+        SoloWaveforms.RowDefinitions[2].Height = new GridLength(reduced ? 0 : 22);
+        foreach (var deck in new[] { DeckA, DeckB, DeckC }) deck.SetReducedMotion(reduced);
+        if (reduced)
+        {
+            WaveMain.ClearPrevious();
+            WaveMain.Upcoming = null;
+            _nextWave = null;
+        }
         // Keep the waveform and its playhead in the same place when the artwork appears or disappears mid-mix.
-        DeckWithCover.ColumnDefinitions[0].Width = s.BlendWaveforms
+        DeckWithCover.ColumnDefinitions[0].Width = s.BlendWaveforms && !reduced
             ? new GridLength(NowCoverFrame.Width + NowCoverFrame.Margin.Left + NowCoverFrame.Margin.Right)
             : GridLength.Auto;
         if (_lampsAsPanel != s.LampsAsPanel || _lamps.Count == 0)

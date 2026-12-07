@@ -72,6 +72,7 @@
             <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
         </Style>
         <Style Selector="TextBlock.digits">
+            <Setter Property="FontFamily" Value="Consolas, Menlo, DejaVu Sans Mono, monospace" />
             <Setter Property="FontFeatures" Value="+tnum" />
         </Style>
 

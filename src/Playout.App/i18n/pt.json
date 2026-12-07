@@ -2901,5 +2901,19 @@
  "Enable": "Ativar",
  "Automatic sign-in couldn't be enabled. Check your password and station access.": "Não foi possível ativar o início de sessão automático. Verifique a palavra-passe e o acesso à estação.",
  "Sign-in preferences couldn't be saved: {0}": "Não foi possível guardar as preferências de início de sessão: {0}",
- "Sign-in preferences saved.": "Preferências de início de sessão guardadas."
+ "Sign-in preferences saved.": "Preferências de início de sessão guardadas.",
+ "Listen to the selected song on the Preview output (PFL)": "Ouvir a faixa selecionada na saída de pré-escuta (PFL)",
+ "Choose a separate Preview output in Settings → Audio to listen off air.": "Escolha uma saída de pré-escuta separada em Definições → Áudio para ouvir fora do ar.",
+ "Close Broadcast?": "Fechar o Broadcast?",
+ "Close Broadcast": "Fechar o Broadcast",
+ "Closing Broadcast stops playback and streaming on this computer.": "Fechar o Broadcast interrompe a reprodução e a transmissão neste computador.",
+ "Reduce waveform motion (fixed waveform with a moving playhead)": "Reduzir o movimento da forma de onda (forma de onda fixa com cursor móvel)",
+ "Back 0.01 seconds (Ctrl+Left)": "Recuar 0,01 segundos (Ctrl+Esquerda)",
+ "Forward 0.01 seconds (Ctrl+Right)": "Avançar 0,01 segundos (Ctrl+Direita)",
+ "−0.01 s": "−0,01 s",
+ "+0.01 s": "+0,01 s",
+ "Zoom out": "Diminuir ampliação",
+ "Reset zoom": "Repor ampliação",
+ "Zoom in": "Aumentar ampliação",
+ "Drag a cue line to move it. Click the waveform to seek.": "Arraste um marcador para o mover. Clique na forma de onda para deslocar o cursor de reprodução."
 }

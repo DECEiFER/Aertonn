@@ -313,9 +313,10 @@ public partial class SettingsWindow : PageWindow
         {
             DeckOutputPanel.IsVisible = DeckModeBox.IsChecked == true;
             SoloOutputPanel.IsVisible = !DeckOutputPanel.IsVisible;
-            BlendWaveformsBox.IsEnabled = !DeckOutputPanel.IsVisible;
+            BlendWaveformsBox.IsEnabled = !DeckOutputPanel.IsVisible && ReduceWaveformMotionBox.IsChecked != true;
         }
         DeckModeBox.IsCheckedChanged += (_, _) => ShowDeckOutputs();
+        ReduceWaveformMotionBox.IsCheckedChanged += (_, _) => ShowDeckOutputs();
         ShowDeckOutputs();
         SetupOutput(CartDeviceBox, CartChannelBox, CartTestButton, devices, settings.CartOutput ?? new());
         SetupOutput(PreviewDeviceBox, PreviewChannelBox, PreviewTestButton, devices, settings.PreviewOutput ?? new());
@@ -1110,6 +1111,7 @@ public partial class SettingsWindow : PageWindow
         BigCountersBox.IsChecked = screen.BigCounters;
         OnAirSignBox.IsChecked = screen.OnAirSign;
         BlendWaveformsBox.IsChecked = screen.BlendWaveforms;
+        ReduceWaveformMotionBox.IsChecked = screen.ReduceWaveformMotion;
         foreach (var (id, name) in MainWindow.LampIds)
         {
             var box = new CheckBox { Content = name, IsChecked = !screen.HiddenLamps.Contains(id) };
@@ -1124,6 +1126,7 @@ public partial class SettingsWindow : PageWindow
         BigCounters = BigCountersBox.IsChecked == true,
         OnAirSign = OnAirSignBox.IsChecked == true,
         BlendWaveforms = BlendWaveformsBox.IsChecked == true,
+        ReduceWaveformMotion = ReduceWaveformMotionBox.IsChecked == true,
         HiddenLamps = _lampBoxes.Where(b => b.Value.IsChecked != true).Select(b => b.Key).ToList(),
     };
 

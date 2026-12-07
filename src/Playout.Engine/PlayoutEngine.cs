@@ -235,13 +235,21 @@ public sealed class PlayoutEngine : IDisposable
 
     public static IReadOnlyList<string> GetOutputDevices() => AudioGraph.DeviceNames();
 
+    readonly object _previewRouting = new();
+    PreviewPlayer? _offAirPreview;
+
     /// <summary>How many output channels a sound card has (2 for plain stereo cards).</summary>
     public int GetOutputChannelCount(string device) => _graph.ChannelCount(device);
 
     /// <summary>Applies routing. Solo and Deck mode changes keep already playing tracks on their outputs.</summary>
     public void ApplyRouting(AudioRouting routing) => Post(() =>
     {
-        _graph.Apply(routing);
+        lock (_previewRouting)
+        {
+            _offAirPreview?.Dispose();
+            _offAirPreview = null;
+            _graph.Apply(routing);
+        }
         _deckMode = routing.Decks != null;
         _nextDeck = _current is { } deck ? (deck.DisplayDeck + 1) % DeckOutputs.Count : 0;
         Emit(L.T("Audio outputs updated"));
@@ -308,6 +316,18 @@ public sealed class PlayoutEngine : IDisposable
 
     /// <summary>True when the Preview output is the same card and pair as Music or Cartwall, so pre-listening would be heard on air.</summary>
     public bool PreviewIsOnAir => _graph.PreviewOnAir;
+
+    /// <summary>Open a library preview only when the Preview pair is separate from all on-air outputs.</summary>
+    public PreviewPlayer? OpenOffAirPreview(string path)
+    {
+        lock (_previewRouting)
+        {
+            if (PreviewIsOnAir)
+                throw new InvalidOperationException(L.T("Choose a separate Preview output in Settings → Audio to listen off air."));
+            _offAirPreview?.Dispose();
+            return _offAirPreview = OpenPreview(path);
+        }
+    }
 
     /// <summary>Opens a file for pre-listening on the Preview output (paused at the start), or null if it cannot be read.</summary>
     public PreviewPlayer? OpenPreview(string path)

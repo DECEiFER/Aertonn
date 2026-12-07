@@ -43,6 +43,8 @@ public partial class MainWindow : IRemoteHandler
     {
         var st = _engine?.GetStatus() ?? default;
         // As the playlist on screen: the item on air and what comes after it.
+        DateTime? lastHour = null;
+        var today = StationTime.Today;
         var rows = _order.Where(r => r.IsPlaying || !r.IsPlayed).Take(40).Select(r => new
         {
             id = r.IsPreview ? null : r.Id.ToString(),
@@ -57,7 +59,7 @@ public partial class MainWindow : IRemoteHandler
             preview = r.IsPreview,
             adBreak = r.IsAdBreak,
             overHour = r.IsOverHour,
-            hourMark = r.HourMark,
+            hourMark = FormatHourMark(r, today, ref lastHour),
             eventTag = r.HasEvent ? r.EventTag : "",
             locked = r.IsLocked,
             cues = r.HasCues,

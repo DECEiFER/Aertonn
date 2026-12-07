@@ -11,6 +11,7 @@ public partial class MainWindow
 {
     SintonizaUser? _user;
     bool _locked;
+    bool _exitPromptOpen;
     bool _tryStartupSignIn = true;
     LibraryDb? _startupSignInDb;
     SignInPreferences? _broadcastSignIn;
@@ -59,11 +60,24 @@ public partial class MainWindow
         _library.Changed += LibraryForLogin;
         // Closing the program would take the station off air: only someone logged in may (the computer shutting
         // down, an update or the program itself still close it).
-        Closing += (_, e) =>
+        Closing += async (_, e) =>
         {
-            if (!_locked || e.IsProgrammatic || e.CloseReason != WindowCloseReason.WindowClosing) return;
+            if (e.Cancel || e.IsProgrammatic || e.CloseReason != WindowCloseReason.WindowClosing) return;
             e.Cancel = true;
-            LockNote.Text = L.T("Log in to close the program.");
+            if (_locked)
+            {
+                LockNote.Text = L.T("Log in to close the program.");
+                return;
+            }
+            if (_exitPromptOpen) return;
+            _exitPromptOpen = true;
+            try
+            {
+                if (await Dialogs.Confirm(this, L.T("Close Broadcast?"),
+                    L.T("Closing Broadcast stops playback and streaming on this computer."), L.T("Close Broadcast"), enterConfirms: false))
+                    Close();
+            }
+            finally { _exitPromptOpen = false; }
         };
         Opened += (_, _) => { if (_locked && LockForm.IsVisible) LockLogin.FocusFirst(); };
         Closed += (_, _) =>
@@ -79,6 +93,7 @@ public partial class MainWindow
     {
         _user = null;
         _locked = true;
+        LibraryListenBar.Stop();
         _settingsUnlockedUntil = default;
         _keysDown.Clear(); // a held microphone key closes
         _micKeyHeld = false;

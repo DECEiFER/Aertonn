@@ -2901,5 +2901,19 @@
  "Enable": "Activer",
  "Automatic sign-in couldn't be enabled. Check your password and station access.": "Impossible d’activer la connexion automatique. Vérifiez votre mot de passe et votre accès à la station.",
  "Sign-in preferences couldn't be saved: {0}": "Impossible d’enregistrer les préférences de connexion : {0}",
- "Sign-in preferences saved.": "Préférences de connexion enregistrées."
+ "Sign-in preferences saved.": "Préférences de connexion enregistrées.",
+ "Listen to the selected song on the Preview output (PFL)": "Écouter le morceau sélectionné sur la sortie de préécoute (PFL)",
+ "Choose a separate Preview output in Settings → Audio to listen off air.": "Choisissez une sortie de préécoute distincte dans Réglages → Audio pour écouter hors antenne.",
+ "Close Broadcast?": "Fermer Broadcast ?",
+ "Close Broadcast": "Fermer Broadcast",
+ "Closing Broadcast stops playback and streaming on this computer.": "Fermer Broadcast arrête la lecture et la diffusion en ligne sur cet ordinateur.",
+ "Reduce waveform motion (fixed waveform with a moving playhead)": "Réduire le mouvement de la forme d’onde (forme fixe et tête de lecture mobile)",
+ "Back 0.01 seconds (Ctrl+Left)": "Reculer de 0,01 seconde (Ctrl+Gauche)",
+ "Forward 0.01 seconds (Ctrl+Right)": "Avancer de 0,01 seconde (Ctrl+Droite)",
+ "−0.01 s": "−0,01 s",
+ "+0.01 s": "+0,01 s",
+ "Zoom out": "Zoom arrière",
+ "Reset zoom": "Réinitialiser le zoom",
+ "Zoom in": "Zoom avant",
+ "Drag a cue line to move it. Click the waveform to seek.": "Faites glisser un repère pour le déplacer. Cliquez sur la forme d’onde pour déplacer la tête de lecture."
 }

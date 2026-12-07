@@ -58,23 +58,30 @@
         </Grid>
 
         <Grid RowDefinitions="150,6,48,12,Auto,16,Auto">
-            <c:WaveformView x:Name="WaveZoom" Mode="Scrolling" WindowSeconds="10" Interactive="True" Cursor="Hand" />
-            <c:WaveformView Grid.Row="2" x:Name="WaveFull" Mode="Overview" Interactive="True" Cursor="Hand" />
+            <c:WaveformView x:Name="WaveZoom" Mode="Scrolling" WindowSeconds="10" Interactive="True" Cursor="Hand"
+                            ToolTip.Tip="Drag a cue line to move it. Click the waveform to seek." />
+            <c:WaveformView Grid.Row="2" x:Name="WaveFull" Mode="Overview" Interactive="True" Cursor="Hand"
+                            ToolTip.Tip="Drag a cue line to move it. Click the waveform to seek." />
 
             <!-- Pre-listen transport -->
             <Grid Grid.Row="4" ColumnDefinitions="Auto,16,Auto,*">
-                <StackPanel Orientation="Horizontal" Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="4">
                     <Button x:Name="Back5Button" Classes="small" Content="−5 s" />
                     <Button x:Name="Back1Button" Classes="small" Content="−1 s" />
+                    <Button x:Name="BackFineButton" Classes="small" Content="−0.01 s" ToolTip.Tip="Back 0.01 seconds (Ctrl+Left)" />
                     <Button x:Name="PlayButton" Classes="small" Width="56" ToolTip.Tip="Play / pause (Space)">
                         <PathIcon x:Name="PlayIcon" Width="13" Height="13" Data="{StaticResource IconPlay}" />
                     </Button>
+                    <Button x:Name="FwdFineButton" Classes="small" Content="+0.01 s" ToolTip.Tip="Forward 0.01 seconds (Ctrl+Right)" />
                     <Button x:Name="Fwd1Button" Classes="small" Content="+1 s" />
                     <Button x:Name="Fwd5Button" Classes="small" Content="+5 s" />
                 </StackPanel>
-                <TextBlock Grid.Column="2" x:Name="PositionText" Classes="digits" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="3" Classes="note" HorizontalAlignment="Right" VerticalAlignment="Center" TextAlignment="Right"
-                           Text="Click the waveform to jump · Space play/pause · ← → 1 s (Shift 0.1 s) · Mouse wheel zooms" />
+                <TextBlock Grid.Column="2" x:Name="PositionText" Classes="digits" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="ZoomOutButton" Classes="small" Content="−" ToolTip.Tip="Zoom out" AutomationProperties.Name="Zoom out" />
+                    <Button x:Name="ZoomResetButton" Classes="small" Content="Reset zoom" />
+                    <Button x:Name="ZoomInButton" Classes="small" Content="+" ToolTip.Tip="Zoom in" AutomationProperties.Name="Zoom in" />
+                </StackPanel>
             </Grid>
 
             <!-- One row per marker, built in code -->

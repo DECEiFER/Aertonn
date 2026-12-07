@@ -30,6 +30,7 @@ public partial class TrackLibraryView : UserControl
     public event Action<IReadOnlyList<string>>? AutoCueRequested;
     /// <summary>Pre-listen to a song (offered in the menu only where something listens, e.g. the playlist manager).</summary>
     public event Action<string>? ListenRequested;
+    internal event Action? SongSelectionChanged;
 
     public TrackLibraryView()
     {
@@ -61,6 +62,7 @@ public partial class TrackLibraryView : UserControl
             e.Handled = true;
         };
         TrackList.ContextMenu = new ContextMenu();
+        TrackList.SelectionChanged += (_, _) => SongSelectionChanged?.Invoke();
         TrackList.ContextMenu.Opening += (_, e) =>
         {
             if (Selected().Count == 0) { e.Cancel = true; return; }

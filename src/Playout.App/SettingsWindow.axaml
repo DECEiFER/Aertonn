@@ -916,6 +916,7 @@
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Spacing="14" Margin="0,12,16,0">
                         <CheckBox x:Name="BlendWaveformsBox" Content="Blend deck waveforms during track mixes" />
+                        <CheckBox x:Name="ReduceWaveformMotionBox" Content="Reduce waveform motion (fixed waveform with a moving playhead)" />
                         <CheckBox x:Name="StatusPanelBox" Content="Status lamps as a panel under the deck, each with what it is doing (off: small lights in the status bar, as usual)" />
                         <StackPanel>
                             <TextBlock Classes="label" Text="Lamps shown" />

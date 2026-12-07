@@ -111,7 +111,7 @@
                         <Border Grid.Column="2" x:Name="CueBadge" Classes="badge cue" HorizontalAlignment="Center" IsVisible="False">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock x:Name="CueLabel" />
-                                <TextBlock x:Name="CueTime" Classes="digits" />
+                                <TextBlock x:Name="CueTime" Classes="digits" MinWidth="22" TextAlignment="Right" />
                             </StackPanel>
                         </Border>
                         <!-- Dead air: the output has been silent for a while although an item is playing -->
@@ -161,7 +161,7 @@
                                        TextTrimming="CharacterEllipsis" />
                             <TextBlock Grid.Row="1" x:Name="NowArtist" Classes="muted" FontSize="16" Margin="0,0,0,10" Text=" "
                                        TextTrimming="CharacterEllipsis" />
-                            <Grid Grid.Row="2" RowDefinitions="78,4,22">
+                            <Grid Grid.Row="2" x:Name="SoloWaveforms" RowDefinitions="78,4,22">
                                 <c:WaveformView x:Name="WaveMain" Mode="Scrolling" SeekOnDoubleClick="True"
                                                 ToolTip.Tip="Double-click to seek within the track on air" />
                                 <c:WaveformView Grid.Row="2" x:Name="WaveOverview" Mode="Overview" SeekOnDoubleClick="True"
@@ -503,7 +503,10 @@
                                        Text="Click a cart to play or stop it. Drop an audio file to assign it." />
                             <UniformGrid x:Name="Cartwall" Columns="3" />
                         </DockPanel>
-                        <app:TrackLibraryView x:Name="Tracks" IsVisible="False" />
+                        <DockPanel x:Name="TrackLibraryPanel" IsVisible="False">
+                            <app:ListenBar DockPanel.Dock="Bottom" x:Name="LibraryListenBar" Margin="0,4,0,0" />
+                            <app:TrackLibraryView x:Name="Tracks" />
+                        </DockPanel>
                         <app:LibraryBrowser x:Name="Library" IsVisible="False" />
                     </Panel>
                 </DockPanel>

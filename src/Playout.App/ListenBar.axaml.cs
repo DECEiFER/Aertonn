@@ -29,6 +29,20 @@ public partial class ListenBar : UserControl
     /// <summary>This computer's settings: where the Preview output is.</summary>
     public AppSettings? Settings { get; set; }
 
+    Func<string, PreviewPlayer?>? _openOffAir;
+
+    internal void UseOffAir(Func<string, PreviewPlayer?> open)
+    {
+        _openOffAir = open;
+        Grid.SetRow(ListenTitle, 1);
+        Grid.SetColumn(ListenTitle, 0);
+        Grid.SetColumnSpan(ListenTitle, 4);
+        ListenTitle.Margin = new Avalonia.Thickness(0);
+        ToolTip.SetTip(ListenButton, L.T("Listen to the selected song on the Preview output (PFL)"));
+        Avalonia.Automation.AutomationProperties.SetName(ListenButton, L.T("Listen to the selected song on the Preview output (PFL)"));
+        Show();
+    }
+
     /// <summary>The selected item's file and title (null: none), for ▶ and Space.</summary>
     public Func<(string Path, string Title)?>? Selected { get; set; }
 
@@ -67,10 +81,14 @@ public partial class ListenBar : UserControl
         Stop();
         try
         {
-            var deck = Deck();
-            ListenWarning.Text = L.T("The Preview output is the on-air one (Settings → Audio): this would be heard on air.");
-            ListenWarning.IsVisible = deck.PreviewIsOnAir;
-            _player = deck.Open(path);
+            if (_openOffAir is { } open) _player = open(path);
+            else
+            {
+                var deck = Deck();
+                ListenWarning.Text = L.T("The Preview output is the on-air one (Settings → Audio): this would be heard on air.");
+                ListenWarning.IsVisible = deck.PreviewIsOnAir;
+                _player = deck.Open(path);
+            }
         }
         catch (Exception ex)
         {
@@ -111,9 +129,13 @@ public partial class ListenBar : UserControl
 
     void Show()
     {
-        ListenButton.Content = _player?.IsPlaying == true ? "❚❚" : "▶";
+        ListenButton.Content = _player?.IsPlaying == true ? "❚❚" : _openOffAir != null ? "PFL ▶" : "▶";
+        ListenButton.IsEnabled = _openOffAir == null || Path != null || Selected?.Invoke() != null;
+        if (_openOffAir != null) ListenTitle.IsVisible = Path != null;
         double at = _player?.Position ?? 0, length = _player?.Length ?? 0;
         ListenTime.Text = $"{Format.Duration(at)} / {Format.Duration(length)}";
         if (_player != null && !ListenSlider.IsPointerOver) ListenSlider.Value = at;
     }
+
+    internal void UpdateSelection() => Show();
 }
