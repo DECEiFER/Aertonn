@@ -116,9 +116,10 @@ public partial class CategoryPicker : UserControl
     {
         string[] words = LibraryDb.Normalize(CategorySearch.Text ?? "")
             .Split([' ', '›', '>'], StringSplitOptions.RemoveEmptyEntries);
-        OptionsList.ItemsSource = _options.Where(o => words.All(word => o.Search.Contains(word, StringComparison.Ordinal)))
+        var matches = _options.Where(o => words.All(word => o.Search.Contains(word, StringComparison.Ordinal)))
             .Select(o => o.Item).ToArray();
-        OptionsList.SelectedItem = SelectedItem;
+        OptionsList.ItemsSource = matches;
+        OptionsList.SelectedItem = matches.FirstOrDefault(item => Equals(item, SelectedItem));
         NoMatches.IsVisible = OptionsList.ItemCount == 0;
     }
 
@@ -131,7 +132,9 @@ public partial class CategoryPicker : UserControl
         }
         else if (e.Key == Key.Enter)
         {
-            if (OptionsList.ItemCount > 0) Choose(OptionsList.SelectedItem ?? OptionsList.Items[0]!);
+            int count = OptionsList.ItemCount;
+            if (count > 0)
+                Choose(OptionsList.Items[Math.Clamp(OptionsList.SelectedIndex, 0, count - 1)]!);
         }
         else if (e.Key is Key.Down or Key.Up && OptionsList.ItemCount > 0 && sender == CategorySearch)
         {
