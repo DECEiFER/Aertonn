@@ -4,9 +4,9 @@ Aertonn combines the Irish words *aer* (air) and *tonn* (wave). The name evokes 
 
 Aertonn is a fork of [Sintoniza Radio Automation Software](https://github.com/BrixSat/Sintoniza-Radio-automation-software) by César Araújo and contributors. It is a radio automation suite for **Windows, macOS, and Linux**.
 
-The suite includes **Aertonn Broadcast** for on-air playout, **Aertonn Pro** for production, **Aertonn Rec** for recording, **Aertonn Tempo** for the studio clock, **Aertonn Online** for stream sending, and **Aertonn Import** for adding audio to the library.
+The suite includes **Aertonn Broadcast** for on-air playout, **Aertonn Production** for production, **Aertonn Rec** for recording, **Aertonn Tempo** for the studio clock, **Aertonn Online** for stream sending, and **Aertonn Import** for adding audio to the library.
 
-See the [Aertonn development branch](https://github.com/DECEiFER/Aertonn/tree/feature/playout-workflow) for the current code, features, and build instructions. The rest of this page documents the upstream Sintoniza code on this branch.
+See the [Aertonn development branch](https://github.com/DECEiFER/Aertonn/tree/feature/playout-workflow) for the current code, features, and build instructions. The main feature list below documents the upstream Sintoniza code on this branch.
 
 ![Upstream on-air window](docs/screenshot.png)
 
@@ -16,6 +16,28 @@ See the [Aertonn development branch](https://github.com/DECEiFER/Aertonn/tree/fe
 > an RDS encoder and the station's website, keeps a music library, play history and as-run log (music reports, ERC
 > quotas and proof of broadcast), records what goes out (Sintoniza Rec), and guards against dead air. What comes next
 > is in the [Roadmap](#roadmap).
+
+## What's changed from Sintoniza v1.2.32
+
+Aertonn forked from the upstream commit immediately after version 1.2.32. [View the fork point](https://github.com/BrixSat/Sintoniza-Radio-automation-software/commit/97d459187fe05b548d44da34d21b05d08af8c2c4).
+
+- **Aertonn Broadcast** is the on-air app. **Aertonn Production** is the station and library app. The suite's
+  executables, installers, and manuals use the Aertonn names.
+- **Audio and startup.** The playback buffer is configurable in **Settings → Audio**, with a 50 ms default.
+  The option to resume playback in Auto at startup is on by default.
+- **Deck and playlist.** Double-click the on-air waveform to seek. The optional waveform blend previews the
+  next file ahead of the Mix point and updates as the playlist changes. **INTRO (S)** shows each track's intro cue.
+- **DJ modes.** Auto advances and counts plays toward rotation. Assisted advances and respects playlist pauses,
+  with plays in Reports. Manual waits for you to start the next item.
+- **File drops.** Enable the playlist import option to cue familiar files at the drop point and get import choices
+  for new ones. Drop files into Library to choose or confirm categories. A file can belong to several categories.
+- **Cartwall.** Tiles show waveforms and trim leading and trailing silence. Drop files onto tiles in Broadcast.
+  Cartwall edits push both ways between the apps, with polling as a fallback for shared libraries.
+- **Workstation preferences.** Search categories in a dropdown that keeps its width as you scroll. Broadcast
+  and Production remember window size and maximized state. Each app can remember a default account and optionally
+  sign in as that account at startup.
+- **Data and backups.** Aertonn migrates local data into the **Aertonn** app data folder. The default database
+  backup destination is its **backups** subfolder.
 
 ## Features
 
