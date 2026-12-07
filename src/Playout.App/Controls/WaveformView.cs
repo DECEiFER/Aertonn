@@ -208,17 +208,24 @@ public sealed class WaveformView : Control
         {
             using var opacity = ctx.PushOpacity(PreviewOpacity);
             RenderScrolling(ctx, b, mid, old.Wave, old.Duration, old.MixAt + pos - old.IncomingStart, old.Markers,
-                clampStart: false, playRegionOnly: true);
+                playRegionOnly: true);
         }
 
         if (hasWave && scrolling)
         {
+            double currentPos = _aligningHandoff ? pos : Math.Clamp(pos, 0, _duration);
             double left = _previous is { } previous
                 ? Math.Clamp(HeadX(b.Width) + (previous.IncomingStart - pos) * b.Width / WindowSeconds, 0, b.Width)
                 : 0;
             using (ctx.PushClip(new Rect(left, 0, b.Width - left, b.Height)))
-                RenderScrolling(ctx, b, mid, _wave!, _duration, pos, _markers, clampStart: !_aligningHandoff);
-            if (Upcoming is { } upcoming) RenderUpcoming(ctx, b, mid, upcoming, pos);
+                RenderScrolling(ctx, b, mid, _wave!, _duration, currentPos, _markers, drawMix: Upcoming == null);
+            if (Upcoming is { } upcoming)
+            {
+                RenderUpcoming(ctx, b, mid, upcoming, currentPos);
+                // The Mix marker belongs to the on-air track and sits above the upcoming preview.
+                if (_markers is { } markers)
+                    DrawMix(ctx, b, markers, HeadX(b.Width) + (markers.Mix - currentPos) * b.Width / WindowSeconds, labels: true);
+            }
         }
         else if (hasWave)
             RenderOverview(ctx, b, mid, _wave!, _duration, pos, _markers, ref _columns);
@@ -250,9 +257,8 @@ public sealed class WaveformView : Control
     }
 
     void RenderScrolling(DrawingContext ctx, Rect b, double mid, Waveform wave, double duration, double pos, CueMarkers? markers,
-        bool clampStart = true, bool playRegionOnly = false)
+        bool playRegionOnly = false, bool drawMix = true)
     {
-        if (clampStart) pos = Math.Clamp(pos, 0, duration);
         double pxPerSec = b.Width / WindowSeconds;
         double headX = HeadX(b.Width);
         double X(double t) => headX + (t - pos) * pxPerSec;
@@ -266,7 +272,7 @@ public sealed class WaveformView : Control
         double endX = X(to);
         if (endX < b.Width) ctx.FillRectangle(OverviewPlayed, new Rect(endX, 0, 2, b.Height));
 
-        DrawLines(ctx, b, X, markers, duration, labels: true);
+        DrawLines(ctx, b, X, markers, duration, labels: true, drawMix: drawMix);
     }
 
     static void RenderBars(DrawingContext ctx, Rect b, double mid, Waveform wave, double start, double end,
@@ -330,7 +336,8 @@ public sealed class WaveformView : Control
     }
 
     /// <summary>Over the waveform: dimmed parts outside Cue In / Cue Out, then the marker lines and their labels.</summary>
-    static void DrawLines(DrawingContext ctx, Rect b, Func<double, double> x, CueMarkers? markers, double duration, bool labels)
+    static void DrawLines(DrawingContext ctx, Rect b, Func<double, double> x, CueMarkers? markers, double duration,
+        bool labels, bool drawMix = true)
     {
         if (markers is not { } m) return;
         if (m.CueIn > 0) Band(ctx, b, x(0), x(m.CueIn), Trimmed);
@@ -340,8 +347,14 @@ public sealed class WaveformView : Control
         if (m.CueIn > 0) Line(ctx, b, x(m.CueIn), CueLine, labels ? "IN" : null, bottom: true);
         if (m.Intro is { } intro) Line(ctx, b, x(intro), IntroLine, labels ? "INTRO" : null);
         if (m.Outro is { } outro) Line(ctx, b, x(outro), OutroLine, labels ? "OUTRO" : null);
-        if (m.Mix < m.CueOut || m.MixIsMarker) Line(ctx, b, x(m.Mix), MixLine, labels ? "MIX" : null);
+        if (drawMix) DrawMix(ctx, b, m, x(m.Mix), labels);
         if (m.CueOut < duration) Line(ctx, b, x(m.CueOut), CueLine, labels ? "OUT" : null, bottom: true, leftOfLine: true);
+    }
+
+    static void DrawMix(DrawingContext ctx, Rect b, CueMarkers markers, double x, bool labels)
+    {
+        if (markers.Mix < markers.CueOut || markers.MixIsMarker)
+            Line(ctx, b, x, MixLine, labels ? "MIX" : null);
     }
 
     static void Band(DrawingContext ctx, Rect b, double x0, double x1, IBrush brush)

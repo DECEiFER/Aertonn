@@ -113,12 +113,25 @@ bool WaitUi(Func<bool> until, double seconds)
     view.Measure(new Size(480, 72));
     view.Arrange(new Rect(0, 0, 480, 72));
     view.SetTrack(new Waveform(first, first, 50), 12);
-    view.UpdatePosition(4, playing: true, trackChanged: true);
+    view.SetMarkers(new Playout.App.Controls.CueMarkers(0, null, null, 4.2, 12, true));
+    view.UpdatePosition(4, playing: false, trackChanged: true);
     var preview = new Playout.App.Controls.WaveformView.UpcomingWave(next,
         new Playout.App.Controls.CueMarkers(1, 2, 9, 10, 11, true), 4.2);
-    view.Upcoming = preview;
     using var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(480, 72));
-    using (var context = bitmap.CreateDrawingContext()) view.Render(context);
+    using var pixels = new Avalonia.Media.Imaging.WriteableBitmap(bitmap.PixelSize, bitmap.Dpi,
+        Avalonia.Platform.PixelFormat.Rgba8888, Avalonia.Platform.AlphaFormat.Premul);
+    int ReadMixPixel()
+    {
+        using (var context = bitmap.CreateDrawingContext()) view.Render(context);
+        using var buffer = pixels.Lock();
+        bitmap.CopyPixels(buffer);
+        return System.Runtime.InteropServices.Marshal.ReadInt32(buffer.Address, 54 * buffer.RowBytes + 128 * 4);
+    }
+    int mixWithoutPreview = ReadMixPixel();
+    view.Upcoming = preview;
+    Check(mixWithoutPreview == unchecked((int)0xff24a5f5) && ReadMixPixel() == mixWithoutPreview,
+        "the on-air Mix line keeps its full colour above the muted upcoming track");
+    view.UpdatePosition(4, playing: true, trackChanged: true);
     var aligned = view.HandoffPosition(preview);
     view.KeepPrevious(preview);
     view.SetTrack(next, 12);
