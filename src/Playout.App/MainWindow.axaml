@@ -502,9 +502,11 @@
     <!-- ═════════ Locked: nobody logged in (on air carries on) ═════════ -->
     <Border x:Name="LockOverlay" Background="#D90B0D12" IsVisible="False">
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
-            <Border Classes="panel" Width="440" Padding="26">
+            <Border x:Name="LockForm" Classes="panel" Width="440" Padding="26" IsVisible="False">
                 <app:LoginPanel x:Name="LockLogin" />
             </Border>
+            <TextBlock x:Name="LockStartupStatus" HorizontalAlignment="Center" FontSize="16"
+                       Text="Opening the library…" />
             <TextBlock x:Name="LockNote" Classes="muted" FontSize="12" HorizontalAlignment="Center" TextAlignment="Center"
                        TextWrapping="Wrap" MaxWidth="440"
                        Text="The station stays on air while nobody is logged in." />

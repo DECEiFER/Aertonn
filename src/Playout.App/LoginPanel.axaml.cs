@@ -26,8 +26,6 @@ public partial class LoginPanel : UserControl
         PreferredUser = name;
     }
 
-    internal bool IsSigningIn => !LoginButton.IsEnabled;
-
     /// <summary>Only users with it get in (null: any user).</summary>
     public string? Permission { get; set; }
     /// <summary>The program works on the whole library, not a station (Aertonn Import): any station's user may log in.</summary>

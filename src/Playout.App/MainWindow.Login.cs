@@ -65,7 +65,12 @@ public partial class MainWindow
             e.Cancel = true;
             LockNote.Text = L.T("Log in to close the program.");
         };
-        Opened += (_, _) => { if (_locked) LockLogin.FocusFirst(); };
+        Opened += (_, _) => { if (_locked && LockForm.IsVisible) LockLogin.FocusFirst(); };
+        Closed += (_, _) =>
+        {
+            _tryStartupSignIn = false;
+            _library.Changed -= LibraryForLogin;
+        };
         Lock();
     }
 
@@ -86,13 +91,14 @@ public partial class MainWindow
         LockLogin.Station = _settings.StationName;
         LockLogin.Clear();
         LibraryForLogin();
-        LockLogin.FocusFirst();
+        if (LockForm.IsVisible) LockLogin.FocusFirst();
     }
 
     /// <summary>Logged in (null: without the library, nobody can be asked for).</summary>
     internal void LogIn(SintonizaUser? user)
     {
         _tryStartupSignIn = false;
+        _startupSignInDb = null;
         _user = user;
         _locked = false;
         LockOverlay.IsVisible = false;
@@ -103,6 +109,16 @@ public partial class MainWindow
         ToolTip.SetTip(LogoutButton, user != null ? L.T("Lock the screen: on air carries on") : L.T("Nobody is logged in: the library couldn't be reached"));
         LastLog.Text = user != null ? L.F("{0} logged in", user.Name) : LastLog.Text;
         Playlist.Focus();
+    }
+
+    void ShowManualSignIn()
+    {
+        _tryStartupSignIn = false;
+        _startupSignInDb = null;
+        LockStartupStatus.IsVisible = false;
+        if (LockForm.IsVisible) return;
+        LockForm.IsVisible = true;
+        LockLogin.FocusFirst();
     }
 
     /// <summary>The users are in the library: log-in waits for it; if it can't be reached, the program opens.</summary>
@@ -117,11 +133,18 @@ public partial class MainWindow
             _broadcastSignIn = signIn;
             var preference = signIn.Read();
             LockLogin.Prefill(preference?.Name);
-            if (_tryStartupSignIn && _startupSignInDb != db && preference?.Token != null)
+            if (_tryStartupSignIn)
             {
-                _startupSignInDb = db;
-                TryStartupSignIn(db, signIn, preference, CurrentStation.Id).Report();
+                if (_startupSignInDb == db) return;
+                if (preference?.Token != null)
+                {
+                    _startupSignInDb = db;
+                    LockStartupStatus.Text = L.T("Signing in…");
+                    TryStartupSignIn(db, signIn, preference, CurrentStation.Id).Report();
+                    return;
+                }
             }
+            ShowManualSignIn();
         }
         else if (_library.Error != null)
         {
@@ -133,24 +156,31 @@ public partial class MainWindow
         {
             LockLogin.Db = null;
             LockLogin.Reason = L.T("Opening the library…");
+            if (_tryStartupSignIn) LockStartupStatus.Text = L.T("Opening the library…");
+            else ShowManualSignIn();
         }
     }
 
     async Task TryStartupSignIn(LibraryDb db, SignInPreferences signIn, SignInPreferences.Preference preference, long station)
     {
+        SintonizaUser? user = null;
+        string? error = null;
         try
         {
-            var user = await Task.Run(() => signIn.TrySignIn(preference, station));
-            if (!_tryStartupSignIn || !_locked || LockLogin.IsSigningIn || _library.Db != db || CurrentStation.Id != station) return;
+            user = await Task.Run(() => signIn.TrySignIn(preference, station));
             if (user == null)
-            {
-                LockLogin.Show(L.T("Automatic sign-in expired. Sign in and enable it again in Sign-in preferences."));
-                return;
-            }
-            _settings.LastUser = user.Name;
-            AppLog.Write($"On air: {user.Name} logged in automatically");
-            LogIn(user);
+                error = L.T("Automatic sign-in expired. Sign in and enable it again in Sign-in preferences.");
         }
         catch (Exception ex) { AppLog.Write($"Broadcast automatic sign-in unavailable: {ex.Message}"); }
+        if (!_tryStartupSignIn || !_locked || _library.Db != db) return;
+        if (user == null || CurrentStation.Id != station)
+        {
+            ShowManualSignIn();
+            if (error != null) LockLogin.Show(error);
+            return;
+        }
+        _settings.LastUser = user.Name;
+        AppLog.Write($"On air: {user.Name} logged in automatically");
+        LogIn(user);
     }
 }

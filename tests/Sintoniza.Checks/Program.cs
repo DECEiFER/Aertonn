@@ -850,11 +850,30 @@ Console.WriteLine("The on-air program (a library of its own)");
     startupSignIn.Save(startupDj, true, "presenter password", CurrentStation.Id);
     {
         var firstRun = new MainWindow { Width = 1400, Height = 860 };
+        var form = firstRun.FindControl<Border>("LockForm")!;
+        bool showedForm = form.IsVisible;
+        form.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Visual.IsVisibleProperty && form.IsVisible) showedForm = true;
+        };
         firstRun.Show();
         bool signedIn = WaitUi(() => firstRun.FindControl<TextBlock>("LogoutText")?.Text?.Contains(startupDj.Name) == true, 5);
+        Check(signedIn && !showedForm, "Broadcast keeps the password form hidden throughout successful automatic sign-in");
         firstRun.Close();
         Check(signedIn && startupSignIn.Read()?.Token != null,
             "closing Broadcast keeps the configured automatic sign-in credential");
+    }
+    if (startupSignIn.Read()?.Token is { } savedToken)
+    {
+        startupUsers.RevokeBroadcastLogin(startupDj.Id, savedToken);
+        var expiredRun = new MainWindow { Width = 1400, Height = 860 };
+        var form = expiredRun.FindControl<Border>("LockForm")!;
+        bool hiddenAtStartup = !form.IsVisible;
+        expiredRun.Show();
+        Check(hiddenAtStartup && WaitUi(() => form.IsVisible, 5) && !expiredRun.FindControl<Button>("LogoutButton")!.IsVisible,
+            "an expired automatic sign-in credential reveals the password form and leaves Broadcast locked");
+        expiredRun.Close();
+        startupSignIn.Save(startupDj, true, "presenter password", CurrentStation.Id);
     }
     var win = new MainWindow { Width = 1400, Height = 860 };
     win.Show();
