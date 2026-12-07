@@ -16,6 +16,9 @@ public partial class LoginPanel : UserControl
     /// <summary>The last user who logged in on this computer (filled in next time).</summary>
     public static string LastUser { get; set; } = "";
 
+    /// <summary>A per-panel prefill, including an explicit empty name.</summary>
+    internal string? PreferredUser { get; set; }
+
     /// <summary>Only users with it get in (null: any user).</summary>
     public string? Permission { get; set; }
     /// <summary>The program works on the whole library, not a station (Aertonn Import): any station's user may log in.</summary>
@@ -95,7 +98,7 @@ public partial class LoginPanel : UserControl
     /// <summary>Ready for the next log-in: the last user filled in, no password, no error.</summary>
     public void Clear()
     {
-        UserBox.Text = LastUser;
+        UserBox.Text = PreferredUser ?? LastUser;
         PasswordBox.Text = "";
         ErrorText.IsVisible = false;
     }

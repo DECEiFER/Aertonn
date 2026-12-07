@@ -217,7 +217,7 @@ the database can be fixed.
 | General | the language of the screens |
 | Audio | outputs for Music / Cartwall / Preview |
 | Microphone | (web radio) input, levels, how far the music goes down |
-| Safety | start-up and crash behaviour, **several computers on air** (standby taking over by itself), log folder, **Backups** |
+| Safety | start-up and crash behaviour, **several computers on air** (standby taking over by itself), log folder, **Backups** (the `backups` subfolder of Aertonn's app data folder by default) |
 | Library | the database, automatic scans, **this computer's paths** (shared music under another path — see below) |
 | Shortcuts | keys for transport, MIC, stream and carts |
 | RDS | whether this computer sends to the RDS encoder, and how it reaches it |
@@ -377,7 +377,11 @@ computer is on air and which are standby.
 
 ### Users and permissions
 
-Pro opens with a log-in; File → **Switch user…** changes the user, File → **Log out** saves the changes and covers Pro
+Pro opens with a log-in. **File → Sign-in preferences** can prefill your account or sign in automatically on this
+computer. Enter the account password once to enable automatic sign-in. Choose **No default account** to clear it.
+Signing out disables automatic sign-in and keeps the default account available to prefill the form.
+
+File → **Switch user…** changes the user, File → **Log out** saves the changes and covers Pro
 with the log-in until someone logs in (or **Close**). Each user has a name, a password and the
 **permissions** ticked for them; Pro shows only the tools, menus and buttons they may use:
 

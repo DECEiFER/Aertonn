@@ -143,6 +143,14 @@ public partial class ScheduleWindow
         };
         MenuLogout.IsVisible = store != null && _user != null;
         MenuLogout.Click += async (_, _) => await LogOut(store);
+        MenuSignIn.IsVisible = store != null && _user != null && _settings != null;
+        MenuSignIn.Click += async (_, _) =>
+        {
+            if (store == null || _user is not { } current || _settings == null) return;
+            var signIn = new ProSignIn(_settings.Library, new UserStore(store.Db));
+            if (await new ProSignInWindow(signIn, current).ShowDialog<bool>(this))
+                SavedText.Text = L.T("Sign-in preferences saved.");
+        };
         ApplyUser(_user);
         string database = _settings?.Library is { } l ? (l.IsMySql ? $"MySQL · {l.Server}/{l.Database}" : $"SQLite · {Path.GetFileName(l.SqliteFile)}") : "";
         StatusDatabase.Text = store != null ? $"● {database}" : $"○ {L.T("database offline")}";
@@ -533,6 +541,16 @@ public partial class ScheduleWindow
             if (Changed) return; // not saved: the reason is shown
         }
         AppLog.Write($"{AppInfo.ScheduleName}: {_user.Name} logged out");
+        Workstation.IsEnabled = false;
+        string? defaultName = null;
+        string? signOutError = null;
+        if (_settings != null)
+        {
+            var signIn = new ProSignIn(_settings.Library, new UserStore(store.Db));
+            try { await Task.Run(signIn.OnLogOut); }
+            catch (Exception ex) { signOutError = L.F("Sign-in preferences couldn't be saved: {0}", ex.Message); }
+            defaultName = signIn.Read()?.Name;
+        }
         if (!_lockWired)
         {
             _lockWired = true;
@@ -559,8 +577,9 @@ public partial class ScheduleWindow
         }
         Tabs.SelectedItem = HomeTab;
         _user = null;
-        Workstation.IsEnabled = false;
+        LockLogin.PreferredUser = defaultName ?? "";
         LockLogin.Clear();
+        if (signOutError != null) LockLogin.Show(signOutError);
         LockOverlay.IsVisible = true;
         LockLogin.FocusFirst();
     }

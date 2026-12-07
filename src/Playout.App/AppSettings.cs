@@ -235,8 +235,7 @@ public sealed class AppSettings
         return Path.Combine(DataFolder, $"{Path.GetFileNameWithoutExtension(name)}-{station}{ext}");
     }
 
-    public static string DataFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create), "RadioPlayout");
+    public static string DataFolder => AertonnData.Folder;
 
     static string FilePath => Path.Combine(DataFolder, "settings.json");
 

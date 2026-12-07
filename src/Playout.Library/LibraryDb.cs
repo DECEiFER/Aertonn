@@ -108,7 +108,7 @@ public sealed record TrackAttributes(int? Tempo = null, string? Voice = null, st
 /// </summary>
 public sealed partial class LibraryDb
 {
-    public const int SchemaVersion = 32;
+    public const int SchemaVersion = 33;
 
     /// <summary>Longest path the library takes (the MySQL unique index limit); longer ones are skipped by scans.</summary>
     public const int MaxPathLength = 760;
@@ -131,9 +131,7 @@ public sealed partial class LibraryDb
     public string Location { get; }
 
     /// <summary>Where the app and radio-import keep the library unless told otherwise.</summary>
-    public static string DefaultFile => System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create),
-        "RadioPlayout", "library.db");
+    public static string DefaultFile => System.IO.Path.Combine(AertonnData.Folder, AertonnData.LibraryFileName);
 
     LibraryDb(LibrarySettings settings)
     {

@@ -244,5 +244,5 @@ Section "Uninstall"
   RMDir /r "$INSTDIR"
   DeleteRegKey HKLM "${UNINSTKEY}"
   DeleteRegKey HKLM "Software\RadioPlayout"
-  ; Settings in %APPDATA%\RadioPlayout are left in place.
+  ; Settings in %APPDATA%\Aertonn are left in place.
 SectionEnd

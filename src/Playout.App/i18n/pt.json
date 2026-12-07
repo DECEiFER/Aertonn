@@ -2880,5 +2880,19 @@
  "Import {0:N0} files into “{1}”?": "Importar {0:N0} ficheiros para «{1}»?",
  "Import into category": "Importar para a categoria",
  "Search categories": "Pesquisar categorias",
- "No matching categories": "Nenhuma categoria correspondente"
+ "No matching categories": "Nenhuma categoria correspondente",
+ "Pro sign-in preferences": "Preferências de início de sessão no Pro",
+ "Default account": "Conta predefinida",
+ "Sign in automatically on this computer": "Iniciar sessão automaticamente neste computador",
+ "Log out turns off automatic sign-in and keeps the selected default account.": "Terminar a sessão desativa o início de sessão automático e mantém a conta predefinida.",
+ "Sign-in preferences…": "Preferências de início de sessão…",
+ "Signed in as {0}": "Sessão iniciada como {0}",
+ "No default account": "Sem conta predefinida",
+ "Enable automatic sign-in": "Ativar o início de sessão automático",
+ "Confirm your password.": "Confirme a sua palavra-passe.",
+ "Enter your password.": "Introduza a sua palavra-passe.",
+ "Enable": "Ativar",
+ "Automatic sign-in couldn't be enabled. Check your password and station access.": "Não foi possível ativar o início de sessão automático. Verifique a palavra-passe e o acesso à estação.",
+ "Sign-in preferences couldn't be saved: {0}": "Não foi possível guardar as preferências de início de sessão: {0}",
+ "Sign-in preferences saved.": "Preferências de início de sessão guardadas."
 }

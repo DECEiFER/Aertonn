@@ -627,6 +627,71 @@ Console.WriteLine("Fillers (one, only for a small gap)");
 
 Console.WriteLine("Settings");
 {
+    string root = Path.Combine(work, "data-migration");
+    string old = Path.Combine(root, "RadioPlayout");
+    Directory.CreateDirectory(Path.Combine(old, "backups"));
+    string originalDb = Path.Combine(old, "library.db");
+    var users = new UserStore(LibraryDb.Open(originalDb));
+    using var sqlite = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={originalDb};Pooling=False");
+    sqlite.Open();
+    users.Save(new SintonizaUser { Name = "Legacy operator" }, "password");
+    File.WriteAllText(Path.Combine(old, "settings.json"), "{}");
+    File.WriteAllText(Path.Combine(old, "backups", "saved.txt"), "backup");
+    File.WriteAllText(Path.Combine(old, "playout.lock"), "");
+    string Migrate() => (string)typeof(AertonnData).GetMethod("Migrate",
+        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.Invoke(null, [root])!;
+    string data = Migrate();
+    Check(data == Path.Combine(root, "Aertonn") && File.Exists(Path.Combine(data, "settings.json")) &&
+        File.Exists(Path.Combine(data, "backups", "saved.txt")) && !File.Exists(Path.Combine(data, "playout.lock")),
+        "Aertonn copies legacy settings and backups into its own data folder without inheriting locks");
+    var copied = new UserStore(LibraryDb.Open(Path.Combine(data, "library.db")));
+    Check(File.Exists(originalDb) && copied.LogIn("Legacy operator", "password") != null,
+        "the library migration keeps a consistent snapshot while the original SQLite database is open");
+    File.WriteAllText(Path.Combine(data, "settings.json"), "updated");
+    Check(Migrate() == data && File.ReadAllText(Path.Combine(data, "settings.json")) == "updated" &&
+        new BackupSettings().FolderOrDefault == Path.Combine(AppSettings.DataFolder, "backups"),
+        "later starts keep the new settings and default database backups to the data folder's backups subfolder");
+}
+{
+    var library = new LibrarySettings { File = Path.Combine(work, "pro-sign-in.db") };
+    var users = new UserStore(LibraryDb.Open(library));
+    long id = users.Save(new SintonizaUser { Name = "Studio operator", Stations = [1], Permissions = [Permission.Library] }, "password");
+    var account = users.LogIn("Studio operator", "password")!;
+    string folder = Path.Combine(work, "local-pro-sign-in");
+    var signIn = new ProSignIn(library, users, folder);
+    Check(signIn.Save(account, false, null, 1) && signIn.Read()?.Name == account.Name && signIn.TrySignIn(signIn.Read(), 1) == null,
+        "Pro can remember the account without enabling automatic sign-in");
+    Check(!signIn.Save(account, true, "wrong password", 1) && signIn.Read()?.Token == null,
+        "a password check is required to enable automatic sign-in");
+    Check(signIn.Save(account, true, "password", 1) &&
+        new ProSignIn(library, users, folder).TrySignIn(signIn.Read(), 1)?.Id == id,
+        "automatic sign-in survives a fresh Pro session");
+    string? token = signIn.Read()?.Token;
+    Check(token is { Length: 64 } && users.LogInToPro(id, token, 99) == null &&
+        users.LogInToPro(id, new string('A', 64), 1) == null,
+        "Pro tokens require a matching credential and current access to the selected station");
+    account.Permissions.Clear();
+    users.Save(account, null);
+    Check(signIn.TrySignIn(signIn.Read(), 1)?.Permissions.Count == 0,
+        "automatic sign-in uses the account's latest permissions");
+    signIn.OnLogOut();
+    Check(token != null && users.LogInToPro(id, token, 1) == null && signIn.Read() is { Name: "Studio operator", Token: null },
+        "explicit sign-out revokes automatic sign-in and keeps the default account");
+    signIn.Save(account, true, "password", 1);
+    var changingPassword = signIn.Read();
+    users.Save(account, "new password");
+    Check(changingPassword?.Token != null && signIn.TrySignIn(changingPassword, 1) == null && signIn.Read()?.Token == null,
+        "changing the account password expires saved sign-in and falls back to the default name");
+    signIn.Save(account, true, "new password", 1);
+    string? disabled = signIn.Read()?.Token;
+    account.Enabled = false;
+    users.Save(account, null);
+    account.Enabled = true;
+    users.Save(account, null);
+    Check(disabled != null && users.LogInToPro(id, disabled, 1) == null, "re-enabled accounts require a new automatic sign-in credential");
+    Check(signIn.Save(null, false, null, 1) && signIn.Read() == null, "Pro can also clear the default account");
+}
+{
     var pro = AppSettings.Load();
     var emi = AppSettings.Load();
     emi.PlaylistItems = [new PlaylistEntry { Path = songs[0] }, new PlaylistEntry { Path = songs[1] }];

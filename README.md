@@ -138,7 +138,7 @@ engine for decoding, mixing and streaming.
   The countdown and progress fill follow the waveform during playback, with leading and trailing silence trimmed.
   Drop an audio file on a tile in Broadcast to assign it. Right-click a tile to assign or clear its file.
   Pro and Broadcast push cartwall changes to each other. SQLite uses loopback. Shared MySQL or MariaDB libraries
-  use direct UDP with a 30-second recovery check. Update both apps when you upgrade a shared library to schema 32.
+  use direct UDP with a 30-second recovery check. Update the apps together when you upgrade a shared library to schema 33.
 - **Several stations in one library**: the music and the users are shared; each station has its own schedule,
   daily playlists, settings, cartwalls, studios and history. Aertonn Pro makes stations (Station → New station…,
   starting from a copy of the settings, without the stream server, RDS name or website upload) and works on one at a time (chosen in its log-in, or Station → Work on, still logged in), without moving a studio's
@@ -153,6 +153,9 @@ engine for decoding, mixing and streaming.
   (on air, voice tracks and the web remote); Pro's Home reminds you to change those passwords. The on-air program
   opens locked behind its log-in — what is on air carries on, and in AUTO it starts playing by itself — and
   **Log out** locks it again; Pro has File → Log out.
+  In Pro, **File → Sign-in preferences** can prefill a default account and optionally sign in automatically on
+  this computer. Enabling automatic sign-in requires the account password once. **No default account** clears
+  the preference. **Log out** turns automatic sign-in off and keeps the default account.
 - **ERC quotas (Portuguese music)** (Aertonn Pro → Programming → ERC quotas): the Lei da Rádio's quotas for a period —
   at least 30 % Portuguese music, of it 60 % in Portuguese by EU performers and 35 % recent — over the whole month and
   Monday–Friday 7–20h, from what went on air and the daily playlists still to play, with the songs still to classify;
@@ -636,8 +639,11 @@ native/<platform>/   BASS libraries (downloaded, not committed).
 The engine never depends on the UI. Automation (auto-advance, crossfades) runs from BASS sync callbacks on the
 engine thread, so a frozen window can't cause dead air.
 
-Settings are stored in `settings.json` in the per-user app data folder:
-`%APPDATA%\RadioPlayout` on Windows, `~/.config/RadioPlayout` on Linux, and `~/Library/Application Support/RadioPlayout` on macOS.
+Settings are stored in `settings.json` in the per-user app data folder. It is `%APPDATA%\Aertonn` on Windows,
+`~/.config/Aertonn` on Linux (or `$XDG_CONFIG_HOME/Aertonn` when set), and `~/Library/Application Support/Aertonn`
+on macOS. Database backups default to the `backups` subfolder. On first startup, Aertonn copies an existing
+`RadioPlayout` profile if its own data folder has yet to be created. The default SQLite library is copied using
+SQLite's online backup. Custom database and backup paths are respected.
 The same folder has the schedule (`schedule.json`), the as-run log (`as-run`), the logs (`logs`), cue points
 (`cues.json`) and measured loudness (`loudness.txt`).
 

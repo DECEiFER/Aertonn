@@ -2880,5 +2880,19 @@
  "Import {0:N0} files into “{1}”?": "Importer {0:N0} fichiers dans « {1} » ?",
  "Import into category": "Importer dans la catégorie",
  "Search categories": "Rechercher des catégories",
- "No matching categories": "Aucune catégorie correspondante"
+ "No matching categories": "Aucune catégorie correspondante",
+ "Pro sign-in preferences": "Préférences de connexion à Pro",
+ "Default account": "Compte par défaut",
+ "Sign in automatically on this computer": "Se connecter automatiquement sur cet ordinateur",
+ "Log out turns off automatic sign-in and keeps the selected default account.": "La déconnexion désactive la connexion automatique et conserve le compte par défaut.",
+ "Sign-in preferences…": "Préférences de connexion…",
+ "Signed in as {0}": "Connecté en tant que {0}",
+ "No default account": "Aucun compte par défaut",
+ "Enable automatic sign-in": "Activer la connexion automatique",
+ "Confirm your password.": "Confirmez votre mot de passe.",
+ "Enter your password.": "Saisissez votre mot de passe.",
+ "Enable": "Activer",
+ "Automatic sign-in couldn't be enabled. Check your password and station access.": "Impossible d’activer la connexion automatique. Vérifiez votre mot de passe et votre accès à la station.",
+ "Sign-in preferences couldn't be saved: {0}": "Impossible d’enregistrer les préférences de connexion : {0}",
+ "Sign-in preferences saved.": "Préférences de connexion enregistrées."
 }

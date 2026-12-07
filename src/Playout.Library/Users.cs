@@ -113,6 +113,47 @@ public sealed class UserStore(LibraryDb db)
         return From(row);
     }
 
+    /// <summary>Issues a Pro-only sign-in credential after verifying the account's password.</summary>
+    public string? CreateProLogin(long id, string password, long station)
+    {
+        using var c = db.Connect();
+        using var tx = c.BeginTransaction();
+        var row = c.QueryFirstOrDefault<Row>($"SELECT {Columns} FROM users WHERE id = @id" + db.ForUpdate, new { id }, tx);
+        if (row == null || row.Enabled == 0 || !From(row).MayUse(station) || !Verify(password, row.PasswordHash)) return null;
+        string token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        c.Execute("INSERT INTO pro_login_tokens (digest, user_id) VALUES (@digest, @id)",
+            new { digest = ProLoginDigest(token, row.PasswordHash), id }, tx);
+        tx.Commit();
+        return token;
+    }
+
+    /// <summary>Signs in to Pro with a device token and today's station access and permissions.</summary>
+    public SintonizaUser? LogInToPro(long id, string token, long station)
+    {
+        using var c = db.Connect();
+        using var tx = c.BeginTransaction();
+        var row = c.QueryFirstOrDefault<Row>($"SELECT {Columns} FROM users WHERE id = @id" + db.ForUpdate, new { id }, tx);
+        if (row == null || row.Enabled == 0) return null;
+        var user = From(row);
+        if (!user.MayUse(station) || c.ExecuteScalar<int>(
+            "SELECT COUNT(*) FROM pro_login_tokens WHERE digest = @digest AND user_id = @id",
+            new { digest = ProLoginDigest(token, row.PasswordHash), id }, tx) == 0) return null;
+        c.Execute("UPDATE users SET last_login = @now WHERE id = @id", new { now = LibraryDb.Now(), id }, tx);
+        tx.Commit();
+        return user;
+    }
+
+    public void RevokeProLogin(long id, string token)
+    {
+        using var c = db.Connect();
+        var hash = c.ExecuteScalar<string?>("SELECT password_hash FROM users WHERE id = @id", new { id });
+        if (hash != null) c.Execute("DELETE FROM pro_login_tokens WHERE digest = @digest AND user_id = @id",
+            new { digest = ProLoginDigest(token, hash), id });
+    }
+
+    static string ProLoginDigest(string token, string passwordHash) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token + ":" + passwordHash)));
+
     /// <summary>Users still with their first password (admin/admin, dj/dj): worth changing.</summary>
     public List<string> WithDefaultPasswords()
     {
@@ -135,9 +176,13 @@ public sealed class UserStore(LibraryDb db)
             c.Execute("UPDATE users SET stations = @stations WHERE id = @id", new { stations, id });
             return id;
         }
+        using var tx = c.BeginTransaction();
         c.Execute("UPDATE users SET name = @name, permissions = @permissions, enabled = @enabled, stations = @stations WHERE id = @Id",
-            new { name = user.Name.Trim(), permissions, enabled = user.Enabled ? 1 : 0, stations, user.Id });
-        if (!string.IsNullOrEmpty(password)) c.Execute("UPDATE users SET password_hash = @hash WHERE id = @Id", new { hash = Hash(password), user.Id });
+            new { name = user.Name.Trim(), permissions, enabled = user.Enabled ? 1 : 0, stations, user.Id }, tx);
+        if (!string.IsNullOrEmpty(password)) c.Execute("UPDATE users SET password_hash = @hash WHERE id = @Id", new { hash = Hash(password), user.Id }, tx);
+        if (!user.Enabled || !string.IsNullOrEmpty(password))
+            c.Execute("DELETE FROM pro_login_tokens WHERE user_id = @Id", new { user.Id }, tx);
+        tx.Commit();
         return user.Id;
     }
 

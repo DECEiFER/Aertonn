@@ -12,7 +12,7 @@ manual() { # $1 = en | pt
   local lang=$1 work="${SINTONIZA_DEMO:-/tmp/sintoniza}/$1" shots="$ROOT/build/manual/shots-$1" pdf
   pdf="$ROOT/docs/manual/Sintoniza-Manual$([[ $lang == en ]] || echo "-${lang^^}").pdf"
   mkdir -p "$work/config" "$shots"
-  rm -rf "$work/config/RadioPlayout" # a fresh station each time (the generated audio is kept)
+  rm -rf "$work/config/Aertonn" "$work/config/RadioPlayout" # a fresh demo station each time (generated audio is kept)
   echo "▶ Screenshots ($lang)"
   # No user or computer names in the screenshots.
   SINTONIZA_COMPUTER=studio SINTONIZA_USER=presenter XDG_CONFIG_HOME="$work/config" \

@@ -20,11 +20,16 @@ public sealed partial class LibraryDb
         else
         {
             using var source = (SqliteConnection)Connect();
-            using var target = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file, Pooling = false }.ToString());
-            target.Open();
-            source.BackupDatabase(target);
+            CopySqlite(source, file);
         }
         return file;
+    }
+
+    internal static void CopySqlite(SqliteConnection source, string file)
+    {
+        using var target = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file, Pooling = false }.ToString());
+        target.Open();
+        source.BackupDatabase(target);
     }
 
     void DumpMySql(string file)

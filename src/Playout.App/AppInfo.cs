@@ -1,8 +1,7 @@
 namespace Playout.App;
 
 /// <summary>
-/// The names shown to users. The on-air program is Aertonn Broadcast (its executable SintonizaEmi); the packages, install
-/// folders and settings folder keep the name RadioPlayout / radio-playout, so existing installs and settings carry on.
+/// The names shown to users. The on-air program is Aertonn Broadcast (its executable SintonizaEmi).
 /// </summary>
 public static class AppInfo
 {
