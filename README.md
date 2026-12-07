@@ -1,12 +1,14 @@
-# Sintoniza
+# Aertonn
 
-Sintoniza Emi (on air), Sintoniza Pro (production), Sintoniza Rec (the broadcast recorder), Sintoniza Tempo (the
-studio clock), Sintoniza Online (the stream sender) and Sintoniza Import.
-A broadcast radio automation / playout app for **Linux, macOS and Windows**, with the same look on all three.
-It is built in C# with [Avalonia](https://avaloniaui.net/) and uses the [BASS](https://www.un4seen.com/) audio
-engine for decoding, mixing and streaming.
+Aertonn combines the Irish words *aer* (air) and *tonn* (wave). The name evokes the airwaves that carry a radio broadcast.
 
-![Main window](docs/screenshot.png)
+Aertonn is a fork of [Sintoniza Radio Automation Software](https://github.com/BrixSat/Sintoniza-Radio-automation-software) by César Araújo and contributors. It is a radio automation suite for **Windows, macOS, and Linux**.
+
+The suite includes **Aertonn Broadcast** for on-air playout, **Aertonn Pro** for production, **Aertonn Rec** for recording, **Aertonn Tempo** for the studio clock, **Aertonn Online** for stream sending, and **Aertonn Import** for adding audio to the library.
+
+See the [Aertonn development branch](https://github.com/DECEiFER/Aertonn/tree/feature/playout-workflow) for the current code, features, and build instructions. The rest of this page documents the upstream Sintoniza code on this branch.
+
+![Upstream on-air window](docs/screenshot.png)
 
 > **Status:** in use, still growing. It plays a playlist on air with crossfades, fires jingles from a cartwall,
 > streams to Icecast/Shoutcast, plays events and ad breaks at set times, makes each hour's playlist from hour
