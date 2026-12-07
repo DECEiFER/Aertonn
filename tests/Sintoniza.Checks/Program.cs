@@ -883,8 +883,16 @@ Console.WriteLine("The on-air program (a library of its own)");
         engine.Play(current.Id);
         var firstWave = engine.LoadWaveformAsync(previewTracks[1]).GetAwaiter().GetResult();
         var secondWave = engine.LoadWaveformAsync(previewTracks[2]).GetAwaiter().GetResult();
-        bool previewBeforeMix = WaitUi(() => engine.GetStatus() is { Current.Id: var id, MixAt: { } mix, Position: var position }
-            && id == current.Id && mix > position && wave.Upcoming is { } preview && preview.Wave == firstWave, 5);
+        // The headless display can stop granting timer frames. Tick the waveform update while checking the live engine.
+        var updateWaveforms = typeof(MainWindow).GetMethod("UpdateWaveforms",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        bool previewBeforeMix = WaitUi(() =>
+        {
+            var status = engine.GetStatus();
+            updateWaveforms.Invoke(win, [status]);
+            return status is { Current.Id: var id, MixAt: { } mix, Position: var position }
+                && id == current.Id && mix > position && wave.Upcoming is { } preview && preview.Wave == firstWave;
+        }, 5);
         var beforeMix = engine.GetStatus();
         Check(previewBeforeMix, $"the deck loads the upcoming waveform before crossing the Mix point " +
             $"(on air {beforeMix.Current?.Id == current.Id}, position {beforeMix.Position:0.00}, Mix {beforeMix.MixAt:0.00}, preview {wave.Upcoming != null})");
