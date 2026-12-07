@@ -1145,9 +1145,9 @@ Console.WriteLine("The on-air program (a library of its own)");
         var rows = win.FindControl<ListBox>("Playlist")!;
         var playlistFile = CopySong("Dropped on playlist");
         var direct = win.DropIntoPlaylist([playlistFile], -1, null, null);
-        Check(WaitUi(() => direct.IsCompletedSuccessfully && rows.Items.OfType<PlaylistRow>().Any(r => r.Track.Path == playlistFile), 5)
-            && db.GetByPath(playlistFile) == null && !win.OwnedWindows.OfType<FileImportWindow>().Any(),
-            "playlist file drops still queue directly without importing by default");
+        Check(WaitUi(() => direct.IsCompletedSuccessfully && rows.Items.OfType<PlaylistRow>().Any(r => r.Track.Path == playlistFile)
+            && db.GetByPath(playlistFile) is { CategoryId: null }, 5) && !win.OwnedWindows.OfType<FileImportWindow>().Any(),
+            "by default a playlist drop queues the file and adds it to the library without a category prompt");
         engine.Clear();
         WaitUi(() => rows.ItemCount == 0, 5);
 
@@ -1160,10 +1160,11 @@ Console.WriteLine("The on-air program (a library of its own)");
         var known = win.DropIntoPlaylist([file], 1, anchor, null);
         Check(WaitUi(() => known.IsCompletedSuccessfully && rows.Items.OfType<PlaylistRow>().ElementAtOrDefault(1)?.Track.Path == file, 5)
             && !win.OwnedWindows.OfType<FileImportWindow>().Any(), "a known file drops straight into the targeted playlist position");
-        var unknown = win.DropIntoPlaylist([playlistFile], 2, anchor, null);
+        string toCategorize = CopySong("Dropped on playlist for categorizing");
+        var unknown = win.DropIntoPlaylist([toCategorize], 2, anchor, null);
         Check(ImportWithChoice() && WaitUi(() => unknown.IsCompletedSuccessfully &&
-            rows.Items.OfType<PlaylistRow>().ElementAtOrDefault(2)?.Track.Path == playlistFile, 5) && db.GetByPath(playlistFile)?.CategoryId == category,
-            "opting in imports an unknown playlist drop into the chosen category and queues it at the drop point");
+            rows.Items.OfType<PlaylistRow>().ElementAtOrDefault(2)?.Track.Path == toCategorize, 5) && db.GetByPath(toCategorize)?.CategoryId == category,
+            "the playlist category prompt imports a new file into the chosen category at the drop point");
         liveSettings.ImportPlaylistDrops = false;
         engine.Clear();
         WaitUi(() => rows.ItemCount == 0, 5);
