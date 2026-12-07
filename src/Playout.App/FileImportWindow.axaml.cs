@@ -7,7 +7,7 @@ public partial class FileImportWindow : Window
 {
     public FileImportWindow() => InitializeComponent();
 
-    internal FileImportWindow(LibraryDb db, IReadOnlyList<string> paths, long? category = null) : this()
+    internal FileImportWindow(LibraryDb db, IReadOnlyList<string> paths) : this()
     {
         Localization.Apply(this);
         FilesLabel.Text = L.F("{0:N0} files to import", paths.Count);
@@ -34,7 +34,7 @@ public partial class FileImportWindow : Window
                 var none = new Choice(null, L.T("No category"));
                 CategoryBox.ItemsSource = choices.Prepend(none).ToList();
                 ExtraCategories.ItemsSource = choices;
-                CategoryBox.SelectedItem = choices.FirstOrDefault(c => c.Id == category) ?? none;
+                CategoryBox.SelectedItem = none;
                 ImportButton.IsEnabled = true;
             }
             catch (Exception ex) { StatusText.Text = L.F("Library unavailable: {0}", ex.Message); }

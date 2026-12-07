@@ -60,6 +60,7 @@ public sealed class AppSettings
     public bool PlaylistHourView { get; set; } = true;
     /// <summary>In that view, how much of the next hour shows (minutes, 0-60).</summary>
     public int PlaylistNextMinutes { get; set; } = 30;
+    public bool ImportPlaylistDrops { get; set; }
     /// <summary>The daily playlists are kept made for today and this many days after (the playlist manager shows them).</summary>
     public int PlanDaysAhead { get; set; } = 2;
     /// <summary>The tab open beside the playlist: cartwall, library or folders.</summary>

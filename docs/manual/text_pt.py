@@ -219,7 +219,7 @@ CHAPTERS = [
     ], True),
     ("list", [
         "Para pôr um item no ar já, faça <b>duplo clique</b> nele ou carregue em Enter.",
-        "Para mudar a ordem, <b>arraste</b> as linhas. Também pode largar músicas vindas da biblioteca, do separador Pastas ou do gestor de ficheiros.",
+        "Para mudar a ordem, <b>arraste</b> as linhas. Também pode largar músicas vindas da biblioteca, do separador Pastas ou do gestor de ficheiros. Ative <b>Propor a importação de ficheiros desconhecidos largados na playlist</b> em Definições → Playlist para poder importar ficheiros novos e escolher as categorias.",
         "Com o <b>botão direito</b> num item tem <i>Editar pontos de cue…</i> (Ctrl/Cmd+E), <i>Editar etiquetas…</i> (Ctrl/Cmd+T) e <i>Remover</i>.",
         "As linhas marcadas <b>PROGRAMADO</b> são blocos e eventos que aí vêm, mostrados no sítio onde vão tocar.",
         "Uma música que só começaria depois de acabar a sua hora aparece como <b>NÃO TOCA</b>. Nos últimos minutos da hora fica de fora, para a hora seguinte começar a horas.",
@@ -275,7 +275,7 @@ CHAPTERS = [
     ("h2", "Biblioteca"),
     ("fig", "main-library", "O separador Biblioteca (Ctrl/Cmd + F)", [
         ("SearchBox", "Procure em todas as músicas enquanto escreve: artista, título, álbum ou nome do ficheiro. Maiúsculas e acentos não contam."),
-        ("CategoryBox", "Mostra só uma categoria, incluindo as que estão dentro dela. O botão ✎ ao lado edita as categorias."),
+        ("CategoryBox", "Mostra uma categoria e as suas subcategorias. Largue um ficheiro novo sem filtro para escolher as categorias ou selecione uma categoria para confirmar a importação direta."),
         ("TrackList", "As músicas. Com <b>duplo clique</b> ou Enter, a música vai para o fim da playlist. O <b>botão direito</b> tem Tocar a seguir, Categoria, Também em, Andamento, Voz, Idioma, Fora do site, Editar etiquetas… e Editar pontos de cue…"),
         ("ScanButton", "<b>Analisar</b> põe já a biblioteca em dia com as pastas de música."),
     ]),

@@ -54,11 +54,17 @@ public partial class TrackLibraryView
             return;
         }
 
-        var known = await Task.Run(() => db.FindFiles(files));
+        var (known, name) = await Task.Run(() => (db.FindFiles(files),
+            category is { } id ? CategoryTree.PathOf(db.Categories(), id) : null));
         if (!ReferenceEquals(db, service.Db)) return;
+        if (category != null && string.IsNullOrEmpty(name))
+        {
+            service.NotifyChanged();
+            DroppedFiles.Notify(owner, L.T("The selected category no longer exists."));
+            return;
+        }
         var tracks = known.Values.DistinctBy(t => t.Id).ToArray();
         int duplicates = tracks.Length;
-        string? name = category is { } id ? CategoryTree.PathOf(_categories, id) : null;
         if (category is { } target && !string.IsNullOrEmpty(name))
         {
             var add = tracks.Where(t => t.CategoryId != target && !t.AlsoIn.Contains(target)).ToArray();
@@ -82,10 +88,25 @@ public partial class TrackLibraryView
         if (unknown.Length > 0 && ReferenceEquals(db, service.Db))
         {
             bool allowed = AuthorizeDropImport is { } authorize ? await authorize(owner, db) : CanEditCategories;
-            if (allowed && await DroppedFiles.Import(owner, db, unknown, category) is { Count: > 0 } imported)
+            if (allowed && ReferenceEquals(db, service.Db))
             {
-                service.NotifyChanged();
-                DroppedFiles.Notify(owner, L.F("{0:N0} of {1:N0} files imported.", imported.Count, unknown.Length));
+                IReadOnlyList<string>? imported = null;
+                if (category is not { } importCategory)
+                    imported = await DroppedFiles.Import(owner, db, unknown);
+                else
+                {
+                    string message = unknown.Length == 1
+                        ? L.F("Import “{0}” into “{1}”?", Path.GetFileName(unknown[0]), name)
+                        : L.F("Import {0:N0} files into “{1}”?", unknown.Length, name);
+                    if (await Dialogs.Confirm(owner, L.T("Import into category"), message, L.T("Import"), enterConfirms: false)
+                        && ReferenceEquals(db, service.Db))
+                        imported = await Task.Run(() => LibraryScanner.ImportFiles(db, unknown, importCategory, []));
+                }
+                if (imported != null && ReferenceEquals(db, service.Db))
+                {
+                    if (imported.Count > 0) service.NotifyChanged();
+                    DroppedFiles.Notify(owner, L.F("{0:N0} of {1:N0} files imported.", imported.Count, unknown.Length));
+                }
             }
             else if (!allowed && AuthorizeDropImport == null)
                 DroppedFiles.Notify(owner, L.T("Importing requires the Library permission."));

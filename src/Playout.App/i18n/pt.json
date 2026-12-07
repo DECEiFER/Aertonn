@@ -2873,5 +2873,10 @@
  "{0:N0} files to import": "{0:N0} ficheiros a importar",
  "Importing…": "A importar…",
  "None of these files could be imported.": "Não foi possível importar nenhum destes ficheiros.",
- "Click a cart to play or stop it. Drop an audio file to assign it.": "Clique num cart para o tocar ou parar. Largue um ficheiro de áudio para o atribuir."
+ "Click a cart to play or stop it. Drop an audio file to assign it.": "Clique num cart para o tocar ou parar. Largue um ficheiro de áudio para o atribuir.",
+ "Offer to import unknown files dropped on the playlist": "Propor a importação de ficheiros desconhecidos largados na playlist",
+ "The selected category no longer exists.": "A categoria selecionada já não existe.",
+ "Import “{0}” into “{1}”?": "Importar «{0}» para «{1}»?",
+ "Import {0:N0} files into “{1}”?": "Importar {0:N0} ficheiros para «{1}»?",
+ "Import into category": "Importar para a categoria"
 }

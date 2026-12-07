@@ -283,6 +283,7 @@ public partial class MainWindow : Window, IShowsProblems
             var paths = DroppedFiles.Paths(e.DataTransfer);
             if (paths.Length == 0) return;
             e.Handled = true;
+            if (_rows.Count == 0) insertAt = -1;
             var items = _snapshot?.Items;
             var before = items?.ElementAtOrDefault(insertAt)?.Id;
             var after = insertAt > 0 ? items?.ElementAtOrDefault(insertAt - 1)?.Id : null;

@@ -873,6 +873,7 @@
                             </StackPanel>
                             <TextBlock Classes="note" Margin="0,4,0,0"
                                        Text="With it off, everything still to play. Either way, what played before the hour before isn't shown (it's in Reports)." />
+                            <CheckBox x:Name="ImportPlaylistDropsBox" Margin="0,8,0,0" Content="Offer to import unknown files dropped on the playlist" />
                         </StackPanel>
                         <StackPanel Classes="station">
                             <TextBlock Classes="label" Text="Daily playlists" />

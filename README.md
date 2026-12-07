@@ -34,7 +34,7 @@ engine for decoding, mixing and streaming.
   Manual waits for you to start the next item. In Manual each
   song in the playlist has a **▶** that puts it on air straight away, and the song on air a **fade-out** button
   (it fades out over 3 seconds and the next waits).
-- **Playlist**: drag and drop from the built-in music browser or your file manager. Known files drop at the cursor and new files open an import dialog. Drag rows to reorder. The playlist shows
+- **Playlist**: drag and drop from the built-in music browser or your file manager. Files queue at the cursor by default. In Settings → Playlist, enable **Offer to import unknown files dropped on the playlist** to get import and category choices for new files. Drag rows to reorder. The playlist shows
   estimated start time for each item, played/on-air/next markers, a type icon (music, jingle, commercial, stream,
   programme), a tag on items put there by a scheduled event or ad break, and an on-air row that fills from left
   to right as the track plays. Everything that isn't a song has its own background: ad breaks green, jingles and

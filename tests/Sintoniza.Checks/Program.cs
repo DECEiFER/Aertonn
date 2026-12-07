@@ -731,27 +731,67 @@ Console.WriteLine("The on-air program (a library of its own)");
     }
     {
         var db = LibraryDb.Open(settings.Library);
-        long category = db.AddCategory("File drop check", "Music", null);
+        const string categoryName = "File drop check";
+        long category = db.AddCategory(categoryName, "Music", null);
         var tracks = win.FindControl<TrackLibraryView>("Tracks")!;
         win.FindControl<ToggleButton>("LibraryTab")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         win.LogIn(new SintonizaUser { Name = "Import check", Permissions = [Permission.OnAir, Permission.Library] });
-        string file = Path.Combine(work, "Dropped library file.wav");
-        File.Copy(songs[0], file, overwrite: true);
-        var drop = tracks.DropIntoLibrary([file], category);
-        FileImportWindow? dialog = null;
-        bool opened = WaitUi(() => (dialog = win.OwnedWindows.OfType<FileImportWindow>().FirstOrDefault())?
-            .FindControl<Button>("ImportButton")?.IsEnabled == true, 5);
-        dialog?.FindControl<Button>("ImportButton")?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Check(opened && WaitUi(() => drop.IsCompletedSuccessfully, 5) && db.GetByPath(file)?.CategoryId == category,
-            "a file dropped on the library opens import with the target category selected");
+        string CopySong(string name)
+        {
+            string path = Path.Combine(work, name + ".wav");
+            File.Copy(songs[0], path, overwrite: true);
+            return path;
+        }
+
+        bool ImportWithChoice()
+        {
+            FileImportWindow? dialog = null;
+            if (!WaitUi(() => (dialog = win.OwnedWindows.OfType<FileImportWindow>().FirstOrDefault())?
+                .FindControl<Button>("ImportButton")?.IsEnabled == true, 5) || dialog == null) return false;
+            var picker = dialog.FindControl<ComboBox>("CategoryBox")!;
+            bool noCategoryChosen = picker.SelectedIndex == 0;
+            picker.SelectedItem = picker.Items.Cast<object>().FirstOrDefault(x => x.ToString() == categoryName);
+            dialog.FindControl<Button>("ImportButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            return noCategoryChosen;
+        }
+
+        string file = CopySong("Dropped library file");
+        var drop = tracks.DropIntoLibrary([file], null);
+        Check(ImportWithChoice() && WaitUi(() => drop.IsCompletedSuccessfully, 5) && db.GetByPath(file)?.CategoryId == category,
+            "a library drop with no category opens import choices");
+
+        string targeted = CopySong("Dropped into category");
+        var targetedDrop = tracks.DropIntoLibrary([targeted], category);
+        Window? prompt = null;
+        bool asks = WaitUi(() => (prompt = win.OwnedWindows.FirstOrDefault(w => w.Title == L.T("Import into category"))) != null, 5);
+        prompt?.GetLogicalDescendants().OfType<Button>().FirstOrDefault(b => Equals(b.Content, L.T("Import")))?
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(asks && WaitUi(() => targetedDrop.IsCompletedSuccessfully, 5) && db.GetByPath(targeted)?.CategoryId == category,
+            "a library drop targeting a category confirms before importing straight into that category");
+
+        var rows = win.FindControl<ListBox>("Playlist")!;
+        var playlistFile = CopySong("Dropped on playlist");
+        var direct = win.DropIntoPlaylist([playlistFile], -1, null, null);
+        Check(WaitUi(() => direct.IsCompletedSuccessfully && rows.Items.OfType<PlaylistRow>().Any(r => r.Track.Path == playlistFile), 5)
+            && db.GetByPath(playlistFile) == null && !win.OwnedWindows.OfType<FileImportWindow>().Any(),
+            "playlist file drops still queue directly without importing by default");
+        engine.Clear();
+        WaitUi(() => rows.ItemCount == 0, 5);
+
+        var liveSettings = (AppSettings)typeof(MainWindow).GetField("_settings", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(win)!;
+        liveSettings.ImportPlaylistDrops = true;
 
         engine.AddFiles([songs[0], songs[1]]);
-        var rows = win.FindControl<ListBox>("Playlist")!;
         WaitUi(() => rows.ItemCount == 2, 5);
         var anchor = rows.Items.OfType<PlaylistRow>().LastOrDefault()?.Id;
         var known = win.DropIntoPlaylist([file], 1, anchor, null);
         Check(WaitUi(() => known.IsCompletedSuccessfully && rows.Items.OfType<PlaylistRow>().ElementAtOrDefault(1)?.Track.Path == file, 5)
             && !win.OwnedWindows.OfType<FileImportWindow>().Any(), "a known file drops straight into the targeted playlist position");
+        var unknown = win.DropIntoPlaylist([playlistFile], 2, anchor, null);
+        Check(ImportWithChoice() && WaitUi(() => unknown.IsCompletedSuccessfully &&
+            rows.Items.OfType<PlaylistRow>().ElementAtOrDefault(2)?.Track.Path == playlistFile, 5) && db.GetByPath(playlistFile)?.CategoryId == category,
+            "opting in imports an unknown playlist drop into the chosen category and queues it at the drop point");
+        liveSettings.ImportPlaylistDrops = false;
         engine.Clear();
         WaitUi(() => rows.ItemCount == 0, 5);
     }

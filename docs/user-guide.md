@@ -120,8 +120,8 @@ station can still be run, and says so on the status line.
   **Open… / Save…** M3U playlists, **▲ ▼** move, **Remove**, **Clear** (keeps the item on air and what the schedule
   locked). Ctrl/Cmd+O still adds files from anywhere.
 - **Double-click** (or Enter) an item to put it on air now. **Drag** rows to reorder, or drop files from the
-  library, the folders tab or your file manager. Existing library files go into the playlist at the drop indicator.
-  New files open an import dialog with a primary category and optional additional categories.
+  library, the folders tab or your file manager. Files queue at the drop indicator by default.
+  Enable **Offer to import unknown files dropped on the playlist** in **Settings → Playlist** to import new files and choose their categories. Existing library files queue immediately.
 - Right-click an item: *Edit cue points…* (Ctrl/Cmd+E), *Segue with the next…* (Ctrl/Cmd+G), *Edit tags…*
   (Ctrl/Cmd+T), *Remove* (Delete).
 - **Segue editor:** the end of one song above the start of the next, joined where the next starts. Drag either song
@@ -148,8 +148,9 @@ on air; the plan isn't changed by that, and the as-run log has what really playe
 
 ### Library tab (Ctrl/Cmd+F)
 
-Select a category before dropping files to target it. New files open the import dialog with that category
-selected. For existing tracks, Broadcast asks before adding the new category and keeps any existing memberships.
+Drop new files with no category selected to open import choices. Select a category before dropping files to
+import directly into it after confirmation. A track in another category can be added to the selected one without
+losing its existing memberships. A duplicate in the selected category shows a notification.
 
 - Search every song as you type (artist, title, album, file name; case and accents ignored). Filter by category
   (a category includes the ones under it).

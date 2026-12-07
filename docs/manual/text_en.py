@@ -227,7 +227,7 @@ CHAPTERS = [
     ], True),
     ("list", [
         "<b>Double-click</b> an item, or press Enter, to put it on air now.",
-        "<b>Drag</b> rows to change the order. You can also drop songs here from the library, the Folders tab or your file manager.",
+        "<b>Drag</b> rows to change the order. You can also drop songs here from the library, the Folders tab or your file manager. Enable <b>Offer to import unknown files dropped on the playlist</b> in Settings → Playlist to get import and category choices for new files.",
         "<b>Right-click</b> an item to edit its cue points (Ctrl+E), its segue (Ctrl+G) or its tags (Ctrl+T), or to remove it.",
         "Rows tagged <b>SCHEDULED</b> are ad breaks and events coming up. They are shown where they will play.",
         "A song tagged <b>WON'T PLAY</b> would start after its hour has ended. The playout will leave it out so the next hour starts on time.",
@@ -265,7 +265,7 @@ CHAPTERS = [
     ("p", "The Library tab lets you find any song in the station's library while you are on air."),
     ("fig", "main-library", "The Library tab (Ctrl+F)", [
         ("SearchBox", "Type to search every song by artist, title, album or file name. Capitals and accents don't matter."),
-        ("CategoryBox", "Show only one category. A category includes the ones under it."),
+        ("CategoryBox", "Show one category and its subcategories. Drop a new file without a category filter to choose its categories, or select a category first to confirm the import directly into it."),
         ("TrackList", "The songs. <b>Double-click</b> one, or press Enter, to add it to the end of the playlist. <b>Right-click</b> for more: Play next, its category, tempo, energy, tags and cue points, and <b>Not on the website</b>."),
         ("ScanButton", "<b>Scan</b> brings the library up to date with the music folders straight away."),
     ]),

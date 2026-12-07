@@ -292,6 +292,7 @@ public partial class SettingsWindow : PageWindow
         };
         BuildColourRows();
         NextMinutesBox.Value = Math.Clamp(settings.PlaylistNextMinutes, 0, 60);
+        ImportPlaylistDropsBox.IsChecked = settings.ImportPlaylistDrops;
         PlanDaysBox.Value = Math.Clamp(settings.PlanDaysAhead, 0, 14);
         ShowAlerts(settings.Alerts ?? new());
         BuildGpio(settings.Gpio ?? new());
@@ -1035,6 +1036,7 @@ public partial class SettingsWindow : PageWindow
         _settings.AutoCue = AutoCueBox.IsChecked == true;
         _settings.PlaylistColors = _colors;
         _settings.PlaylistNextMinutes = (int)(NextMinutesBox.Value ?? 30);
+        _settings.ImportPlaylistDrops = ImportPlaylistDropsBox.IsChecked == true;
         _settings.PlanDaysAhead = (int)(PlanDaysBox.Value ?? 2);
         _settings.Alerts = AlertsFromUi();
         _settings.Gpio = GpioFromUi();

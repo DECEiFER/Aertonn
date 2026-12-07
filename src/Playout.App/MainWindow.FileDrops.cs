@@ -9,19 +9,17 @@ public partial class MainWindow
     {
         if (_engine is not { } engine) return;
         var db = _library.Db;
+        if (!_settings.ImportPlaylistDrops || db == null)
+        {
+            AddPaths(paths, index);
+            return;
+        }
         var files = await Task.Run(() => DroppedFiles.Expand(paths));
         if (files.Length == 0)
         {
             DroppedFiles.Notify(this, L.T("No audio files were found in this drop."));
             return;
         }
-        // Broadcast can run with the database offline.
-        if (db == null)
-        {
-            engine.AddFiles(files, index, before, after);
-            return;
-        }
-
         var known = await Task.Run(() => db.FindFiles(files));
         if (!ReferenceEquals(db, _library.Db)) return;
         var unknown = files.Where(p => !known.ContainsKey(p)).ToArray();
