@@ -54,6 +54,10 @@ public partial class MainWindow
     void ApplyScreen()
     {
         var s = _settings.Screen;
+        // Keep the waveform and its playhead in the same place when the artwork appears or disappears mid-mix.
+        DeckWithCover.ColumnDefinitions[0].Width = s.BlendWaveforms
+            ? new GridLength(NowCoverFrame.Width + NowCoverFrame.Margin.Left + NowCoverFrame.Margin.Right)
+            : GridLength.Auto;
         if (_lampsAsPanel != s.LampsAsPanel || _lamps.Count == 0)
         {
             _lampsAsPanel = s.LampsAsPanel;

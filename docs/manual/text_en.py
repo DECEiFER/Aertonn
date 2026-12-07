@@ -129,7 +129,7 @@ CHAPTERS = [
             "can't be closed. If the library can't be reached, there are no users to check, so the program opens without a "
             "log-in and the station can still be run."),
     ("p", "Use <b>Sign-in preferences…</b> beside <b>Log out</b> to choose a default DJ for Broadcast. Enter that DJ's "
-          "password to enable automatic sign-in on this computer. Logging out turns it off and keeps the selected DJ."),
+          "password to enable automatic sign-in on this computer. Closing the window keeps the preference. Logging out turns it off."),
     ("h2", "The screen"),
     ("fig", "main", "The on-air screen", [
         ("OnAirBadge", "The state of the playout: <b>ON AIR</b>, <b>STOPPED</b>, <b>SILENCE</b> when nothing is heard, or a countdown to the next ad break."),
@@ -142,7 +142,7 @@ CHAPTERS = [
         ("NextButton", "<b>Next</b> (F7) crossfades to the next item straight away."),
         ("StopButton", "<b>Stop</b> (F8)."),
         ("Remaining", "The time left of the item on air. It turns red in the last 10 seconds."),
-        ("AutoSwitch", "<b>AUTO</b> advances and counts plays in rotation. <b>ASSISTED</b> advances and logs plays without counting them in rotation. <b>MANUAL</b> waits for you to start each item. The green <b>▶</b> starts a song immediately, and the orange button fades out the song on air."),
+        ("AutoSwitch", "<b>AUTO</b> loads rotations and advances the playlist. <b>ASSISTED</b> advances the queued tracks. <b>MANUAL</b> waits for you to start each item. The green <b>▶</b> starts a song immediately, and the orange button fades out the song on air."),
         ("Clock", "The clock, with the station's name and logo."),
         ("TopOfHourText", "How long until the top of the hour."),
         ("PlaylistEndsText", "When the playlist will run out."),
@@ -324,7 +324,7 @@ CHAPTERS = [
     ("p", "<b>Live shows</b> are set up in Aertonn Production → <b>Shows</b> (chapter 4). When one starts, the show and the "
           "presenter's name go out on RDS and the website, but the playout stays in AUTO until the presenter says they are "
           "there. If someone is logged in on air, a blue <b>SHOW</b> bar over the playlist and the presenter view, which opens "
-          "by itself, ask whether they are presenting it. <b>I'm here: ASSISTED</b> switches to ASSISTED, so the playlist advances without counting plays toward rotation; <b>Keep AUTO</b> lets the show run by itself. If nobody is logged in, nothing "
+          "by itself, ask whether they are presenting it. <b>I'm here: ASSISTED</b> advances the queue without loading rotations. <b>Keep AUTO</b> lets the show run by itself. If nobody is logged in, nothing "
           "changes until a presenter logs in, and then they are asked."),
     ("p", "If nobody has said they are presenting the show 2 minutes after it starts, the log says so and, if it is set up in "
           "Settings → Alerts, an alert is sent. The station keeps playing in AUTO: a show nobody turned up for never leaves "
@@ -560,8 +560,8 @@ CHAPTERS = [
         ("PasswordBox", "…and the password."),
         ("LoginButton", "<b>Log in</b>. Later, File → <b>Switch user…</b> changes the user, and File → <b>Log out</b> covers Production with the log-in again."),
     ]),
-    ("p", "In Production, <b>File → Sign-in preferences…</b> chooses a default account and optionally enables "
-          "automatic sign-in. Choose an eligible user for this station and enter their password if you turn it on."),
+    ("p", "Production requires a station user to sign in. <b>File → Broadcast sign-in preferences…</b> lets you set "
+          "the startup account for Broadcast on this computer."),
     ("fig", "users", "Station → Users", [
         ("UserList", "The station's users."),
         ("AddButton", "<b>New user</b>, with <b>Delete</b> next to it."),

@@ -33,8 +33,6 @@ public static class Permission
     public static readonly string[] Presenter = [OnAir, Voice, Remote];
 }
 
-public enum SignInApp { Production, Broadcast }
-
 /// <summary>A user (the password is only ever kept as a hash).</summary>
 public sealed class SintonizaUser
 {
@@ -115,53 +113,50 @@ public sealed class UserStore(LibraryDb db)
         return From(row);
     }
 
-    public static bool CanSignIn(SintonizaUser user, SignInApp app, long station) =>
-        user.Enabled && user.MayUse(station) && (app != SignInApp.Broadcast || user.Can(Permission.OnAir));
+    public static bool CanSignInToBroadcast(SintonizaUser user, long station) =>
+        user.Enabled && user.MayUse(station) && user.Can(Permission.OnAir);
 
     /// <summary>Issues an app-specific sign-in credential after verifying the account's password.</summary>
-    public string? CreateAppLogin(SignInApp app, long id, string password, long station)
+    public string? CreateBroadcastLogin(long id, string password, long station)
     {
         using var c = db.Connect();
         using var tx = c.BeginTransaction();
         var row = c.QueryFirstOrDefault<Row>($"SELECT {Columns} FROM users WHERE id = @id" + db.ForUpdate, new { id }, tx);
-        if (row == null || !CanSignIn(From(row), app, station) || !Verify(password, row.PasswordHash)) return null;
+        if (row == null || !CanSignInToBroadcast(From(row), station) || !Verify(password, row.PasswordHash)) return null;
         string token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         c.Execute("INSERT INTO pro_login_tokens (digest, user_id) VALUES (@digest, @id)",
-            new { digest = AppLoginDigest(app, token, row.PasswordHash), id }, tx);
+            new { digest = BroadcastLoginDigest(token, row.PasswordHash), id }, tx);
         tx.Commit();
         return token;
     }
 
     /// <summary>Signs in with a device token and the account's current station access and permissions.</summary>
-    public SintonizaUser? LogInToApp(SignInApp app, long id, string token, long station)
+    public SintonizaUser? LogInToBroadcast(long id, string token, long station)
     {
         using var c = db.Connect();
         using var tx = c.BeginTransaction();
         var row = c.QueryFirstOrDefault<Row>($"SELECT {Columns} FROM users WHERE id = @id" + db.ForUpdate, new { id }, tx);
         if (row == null) return null;
         var user = From(row);
-        if (!CanSignIn(user, app, station) || c.ExecuteScalar<int>(
+        if (!CanSignInToBroadcast(user, station) || c.ExecuteScalar<int>(
             "SELECT COUNT(*) FROM pro_login_tokens WHERE digest = @digest AND user_id = @id",
-            new { digest = AppLoginDigest(app, token, row.PasswordHash), id }, tx) == 0) return null;
+            new { digest = BroadcastLoginDigest(token, row.PasswordHash), id }, tx) == 0) return null;
         c.Execute("UPDATE users SET last_login = @now WHERE id = @id", new { now = LibraryDb.Now(), id }, tx);
         tx.Commit();
         return user;
     }
 
-    public void RevokeAppLogin(SignInApp app, long id, string token)
+    public void RevokeBroadcastLogin(long id, string token)
     {
         using var c = db.Connect();
         var hash = c.ExecuteScalar<string?>("SELECT password_hash FROM users WHERE id = @id", new { id });
         if (hash != null) c.Execute("DELETE FROM pro_login_tokens WHERE digest = @digest AND user_id = @id",
-            new { digest = AppLoginDigest(app, token, hash), id });
+            new { digest = BroadcastLoginDigest(token, hash), id });
     }
 
-    static string AppLoginDigest(SignInApp app, string token, string passwordHash)
-    {
-        // Keep the digests already issued by Pro in the existing pro_login_tokens table.
-        string credential = app == SignInApp.Production ? token : $"broadcast:{token}";
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(credential + ":" + passwordHash)));
-    }
+    // Keep Broadcast's token domain so credentials issued by older versions of Production cannot be used here.
+    static string BroadcastLoginDigest(string token, string passwordHash) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"broadcast:{token}:{passwordHash}")));
 
     /// <summary>Users still with their first password (admin/admin, dj/dj): worth changing.</summary>
     public List<string> WithDefaultPasswords()

@@ -265,7 +265,7 @@ public partial class MainWindow
         {
             _playingCarts[key] = h;
             _cartsOnAir[h] = (path, DateTime.UtcNow);
-            if (!IsStandby) _library.RecordPlay(path, "", Path.GetFileNameWithoutExtension(path), "cart", _engine.Mode != AutomationMode.Assisted); // standby: not on air
+            if (!IsStandby) _library.RecordPlay(path, "", Path.GetFileNameWithoutExtension(path), "cart"); // standby: not on air
         }
     }
 

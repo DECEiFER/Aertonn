@@ -22,6 +22,7 @@ public partial class SignInPreferencesWindow : Window
     SignInPreferencesWindow(SignInPreferences signIn, SintonizaUser current, long station, List<SintonizaUser> users) : this()
     {
         Localization.Apply(this);
+        Title = L.F("Sign-in preferences for {0}", AppInfo.Name);
         CurrentAccount.Text = L.F("Signed in as {0}", current.Name);
         var saved = signIn.Read();
         var none = new Choice(null, L.T("No default account"));

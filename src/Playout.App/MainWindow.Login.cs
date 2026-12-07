@@ -12,6 +12,7 @@ public partial class MainWindow
     SintonizaUser? _user;
     bool _locked;
     bool _tryStartupSignIn = true;
+    LibraryDb? _startupSignInDb;
     SignInPreferences? _broadcastSignIn;
 
     void WireLogin()
@@ -28,7 +29,7 @@ public partial class MainWindow
         SignInPreferencesButton.Click += async (_, _) =>
         {
             if (_user is not { } current || _library.Db is not { } db) return;
-            var signIn = new SignInPreferences(SignInApp.Broadcast, _settings.Library, new UserStore(db));
+            var signIn = new SignInPreferences(_settings.Library, new UserStore(db));
             SignInPreferencesButton.IsEnabled = false;
             try
             {
@@ -45,6 +46,7 @@ public partial class MainWindow
         {
             var signIn = _user != null ? _broadcastSignIn : null;
             if (_user != null) AppLog.Write($"On air: {_user.Name} logged out");
+            _tryStartupSignIn = false;
             Lock();
             if (signIn == null) return;
             try { await Task.Run(signIn.OnLogOut); }
@@ -111,14 +113,14 @@ public partial class MainWindow
         {
             LockLogin.Db = db;
             LockLogin.Reason = L.T("Log in to work on air.");
-            var signIn = new SignInPreferences(SignInApp.Broadcast, _settings.Library, new UserStore(db));
+            var signIn = new SignInPreferences(_settings.Library, new UserStore(db));
             _broadcastSignIn = signIn;
             var preference = signIn.Read();
             LockLogin.Prefill(preference?.Name);
-            if (_tryStartupSignIn)
+            if (_tryStartupSignIn && _startupSignInDb != db && preference?.Token != null)
             {
-                _tryStartupSignIn = false;
-                if (preference?.Token != null) TryStartupSignIn(db, signIn, preference, CurrentStation.Id).Report();
+                _startupSignInDb = db;
+                TryStartupSignIn(db, signIn, preference, CurrentStation.Id).Report();
             }
         }
         else if (_library.Error != null)
@@ -139,7 +141,12 @@ public partial class MainWindow
         try
         {
             var user = await Task.Run(() => signIn.TrySignIn(preference, station));
-            if (user == null || !_locked || LockLogin.IsSigningIn || _library.Db != db || CurrentStation.Id != station) return;
+            if (!_tryStartupSignIn || !_locked || LockLogin.IsSigningIn || _library.Db != db || CurrentStation.Id != station) return;
+            if (user == null)
+            {
+                LockLogin.Show(L.T("Automatic sign-in expired. Sign in and enable it again in Sign-in preferences."));
+                return;
+            }
             _settings.LastUser = user.Name;
             AppLog.Write($"On air: {user.Name} logged in automatically");
             LogIn(user);

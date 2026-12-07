@@ -50,6 +50,7 @@
         <StreamGeometry x:Key="IconFadeOut">M0,0 L12,8 L12,12 L0,12 Z</StreamGeometry>
         <StreamGeometry x:Key="IconPause">M0,0 H4 V14 H0 Z M7,0 H11 V14 H7 Z</StreamGeometry>
         <StreamGeometry x:Key="IconNext">M0,0 L8,7 L0,14 Z M9,0 H12 V14 H9 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconRepeat">M11,0 L16,4 L11,8 V5 H5 A3,3 0 0 0 2,8 V9 H0 V8 A5,5 0 0 1 5,3 H11 Z M14,7 H16 V9 A5,5 0 0 1 11,14 H5 V17 L0,13 L5,9 V12 H11 A3,3 0 0 0 14,9 Z</StreamGeometry>
         <StreamGeometry x:Key="IconStop">M0,0 H12 V12 H0 Z</StreamGeometry>
         <StreamGeometry x:Key="IconAuto">M8,2 A6,6 0 1 1 2.6,5.4 L4.4,6.3 A4,4 0 1 0 8,4 Z M7.5,0 L11,3 L7.5,6 Z</StreamGeometry>
         <StreamGeometry x:Key="IconAssisted">M5,4 A3,3 0 1 0 11,4 A3,3 0 1 0 5,4 Z M2,15.5 C2,11 4.7,9 8,9 C11.3,9 14,11 14,15.5 Z</StreamGeometry>
@@ -150,7 +151,7 @@
                     </Grid>
 
                     <!-- Album cover (when the file has one) beside the title and the waveforms -->
-                    <Grid Grid.Row="1" Grid.RowSpan="3" ColumnDefinitions="Auto,*" Margin="0,6,0,0">
+                    <Grid x:Name="DeckWithCover" Grid.Row="1" Grid.RowSpan="3" ColumnDefinitions="Auto,*" Margin="0,6,0,0">
                         <Border x:Name="NowCoverFrame" Width="164" Height="164" CornerRadius="8" ClipToBounds="True"
                                 Background="#13161C" Margin="0,0,14,0" VerticalAlignment="Top" IsVisible="False">
                             <Image x:Name="NowCover" Stretch="UniformToFill" />
@@ -195,6 +196,10 @@
                                 </Button>
                                 <Button x:Name="StopButton" Classes="transport stop" ToolTip.Tip="Stop">
                                     <PathIcon Data="{StaticResource IconStop}" />
+                                </Button>
+                                <Button x:Name="RepeatButton" Classes="transport play" ToolTip.Tip="Repeat current track"
+                                        AutomationProperties.Name="Repeat current track" IsEnabled="False">
+                                    <PathIcon Data="{StaticResource IconRepeat}" />
                                 </Button>
                                 <!-- Web radio only: hold to talk; music and carts are ducked while it is open -->
                                 <Button x:Name="MicButton" Classes="transport mic" IsVisible="False" Margin="10,0,0,0"

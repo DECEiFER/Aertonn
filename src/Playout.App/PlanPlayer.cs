@@ -72,6 +72,7 @@ sealed class PlanPlayer
     /// <summary>The hour now, from the item planned for now, in the playlist (this computer has just gone on air).</summary>
     public Task LoadNow()
     {
+        if (!_engine.LoadsRotation) return Task.CompletedTask;
         var now = StationTime.Now;
         _pending = (Hour(now), now.AddSeconds(20));
         return _busy = Task.Run(() => Load(Hour(now), now));
@@ -264,9 +265,10 @@ sealed class PlanPlayer
             // Not a voice track whose song was left behind.
             while (items.Count > 1 && items[0].FollowsPrevious) items.RemoveAt(0);
         }
+        if (!_engine.LoadsRotation) { _pending = null; return; }
         // The hour's note goes with its first item: the presenter sees it as the hour comes up.
         _engine.AddItems(items.Select((i, n) => new ScheduledItem(i.Path, i.Kind, Tag: Tag(hour, i.Optional), Overlap: i.Overlap, FollowsPrevious: i.FollowsPrevious,
-            Note: Note(n == 0 ? hourNote : null, i.Note))).ToList());
+            Note: Note(n == 0 ? hourNote : null, i.Note))).ToList(), rotationOnly: true);
         Say(L.F("Daily playlist {0:HH}:00 in the playlist: {1}", hour, L.F(items.Count == 1 ? "{0} item" : "{0} items", items.Count)));
     }
 
@@ -408,8 +410,8 @@ sealed class PlanPlayer
                 items.Add(item);
                 got += item.Seconds;
             }
-            if (items.Count == 0) return;
-            _engine.AddItemsBefore(items.Select(i => new ScheduledItem(i.Path, i.Kind, Tag: Tag(hour, true))).ToList(), before);
+            if (items.Count == 0 || !_engine.LoadsRotation) return;
+            _engine.AddItemsBefore(items.Select(i => new ScheduledItem(i.Path, i.Kind, Tag: Tag(hour, true))).ToList(), before, rotationOnly: true);
             // The plan shows what really plays (and the next pick knows these were taken).
             new PlanStore(db).KeepTime(hour, items);
             Say(items.Count == 1

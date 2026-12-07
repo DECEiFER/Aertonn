@@ -27,18 +27,21 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
 - **Aertonn Broadcast** is the on-air app. **Aertonn Production** is the station and library app. The suite's
   executables, installers, and manuals use the Aertonn names.
 - **Audio and startup.** The playback buffer is configurable in **Settings → Audio**, with a 50 ms default.
+  This eliminates the much-perceived and unnecessary buffer-induced delay in WASAPI.
   The option to resume playback in Auto at startup is on by default.
 - **Deck and playlist.** Double-click the on-air waveform to seek. The optional waveform blend previews the
-  next file ahead of the Mix point and updates as the playlist changes. **INTRO (S)** shows each track's intro cue.
-- **DJ modes.** Auto advances and counts plays toward rotation. Assisted advances and respects playlist pauses,
-  with plays in Reports. Manual waits for you to start the next item.
+  next file and its cue points, and updates as the playlist changes. The deck scrolls through the handoff.
+  **INTRO (S)** shows each track's intro cue. **Repeat** loops the track on air with a crossfade.
+  The last track or the track before a playlist pause plays through to Cue Out.
+- **DJ modes.** Auto advances and counts plays toward rotation. Assisted works the same as Auto but doesn't automatically
+  load up rotations into the playlist. Manual is fully self-operated and does not advance the playlist automatically.
 - **File drops.** Enable the playlist import option to cue familiar files at the drop point and get import choices
   for new ones. Drop files into Library to choose or confirm categories. A file can belong to several categories.
 - **Cartwall.** Tiles show waveforms and trim leading and trailing silence. Drop files onto tiles in Broadcast.
   Cartwall edits push both ways between the apps, with polling as a fallback for shared libraries.
-- **Workstation preferences.** Search categories in a dropdown that keeps its width as you scroll. Broadcast
-  and Production remember window size and maximized state. Each app can remember a default account and optionally
-  sign in as that account at startup.
+- **Workstation preferences.** Search categories by name or parent path in a dropdown that keeps its width as you scroll. Broadcast
+  and Production remember window size and maximized state. In Production, **File → Broadcast sign-in preferences…**
+  sets Broadcast's default DJ and optional automatic sign-in. Production itself requires a qualified user login.
 - **Data and backups.** Aertonn migrates local data into the **Aertonn** app data folder. The default database
   backup destination is its **backups** subfolder.
 
@@ -56,7 +59,7 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
   and Next flashes on every track change. **Adverts are protected**: while one is on air, Next, Pause and Stop
   (and putting another item on air) ask first, and only a click on the button in that question does it, so a paid
   spot isn't cut by accident but still can be in an emergency. The mode button cycles through **AUTO**, **ASSISTED** and **MANUAL**.
-  Assisted advances through the playlist and honours pause entries. Its plays appear in Reports and are excluded from rotation.
+  Assisted advances through the queued playlist and honours pause entries. It leaves loading rotations to Auto.
   Manual waits for you to start the next item. In Manual each
   song in the playlist has a **▶** that puts it on air straight away, and the song on air a **fade-out** button
   (it fades out over 3 seconds and the next waits).
@@ -178,10 +181,11 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
   remote — and Production shows them only those tools. A new library has **admin** / **admin** (everything) and **dj** / **dj**
   (on air, voice tracks and the web remote); Production's Home reminds you to change those passwords. The on-air program
   opens locked behind its log-in — what is on air carries on, and in AUTO it starts playing by itself — and
-  **Log out** locks it again. Open **File → Sign-in preferences** in Production or **Sign-in preferences…**
-  beside **Log out** in Broadcast to choose an eligible account for that app. You can prefill the account or
-  turn on automatic sign-in by entering the selected account's password. **No default account** clears the
-  preference. **Log out** turns automatic sign-in off for that app and keeps the default account.
+  **Log out** locks it again. Choose **Sign-in preferences…** beside **Log out** in Broadcast, or **File → Broadcast
+  sign-in preferences…** in Production, to configure Broadcast on this computer. You can prefill the account or
+  turn on automatic sign-in by entering the selected DJ's password. Production requires its own login at startup.
+  Closing Broadcast keeps the preference. **Log out** locks the session and turns off automatic sign-in.
+  Clear **Sign in automatically on this computer** to turn it off or choose **No default account** to clear the account.
 - **ERC quotas (Portuguese music)** (Aertonn Production → Programming → ERC quotas): the Lei da Rádio's quotas for a period —
   at least 30 % Portuguese music, of it 60 % in Portuguese by EU performers and 35 % recent — over the whole month and
   Monday–Friday 7–20h, from what went on air and the daily playlists still to play, with the songs still to classify;
@@ -195,7 +199,7 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
   in the studio) or **automated** (it only names that part of the day), and is placed on the week like an event; the
   show and presenter go to RDS and the website. A live one asks whoever is logged in on air whether they are
   presenting it (a bar over the playlist and the **presenter view**, which opens): **I'm here** puts Broadcast in ASSISTED
-  (automatic advance with plays excluded from rotation) until the show ends or they log out, then AUTO again and, if nothing is
+  (automatic advance through the queued tracks) until the show ends or they log out, then AUTO again and, if nothing is
   on air, the playlist starts. Nobody logged in, nobody saying so, or **Keep AUTO**: AUTO goes on, with an alert when
   nobody said so in 2 minutes. Production warns about shows that start again before they end, two shows at the same time
   and a live show without a presenter (on the Shows page, when saving, on Home and in tomorrow's check). Ad breaks

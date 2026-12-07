@@ -48,6 +48,7 @@ bool WaitUi(Func<bool> until, double seconds)
     var picker = new Playout.App.Controls.CategoryPicker { Width = 170 };
     var window = new Window { Width = 640, Height = 440, Content = picker };
     var options = new[] { "All" }.Concat(Enumerable.Range(1, 150).Select(i => $"Category {i}"))
+        .Concat(["Music › 80s › Pop", "Music › 90s › Pop"])
         .Append("International › Canção and the longest category name in this library").ToArray();
     picker.SetItems(options, options[0]);
     window.Show();
@@ -66,6 +67,13 @@ bool WaitUi(Func<bool> until, double seconds)
     Check(popup.IsOpen && picker.DropList.ItemCount == options.Length && width > 320 && renderedWidth > 320 &&
         panel.Width == width && panel.Bounds.Width == renderedWidth,
         "the category popup measures the longest label before scrolling and keeps its width");
+    search.Text = "Pop";
+    Check(WaitUi(() => picker.DropList.ItemCount == 2, 2) &&
+        picker.DropList.Items.OfType<string>().SequenceEqual(["Music › 80s › Pop", "Music › 90s › Pop"]),
+        "same-named categories are identified by their parent paths in search results");
+    search.Text = "90s > Pop";
+    Check(WaitUi(() => picker.DropList.Items.OfType<string>().SequenceEqual(["Music › 90s › Pop"]), 2),
+        "category search accepts parent and leaf names together");
     search.Text = "CANCAO";
     Check(WaitUi(() => picker.DropList.ItemCount == 1, 2) && panel.Width == width,
         "category search ignores case and accents and keeps the full-list width");
@@ -96,31 +104,29 @@ bool WaitUi(Func<bool> until, double seconds)
 }
 
 {
-    var views = Enum.GetValues<Playout.App.Controls.WaveformMode>().Select(mode =>
-        new Playout.App.Controls.WaveformView { Mode = mode, Height = 72 }).ToArray();
-    double pointsPerSecond = 50;
+    var view = new Playout.App.Controls.WaveformView { Height = 72 };
     float[] first = Enumerable.Repeat(0.7f, 600).ToArray();
     float[] second = Enumerable.Repeat(0.3f, 600).ToArray();
-    foreach (var view in views)
-    {
-        view.Measure(new Size(480, 72));
-        view.Arrange(new Rect(0, 0, 480, 72));
-        view.SetTrack(new Waveform(first, first, pointsPerSecond), 12);
-        view.UpdatePosition(4, playing: true, trackChanged: true);
-        view.BeginBlend(2.0);
-        view.SetTrack(new Waveform(second, second, pointsPerSecond), 12);
-        view.UpdatePosition(0, playing: true, trackChanged: true);
-    }
-    bool Draw(Playout.App.Controls.WaveformView view, bool blending)
-    {
-        using var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(480, 72));
-        using (var context = bitmap.CreateDrawingContext()) view.Render(context);
-        return view.IsBlending == blending;
-    }
-    Check(!new ScreenSettings().BlendWaveforms && views.All(v => Draw(v, blending: true)),
-        "waveform blending is opt-in and both deck views render through the overlap");
-    Check(WaitUi(() => views.All(v => Draw(v, blending: false)), 3),
-        "both waveforms settle on the new track when the dissolve ends");
+    var next = new Waveform(second, second, 50);
+    view.Measure(new Size(480, 72));
+    view.Arrange(new Rect(0, 0, 480, 72));
+    view.SetTrack(new Waveform(first, first, 50), 12);
+    view.UpdatePosition(4, playing: true, trackChanged: true);
+    var preview = new Playout.App.Controls.WaveformView.UpcomingWave(next,
+        new Playout.App.Controls.CueMarkers(1, 2, 9, 10, 11, true), 4.2);
+    view.Upcoming = preview;
+    using var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(480, 72));
+    using (var context = bitmap.CreateDrawingContext()) view.Render(context);
+    var aligned = view.HandoffPosition(preview);
+    view.KeepPrevious(preview);
+    view.SetTrack(next, 12);
+    view.Upcoming = null;
+    view.UpdatePosition(1, playing: true, trackChanged: true, continuousPosition: aligned);
+    using (var context = bitmap.CreateDrawingContext()) view.Render(context);
+    Check(!new ScreenSettings().BlendWaveforms && aligned is > 0.75 and < 0.95 && view.HasPreviousWave,
+        "waveform blending reuses the visible position at the cue and retains the previous file");
+    view.UpdatePosition(12, playing: true);
+    Check(!view.HasPreviousWave, "the previous waveform is released after it scrolls past the edge");
 }
 
 // ───────────────────────── The on-air engine ─────────────────────────
@@ -165,10 +171,10 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
         db.FindFiles([path])[path] is { } updated && updated.CategoryId == main && updated.AlsoIn.ToHashSet().SetEquals([extra, target]),
         "adding an existing drop to another category keeps both original memberships without duplication");
     var now = DateTime.UtcNow;
-    db.RecordPlay(path, "Artist", "Assisted trial", now, "playlist", countsForRotation: false);
+    db.RecordPlay(path, "Artist", "Uncounted playback", now, "playlist", countsForRotation: false);
     Check(db.LastPlayFile()?.Path == path && db.PlaysSince(now.AddMinutes(-1)).Count == 1 &&
         db.PlaysSince(now.AddMinutes(-1), rotationOnly: true).Count == 0 && db.RotationTracks([main]).Single().LastPlayed == null,
-        "Assisted plays remain in history and do not enter rotation");
+        "nonrotation playback can still be recorded in play history");
     db.RecordPlay(path, "Artist", "Auto trial", now, "playlist");
     Check(db.PlaysSince(now.AddMinutes(-1), rotationOnly: true).Count == 1 && db.RotationTracks([main]).Single().LastPlayed != null,
         "Auto plays still count in rotation");
@@ -178,17 +184,44 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     engine.Mode = AutomationMode.Assisted;
     engine.CrossfadeSeconds = 1.2;
     engine.AddFiles([songs[0], songs[1]]);
+    engine.AddItems([new ScheduledItem(songs[3])], rotationOnly: true);
     Thread.Sleep(200);
     engine.Play();
     Wait(() => OnAir(engine) == songs[0], 3);
     var outgoing = engine.GetStatus().Current?.Id;
-    Check(Wait(() => OnAir(engine) == songs[1], 6) && engine.GetStatus().Overlap is { Seconds: > 0.2 } mix && mix.OutgoingId == outgoing,
+    Check(!engine.LoadsRotation && Wait(() => OnAir(engine) == songs[1], 6) &&
+        engine.GetStatus().Overlap is { Seconds: > 0.2 } mix && mix.OutgoingId == outgoing,
         "Assisted advances and reports the previous deck while two files overlap");
     engine.Mode = AutomationMode.Manual;
     engine.AddFiles([songs[2]]);
     Check(Wait(() => engine.State == PlayerState.Stopped, 6), "Manual waits when the current item ends");
     engine.Play();
     Check(Wait(() => OnAir(engine) == songs[2], 3), "Play starts the waiting Manual item");
+}
+{
+    using var engine = NewEngine();
+    engine.Mode = AutomationMode.Assisted;
+    string bed = Audio.Make(Path.Combine(work, "repeat-bed"), 1)[0];
+    engine.SetCues(bed, new CuePoints(CueIn: 0.25, Mix: 1.5, CueOut: 3.75));
+    engine.AddFiles([bed]);
+    engine.AddPause("Presenter's break", 1);
+    engine.Play();
+    bool pastMix = Wait(() => engine.GetStatus() is { Current.Path: var path, Position: > 2.1, MixAt: null } && path == bed, 4);
+    Check(pastMix && Wait(() => engine.GetStatus().Current?.IsPause == true, 4),
+        "a file plays through its Mix cue to Cue Out before handing over to the pause");
+    Wait(() => engine.State == PlayerState.Stopped, 3);
+    engine.Clear();
+    engine.AddFiles([bed]);
+    engine.Play();
+    Check(Wait(() => engine.GetStatus() is { Current.Path: var path, Position: > 1.9, MixAt: null } && path == bed, 4),
+        "the last file plays out without a live Mix cue");
+    var before = engine.GetStatus();
+    if (before.Current != null) engine.ToggleRepeat(before.Current.Id);
+    Check(Wait(() => engine.GetStatus() is { RepeatCurrent: true, Current.Id: var id, PlaybackId: var pass }
+        && id == before.Current?.Id && pass > before.PlaybackId, 5),
+        "Repeat starts another pass of the same playlist item");
+    if (before.Current != null) engine.ToggleRepeat(before.Current.Id);
+    Check(Wait(() => engine.State == PlayerState.Stopped, 6), "turning Repeat off lets the final pass finish");
 }
 {
     var e = NewEngine();
@@ -653,70 +686,43 @@ Console.WriteLine("Settings");
         "later starts keep the new settings and default database backups to the data folder's backups subfolder");
 }
 {
-    var library = new LibrarySettings { File = Path.Combine(work, "pro-sign-in.db") };
+    var library = new LibrarySettings { File = Path.Combine(work, "broadcast-sign-in.db") };
     var users = new UserStore(LibraryDb.Open(library));
-    long id = users.Save(new SintonizaUser { Name = "Studio operator", Stations = [1], Permissions = [Permission.Library] }, "password");
-    var account = users.LogIn("Studio operator", "password")!;
-    string folder = Path.Combine(work, "local-pro-sign-in");
-    var signIn = new SignInPreferences(SignInApp.Production, library, users, folder);
-    var broadcast = new SignInPreferences(SignInApp.Broadcast, library, users, folder);
-    long presenter = users.Save(new SintonizaUser { Name = "Second DJ", Stations = [1], Permissions = [Permission.OnAir] }, "presenter password");
-    long otherStation = users.Save(new SintonizaUser { Name = "Other studio", Stations = [2], Permissions = [Permission.OnAir] }, "password");
-    var disabledPresenter = new SintonizaUser { Name = "Former DJ", Permissions = [Permission.OnAir] };
-    disabledPresenter.Id = users.Save(disabledPresenter, "password");
-    disabledPresenter.Enabled = false;
-    users.Save(disabledPresenter, null);
-    Check(signIn.Accounts(1).Any(u => u.Id == presenter) && signIn.Accounts(1).All(u => u.Id != otherStation && u.Id != disabledPresenter.Id),
-        "Production lists the second DJ and filters unavailable accounts");
-    Check(broadcast.Accounts(1).Any(u => u.Id == presenter) && broadcast.Accounts(1).All(u => u.Can(Permission.OnAir)),
-        "Broadcast only lists eligible on-air accounts");
-    Check(signIn.Save(account, false, null, 1) && signIn.Read()?.Name == account.Name && signIn.TrySignIn(signIn.Read(), 1) == null,
-        "Pro can remember the account without enabling automatic sign-in");
-    Check(!signIn.Save(account, true, "wrong password", 1) && signIn.Read()?.Token == null,
-        "a password check is required to enable automatic sign-in");
-    Check(signIn.Save(account, true, "password", 1) &&
-        new SignInPreferences(SignInApp.Production, library, users, folder).TrySignIn(signIn.Read(), 1)?.Id == id,
-        "automatic sign-in survives a fresh Pro session");
+    var dj = new SintonizaUser { Name = "Second DJ", Stations = [1], Permissions = [Permission.OnAir] };
+    dj.Id = users.Save(dj, "presenter password");
+    var otherStation = new SintonizaUser { Name = "Other studio", Stations = [2], Permissions = [Permission.OnAir] };
+    otherStation.Id = users.Save(otherStation, "password");
+    users.Save(new SintonizaUser { Name = "Library operator", Permissions = [Permission.Library] }, "password");
+    string folder = Path.Combine(work, "local-broadcast-sign-in");
+    var signIn = new SignInPreferences(library, users, folder);
+    Check(signIn.Accounts(1).Any(u => u.Id == dj.Id) && signIn.Accounts(1).All(u => u.Id != otherStation.Id && u.Can(Permission.OnAir)),
+        "Broadcast settings list eligible DJs for the station");
+    Check(signIn.Save(dj, false, null, 1) && signIn.Read()?.Name == dj.Name && signIn.TrySignIn(signIn.Read(), 1) == null,
+        "Broadcast can prefill an account without automatic sign-in");
+    Check(!signIn.Save(dj, true, "wrong password", 1) && signIn.Read()?.Token == null,
+        "the selected DJ's password is required to enable automatic sign-in");
+    Check(signIn.Save(dj, true, "presenter password", 1) &&
+        new SignInPreferences(library, users, folder).TrySignIn(signIn.Read(), 1)?.Id == dj.Id,
+        "Broadcast automatic sign-in survives a fresh session");
     string? token = signIn.Read()?.Token;
-    Check(token is { Length: 64 } && users.LogInToApp(SignInApp.Production, id, token, 99) == null &&
-        users.LogInToApp(SignInApp.Production, id, new string('A', 64), 1) == null,
-        "Pro tokens require a matching credential and current access to the selected station");
-    var dj = broadcast.Accounts(1).Single(u => u.Id == presenter);
-    bool djEnrolled = !broadcast.Save(dj, true, "password", 1) && broadcast.Save(dj, true, "presenter password", 1);
-    var djPref = broadcast.Read();
-    Check(djEnrolled && broadcast.TrySignIn(djPref, 1)?.Id == presenter &&
-        users.LogInToApp(SignInApp.Production, presenter, djPref!.Token!, 1) == null &&
-        signIn.TrySignIn(signIn.Read(), 1)?.Id == id,
-        "the second DJ's password enables Broadcast sign-in and the apps keep separate credentials");
+    Check(token is { Length: 64 } && users.LogInToBroadcast(dj.Id, token, 99) == null &&
+        users.LogInToBroadcast(dj.Id, new string('A', 64), 1) == null,
+        "Broadcast tokens require the correct credential and station access");
+    signIn.Save(dj, false, null, 1);
+    Check(token != null && users.LogInToBroadcast(dj.Id, token, 1) == null && signIn.Read() is { Name: "Second DJ", Token: null },
+        "turning off automatic sign-in revokes the token and keeps the default account");
     signIn.Save(dj, true, "presenter password", 1);
-    Check(users.LogInToApp(SignInApp.Broadcast, presenter, signIn.Read()!.Token!, 1) == null,
-        "Broadcast does not accept a Production credential even for the same on-air DJ");
-    signIn.Save(account, true, "password", 1);
-    token = signIn.Read()?.Token;
+    var changingPassword = signIn.Read();
+    users.Save(dj, "new password");
+    Check(changingPassword?.Token != null && signIn.TrySignIn(changingPassword, 1) == null && signIn.Read()?.Token == null,
+        "a new password invalidates the old sign-in credential");
+    signIn.Save(dj, true, "new password", 1);
+    var saved = signIn.Read();
     dj.Permissions.Clear();
     users.Save(dj, null);
-    Check(broadcast.TrySignIn(djPref, 1) == null && broadcast.Read()?.Token == null,
-        "Broadcast requires the On air permission each time it uses a saved credential");
-    account.Permissions.Clear();
-    users.Save(account, null);
-    Check(signIn.TrySignIn(signIn.Read(), 1)?.Permissions.Count == 0,
-        "automatic sign-in uses the account's latest permissions");
-    signIn.OnLogOut();
-    Check(token != null && users.LogInToApp(SignInApp.Production, id, token, 1) == null && signIn.Read() is { Name: "Studio operator", Token: null },
-        "explicit sign-out revokes automatic sign-in and keeps the default account");
-    signIn.Save(account, true, "password", 1);
-    var changingPassword = signIn.Read();
-    users.Save(account, "new password");
-    Check(changingPassword?.Token != null && signIn.TrySignIn(changingPassword, 1) == null && signIn.Read()?.Token == null,
-        "changing the account password expires saved sign-in and falls back to the default name");
-    signIn.Save(account, true, "new password", 1);
-    string? disabled = signIn.Read()?.Token;
-    account.Enabled = false;
-    users.Save(account, null);
-    account.Enabled = true;
-    users.Save(account, null);
-    Check(disabled != null && users.LogInToApp(SignInApp.Production, id, disabled, 1) == null, "re-enabled accounts require a new automatic sign-in credential");
-    Check(signIn.Save(null, false, null, 1) && signIn.Read() == null, "Pro can also clear the default account");
+    Check(saved?.Token != null && signIn.TrySignIn(saved, 1) == null && signIn.Read()?.Token == null,
+        "Broadcast checks the On air permission each time it uses the saved credential");
+    Check(signIn.Save(null, false, null, 1) && signIn.Read() == null, "Broadcast can clear the default account");
 }
 {
     var pro = AppSettings.Load();
@@ -838,8 +844,16 @@ Console.WriteLine("The on-air program (a library of its own)");
     var startupUsers = new UserStore(LibraryDb.Open(settings.Library));
     var startupDj = new SintonizaUser { Name = "Startup DJ", Permissions = [Permission.OnAir] };
     startupDj.Id = startupUsers.Save(startupDj, "presenter password");
-    var startupSignIn = new SignInPreferences(SignInApp.Broadcast, settings.Library, startupUsers);
+    var startupSignIn = new SignInPreferences(settings.Library, startupUsers);
     startupSignIn.Save(startupDj, true, "presenter password", CurrentStation.Id);
+    {
+        var firstRun = new MainWindow { Width = 1400, Height = 860 };
+        firstRun.Show();
+        bool signedIn = WaitUi(() => firstRun.FindControl<TextBlock>("LogoutText")?.Text?.Contains(startupDj.Name) == true, 5);
+        firstRun.Close();
+        Check(signedIn && startupSignIn.Read()?.Token != null,
+            "closing Broadcast keeps the configured automatic sign-in credential");
+    }
     var win = new MainWindow { Width = 1400, Height = 860 };
     win.Show();
     var engine = (PlayoutEngine)typeof(MainWindow).GetField("_engine", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(win)!;
@@ -848,27 +862,32 @@ Console.WriteLine("The on-air program (a library of its own)");
     Check(!win.FindControl<Border>("StandbyBanner")!.IsVisible && !engine.Standby, "it is on air (never standby with a library of its own)");
     var logout = win.FindControl<Button>("LogoutButton")!;
     Check(WaitUi(() => logout.IsVisible && win.FindControl<TextBlock>("LogoutText")?.Text?.Contains(startupDj.Name) == true, 5),
-        "Broadcast automatically unlocks as the selected DJ when the library opens");
+        "reopening Broadcast automatically unlocks as the selected DJ");
     logout.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     Check(WaitUi(() => !logout.IsVisible && startupSignIn.Read() is { Token: null, Name: "Startup DJ" }, 5),
-        "Broadcast Log out locks the screen and disables its own auto-login");
+        "Broadcast Log out locks the session and disables its own auto-login");
     startupSignIn.Save(null, false, null, CurrentStation.Id);
     {
         var liveSettings = (AppSettings)typeof(MainWindow).GetField("_settings",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(win)!;
         var wave = win.FindControl<Playout.App.Controls.WaveformView>("WaveMain")!;
-        string longTrack = Audio.Make(Path.Combine(work, "waveform-preview"), 1, seconds: 24)[0];
-        engine.AddFiles([longTrack, songs[0], songs[1]]);
-        liveSettings.Screen.BlendWaveforms = true;
-        engine.Play();
-        var firstWave = engine.LoadWaveformAsync(songs[0]).GetAwaiter().GetResult();
-        var secondWave = engine.LoadWaveformAsync(songs[1]).GetAwaiter().GetResult();
-        Check(firstWave != null && WaitUi(() => wave.Upcoming?.Wave == firstWave, 5) &&
-            engine.GetStatus() is { Current.Path: var path, MixAt: { } mix, Position: var position } && path == longTrack && mix > position,
-            "the deck loads the upcoming waveform before crossing the Mix point");
         var rows = win.FindControl<ListBox>("Playlist")!;
-        var first = rows.Items.OfType<PlaylistRow>().First(r => r.Track.Path == songs[0]);
-        var second = rows.Items.OfType<PlaylistRow>().First(r => r.Track.Path == songs[1]);
+        string[] previewTracks = Audio.Make(Path.Combine(work, "waveform-preview"), 3, seconds: 24);
+        string longTrack = previewTracks[0];
+        engine.AddFiles(previewTracks);
+        WaitUi(() => rows.Items.OfType<PlaylistRow>().Any(r => r.Track.Path == longTrack), 5);
+        var current = rows.Items.OfType<PlaylistRow>().First(r => r.Track.Path == longTrack);
+        liveSettings.Screen.BlendWaveforms = true;
+        engine.Play(current.Id);
+        var firstWave = engine.LoadWaveformAsync(previewTracks[1]).GetAwaiter().GetResult();
+        var secondWave = engine.LoadWaveformAsync(previewTracks[2]).GetAwaiter().GetResult();
+        bool previewBeforeMix = WaitUi(() => engine.GetStatus() is { Current.Id: var id, MixAt: { } mix, Position: var position }
+            && id == current.Id && mix > position && wave.Upcoming is { } preview && preview.Wave == firstWave, 5);
+        var beforeMix = engine.GetStatus();
+        Check(previewBeforeMix, $"the deck loads the upcoming waveform before crossing the Mix point " +
+            $"(on air {beforeMix.Current?.Id == current.Id}, position {beforeMix.Position:0.00}, Mix {beforeMix.MixAt:0.00}, preview {wave.Upcoming != null})");
+        var first = rows.Items.OfType<PlaylistRow>().First(r => r.Track.Path == previewTracks[1]);
+        var second = rows.Items.OfType<PlaylistRow>().First(r => r.Track.Path == previewTracks[2]);
         engine.Move([second.Id], 1);
         Check(secondWave != null && WaitUi(() => wave.Upcoming?.Wave == secondWave, 5),
             "moving a different song into the next slot updates the waveform preview");

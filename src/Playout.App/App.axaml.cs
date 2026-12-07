@@ -115,8 +115,7 @@ public partial class App : Application
             AppLog.Write($"{program}: database unavailable: {error}");
             return offline(error);
         }
-        SignInPreferences.Preference? preference = null;
-        // A deliberate switch to another station takes precedence over startup auto-login.
+        // An authenticated station switch keeps the existing session.
         if (program == AppInfo.ScheduleName)
         {
             var users = new UserStore(db);
@@ -128,29 +127,14 @@ public partial class App : Application
                 AppLog.Write($"{program}: {kept.Name} still logged in, on station {CurrentStation.Id}");
                 return open(db, kept);
             }
-            try
-            {
-                var signIn = new SignInPreferences(SignInApp.Production, settings.Library, users);
-                preference = signIn.Read();
-                if (desktop.Args?.Contains(AppInfo.RestartedArg) != true && signIn.TrySignIn(preference, CurrentStation.Id) is { } automatic)
-                {
-                    AppLog.Write($"{program}: {automatic.Name} logged in automatically, on station {CurrentStation.Id}");
-                    return open(db, automatic);
-                }
-            }
-            catch (Exception ex) { AppLog.Write($"{program}: automatic sign-in unavailable: {ex.Message}"); }
+
         }
         string station = "";
         try { station = new StationStore(db).Load().Settings?.StationName ?? ""; } catch { /* no name */ }
         LoginWindow.LastUser = settings.LastUser;
         var login = new LoginWindow(db, program, permission, null, station);
         if (program == AppInfo.ImportName) login.AnyStation = true; // the music library is every station's
-        if (program == AppInfo.ScheduleName)
-        {
-            login.ChooseStation = true;
-            login.Panel.PreferredUser = preference?.Name ?? "";
-            login.Panel.Clear();
-        }
+        if (program == AppInfo.ScheduleName) login.ChooseStation = true;
         login.LoggedIn += user =>
         {
             // Aertonn Production on the station chosen in the log-in (nothing is open yet: no need to start again).

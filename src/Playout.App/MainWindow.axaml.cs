@@ -31,6 +31,7 @@ public partial class MainWindow : Window, IShowsProblems
     PlaylistSnapshot? _snapshot;
     Guid? _lastOnAirId;
     Guid? _waveTrackId;
+    long _wavePlaybackId;
     IDisposable? _nextFlash;
 
     static readonly DataFormat<Guid[]> RowDragFormat = DataFormat.CreateInProcessFormat<Guid[]>("RadioPlayout.Rows");
@@ -66,7 +67,7 @@ public partial class MainWindow : Window, IShowsProblems
             };
             Watchdog.Watch(_engine);
             var engine = _engine;
-            _engine.OnAir += track => _library.RecordPlay(track, "playlist", engine.Mode != AutomationMode.Assisted);
+            _engine.OnAir += track => _library.RecordPlay(track, "playlist");
             _engine.OnAir += track => _asRun.Started(track, DateTime.UtcNow);
             _engine.OffAir += (track, started, ended) => _asRun.Ended(track, started, ended);
             _library.AttachCues(cues, paths => engine.ReloadCues(paths));
@@ -206,6 +207,10 @@ public partial class MainWindow : Window, IShowsProblems
         WaveOverview.SeekRequested += position => SeekOnAir(position).Report();
 
         AutoSwitch.Click += (_, _) => SetAutomationMode(NextMode(_settings.Mode));
+        RepeatButton.Click += (_, _) =>
+        {
+            if (_engine is { } engine && engine.GetStatus().Current is { } track) engine.ToggleRepeat(track.Id);
+        };
 
         ShowHereButton.Click += (_, _) => PresenterHere();
         ShowKeepAutoButton.Click += (_, _) => PresenterKeepsAuto();
@@ -681,6 +686,8 @@ public partial class MainWindow : Window, IShowsProblems
             PlayButton.Classes.Set("active", st.State == PlayerState.Playing);
             PauseButton.Classes.Set("active", st.State == PlayerState.Paused);
             StopButton.Classes.Set("active", st.State == PlayerState.Stopped);
+            RepeatButton.IsEnabled = st.Current is { } track && PlayoutEngine.CanRepeat(track);
+            RepeatButton.Classes.Set("active", st.RepeatCurrent);
             bool advert = AdvertOnAir(st);
             foreach (var b in new[] { NextButton, PauseButton, StopButton }) b.Classes.Set("guarded", advert);
             MicButton.Classes.Set("live", _engine.MicLive);
@@ -720,7 +727,7 @@ public partial class MainWindow : Window, IShowsProblems
         Part("as-run", () => _asRun.Sync()); // every ten minutes: what the database missed
         Part("start times", () => UpdateStartTimes(st));
         // In AUTO, playing or not: an empty playlist gets what is planned, ready to start (it never starts by itself).
-        Part("daily playlist", () => _plan?.Check(_playlistEnds, _engine.AutoAdvance, _order));
+        Part("daily playlist", () => _plan?.Check(_playlistEnds, _engine.LoadsRotation, _order));
         Part("station", () => UpdateStationInfo(now));
         Part("show", () => FollowShow(now));
         Part("station settings", () => SyncStationSettings(DateTime.UtcNow));
@@ -797,8 +804,7 @@ public partial class MainWindow : Window, IShowsProblems
         if (_engine is not { } engine || _waveTrackId is not { } id || engine.GetStatus().Current?.Id != id) return;
         if (await MayCutAdvert(L.T("Seek"), L.T("Jump to this point in the advert anyway?")))
         {
-            WaveMain.EndBlend();
-            WaveOverview.EndBlend();
+            WaveMain.ClearPrevious();
             engine.Seek(id, seconds);
         }
     }
@@ -809,30 +815,33 @@ public partial class MainWindow : Window, IShowsProblems
     {
         bool playing = st.State == PlayerState.Playing;
         bool blend = _settings.Screen.BlendWaveforms && playing;
-        var next = NextItem();
-        bool changed = st.Current?.Id != _waveTrackId;
+        var next = st.RepeatCurrent ? st.Current : NextItem();
+        bool changed = st.PlaybackId != _wavePlaybackId;
+        double? continuousPosition = null;
         if (changed)
         {
-            var old = _waveTrackId;
             _waveTrackId = st.Current?.Id;
-            double seconds = blend && st.Overlap is { } overlap && overlap.OutgoingId == old
-                ? Math.Min(overlap.Seconds, 2.5) - Stopwatch.GetElapsedTime(overlap.Started).TotalSeconds
-                : 0;
+            _wavePlaybackId = st.PlaybackId;
+            _remoteWave = null;
             // A scheduled handoff keeps the incoming waveform in the same position as its preview.
-            WaveformView.UpcomingWave? handoff = _nextWave?.Id == st.Current?.Id && WaveMain.Upcoming is { } preview
-                && WaveMain.IsNearMix(preview.MixAt) ? preview : null;
-            WaveMain.BeginBlend(seconds >= 0.2 ? seconds : 0, handoff);
-            WaveOverview.BeginBlend(seconds >= 0.2 ? seconds : 0);
+            WaveformView.UpcomingWave? handoff = null;
+            if (blend && _nextWave?.Id == st.Current?.Id && WaveMain.Upcoming is { } preview)
+            {
+                continuousPosition = WaveMain.HandoffPosition(preview);
+                if (continuousPosition != null) handoff = preview;
+            }
+            WaveMain.KeepPrevious(handoff);
             WaveMain.SetTrack(null, 0);
             WaveOverview.SetTrack(null, 0);
             if (st.Current is { } track && _engine != null)
             {
                 var id = track.Id;
+                long playbackId = st.PlaybackId;
                 double length = st.Length;
                 var loading = _engine.LoadWaveformAsync(track.Path);
                 void ShowWave(Waveform? wave)
                 {
-                    if (_waveTrackId != id) return;
+                    if (_wavePlaybackId != playbackId) return;
                     if (wave != null) _remoteWave = (id, wave);
                     WaveMain.SetTrack(wave, length);
                     WaveOverview.SetTrack(wave, length);
@@ -845,34 +854,40 @@ public partial class MainWindow : Window, IShowsProblems
             }
         }
 
-        if (!blend)
+        if (!_settings.Screen.BlendWaveforms || st.State == PlayerState.Stopped)
         {
-            WaveMain.EndBlend();
-            WaveOverview.EndBlend();
+            WaveMain.ClearPrevious();
         }
 
         WaveMain.Upcoming = null;
-        if (blend && _engine is { AutoAdvance: true } engine && st.MixAt is { } mixAt
-            && next is { IsStream: false, IsTake: false } && next.Id != st.Current?.Id)
+        if (blend && _engine is { } engine && (st.RepeatCurrent || engine.AutoAdvance)
+            && st.Current is { IsStream: false } onAir && next is { IsStream: false, IsTake: false }
+            && (st.RepeatCurrent || next.Id != onAir.Id))
         {
+            double mixAt = st.MixAt ?? Math.Min(st.Length, onAir.End);
             if (_nextWave is not { } queued || queued.Id != next.Id || queued.Path != next.Path)
                 _nextWave = (next.Id, next.Path, engine.LoadWaveformAsync(next.Path));
             var loading = _nextWave.Value.Loading;
-            if (loading.IsCompletedSuccessfully && loading.Result is { Peak.Length: > 0 } wave && mixAt >= st.Position)
+            if (loading.IsCompletedSuccessfully && loading.Result is { Peak.Length: > 0 } wave && mixAt >= st.Position - 0.6)
             {
                 double outPoint = Math.Min(next.End, wave.Duration);
-                if (outPoint > next.Start) WaveMain.Upcoming = new(wave, next.Start, outPoint, mixAt);
+                if (outPoint > next.Start)
+                {
+                    var upcomingCues = CueMarkers.For(next, 0) with { CueOut = outPoint };
+                    WaveMain.Upcoming = new(wave, upcomingCues, mixAt);
+                }
             }
         }
         else _nextWave = null;
 
-        var markers = st.Current is { } t ? CueMarkers.For(t, _engine?.CrossfadeBetween(t, next) ?? 0) : (CueMarkers?)null;
-        if (blend && st.MixAt is { } actualMix && markers is { } cueMarkers)
-            markers = cueMarkers with { Mix = actualMix };
+        var markers = st.Current is { } t ? CueMarkers.For(t, 0) with
+        {
+            Mix = st.MixAt ?? t.End, MixIsMarker = st.MixAt != null && t.Cues?.Mix != null,
+        } : (CueMarkers?)null;
         WaveMain.SetMarkers(markers);
         WaveOverview.SetMarkers(markers);
         double position = blend && st.Current is { } current ? Math.Max(st.Position, current.Start) : st.Position;
-        WaveMain.UpdatePosition(position, playing, changed);
+        WaveMain.UpdatePosition(position, playing, changed, continuousPosition);
         WaveOverview.UpdatePosition(st.Position, playing, changed);
     }
 
@@ -898,7 +913,7 @@ public partial class MainWindow : Window, IShowsProblems
     void UpdateCueTimes(PlayerStatus st)
     {
         var cues = st.State != PlayerState.Stopped ? st.Current?.Cues : null;
-        double? mix = cues?.Mix != null ? st.Current!.MixPoint(0) : null;
+        double? mix = cues?.Mix != null ? st.MixAt : null;
         Show(IntroInfo, IntroTime, cues?.Intro);
         Show(OutroInfo, OutroTime, cues?.Outro);
         Show(MixInfo, MixTime, mix);
@@ -934,11 +949,8 @@ public partial class MainWindow : Window, IShowsProblems
 
         // Mirrors the engine: each item starts at the previous one's mix point, and that one carries on to its Cue Out.
         // The crossfade is song to song; with a jingle or advert on either side, the other one.
-        double Fade(Track t, Track? next) => _engine?.CrossfadeBetween(t, next) ?? 0;
-        // Where the next starts: the mix point, or earlier for a voice track over the ending.
-        double MixOf(Track t, Track? next) => next?.OverlapOver(t) is > 0 and var overlap
-            ? Math.Max(t.Start, Math.Min(t.MixPoint(Fade(t, next)), t.End - overlap))
-            : t.MixPoint(Fade(t, next));
+        double MixOf(Track t, Track? next) => t.Id == st.Current?.Id
+            ? st.MixAt ?? t.End : _engine?.PlannedMixPoint(t, next, t.End) ?? t.End;
         double Tail(Track t, Track? next) => t.End - MixOf(t, next);
         var nextUp = startFrom >= 0 ? items[startFrom] : null;
         double lastTail = st.Current is { } cur ? Tail(cur, nextUp) : 0;
@@ -2084,7 +2096,7 @@ public partial class MainWindow : Window, IShowsProblems
         ToolTip.SetTip(AutoSwitch, mode switch
         {
             AutomationMode.Auto => L.T("AUTO plays through the playlist and counts plays toward rotation. Click for ASSISTED."),
-            AutomationMode.Assisted => L.T("ASSISTED plays through the playlist without counting plays toward rotation. Click for MANUAL."),
+            AutomationMode.Assisted => L.T("ASSISTED plays through the queue without loading rotations. Click for MANUAL."),
             _ => L.T("MANUAL waits for you to start each item. Click for AUTO."),
         });
     }

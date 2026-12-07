@@ -5,16 +5,16 @@ using Playout.Library;
 
 namespace Playout.App;
 
-/// <summary>Sign-in preferences for one app and library on this OS account.</summary>
-internal sealed class SignInPreferences(SignInApp app, LibrarySettings library, UserStore users, string? folder = null)
+/// <summary>Sign-in preferences for Broadcast on one library on this OS account.</summary>
+internal sealed class SignInPreferences(LibrarySettings library, UserStore users, string? folder = null)
 {
     internal sealed record Preference(long UserId, string Name, string? Token);
 
     readonly string _file = Path.Combine(folder ?? AertonnData.LocalFolder,
-        $"{(app == SignInApp.Production ? "pro" : "broadcast")}-sign-in-{LibraryKey(library)}.json");
+        $"broadcast-sign-in-{LibraryKey(library)}.json");
 
     internal List<SintonizaUser> Accounts(long station) =>
-        users.All().Where(account => UserStore.CanSignIn(account, app, station)).ToList();
+        users.All().Where(account => UserStore.CanSignInToBroadcast(account, station)).ToList();
 
     static string LibraryKey(LibrarySettings settings)
     {
@@ -32,7 +32,7 @@ internal sealed class SignInPreferences(SignInApp app, LibrarySettings library, 
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            AppLog.Write($"{app} sign-in preferences couldn't be read: {ex.Message}");
+            AppLog.Write($"Broadcast sign-in preferences couldn't be read: {ex.Message}");
             return null;
         }
     }
@@ -40,7 +40,7 @@ internal sealed class SignInPreferences(SignInApp app, LibrarySettings library, 
     internal SintonizaUser? TrySignIn(Preference? saved, long station)
     {
         if (saved?.Token == null) return null;
-        var user = saved.Token.Length == 64 ? users.LogInToApp(app, saved.UserId, saved.Token, station) : null;
+        var user = saved.Token.Length == 64 ? users.LogInToBroadcast(saved.UserId, saved.Token, station) : null;
         if (user == null)
         {
             try { Write(saved with { Token = null }); }
@@ -56,7 +56,7 @@ internal sealed class SignInPreferences(SignInApp app, LibrarySettings library, 
         if (automatic && account != null)
         {
             token = account.Id == before?.UserId && password == null ? before?.Token
-                : users.CreateAppLogin(app, account.Id, password ?? "", station);
+                : users.CreateBroadcastLogin(account.Id, password ?? "", station);
             if (token == null) return false;
         }
         var after = account == null ? null : new Preference(account.Id, account.Name, token);
@@ -81,8 +81,8 @@ internal sealed class SignInPreferences(SignInApp app, LibrarySettings library, 
     void Revoke(Preference? saved)
     {
         if (saved?.Token == null) return;
-        try { users.RevokeAppLogin(app, saved.UserId, saved.Token); }
-        catch (Exception ex) { AppLog.Write($"{app} sign-in credential couldn't be revoked: {ex.Message}"); }
+        try { users.RevokeBroadcastLogin(saved.UserId, saved.Token); }
+        catch (Exception ex) { AppLog.Write($"Broadcast sign-in credential couldn't be revoked: {ex.Message}"); }
     }
 
     void Write(Preference? saved)

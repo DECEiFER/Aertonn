@@ -143,19 +143,19 @@ public partial class ScheduleWindow
         };
         MenuLogout.IsVisible = store != null && _user != null;
         MenuLogout.Click += async (_, _) => await LogOut(store);
-        MenuSignIn.IsVisible = store != null && _user != null && _settings != null;
-        MenuSignIn.Click += async (_, _) =>
+        MenuBroadcastSignIn.IsVisible = store != null && _user != null && _settings != null;
+        MenuBroadcastSignIn.Click += async (_, _) =>
         {
             if (store == null || _user is not { } current || _settings == null) return;
-            var signIn = new SignInPreferences(SignInApp.Production, _settings.Library, new UserStore(store.Db));
-            MenuSignIn.IsEnabled = false;
+            var signIn = new SignInPreferences(_settings.Library, new UserStore(store.Db));
+            MenuBroadcastSignIn.IsEnabled = false;
             try
             {
-                if (await SignInPreferencesWindow.ShowFor(this, signIn, current, CurrentStation.Id))
+                if (await SignInPreferencesWindow.ShowFor(this, signIn, current, _settings.Station))
                     SavedText.Text = L.T("Sign-in preferences saved.");
             }
             catch (Exception ex) { ErrorText.Text = L.F("The users can't be read: {0}", ex.Message); }
-            finally { MenuSignIn.IsEnabled = true; }
+            finally { MenuBroadcastSignIn.IsEnabled = true; }
         };
         ApplyUser(_user);
         string database = _settings?.Library is { } l ? (l.IsMySql ? $"MySQL · {l.Server}/{l.Database}" : $"SQLite · {Path.GetFileName(l.SqliteFile)}") : "";
@@ -548,15 +548,6 @@ public partial class ScheduleWindow
         }
         AppLog.Write($"{AppInfo.ScheduleName}: {_user.Name} logged out");
         Workstation.IsEnabled = false;
-        string? defaultName = null;
-        string? signOutError = null;
-        if (_settings != null)
-        {
-            var signIn = new SignInPreferences(SignInApp.Production, _settings.Library, new UserStore(store.Db));
-            try { await Task.Run(signIn.OnLogOut); }
-            catch (Exception ex) { signOutError = L.F("Sign-in preferences couldn't be saved: {0}", ex.Message); }
-            defaultName = signIn.Read()?.Name;
-        }
         if (!_lockWired)
         {
             _lockWired = true;
@@ -583,9 +574,7 @@ public partial class ScheduleWindow
         }
         Tabs.SelectedItem = HomeTab;
         _user = null;
-        LockLogin.PreferredUser = defaultName ?? "";
         LockLogin.Clear();
-        if (signOutError != null) LockLogin.Show(signOutError);
         LockOverlay.IsVisible = true;
         LockLogin.FocusFirst();
     }

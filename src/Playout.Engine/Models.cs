@@ -208,14 +208,16 @@ public readonly record struct PlayerStatus(
     double StreamStalled = 0,
     bool StreamOnFallback = false,
     DeckOverlap? Overlap = null,
-    double? MixAt = null);
+    double? MixAt = null,
+    bool RepeatCurrent = false,
+    long PlaybackId = 0);
 
 /// <summary>Which file is mixing out and how long it overlaps the incoming deck, in seconds.</summary>
 public readonly record struct DeckOverlap(Guid OutgoingId, long Started, double Seconds);
 
 /// <summary>
 /// Dead air: while an item is playing and the output stays under <paramref name="ThresholdDb"/> (peak, dBFS) for
-/// <paramref name="Seconds"/>, AUTO skips to the next item (ASSISTED and MANUAL only warn).
+/// <paramref name="Seconds"/>, AUTO and ASSISTED skip to the next queued item. MANUAL only warns.
 /// </summary>
 public sealed record SilenceSettings(bool Enabled = true, double ThresholdDb = -45, double Seconds = 15);
 

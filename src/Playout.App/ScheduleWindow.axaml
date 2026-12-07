@@ -106,7 +106,7 @@
                 <MenuItem x:Name="MenuSave" Header="_Save" InputGesture="Ctrl+S" />
                 <MenuItem x:Name="MenuRefresh" Header="Refresh" InputGesture="F5" />
                 <MenuItem x:Name="MenuSwitchUser" Header="Switch user…" />
-                <MenuItem x:Name="MenuSignIn" Header="Sign-in preferences…" />
+                <MenuItem x:Name="MenuBroadcastSignIn" Header="Broadcast sign-in preferences…" />
                 <MenuItem x:Name="MenuLogout" Header="Log out" />
                 <Separator />
                 <MenuItem x:Name="MenuClose" Header="_Close" />

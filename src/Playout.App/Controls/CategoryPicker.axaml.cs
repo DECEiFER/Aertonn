@@ -114,8 +114,10 @@ public partial class CategoryPicker : UserControl
 
     void Filter()
     {
-        string query = LibraryDb.Normalize(CategorySearch.Text?.Trim() ?? "");
-        OptionsList.ItemsSource = _options.Where(o => o.Search.Contains(query, StringComparison.Ordinal)).Select(o => o.Item).ToArray();
+        string[] words = LibraryDb.Normalize(CategorySearch.Text ?? "")
+            .Split([' ', '›', '>'], StringSplitOptions.RemoveEmptyEntries);
+        OptionsList.ItemsSource = _options.Where(o => words.All(word => o.Search.Contains(word, StringComparison.Ordinal)))
+            .Select(o => o.Item).ToArray();
         OptionsList.SelectedItem = SelectedItem;
         NoMatches.IsVisible = OptionsList.ItemCount == 0;
     }

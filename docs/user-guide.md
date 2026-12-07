@@ -69,7 +69,8 @@ Broadcast and Production each remember their window size and whether they were m
 
 After signing in to Broadcast, use **Sign-in preferences…** beside **Log out** to choose a default DJ and
 optionally enable automatic sign-in on this computer. Automatic sign-in requires that DJ's password and
-permission to work on air at this station. **Log out** disables it and keeps the selected DJ as the default.
+permission to work on air at this station. Closing the window keeps your preference. **Log out** locks the session
+and turns automatic sign-in off. You can also clear the checkbox in **Sign-in preferences…**.
 
 ### The screen
 
@@ -77,7 +78,8 @@ permission to work on air at this station. **Log out** disables it and keeps the
   (talk over the intro), **OUTRO** and **MIX** points, and **NEXT**. The badge shows *ON AIR*, *STOPPED*, *SILENCE*
   (nothing heard although something plays) or *BREAK IN mm:ss* before an ad break.
 - **Transport:** **Play** (F5), **Pause** (F6), **Next** (F7: crossfades to the next item now), **Stop** (F8).
-  The mode button cycles through **AUTO**, **ASSISTED** and **MANUAL**. Assisted advances and honours playlist pauses, while its plays go to history without affecting rotation. Manual waits for you to start each item. In Manual,
+  The mode button cycles through **AUTO**, **ASSISTED** and **MANUAL**. Assisted advances the queue and honours
+  pauses. Auto also loads rotations. Manual waits for you to start each item. In Manual,
   each song in the playlist has a green **▶** that puts it on air at once, and the song on air an orange **fade-out**
   button: it fades out over 3 seconds, and the next item waits for you.
 - **Notes for the presenter** (from the daily playlists, Production): under **NEXT**, the note of the item on air and of the
@@ -384,9 +386,9 @@ computer is on air and which are standby.
 
 ### Users and permissions
 
-Production opens with a log-in. **File → Sign-in preferences** can prefill your account or sign in automatically on this
-computer. Enter the account password once to enable automatic sign-in. Choose **No default account** to clear it.
-Signing out disables automatic sign-in and keeps the default account available to prefill the form.
+Production requires a station user to sign in. **File → Broadcast sign-in preferences…** sets the startup account
+for Broadcast on this computer. Enter that DJ's password to enable automatic sign-in, or choose **No default account**
+to clear the preference.
 
 File → **Switch user…** changes the user, File → **Log out** saves the changes and covers Production
 with the log-in until someone logs in (or **Close**). Each user has a name, a password and the
@@ -585,7 +587,7 @@ the week calendar. **On air**: **Live** (a presenter in the studio) or **Automat
 day; AUTO goes on). Either way the show and the presenter go to RDS and the website (`{show}`, `{presenter}`).
 
 - A **live** show doesn't take over by itself. When it starts and someone is logged in on air, a blue **SHOW** bar
-  over the playlist and the presenter view (it opens) ask whether they are presenting it: **I'm here: ASSISTED** (the playlist advances without counting plays toward rotation until the show ends or they log out) or **Keep AUTO**. Nobody logged in: AUTO goes on, and
+  over the playlist and the presenter view (it opens) ask whether they are presenting it: **I'm here: ASSISTED** advances the queue without loading rotations until the show ends or they log out. **Keep AUTO** keeps automation running. If nobody is logged in, AUTO goes on, and
   whoever logs in during the show is asked.
 - Nobody said they are there 2 minutes after the start: the log says so and an alert goes (Settings → Alerts, *A live
   show started and nobody said they are presenting it*). The station keeps playing in AUTO.

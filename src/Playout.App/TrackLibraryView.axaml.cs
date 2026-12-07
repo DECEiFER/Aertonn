@@ -114,8 +114,9 @@ public partial class TrackLibraryView : UserControl
             _categories = categories;
             var previous = (CategoryBox.SelectedItem as FilterItem)?.Filter;
             var filters = new List<FilterItem> { new(L.T("All"), CategoryFilter.All) };
-            // A category takes in the ones under it: shown indented beneath it.
-            filters.AddRange(CategoryTree.Flatten(categories).Select(x => new FilterItem(new string(' ', 4 * x.Depth) + x.Category.Name, new CategoryFilter(x.Category.Id))));
+            // Keep the hierarchy in each label so filtered results can be identified without the surrounding rows.
+            filters.AddRange(CategoryTree.Flatten(categories).Select(x =>
+                new FilterItem(CategoryTree.PathOf(categories, x.Category.Id), new CategoryFilter(x.Category.Id))));
             filters.Add(new FilterItem(L.T("No category"), new CategoryFilter(Uncategorised: true)));
             filters.Add(new FilterItem(L.T("Missing files"), new CategoryFilter(MissingFiles: true)));
             CategoryBox.SetItems(filters, filters.FirstOrDefault(f => f.Filter == previous) ?? filters[0]);

@@ -126,7 +126,7 @@ CHAPTERS = [
     ("tip", "<b>Sair</b>, em baixo à esquerda, volta a bloquear o ecrã, por exemplo entre dois programas. Bloqueada, a janela não se fecha. "
             "Se a biblioteca não estiver acessível não há utilizadores para verificar, e o programa abre sem pedir entrada para a estação poder continuar a trabalhar."),
     ("p", "Nas <b>Preferências de início de sessão…</b>, ao lado de <b>Sair</b>, pode escolher a conta predefinida "
-          "para o Broadcast. Introduza a palavra-passe dessa conta para ativar o início de sessão automático. Sair desativa essa opção e mantém a conta."),
+          "para o Broadcast. Introduza a palavra-passe dessa conta para ativar o início de sessão automático. Fechar a janela mantém a preferência. Sair desativa essa opção."),
     ("h2", "O ecrã"),
     ("fig", "main", "O ecrã de emissão", [
         ("OnAirBadge", "O estado da emissão: <b>NO AR</b>, <b>PARADO</b>, <b>SILÊNCIO</b> quando nada se ouve, ou a contagem para o próximo bloco."),
@@ -139,7 +139,7 @@ CHAPTERS = [
         ("NextButton", "<b>Seguinte</b>, ou F7, faz já o crossfade para o próximo item."),
         ("StopButton", "<b>Parar</b>, ou F8."),
         ("Remaining", "O tempo que falta ao que está no ar."),
-        ("AutoSwitch", "Em <b>AUTO</b> a playlist avança e as passagens contam para a rotação. Em <b>ASSISTIDO</b> avança e regista as passagens sem as contar na rotação. Em <b>MANUAL</b> aguarda que o locutor inicie cada item. O <b>▶</b> verde põe a música no ar e o botão laranja desvanece a música no ar."),
+        ("AutoSwitch", "Em <b>AUTO</b> a playlist avança e carrega as rotações. Em <b>ASSISTIDO</b> avança pelas faixas em fila. Em <b>MANUAL</b> aguarda que o locutor inicie cada item. O <b>▶</b> verde põe a música no ar e o botão laranja desvanece a música no ar."),
         ("Clock", "O relógio, com o nome e o logótipo da estação."),
         ("TopOfHourText", "A contagem para a hora certa."),
         ("PlaylistEndsText", "A hora a que a playlist acaba."),
@@ -245,7 +245,7 @@ CHAPTERS = [
     ("p", "Quando um programa ao vivo marcado na Production começa (capítulo 4, Programas), o nome do programa e do locutor seguem "
           "para o RDS e para o site, mas a emissão continua em AUTO até o locutor dizer que está. Se alguém tiver sessão "
           "iniciada no ar, uma barra azul <b>PROGRAMA</b> por cima da playlist e a <b>vista do locutor</b>, que se abre sozinha, "
-          "perguntam se é quem o apresenta. <b>Estou aqui: ASSISTIDO</b> passa para <b>ASSISTIDO</b>, e a playlist avança sem contar as passagens para a rotação; <b>Manter AUTO</b> deixa o programa correr sozinho. Se ninguém tiver sessão iniciada, nada "
+          "perguntam se é quem o apresenta. <b>Estou aqui: ASSISTIDO</b> avança a playlist sem carregar rotações. <b>Manter AUTO</b> deixa o programa correr sozinho. Se ninguém tiver sessão iniciada, nada "
           "muda até um locutor entrar, e aí é-lhe perguntado."),
     ("p", "Se 2 minutos depois do início ninguém tiver dito que apresenta o programa, o registo diz isso e, se estiver "
           "configurado em Definições → Alertas, é enviado um alerta. A estação continua a tocar em AUTO: um programa a que "
