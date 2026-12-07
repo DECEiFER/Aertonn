@@ -75,10 +75,12 @@ bool WaitUi(Func<bool> until, double seconds)
     Check(WaitUi(() => picker.DropList.Items.OfType<string>().SequenceEqual(["Music › 90s › Pop"]), 2),
         "category search accepts parent and leaf names together");
     search.Text = "CANCAO";
-    Check(WaitUi(() => picker.DropList.ItemCount == 1, 2) && panel.Width == width,
+    Check(WaitUi(() => picker.DropList.Items.OfType<string>().SequenceEqual([options[^1]]), 2) && panel.Width == width,
         "category search ignores case and accents and keeps the full-list width");
+    search.Text = "80s Pop";
     search.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-    Check(!popup.IsOpen && Equals(picker.SelectedItem, options[^1]), "Enter selects a matching category");
+    Check(!popup.IsOpen && Equals(picker.SelectedItem, "Music › 80s › Pop"),
+        "Enter uses the latest query even before the list refreshes");
     window.Close();
 }
 {

@@ -17,6 +17,7 @@ public partial class CategoryPicker : UserControl
     const double MinimumPopupWidth = 240;
     (object Item, string Search)[] _options = [];
     object? _selected;
+    string _filteredQuery = "";
 
     public CategoryPicker()
     {
@@ -114,7 +115,8 @@ public partial class CategoryPicker : UserControl
 
     void Filter()
     {
-        string[] words = LibraryDb.Normalize(CategorySearch.Text ?? "")
+        _filteredQuery = CategorySearch.Text ?? "";
+        string[] words = LibraryDb.Normalize(_filteredQuery)
             .Split([' ', '›', '>'], StringSplitOptions.RemoveEmptyEntries);
         var matches = _options.Where(o => words.All(word => o.Search.Contains(word, StringComparison.Ordinal)))
             .Select(o => o.Item).ToArray();
@@ -125,6 +127,8 @@ public partial class CategoryPicker : UserControl
 
     void ChooseWithKeyboard(object? sender, KeyEventArgs e)
     {
+        if (e.Key is Key.Enter or Key.Down or Key.Up && _filteredQuery != (CategorySearch.Text ?? ""))
+            Filter();
         if (e.Key == Key.Escape)
         {
             Close();
