@@ -11,10 +11,13 @@ static class VocalIntro
     const int SampleRate = 16000;
     const int WindowSamples = 12864; // 75 frames at a 160-sample hop and a 1024-sample Hann window
     const int HopSamples = 3840;
+    const int PickupShiftSamples = 960; // 60 ms before the regular window
     const float PossibleVoice = 0.60f;
     const float ClearVoice = 0.80f;
+    const float PickupVoice = 0.90f;
     const float StrongVoice = 0.97f;
     const float MinimumPeak = 0.003f;
+    const int PickupLookbackSamples = 5 * SampleRate;
 
     static readonly Lazy<InferenceSession?> Model = new(OpenModel);
     static readonly object InferenceLock = new();
@@ -66,22 +69,42 @@ static class VocalIntro
 
     static double? Analyze(int mixer, InferenceSession model, double start, double end)
     {
-        var samples = new float[WindowSamples];
-        var input = new[] { NamedOnnxValue.CreateFromTensor("audio", new DenseTensor<float>(samples, [1, WindowSamples, 1])) };
+        var samples = new float[WindowSamples + PickupShiftSamples];
+        NamedOnnxValue[] Input(int shift) =>
+            [NamedOnnxValue.CreateFromTensor("audio", new DenseTensor<float>(samples.AsMemory(shift, WindowSamples), [1, WindowSamples, 1]))];
+        var input = Input(PickupShiftSamples);
+        var earlierInput = Input(0);
         long length = (long)Math.Ceiling((end - start) * SampleRate);
-        int buffered = 0;
+        int buffered = PickupShiftSamples;
         int clearWindows = 0, strongWindows = 0, missedWindows = 2;
         long first = 0;
+        var pickups = new Queue<long>();
+        float previous = 0, twoBack = 0;
         for (long offset = 0; offset < length; offset += HopSamples)
         {
-            int wanted = (int)Math.Min(WindowSamples - buffered, length - offset - buffered);
+            int wanted = (int)Math.Min(samples.Length - buffered, length - offset + PickupShiftSamples - buffered);
             int read = ReadSamples(mixer, samples, buffered, wanted);
             if (read == 0) break;
             buffered += read;
-            Array.Clear(samples, buffered, WindowSamples - buffered);
+            Array.Clear(samples, buffered, samples.Length - buffered);
 
             // Near-silence is below the model's useful range and does not need an inference pass.
             float confidence = samples.Any(sample => Math.Abs(sample) >= MinimumPeak) ? Score(model, input) : 0;
+            // A short pickup sometimes has a dip between syllables or ends before it can confirm itself.
+            // Keep it near a later confirmed phrase without lowering the threshold for instrumental tracks.
+            while (pickups.TryPeek(out long oldest) && offset - oldest > PickupLookbackSamples + 3 * HopSamples)
+                pickups.Dequeue();
+            if (confidence >= ClearVoice)
+            {
+                if (twoBack >= ClearVoice && Math.Max(twoBack, confidence) >= PickupVoice)
+                    pickups.Enqueue(offset - 2 * HopSamples);
+                else if (previous >= ClearVoice && Math.Max(previous, confidence) >= PickupVoice)
+                    pickups.Enqueue(offset - HopSamples);
+                else if (confidence >= StrongVoice && offset > 0 && Score(model, earlierInput) >= PickupVoice)
+                    pickups.Enqueue(offset);
+            }
+            twoBack = previous;
+            previous = confidence;
             // Once confirmed, keep the earlier pickup even if a single window dipped between syllables.
             if (confidence >= PossibleVoice)
             {
@@ -95,11 +118,16 @@ static class VocalIntro
             strongWindows = confidence >= StrongVoice ? strongWindows + 1 : 0;
             if (clearWindows >= 4 || strongWindows >= 2)
             {
-                // Bias the estimate toward the front of the window to leave a little room before a vocal.
-                double position = Math.Round(start + (first == 0 ? 0 : (first + HopSamples / 2.0) / SampleRate), 2);
+                long confirmed = first;
+                foreach (long pickup in pickups)
+                    if (pickup < first && first - pickup <= PickupLookbackSamples) first = pickup;
+                // Both estimates leave some lead before the centre of the window. An isolated pickup has less
+                // surrounding vocal audio, so use a full hop into its overlapping window.
+                double lead = first < confirmed ? HopSamples : HopSamples / 2.0;
+                double position = Math.Round(start + (first == 0 ? 0 : (first + lead) / SampleRate), 2);
                 return position < end ? Math.Max(start, position) : null;
             }
-            if (buffered < WindowSamples) break;
+            if (buffered < samples.Length) break;
             buffered -= HopSamples;
             Array.Copy(samples, HopSamples, samples, 0, buffered);
         }
