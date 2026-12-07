@@ -56,7 +56,7 @@ public partial class MainWindow : Window, IShowsProblems
         {
             var cues = new CueStore(Path.Combine(AppSettings.DataFolder, "cues.json"));
             _engine = new PlayoutEngine(_settings.Routing, cues, ForcedDeviceFromArgs(),
-                new LoudnessStore(Path.Combine(AppSettings.DataFolder, "loudness.txt")));
+                new LoudnessStore(Path.Combine(AppSettings.DataFolder, "loudness.txt")), _settings.AudioBufferMs);
             _engine.Log += msg =>
             {
                 AppLog.Write(msg);
@@ -95,6 +95,7 @@ public partial class MainWindow : Window, IShowsProblems
         _library.Changed += MoveFolderCategories;
         _asRun.Database = () => _library.Db;
         _library.Changed += () => _asRun.Sync(now: true); // the history in the files, once the database is open
+        _library.Changed += ListenForStationChanges;
         _ = _library.OpenAsync(_settings.Library);
         ApplyAutoScan();
 
@@ -372,6 +373,7 @@ public partial class MainWindow : Window, IShowsProblems
         {
             // Nothing keeps running for a closed window.
             _fastTimer.Stop();
+            StopStationSettingsSync();
             _presenter?.Close(); // its own window (another screen), not one this one owns
             _screenWatch?.Dispose();
             _saveTimer.Stop();
@@ -716,7 +718,7 @@ public partial class MainWindow : Window, IShowsProblems
         Part("daily playlist", () => _plan?.Check(_playlistEnds, _engine.AutoAdvance, _order));
         Part("station", () => UpdateStationInfo(now));
         Part("show", () => FollowShow(now));
-        Part("station settings", () => SyncStationSettings(now));
+        Part("station settings", () => SyncStationSettings(DateTime.UtcNow));
         Part("website", () => _web?.Update(st.State == PlayerState.Stopped ? null : st.Current, NextItem(), ShowNow));
     }
 
@@ -1967,7 +1969,6 @@ public partial class MainWindow : Window, IShowsProblems
             _settings.Library.ApplyPathMap(); // where this computer sees the shared music
             if (_settings.Library.ConnectionKey() != libraryBefore)
             {
-                _stationVersion = -1; // another database: its station settings
                 _ = _library.OpenAsync(_settings.Library);
             }
             ApplyStationSettings();

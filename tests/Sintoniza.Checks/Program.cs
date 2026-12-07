@@ -30,7 +30,12 @@ bool Wait(Func<bool> until, double seconds)
     return until();
 }
 
-AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
+AppBuilder.Configure<App>()
+    .UseSkia()
+    .WithInterFont()
+    .With(new Avalonia.Media.FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" })
+    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+    .SetupWithoutStarting();
 void Pump(int n = 10) { for (int i = 0; i < n; i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(40); } }
 bool WaitUi(Func<bool> until, double seconds)
 {
@@ -44,6 +49,27 @@ bool WaitUi(Func<bool> until, double seconds)
 Console.WriteLine("The on-air engine");
 PlayoutEngine NewEngine() => new(AudioRouting.Default, new CueStore(Path.Combine(work, $"cues-{Guid.NewGuid():N}.json")), 0);
 string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
+{
+    using var engine = NewEngine();
+    Check(ManagedBass.Bass.PlaybackBufferLength == 50 && ManagedBass.Bass.UpdatePeriod < 50,
+        "BASS uses the default 50 ms playback buffer and a shorter refill interval");
+    var cart = Audio.SilentEdges(Path.Combine(work, "trimmed-cart.wav"));
+    var wave = engine.LoadWaveformAsync(cart).GetAwaiter().GetResult()!;
+    var (start, end) = CueDetector.CartBounds(wave);
+    Check(Math.Abs(start - 1) < 0.03 && Math.Abs(end - 2) < 0.03, "cart cues trim silence around a short jingle");
+    int handle = engine.FireCart(cart, start, end);
+    var progress = engine.CartProgress(handle);
+    Check(handle != 0 && progress is { Left: > 0.8 and <= 1.01, Played: < 0.2 }, "cart progress counts only the trimmed region");
+    Check(Wait(() => engine.CartProgress(handle) == null, 2), "cart stops at Cue Out before the trailing silence");
+}
+{
+    var row = new PlaylistRow(new Track(Guid.NewGuid(), songs[0], "", "Intro check", 80));
+    bool changed = false;
+    row.PropertyChanged += (_, e) => changed |= e.PropertyName == nameof(PlaylistRow.Intro);
+    Check(row.Intro == "", "playlist intro is blank when the cue is unset");
+    row.Track = row.Track with { Cues = new CuePoints(Intro: 32.5) };
+    Check(changed && row.Intro == 32.5.ToString("0.#"), "playlist intro updates in seconds when cue points change");
+}
 {
     var e = NewEngine();
     e.ConfigureFill(() => null); // fill music away (a share that doesn't answer)
@@ -603,6 +629,21 @@ Console.WriteLine("The on-air program (a library of its own)");
     WaitUi(() => !engine.Standby, 10);
     Pump(40);
     Check(!win.FindControl<Border>("StandbyBanner")!.IsVisible && !engine.Standby, "it is on air (never standby with a library of its own)");
+    {
+        var pro = new StationStore(LibraryDb.Open(settings.Library));
+        var (station, version) = pro.Load();
+        var tile = (Button)win.FindControl<Avalonia.Controls.Primitives.UniformGrid>("Cartwall")!.Children[0];
+        station ??= StationSettings.From(settings);
+        AppSettings carts = new();
+        station.ApplyTo(carts);
+        station.Cartwalls = carts.Cartwalls;
+        station.Cartwalls[0].Carts[0].Path = songs[1];
+        version = pro.Save(station, version, "Pro checks");
+        Check(WaitUi(() => Equals(ToolTip.GetTip(tile), songs[1]), 4), "a cart saved by Pro appears in Emi before its next recovery check");
+        station.Cartwalls[0].Carts[0].Path = null;
+        pro.Save(station, version, "Pro checks");
+        Check(WaitUi(() => ToolTip.GetTip(tile) == null, 4), "a cart cleared by Pro disappears in Emi before its next recovery check");
+    }
     engine.AddFiles([songs[0]]);
     Pump(10);
     engine.Play();
@@ -2458,7 +2499,13 @@ static class Audio
         }).ToArray();
     }
 
-    static void Write(string file, double hz, double seconds, int rate, int channels)
+    public static string SilentEdges(string file)
+    {
+        Write(file, 550, 4, 44100, 2, silenceStart: 1, silenceEnd: 2);
+        return file;
+    }
+
+    static void Write(string file, double hz, double seconds, int rate, int channels, double silenceStart = 0, double silenceEnd = 0)
     {
         int frames = (int)(rate * seconds);
         using var w = new BinaryWriter(File.Create(file));
@@ -2468,7 +2515,8 @@ static class Audio
         w.Write("data"u8); w.Write(bytes);
         for (int i = 0; i < frames; i++)
         {
-            short v = (short)(Math.Sin(2 * Math.PI * hz * i / rate) * 8000);
+            double t = (double)i / rate;
+            short v = t < silenceStart || t >= seconds - silenceEnd ? (short)0 : (short)(Math.Sin(2 * Math.PI * hz * t) * 8000);
             for (int c = 0; c < channels; c++) w.Write(v);
         }
     }

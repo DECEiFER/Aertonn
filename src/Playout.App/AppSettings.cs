@@ -33,6 +33,8 @@ public sealed class AppSettings
     /// <summary>Streaming is shown (STREAM button, stream time): web radio, or a server is set up (it has a source password).</summary>
     [JsonIgnore]
     public bool UsesStreaming => StationType == StationType.Web || !string.IsNullOrWhiteSpace(StreamPassword);
+    public int AudioBufferMs { get; set; } = PlayoutEngine.DefaultAudioBufferMs;
+
     /// <summary>Where the playlist (music) and the cartwall come out: sound card name (empty = default) + channel pair.</summary>
     public OutputRoute MusicOutput { get; set; } = new();
     public OutputRoute CartOutput { get; set; } = new();
@@ -250,8 +252,7 @@ public sealed class AppSettings
         return s;
     }
 
-    /// <summary>Moves old-style carts into a cartwall and makes sure there is at least one, each with <see cref="CartCount"/> carts.</summary>
-    void Normalize()
+    internal void NormalizeCartwalls()
     {
         Cartwalls ??= new();
         if (Cartwalls.Count == 0)
@@ -265,6 +266,12 @@ public sealed class AppSettings
             if (page.Carts.Count > CartCount) page.Carts.RemoveRange(CartCount, page.Carts.Count - CartCount);
         }
         if (Cartwalls.All(c => c.Name != ActiveCartwall)) ActiveCartwall = Cartwalls[0].Name;
+    }
+
+    void Normalize()
+    {
+        AudioBufferMs = Math.Clamp(AudioBufferMs, PlayoutEngine.MinAudioBufferMs, PlayoutEngine.MaxAudioBufferMs);
+        NormalizeCartwalls();
 
         PlaylistItems ??= new();
         if (Playlist != null && PlaylistItems.Count == 0)

@@ -142,6 +142,13 @@
                                    Text="The computer on air looks at the songs coming up that have none: Cue In past the silence at the start, Cue Out before the silence at the end, and Mix where a fade-out has gone quiet (the next song starts there; on a hard ending the crossfade above, from the new Cue Out). Kept in the library for every studio, and the daily playlists made after count them; another file under the same name (a news bulletin fetched again) has them made again. Cue points set by hand always stay, and editing auto cue's makes them yours. Off: auto cue's are left out. To keep a song as it is, type 0:00 as its Cue In in the cue editor." />
                     </StackPanel>
                     <StackPanel Classes="computer">
+                        <TextBlock Classes="label" Text="Playback buffer (ms)" />
+                        <NumericUpDown x:Name="AudioBufferBox" Increment="5" FormatString="0"
+                                       Width="160" HorizontalAlignment="Left" />
+                        <TextBlock Classes="note" Margin="0,4,0,0"
+                                   Text="Defaults to 50 ms. Increase it if audio breaks up. Takes effect when Emi restarts." />
+                    </StackPanel>
+                    <StackPanel Classes="computer">
                         <TextBlock Classes="label" Text="Outputs (one desk channel each)" />
                         <Grid ColumnDefinitions="90,*,10,110,10,Auto" RowDefinitions="Auto,8,Auto,8,Auto">
                             <TextBlock Text="Music" VerticalAlignment="Center" FontWeight="SemiBold" />

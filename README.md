@@ -119,13 +119,17 @@ engine for decoding, mixing and streaming.
 - **Cue points**: mark the usual radio markers on any file: **Cue In** (start), **Intro** (talk-over until the
   vocals), **Outro** (start of the ending), **Mix** (where the next item starts while this one finishes) and
   **Cue Out** (stop). Playback, lengths, start times and the waveforms follow them, and an INTRO / OUTRO countdown
-  appears above the waveform for talking over. See [Cue points](#cue-points).
+  appears above the waveform for talking over. The playlist's **INTRO (S)** column shows the intro cue point in
+  seconds from the start of the file. See [Cue points](#cue-points).
 - **Tag editor**: right-click a playlist item or a file in the music browser → *Edit tags…* (Ctrl/Cmd+T) to
   change title, artist, album, genre, year, track number and comment, and to set or remove the cover picture
   (choose a JPEG/PNG or drop one on it). MP3s get ID3v2.3 tags; FLAC, OGG, M4A and WAV work too. The file on air
   can't be edited until it has finished playing.
-- **Cartwall**: 12 instant buttons that play over the music, with their length, and a countdown and a progress fill
-  while playing. The station's cartwalls are made in Sintoniza Pro; the host picks one and fires its carts.
+- **Cartwall**: 12 instant buttons that play over the music. Each cart shows its waveform and playable length.
+  The countdown and progress fill follow the waveform during playback, with leading and trailing silence trimmed.
+  Pro pushes a notification to Emi when station settings, including cartwalls, are saved. SQLite uses loopback.
+  Shared MySQL or MariaDB libraries use direct UDP between the apps, with a 30-second recovery check when a
+  notification is missed. Apps that share a library need to support schema version 31.
 - **Several stations in one library**: the music and the users are shared; each station has its own schedule,
   daily playlists, settings, cartwalls, studios and history. Sintoniza Pro makes stations (Station → New station…,
   starting from a copy of the settings, without the stream server, RDS name or website upload) and works on one at a time (chosen in its log-in, or Station → Work on, still logged in), without moving a studio's
@@ -313,6 +317,8 @@ engine for decoding, mixing and streaming.
   station ID or "we'll be right back", looped, read into memory when the stream starts: Station settings → Streaming →
   *When the sound card stops*). Once the card plays again the stream follows it; the STREAM lamp is amber meanwhile
   and the log (and Pro's studios' logs) says it.
+- **Playback buffer** (Settings → Audio): defaults to 50 ms. Increase it if audio breaks up under load.
+  The value is local to each Emi computer and takes effect on restart.
 - **Separate outputs for the mixing desk**: music and cartwall can each go to their own sound card or output pair
   (Out 1–2, 3–4, …), so they come up on separate desk faders. A test tone helps you find which fader is which.
   The stream always carries music and cartwall together. A third output, **Preview**, is for pre-listening in the

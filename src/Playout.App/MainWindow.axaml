@@ -356,11 +356,12 @@
                         </WrapPanel>
                     </Grid>
 
-                    <Grid DockPanel.Dock="Top" ColumnDefinitions="10,36,28,*,70,70" Margin="8,0,8,4">
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="10,36,28,*,70,70,78" Margin="8,0,8,4">
                         <TextBlock Grid.Column="1" Classes="caption" Text="#" />
                         <TextBlock Grid.Column="3" Classes="caption" Text="TITLE" />
                         <TextBlock Grid.Column="4" Classes="caption" Text="START" HorizontalAlignment="Right" />
                         <TextBlock Grid.Column="5" Classes="caption" Text="LENGTH" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Column="6" Classes="caption" Text="INTRO (S)" HorizontalAlignment="Right" />
                     </Grid>
 
                     <Panel>
@@ -375,21 +376,21 @@
                                         </Border>
                                         <Border Grid.Column="1" Classes="hour-line" />
                                     </Grid>
-                                    <Grid ColumnDefinitions="10,36,28,*,70,70" Classes="playlist-row"
+                                    <Grid ColumnDefinitions="10,36,28,*,70,70,78" Classes="playlist-row"
                                           Classes.playing="{Binding IsPlaying}"
                                           Classes.next="{Binding IsNext}"
                                           Classes.played="{Binding IsPlayed}"
                                           Classes.over="{Binding IsOverHour}"
                                           Classes.preview="{Binding IsPreview}"
                                           Classes.empty="{Binding IsEmptyBreak}">
-                                        <Border Grid.ColumnSpan="6" Classes="music-bg" IsVisible="{Binding IsMusic}" />
-                                        <Border Grid.ColumnSpan="6" Classes="break-bg" IsVisible="{Binding IsAdBreak}" />
-                                        <Border Grid.ColumnSpan="6" Classes="jingle-bg" IsVisible="{Binding IsJingleRow}" />
-                                        <Border Grid.ColumnSpan="6" Classes="programme-bg" IsVisible="{Binding IsProgramme}" />
-                                        <Border Grid.ColumnSpan="6" Classes="stream-bg" IsVisible="{Binding IsStreamRow}" />
-                                        <Border Grid.ColumnSpan="6" Classes="programme-bg" IsVisible="{Binding IsPause}" />
-                                        <Border Grid.ColumnSpan="6" Classes="row-bg" IsVisible="{Binding IsPlaying}" />
-                                        <c:ProgressFill Grid.ColumnSpan="6" Classes="row-progress" Value="{Binding Progress}"
+                                        <Border Grid.ColumnSpan="7" Classes="music-bg" IsVisible="{Binding IsMusic}" />
+                                        <Border Grid.ColumnSpan="7" Classes="break-bg" IsVisible="{Binding IsAdBreak}" />
+                                        <Border Grid.ColumnSpan="7" Classes="jingle-bg" IsVisible="{Binding IsJingleRow}" />
+                                        <Border Grid.ColumnSpan="7" Classes="programme-bg" IsVisible="{Binding IsProgramme}" />
+                                        <Border Grid.ColumnSpan="7" Classes="stream-bg" IsVisible="{Binding IsStreamRow}" />
+                                        <Border Grid.ColumnSpan="7" Classes="programme-bg" IsVisible="{Binding IsPause}" />
+                                        <Border Grid.ColumnSpan="7" Classes="row-bg" IsVisible="{Binding IsPlaying}" />
+                                        <c:ProgressFill Grid.ColumnSpan="7" Classes="row-progress" Value="{Binding Progress}"
                                                         IsVisible="{Binding IsPlaying}" />
                                         <Border Classes="row-marker" HorizontalAlignment="Left" />
                                         <TextBlock Grid.Column="1" Classes="muted digits" Text="{Binding NumberText}" VerticalAlignment="Center" />
@@ -435,6 +436,7 @@
                                         <TextBlock Grid.Column="4" Classes="muted digits" Classes.timed="{Binding IsTimed}" Text="{Binding StartTime}"
                                                    HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="{Binding TimedTip}" />
                                         <TextBlock Grid.Column="5" Classes="digits" Text="{Binding Length}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="6" Classes="muted digits" Text="{Binding Intro}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                     </Grid>
                                     </DockPanel>
                                 </DataTemplate>

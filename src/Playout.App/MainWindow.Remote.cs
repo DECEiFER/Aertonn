@@ -68,8 +68,8 @@ public partial class MainWindow : IRemoteHandler
             name = c.Path == null ? "" : Path.GetFileNameWithoutExtension(c.Path),
             color = c.Color,
             icon = CartLook.Icons.FirstOrDefault(i => i.Key == c.Icon).Data,
-            time = c.Path != null && CartLength(c.Path) is { } length ? Format.Duration(Math.Ceiling(length)) : "",
-            playing = _playingCarts.ContainsKey((_page, i)),
+            time = CartTime(i),
+            playing = c.Path is { } path && _playingCarts.ContainsKey((_page.Name, i, path)),
         }).ToList();
         return new
         {

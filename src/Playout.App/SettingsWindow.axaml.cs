@@ -296,6 +296,9 @@ public partial class SettingsWindow : PageWindow
         ShowAlerts(settings.Alerts ?? new());
         BuildGpio(settings.Gpio ?? new());
         LoadScreen(settings.Screen ?? new());
+        AudioBufferBox.Minimum = PlayoutEngine.MinAudioBufferMs;
+        AudioBufferBox.Maximum = PlayoutEngine.MaxAudioBufferMs;
+        AudioBufferBox.Value = settings.AudioBufferMs;
         var devices = PlayoutEngine.GetOutputDevices().Prepend(DefaultDevice).ToList();
         SetupOutput(MusicDeviceBox, MusicChannelBox, MusicTestButton, devices, settings.MusicOutput ?? new());
         SetupOutput(CartDeviceBox, CartChannelBox, CartTestButton, devices, settings.CartOutput ?? new());
@@ -1036,6 +1039,7 @@ public partial class SettingsWindow : PageWindow
         _settings.Alerts = AlertsFromUi();
         _settings.Gpio = GpioFromUi();
         _settings.Screen = ScreenFromUi();
+        _settings.AudioBufferMs = (int)(AudioBufferBox.Value ?? PlayoutEngine.DefaultAudioBufferMs);
         _settings.MusicOutput = RouteFrom(MusicDeviceBox, MusicChannelBox);
         _settings.CartOutput = RouteFrom(CartDeviceBox, CartChannelBox);
         _settings.PreviewOutput = RouteFrom(PreviewDeviceBox, PreviewChannelBox);

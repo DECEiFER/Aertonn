@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Playout.App.Controls;
 using Playout.Engine;
 
 namespace Playout.App;
@@ -17,9 +18,11 @@ namespace Playout.App;
 public partial class MainWindow
 {
     readonly CartSlot[] _carts = new CartSlot[AppSettings.CartCount];
+    // Opening a wall can need twelve waveforms. Limit concurrent decoding while the studio is on air.
+    readonly SemaphoreSlim _cartDecoders = new(2);
 
     /// <summary>Carts on air, by cartwall and button, so a cart keeps playing (and can still be stopped) after switching cartwalls.</summary>
-    readonly Dictionary<(CartwallPage Page, int Index), int> _playingCarts = new();
+    readonly Dictionary<(string Page, int Index, string Path), int> _playingCarts = new();
     readonly Dictionary<int, (string Path, DateTime Started)> _cartsOnAir = new(); // for the as-run log, by handle
 
     CartwallPage _page = null!;
@@ -35,6 +38,15 @@ public partial class MainWindow
         public required Border Color;
         /// <summary>Two star columns: played part (with the fill) and the rest.</summary>
         public required Grid Progress;
+        public required CartWaveform Waveform;
+        public string? Path;
+        public Task<CartAudio?>? Audio;
+        public CartAudio? Ready => Audio is { IsCompletedSuccessfully: true } task ? task.Result : null;
+    }
+
+    sealed record CartAudio(Waveform Wave, double Start, double End)
+    {
+        public double Length => End - Start;
     }
 
     /// <summary>Carts can be assigned and cartwalls made here (false: the station's, from Sintoniza Pro).</summary>
@@ -73,14 +85,15 @@ public partial class MainWindow
             var progress = new Grid { ColumnDefinitions = new ColumnDefinitions("0*,1*"), IsHitTestVisible = false };
             progress.Children.Add(fill);
 
-            var button = new Button { Content = new Panel { Children = { color, progress, content } } };
+            var waveform = new CartWaveform { IsHitTestVisible = false };
+            var button = new Button { Content = new Panel { Children = { color, waveform, progress, content } } };
             button.Classes.Add("cart");
             button.Click += (_, _) => ToggleCart(index);
 
             // The cartwalls are the station's, made in Sintoniza Pro: here they are only played.
             if (!CartsEditable)
             {
-                _carts[i] = new CartSlot { Button = button, Name = name, Time = time, Number = number, Icon = icon, Color = color, Progress = progress };
+                _carts[i] = new CartSlot { Button = button, Name = name, Time = time, Number = number, Icon = icon, Color = color, Progress = progress, Waveform = waveform };
                 Cartwall.Children.Add(button);
                 continue;
             }
@@ -105,7 +118,7 @@ public partial class MainWindow
             menu.Opening += (_, _) => FillCartMenu(menu, index);
             button.ContextMenu = menu;
 
-            _carts[i] = new CartSlot { Button = button, Name = name, Time = time, Number = number, Icon = icon, Color = color, Progress = progress };
+            _carts[i] = new CartSlot { Button = button, Name = name, Time = time, Number = number, Icon = icon, Color = color, Progress = progress, Waveform = waveform };
             Cartwall.Children.Add(button);
         }
 
@@ -188,7 +201,6 @@ public partial class MainWindow
     {
         StopCart(_page, index);
         _page.Carts[index].Path = path;
-        _cartLengths.Remove(path); // measured again (the file may have changed)
         ShowCart(index);
         _settings.Save();
         _engine?.MeasureLoudness([path]);
@@ -209,21 +221,38 @@ public partial class MainWindow
             _carts[i].Number.Text = CartShortcut(i) is { Length: > 0 } key ? $"{i + 1} · {key}" : (i + 1).ToString();
     }
 
-    /// <summary>How long each cart's file plays (measured once, in the background); NaN while measuring.</summary>
-    readonly Dictionary<string, double> _cartLengths = new();
-
-    /// <summary>A cart's length, or null until it is known (it is measured then, and the carts shown again).</summary>
-    double? CartLength(string path)
+    async Task<CartAudio?> ReadCartAudio(PlayoutEngine engine, string path)
     {
-        if (_cartLengths.TryGetValue(path, out double length)) return double.IsNaN(length) || length <= 0 ? null : length;
-        _cartLengths[path] = double.NaN;
-        Task.Run(() => AudioProbe.Duration(path) ?? 0).ContinueWith(t => Dispatcher.UIThread.Post(() =>
+        await _cartDecoders.WaitAsync().ConfigureAwait(false);
+        try
         {
-            _cartLengths[path] = t.IsCompletedSuccessfully ? t.Result : 0;
-            UpdateCarts();
-        }));
-        return null;
+            var wave = await engine.LoadWaveformAsync(path).ConfigureAwait(false);
+            if (wave == null) return null;
+            var (start, end) = CueDetector.CartBounds(wave);
+            return new CartAudio(wave, start, end);
+        }
+        finally { _cartDecoders.Release(); }
     }
+
+    async Task ShowCartWaveform(CartSlot slot, string? path)
+    {
+        slot.Path = path;
+        slot.Audio = null;
+        slot.Waveform.SetPeaks(ReadOnlyMemory<float>.Empty);
+        if (path == null || _engine is not { } engine) return;
+        var load = slot.Audio = ReadCartAudio(engine, path);
+        try
+        {
+            if (await load is not { } audio || slot.Audio != load) return;
+            int first = (int)Math.Round(audio.Start * audio.Wave.PointsPerSecond);
+            int last = (int)Math.Round(audio.End * audio.Wave.PointsPerSecond);
+            slot.Waveform.SetPeaks(audio.Wave.Peak.AsMemory(first, last - first));
+        }
+        catch (Exception ex) { AppLog.Write($"Cart waveform: {ex.Message}"); }
+    }
+
+    string CartTime(int index) =>
+        _carts[index].Ready is { Length: > 0 } audio ? Format.Duration(Math.Ceiling(audio.Length)) : "";
 
     void ShowCart(int index)
     {
@@ -236,6 +265,7 @@ public partial class MainWindow
         slot.Button.Classes.Set("empty", item.Path == null);
         slot.Button.Classes.Set("colored", item.Color != null);
         ToolTip.SetTip(slot.Button, item.Path);
+        if (slot.Path != item.Path) _ = ShowCartWaveform(slot, item.Path);
     }
 
     async Task AssignCart(int index)
@@ -251,10 +281,15 @@ public partial class MainWindow
     void ToggleCart(int index)
     {
         if (_engine == null || _page.Carts[index].Path is not { } path) return;
-        if (_playingCarts.ContainsKey((_page, index))) StopCart(_page, index);
-        else if (_engine.FireCart(path) is var h && h != 0)
+        var key = (_page.Name, index, path);
+        if (_playingCarts.ContainsKey(key)) { StopCart(_page, index); return; }
+
+        var audio = _carts[index].Ready;
+        // Cue Out is omitted when the waveform runs to the end of the file.
+        double? end = audio is { } a && a.End < a.Wave.Duration ? a.End : null;
+        if (_engine.FireCart(path, audio?.Start ?? 0, end) is var h && h != 0)
         {
-            _playingCarts[(_page, index)] = h;
+            _playingCarts[key] = h;
             _cartsOnAir[h] = (path, DateTime.UtcNow);
             if (!IsStandby) _library.RecordPlay(path, "", Path.GetFileNameWithoutExtension(path), "cart"); // standby: not on air
         }
@@ -262,7 +297,7 @@ public partial class MainWindow
 
     void StopCart(CartwallPage page, int index)
     {
-        if (!_playingCarts.Remove((page, index), out int handle)) return;
+        if (page.Carts[index].Path is not { } path || !_playingCarts.Remove((page.Name, index, path), out int handle)) return;
         _engine?.StopCart(handle);
         LogCart(handle);
     }
@@ -283,7 +318,7 @@ public partial class MainWindow
     void UpdateCarts()
     {
         // Forget carts that have finished, on any cartwall.
-        var progress = new Dictionary<(CartwallPage, int), (double Left, double Played)>();
+        var progress = new Dictionary<(string, int, string), (double Left, double Played)>();
         foreach (var (key, handle) in _playingCarts.ToList())
         {
             if (_engine?.CartProgress(handle) is { } p) progress[key] = p;
@@ -297,11 +332,10 @@ public partial class MainWindow
         for (int i = 0; i < _carts.Length; i++)
         {
             var slot = _carts[i];
-            bool playing = progress.TryGetValue((_page, i), out var p);
+            (double Left, double Played) p = default;
+            bool playing = slot.Path is { } path && progress.TryGetValue((_page.Name, i, path), out p);
             slot.Button.Classes.Set("playing", playing);
-            // Playing: the time left; else how long it lasts.
-            slot.Time.Text = playing ? "-" + Format.Duration(Math.Ceiling(p.Left))
-                : _page.Carts[i].Path is { } path && CartLength(path) is { } length ? Format.Duration(Math.Ceiling(length)) : "";
+            slot.Time.Text = playing ? "-" + Format.Duration(Math.Ceiling(p.Left)) : CartTime(i);
             double played = playing ? p.Played : 0;
             slot.Progress.ColumnDefinitions[0].Width = new GridLength(played, GridUnitType.Star);
             slot.Progress.ColumnDefinitions[1].Width = new GridLength(1 - played, GridUnitType.Star);

@@ -15,21 +15,61 @@ public partial class MainWindow
     string? _zoneNote;
     DateTime _nextStationCheck;
     bool _stationBusy;
+    bool _stationSyncClosed;
+    LibraryDb? _stationDb;
+    long _stationId;
+    StationChangeFeed? _stationChanges;
+
+    void ListenForStationChanges()
+    {
+        var db = _library.Db;
+        long station = CurrentStation.Id;
+        if (_stationSyncClosed || (ReferenceEquals(db, _stationDb) && station == _stationId)) return;
+        _stationChanges?.Dispose();
+        _stationChanges = null;
+        _stationDb = db;
+        _stationId = station;
+        _stationVersion = -1;
+        _nextStationCheck = DateTime.MinValue;
+        if (db == null) return;
+
+        try
+        {
+            _stationChanges = new StationChangeFeed(db, station, () => Dispatcher.UIThread.Post(() =>
+            {
+                if (_stationSyncClosed || !ReferenceEquals(db, _stationDb) || station != _stationId) return;
+                _nextStationCheck = DateTime.MinValue;
+                SyncStationSettings(DateTime.UtcNow);
+            }));
+        }
+        catch (Exception ex) { AppLog.Write($"Station settings notifications unavailable: {ex.Message}"); }
+        SyncStationSettings(DateTime.UtcNow);
+    }
+
+    void StopStationSettingsSync()
+    {
+        _stationSyncClosed = true;
+        _stationChanges?.Dispose();
+    }
 
     /// <summary>
-    /// Every 30 seconds: when Pro saved the station's settings (or at start), they are put over this computer's
-    /// and applied. A database that has none yet gets this computer's (the first studio after the upgrade).
+    /// Read on notification or at start. The periodic check renews the subscription and recovers missed changes.
+    /// A database that has no settings yet gets this computer's (the first studio after the upgrade).
     /// </summary>
     void SyncStationSettings(DateTime now)
     {
-        if (now < _nextStationCheck || _stationBusy || _library.Db is not { } db) return;
+        if (_stationSyncClosed || now < _nextStationCheck || _stationBusy || _stationDb is not { } db) return;
         _nextStationCheck = now.AddSeconds(30);
         _stationBusy = true;
         long known = _stationVersion;
+        long stationId = _stationId;
+        var changes = _stationChanges;
         var mine = _settings;
         Task.Run(() =>
         {
-            var store = new StationStore(db);
+            try { changes?.Renew(); }
+            catch (Exception ex) { AppLog.Write($"Station settings subscription not renewed: {ex.Message}"); }
+            var store = new StationStore(db, stationId);
             long version = store.Version();
             if (version == known) return ((StationSettings?)null, version);
             if (version == 0)
@@ -39,6 +79,7 @@ public partial class MainWindow
         }).ContinueWith(t => Dispatcher.UIThread.Post(() =>
         {
             _stationBusy = false;
+            if (_stationSyncClosed || !ReferenceEquals(db, _stationDb) || stationId != _stationId) return;
             if (!t.IsCompletedSuccessfully)
             {
                 AppLog.Write($"Station settings not read: {t.Exception?.GetBaseException().Message}");
@@ -46,7 +87,7 @@ public partial class MainWindow
             }
             var (station, version) = t.Result;
             _stationVersion = version;
-            _settings.StationSettingsStation = CurrentStation.Id; // the copy is this station's now
+            _settings.StationSettingsStation = stationId; // the copy is this station's now
             if (station == null) { StartHeldStream(); ApplyListeners(); return; }
             bool first = known < 0;
             station.ApplyTo(_settings);

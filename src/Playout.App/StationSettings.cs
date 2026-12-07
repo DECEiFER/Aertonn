@@ -139,7 +139,7 @@ public sealed class StationSettings
         s.Downloads = Downloads?.Select(d => d.Clone()).ToList() ?? new();
         s.Listeners = Listeners?.Clone() ?? new();
         s.Cartwalls = Cartwalls is { Count: > 0 } pages ? pages : s.Cartwalls;
-        if (s.ActiveCartwall is { } active && s.Cartwalls.All(c => c.Name != active)) s.ActiveCartwall = s.Cartwalls.FirstOrDefault()?.Name;
+        s.NormalizeCartwalls();
         s.Library.Folders = LibraryFolders?.ToList() ?? new();
         s.Takes = Takes ?? new();
         s.FillerGapSeconds = FillerGapSeconds;
@@ -171,10 +171,12 @@ public sealed class StationSettings
 }
 
 /// <summary>The station's settings in the database: read, saved as a new version (a save over a newer one is refused).</summary>
-public sealed class StationStore(LibraryDb db)
+public sealed class StationStore(LibraryDb db, long? station = null)
 {
     /// <summary>The station whose settings these are: this computer's (<see cref="CurrentStation"/>).</summary>
     public static long Station => CurrentStation.Id;
+
+    long StationId => station ?? Station;
 
     public LibraryDb Db => db;
 
@@ -182,14 +184,14 @@ public sealed class StationStore(LibraryDb db)
     public long Version()
     {
         using var c = db.Connect();
-        return c.ExecuteScalar<long?>("SELECT version FROM station_settings WHERE station_id = @Station", new { Station }) ?? 0;
+        return c.ExecuteScalar<long?>("SELECT version FROM station_settings WHERE station_id = @Station", new { Station = StationId }) ?? 0;
     }
 
     /// <summary>The settings and their version; null when they were never saved.</summary>
     public (StationSettings? Settings, long Version) Load()
     {
         using var c = db.Connect();
-        var row = c.QueryFirstOrDefault<(string Settings, long Version)>("SELECT settings, version FROM station_settings WHERE station_id = @Station", new { Station });
+        var row = c.QueryFirstOrDefault<(string Settings, long Version)>("SELECT settings, version FROM station_settings WHERE station_id = @Station", new { Station = StationId });
         return row.Settings == null ? (null, 0) : (StationSettings.FromJson(row.Settings), row.Version);
     }
 
@@ -199,10 +201,11 @@ public sealed class StationStore(LibraryDb db)
     /// </summary>
     public long Save(StationSettings settings, long? expected, string by)
     {
+        long stationId = StationId;
         using var c = db.Connect();
         using var tx = c.BeginTransaction();
         var current = c.QueryFirstOrDefault<(long Version, string UpdatedAt, string UpdatedBy)?>(
-            "SELECT version, updated_at, updated_by FROM station_settings WHERE station_id = @Station" + db.ForUpdate, new { Station }, tx);
+            "SELECT version, updated_at, updated_by FROM station_settings WHERE station_id = @Station" + db.ForUpdate, new { Station = stationId }, tx);
         if (expected is { } want && (current?.Version ?? 0) != want)
             throw new ScheduleStore.ChangedException(
                 DateTime.TryParse(current?.UpdatedAt, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) ? StationTime.FromUtc(at) : StationTime.Now,
@@ -212,12 +215,17 @@ public sealed class StationStore(LibraryDb db)
         c.Execute(current == null
                 ? "INSERT INTO station_settings (station_id, settings, version, updated_at, updated_by) VALUES (@Station, @json, @version, @now, @by)"
                 : "UPDATE station_settings SET settings = @json, version = @version, updated_at = @now, updated_by = @by WHERE station_id = @Station",
-            new { Station, json = settings.ToJson(), version, now, by }, tx);
+            new { Station = stationId, json = settings.ToJson(), version, now, by }, tx);
         tx.Commit();
+        _ = Task.Run(async () =>
+        {
+            try { await StationChangeFeed.Publish(db, stationId).ConfigureAwait(false); }
+            catch (Exception ex) { AppLog.Write($"Station settings notification not sent: {ex.Message}"); }
+        });
         // The stations list (the station pickers) goes by the name in its settings.
-        try { db.RenameStation(Station, settings.StationName); }
+        try { db.RenameStation(stationId, settings.StationName); }
         catch (Exception) { /* a name another station has: the list keeps the one it had */ }
-        try { db.SetStationTimeZone(Station, settings.TimeZone ?? ""); }
+        try { db.SetStationTimeZone(stationId, settings.TimeZone ?? ""); }
         catch (Exception) { /* only the list's copy: the settings, saved, are what counts */ }
         return version;
     }

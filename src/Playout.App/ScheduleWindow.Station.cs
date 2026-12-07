@@ -78,7 +78,7 @@ public partial class ScheduleWindow
         }, () => store.Db);
         window.Finished += async saved =>
         {
-            if (saved is true) SavedText.Text = L.F("Station settings saved at {0:HH:mm:ss}. The playouts take them within a minute.", StationTime.Now);
+            if (saved is true) SavedText.Text = L.F("Station settings saved at {0:HH:mm:ss}.", StationTime.Now);
             await ShowStationSettings(store); // as saved now (or undone)
         };
         // The Test buttons of the website: what the studios played last, if it is still on air.
@@ -108,7 +108,7 @@ public partial class ScheduleWindow
         });
         window.Finished += async saved =>
         {
-            if (saved is true) SavedText.Text = L.F("Cartwalls saved at {0:HH:mm:ss}. The playouts take them within a minute.", StationTime.Now);
+            if (saved is true) SavedText.Text = L.F("Cartwalls saved at {0:HH:mm:ss}.", StationTime.Now);
             await ShowCartwalls(store);
         };
         Show(CartwallsTab, window);

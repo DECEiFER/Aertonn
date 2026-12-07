@@ -151,8 +151,7 @@ public static class CueDetector
     /// </summary>
     public static CuePoints Detect(Waveform w, CuePoints current)
     {
-        int first = Array.FindIndex(w.Peak, p => p >= SilencePeak);
-        int last = Array.FindLastIndex(w.Peak, p => p >= SilencePeak);
+        var (first, last) = SoundRange(w);
         if (first < 0 || last <= first) return current;
 
         double pps = w.PointsPerSecond;
@@ -171,6 +170,19 @@ public static class CueDetector
             CueOut = Math.Round(cueOut, 2),
             Mix = Math.Round(Math.Clamp(mix, cueIn, cueOut), 2),
         };
+    }
+
+    static (int First, int Last) SoundRange(Waveform wave) =>
+        (Array.FindIndex(wave.Peak, p => p >= SilencePeak), Array.FindLastIndex(wave.Peak, p => p >= SilencePeak));
+
+    /// <summary>Trim edge silence on a cart, including short jingles, using the same threshold as library auto cue.</summary>
+    public static (double Start, double End) CartBounds(Waveform wave)
+    {
+        var (first, last) = SoundRange(wave);
+        if (first < 0) return (0, wave.Duration);
+        double start = first / wave.PointsPerSecond;
+        double end = (last + 1) / wave.PointsPerSecond;
+        return (start > 0.05 ? start : 0, end < wave.Duration - 0.1 ? end : wave.Duration);
     }
 
     /// <summary>

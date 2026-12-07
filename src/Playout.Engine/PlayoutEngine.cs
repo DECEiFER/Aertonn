@@ -14,6 +14,10 @@ namespace Playout.Engine;
 /// </summary>
 public sealed class PlayoutEngine : IDisposable
 {
+    public const int DefaultAudioBufferMs = 50;
+    public const int MinAudioBufferMs = 10;
+    public const int MaxAudioBufferMs = 5000;
+
     const double StopFadeSeconds = 0.4;
     const double CartStopFadeSeconds = 0.25;
     const double CueOutFadeSeconds = 0.05; // just enough to avoid a click when cutting at Cue Out
@@ -73,7 +77,7 @@ public sealed class PlayoutEngine : IDisposable
     readonly List<int> _playingOut = new(); // decks past their Mix marker, finishing under the next item
     readonly HashSet<int> _fading = new();  // decks fading out before they are freed
     readonly HashSet<string> _tagWriting = new(); // files whose tags are being written: not opened ahead of time meanwhile
-    readonly ConcurrentDictionary<int, byte> _carts = new(); // carts fired and not stopped (some may have ended)
+    readonly ConcurrentDictionary<int, (long Start, long End)> _carts = new();
     TimeSignalSettings _timeSignal = new();
     (DateTime Hour, double Seconds)? _signalLead; // where the hour falls in that hour's signal (seconds)
     DateTime? _signalHour;   // the next top of the hour that gets the signal (local time)
@@ -194,9 +198,15 @@ public sealed class PlayoutEngine : IDisposable
     /// <param name="cues">Cue points per file; applied when files are added.</param>
     /// <param name="forceDevice">Send every bus to this BASS device regardless of routing (0 = "no sound", for testing).</param>
     /// <param name="loudness">Measured loudness per file (loudness levelling); null = kept in the temp folder.</param>
-    public PlayoutEngine(AudioRouting routing, CueStore cues, int? forceDevice = null, LoudnessStore? loudness = null)
+    /// <param name="audioBufferMs">BASS playback buffer, in milliseconds, for newly created playback channels.</param>
+    public PlayoutEngine(AudioRouting routing, CueStore cues, int? forceDevice = null, LoudnessStore? loudness = null,
+        int audioBufferMs = DefaultAudioBufferMs)
     {
         LoadPlugins();
+        int buffer = Math.Clamp(audioBufferMs, MinAudioBufferMs, MaxAudioBufferMs);
+        // BASS refills playback buffers every 100 ms by default. Keep the refill interval below the buffer length.
+        Bass.Configure(Configuration.UpdatePeriod, Math.Clamp(buffer / 4, 5, 100));
+        Bass.Configure(Configuration.PlaybackBufferLength, buffer);
         _cues = cues;
         _loudnessStore = loudness ?? new LoudnessStore(Path.Combine(Path.GetTempPath(), "radio-playout-loudness.txt"));
         _loudnessWorker = new LoudnessWorker(_loudnessStore);
@@ -1030,13 +1040,26 @@ public sealed class PlayoutEngine : IDisposable
     });
 
     /// <summary>Fire a cart (jingle/ID) over whatever is on air. Returns a handle for <see cref="StopCart"/>.</summary>
-    public int FireCart(string path)
+    public int FireCart(string path, double cueIn = 0, double? cueOut = null)
     {
         int h = OpenStream(path, prescan: false);
         if (h == 0) { Emit(L.F("Cart failed: {0} ({1})", Path.GetFileName(path), Bass.LastError)); return 0; }
+
+        long length = Bass.ChannelGetLength(h, PositionFlags.Bytes);
+        long start = cueIn > 0 ? Bass.ChannelSeconds2Bytes(h, cueIn) : 0;
+        long end = cueOut is { } at ? Math.Min(length, Bass.ChannelSeconds2Bytes(h, at)) : length;
+        if (start < 0 || start >= end || (start > 0 && !Bass.ChannelSetPosition(h, start)))
+            (start, end) = (0, length);
+        long limit = end > start && end < length
+            ? Bass.ChannelSeconds2Bytes(_graph.CartBus, Bass.ChannelBytes2Seconds(h, end - start)) : 0;
         SetGain(h, GainFor(path, isStream: false));
-        BassMix.MixerAddChannel(_graph.CartBus, h, BassFlags.AutoFree);
-        _carts[h] = 0;
+        if (!BassMix.MixerAddChannel(_graph.CartBus, h, BassFlags.AutoFree, 0, limit))
+        {
+            Emit(L.F("Cart failed: {0} ({1})", Path.GetFileName(path), Bass.LastError));
+            Bass.StreamFree(h);
+            return 0;
+        }
+        _carts[h] = (start, end);
         return h;
     }
 
@@ -1051,12 +1074,16 @@ public sealed class PlayoutEngine : IDisposable
     /// <summary>Seconds left on a cart and how much of it has played (0–1), or null when it has finished.</summary>
     public (double Left, double Played)? CartProgress(int handle)
     {
-        if (handle == 0 || Bass.ChannelIsActive(handle) == PlaybackState.Stopped) return null;
-        long len = Bass.ChannelGetLength(handle, PositionFlags.Bytes);
-        if (len < 0) return null;
+        if (!_carts.TryGetValue(handle, out var span)) return null;
+        if (Bass.ChannelIsActive(handle) == PlaybackState.Stopped)
+        {
+            _carts.TryRemove(handle, out _);
+            return null;
+        }
+        if (span.End <= span.Start) return (0, 0);
         // Until the mixer has rendered the first block there is no position yet.
-        long pos = Math.Clamp(BassMix.ChannelGetPosition(handle, PositionFlags.Bytes, _graph.CartDelay), 0, len);
-        return (Bass.ChannelBytes2Seconds(handle, len - pos), len > 0 ? (double)pos / len : 0);
+        long pos = Math.Clamp(BassMix.ChannelGetPosition(handle, PositionFlags.Bytes, _graph.CartDelay), span.Start, span.End);
+        return (Bass.ChannelBytes2Seconds(handle, span.End - pos), (double)(pos - span.Start) / (span.End - span.Start));
     }
 
     /// <summary>Amplitude envelope for drawing; decoded off the on-air path and cached.</summary>
