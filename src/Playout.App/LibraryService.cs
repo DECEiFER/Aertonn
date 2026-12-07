@@ -97,15 +97,16 @@ sealed class LibraryService
     }
 
     /// <summary>Adds an item that went on air to the history. Safe from any thread; written in order.</summary>
-    public void RecordPlay(Track track, string source) => RecordPlay(track.Path, track.Artist, track.Title, source);
+    public void RecordPlay(Track track, string source, bool countsForRotation = true) =>
+        RecordPlay(track.Path, track.Artist, track.Title, source, countsForRotation);
 
-    public void RecordPlay(string path, string artist, string title, string source)
+    public void RecordPlay(string path, string artist, string title, string source, bool countsForRotation = true)
     {
         if (Db is not { } db) return;
         var at = DateTime.UtcNow;
         Queue(() =>
         {
-            try { db.RecordPlay(path, artist, title, at, source); }
+            try { db.RecordPlay(path, artist, title, at, source, countsForRotation); }
             catch (Exception ex) { Post(L.F("Play history not saved: {0}", ex.Message)); }
         });
     }

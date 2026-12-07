@@ -60,8 +60,14 @@ public sealed class WaveformView : Control
     bool _animating;
 
     // Overview column cache (rebuilt when the width or waveform changes).
-    float[]? _columns;
-    double _columnsWidth;
+    OverviewColumns? _columns;
+    sealed record OverviewColumns(double Width, float[] Values);
+
+    sealed record OutgoingWave(Waveform Wave, double Duration, CueMarkers? Markers, double Position, long Started, double Seconds)
+    {
+        public OverviewColumns? Columns;
+    }
+    OutgoingWave? _outgoing;
 
     public WaveformMode Mode { get; set; } = WaveformMode.Scrolling;
 
@@ -70,9 +76,26 @@ public sealed class WaveformView : Control
 
     public void SetTrack(Waveform? wave, double duration)
     {
-        _wave = wave;
+        _wave = wave is { Peak.Length: > 0 } ? wave : null;
         _duration = duration;
         _columns = null;
+        InvalidateVisual();
+    }
+
+    internal bool IsBlending => _outgoing != null;
+
+    internal void BeginBlend(double seconds)
+    {
+        _outgoing = seconds > 0 && _wave != null && _playing
+            ? new(_wave, _duration, _markers, DisplayPosition(), Stopwatch.GetTimestamp(), seconds) { Columns = _columns }
+            : null;
+        InvalidateVisual();
+    }
+
+    internal void EndBlend()
+    {
+        if (_outgoing == null) return;
+        _outgoing = null;
         InvalidateVisual();
     }
 
@@ -92,12 +115,12 @@ public sealed class WaveformView : Control
         InvalidateVisual();
     }
 
-    public void UpdatePosition(double reported, bool playing)
+    public void UpdatePosition(double reported, bool playing, bool trackChanged = false)
     {
         double predicted = DisplayPosition();
         double error = reported - predicted;
         // Jumps (new track, seek, pause/resume) snap; small errors are blended out over a few updates.
-        double next = !playing || !_playing || Math.Abs(error) > 0.25 ? reported : predicted + error * 0.15;
+        double next = trackChanged || !playing || !_playing || Math.Abs(error) > 0.25 ? reported : predicted + error * 0.15;
 
         _anchorPos = next;
         _anchorTicks = Stopwatch.GetTimestamp();
@@ -137,32 +160,62 @@ public sealed class WaveformView : Control
         ctx.FillRectangle(Background, b, 4);
         double mid = b.Height / 2;
 
-        if (_wave == null || _duration <= 0)
+        if (b.Width <= 0 || b.Height <= 0) return;
+        double progress = 1;
+        if (_outgoing is { } outgoing)
         {
-            ctx.FillRectangle(CenterLine, new Rect(0, mid - 0.5, b.Width, 1));
-            return;
+            progress = Stopwatch.GetElapsedTime(outgoing.Started).TotalSeconds / outgoing.Seconds;
+            if (progress >= 1) _outgoing = null;
         }
 
-        using (ctx.PushClip(new RoundedRect(b, 4)))
+        using var clip = ctx.PushClip(new RoundedRect(b, 4));
+        bool scrolling = Mode == WaveformMode.Scrolling;
+        bool hasWave = _wave != null && _duration > 0;
+        if (scrolling || (!hasWave && _outgoing == null))
+            ctx.FillRectangle(CenterLine, new Rect(0, mid - 0.5, b.Width, 1));
+
+        if (_outgoing is { } old)
         {
-            if (Mode == WaveformMode.Scrolling) RenderScrolling(ctx, b, mid);
-            else RenderOverview(ctx, b, mid);
+            double elapsed = Stopwatch.GetElapsedTime(old.Started).TotalSeconds;
+            // Ease both ends of the dissolve while the waveforms continue moving at playback speed.
+            progress = progress * progress * (3 - 2 * progress);
+            using var opacity = ctx.PushOpacity(1 - progress);
+            if (scrolling) RenderScrolling(ctx, b, mid, old.Wave, old.Duration, old.Position + elapsed, old.Markers);
+            else RenderOverview(ctx, b, mid, old.Wave, old.Duration, old.Position + elapsed, old.Markers, ref old.Columns);
         }
+
+        if (hasWave)
+        {
+            double pos = DisplayPosition();
+            if (_outgoing != null)
+            {
+                using var opacity = ctx.PushOpacity(progress);
+                DrawIncoming();
+            }
+            else DrawIncoming();
+
+            void DrawIncoming()
+            {
+                if (scrolling) RenderScrolling(ctx, b, mid, _wave!, _duration, pos, _markers);
+                else RenderOverview(ctx, b, mid, _wave!, _duration, pos, _markers, ref _columns);
+            }
+        }
+        if (scrolling && (hasWave || _outgoing != null))
+            ctx.FillRectangle(Playhead, new Rect(HeadX(b.Width) - 1, 0, 2, b.Height));
     }
 
-    void RenderScrolling(DrawingContext ctx, Rect b, double mid)
+    static double HeadX(double width) => Math.Round(width * PlayheadFraction);
+
+    void RenderScrolling(DrawingContext ctx, Rect b, double mid, Waveform wave, double duration, double pos, CueMarkers? markers)
     {
-        var wave = _wave!;
-        double pos = Math.Clamp(DisplayPosition(), 0, _duration);
+        pos = Math.Clamp(pos, 0, duration);
         double pxPerSec = b.Width / WindowSeconds;
-        double headX = Math.Round(b.Width * PlayheadFraction);
+        double headX = HeadX(b.Width);
         const double step = 3, bar = 2;
         double amp = mid - 3;
 
-        ctx.FillRectangle(CenterLine, new Rect(0, mid - 0.5, b.Width, 1));
-
         double X(double t) => headX + (t - pos) * pxPerSec;
-        DrawZones(ctx, b, X);
+        DrawZones(ctx, b, X, markers);
 
         // Align bars to absolute time so they don't shimmer as the view moves.
         double secPerStep = step / pxPerSec;
@@ -171,7 +224,7 @@ public sealed class WaveformView : Control
         {
             double x = headX + (t - pos) * pxPerSec;
             if (x > b.Width) break;
-            if (t < 0 || t >= _duration) continue;
+            if (t < 0 || t >= duration) continue;
 
             var (peak, rms) = Range(wave, t, t + secPerStep);
             bool played = t + secPerStep <= pos;
@@ -181,64 +234,63 @@ public sealed class WaveformView : Control
         }
 
         // End of track.
-        double endX = headX + (_duration - pos) * pxPerSec;
+        double endX = headX + (duration - pos) * pxPerSec;
         if (endX < b.Width) ctx.FillRectangle(OverviewPlayed, new Rect(endX, 0, 2, b.Height));
 
-        DrawLines(ctx, b, X, labels: true);
-        ctx.FillRectangle(Playhead, new Rect(headX - 1, 0, 2, b.Height));
+        DrawLines(ctx, b, X, markers, duration, labels: true);
     }
 
-    void RenderOverview(DrawingContext ctx, Rect b, double mid)
+    static void RenderOverview(DrawingContext ctx, Rect b, double mid, Waveform wave, double duration, double pos,
+        CueMarkers? markers, ref OverviewColumns? columns)
     {
         const double step = 2, bar = 1.5;
         int cols = Math.Max(1, (int)(b.Width / step));
-        if (_columns == null || Math.Abs(_columnsWidth - b.Width) > 0.5)
+        if (columns == null || Math.Abs(columns.Width - b.Width) > 0.5)
         {
-            _columns = new float[cols];
+            float[] values = new float[cols];
             for (int c = 0; c < cols; c++)
-                _columns[c] = Range(_wave!, _duration * c / cols, _duration * (c + 1) / cols).Peak;
-            _columnsWidth = b.Width;
+                values[c] = Range(wave, duration * c / cols, duration * (c + 1) / cols).Peak;
+            columns = new(b.Width, values);
         }
 
-        double pos = Math.Clamp(DisplayPosition(), 0, _duration);
-        double playX = pos / _duration * b.Width;
+        double playX = Math.Clamp(pos / duration, 0, 1) * b.Width;
 
-        double X(double t) => t / _duration * b.Width;
-        DrawZones(ctx, b, X);
+        double X(double t) => t / duration * b.Width;
+        DrawZones(ctx, b, X, markers);
 
         double amp = mid - 1;
-        for (int c = 0; c < _columns.Length; c++)
+        for (int c = 0; c < columns.Values.Length; c++)
         {
             double x = c * step;
-            double h = Math.Max(0.5, _columns[c] * amp);
+            double h = Math.Max(0.5, columns.Values[c] * amp);
             ctx.FillRectangle(x + bar <= playX ? OverviewPlayed : OverviewRest, new Rect(x, mid - h, bar, h * 2));
         }
 
-        DrawLines(ctx, b, X, labels: b.Height >= 40);
+        DrawLines(ctx, b, X, markers, duration, labels: b.Height >= 40);
         ctx.FillRectangle(Playhead, new Rect(Math.Min(b.Width - 2, playX), 0, 2, b.Height));
     }
 
     /// <summary>Shaded areas behind the waveform: the intro (Cue In → Intro) and the mix zone (Mix → Cue Out).</summary>
-    void DrawZones(DrawingContext ctx, Rect b, Func<double, double> x)
+    static void DrawZones(DrawingContext ctx, Rect b, Func<double, double> x, CueMarkers? markers)
     {
-        if (_markers is not { } m) return;
+        if (markers is not { } m) return;
         if (m.Intro is { } intro && intro > m.CueIn) Band(ctx, b, x(m.CueIn), x(Math.Min(intro, m.CueOut)), IntroZone);
         if (m.Mix < m.CueOut) Band(ctx, b, x(m.Mix), x(m.CueOut), MixZone);
     }
 
     /// <summary>Over the waveform: dimmed parts outside Cue In / Cue Out, then the marker lines and their labels.</summary>
-    void DrawLines(DrawingContext ctx, Rect b, Func<double, double> x, bool labels)
+    static void DrawLines(DrawingContext ctx, Rect b, Func<double, double> x, CueMarkers? markers, double duration, bool labels)
     {
-        if (_markers is not { } m) return;
+        if (markers is not { } m) return;
         if (m.CueIn > 0) Band(ctx, b, x(0), x(m.CueIn), Trimmed);
-        if (m.CueOut < _duration) Band(ctx, b, x(m.CueOut), x(_duration), Trimmed);
+        if (m.CueOut < duration) Band(ctx, b, x(m.CueOut), x(duration), Trimmed);
 
         // Cue In/Out labels sit at the bottom so they don't collide with Intro/Mix at the same spot.
         if (m.CueIn > 0) Line(ctx, b, x(m.CueIn), CueLine, labels ? "IN" : null, bottom: true);
         if (m.Intro is { } intro) Line(ctx, b, x(intro), IntroLine, labels ? "INTRO" : null);
         if (m.Outro is { } outro) Line(ctx, b, x(outro), OutroLine, labels ? "OUTRO" : null);
         if (m.Mix < m.CueOut || m.MixIsMarker) Line(ctx, b, x(m.Mix), MixLine, labels ? "MIX" : null);
-        if (m.CueOut < _duration) Line(ctx, b, x(m.CueOut), CueLine, labels ? "OUT" : null, bottom: true, leftOfLine: true);
+        if (m.CueOut < duration) Line(ctx, b, x(m.CueOut), CueLine, labels ? "OUT" : null, bottom: true, leftOfLine: true);
     }
 
     static void Band(DrawingContext ctx, Rect b, double x0, double x1, IBrush brush)
@@ -305,7 +357,7 @@ public sealed class WaveformView : Control
         double w = Math.Max(1, Bounds.Width);
         double t = Mode == WaveformMode.Overview
             ? x / w * _duration
-            : Math.Clamp(DisplayPosition(), 0, _duration) + (x - Math.Round(w * PlayheadFraction)) / (w / WindowSeconds);
+            : Math.Clamp(DisplayPosition(), 0, _duration) + (x - HeadX(w)) / (w / WindowSeconds);
         return Math.Clamp(t, 0, _duration);
     }
 

@@ -1,7 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="using:Playout.App"
-             x:Class="Playout.App.TrackLibraryView">
+             x:Class="Playout.App.TrackLibraryView"
+             DragDrop.AllowDrop="True">
 
     <Grid RowDefinitions="Auto,Auto,*,Auto">
         <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">

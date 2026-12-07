@@ -105,7 +105,7 @@ public partial class MainWindow
             }
             _settings.Save(); // this computer's copy, for when the database can't be reached
             ApplyStationSettings();
-            if (!first) LastLog.Text = L.T("The station's settings changed (Aertonn Pro)");
+            if (!first) LastLog.Text = L.T("The station's settings changed");
             if (_zoneNote != null) LastLog.Text = _zoneNote;
             StartHeldStream();
         }));

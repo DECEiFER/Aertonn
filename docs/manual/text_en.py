@@ -132,7 +132,7 @@ CHAPTERS = [
     ("fig", "main", "The on-air screen", [
         ("OnAirBadge", "The state of the playout: <b>ON AIR</b>, <b>STOPPED</b>, <b>SILENCE</b> when nothing is heard, or a countdown to the next ad break."),
         ("NowTitle", "The title and artist on air."),
-        ("WaveMain", "The waveform. The red part has already played. The thin bar underneath is the whole song. Double-click either waveform to jump to the point under the cursor."),
+        ("WaveMain", "The waveform. The red part has already played. The thin bar underneath is the whole song. Double-click either waveform to seek. Enable waveform blending during track mixes in Settings → Screen."),
         ("Elapsed", "How long it has played. The <b>NEXT</b> item is shown below."),
         ("NoteBox", "<b>Notes for the presenter</b>, written in the daily playlists: for example, which sponsor to mention before the next song."),
         ("PlayButton", "<b>Play</b> (F5)."),
@@ -140,7 +140,7 @@ CHAPTERS = [
         ("NextButton", "<b>Next</b> (F7) crossfades to the next item straight away."),
         ("StopButton", "<b>Stop</b> (F8)."),
         ("Remaining", "The time left of the item on air. It turns red in the last 10 seconds."),
-        ("AutoSwitch", "<b>AUTO</b> runs through the playlist by itself. <b>ASSISTED</b> stops after each item and waits for you to start the next. In ASSISTED every song in the playlist gets a green <b>▶</b> to put it on air at once, and the song on air an orange <b>fade-out</b> button. Played songs have none (a double-click still plays one again)."),
+        ("AutoSwitch", "<b>AUTO</b> advances and counts plays in rotation. <b>ASSISTED</b> advances and logs plays without counting them in rotation. <b>MANUAL</b> waits for you to start each item. The green <b>▶</b> starts a song immediately, and the orange button fades out the song on air."),
         ("Clock", "The clock, with the station's name and logo."),
         ("TopOfHourText", "How long until the top of the hour."),
         ("PlaylistEndsText", "When the playlist will run out."),
@@ -258,7 +258,7 @@ CHAPTERS = [
     ("list", [
         "<b>Click</b> a cart to play it, and click again to stop it. Carts play over the music, on the Cartwall output.",
         "Each cart shows how long it lasts, and while it plays, how much is left.",
-        "The cartwalls belong to the station. They are made in Aertonn Pro → <b>Cartwalls</b>, and every studio gets them within a minute.",
+        "Drop a file onto a tile in Broadcast to assign it. Assignments from Broadcast or Aertonn Pro are pushed to the other app.",
         "You can give each cart a key in Settings → Shortcuts.",
     ]),
     ("h2", "Library"),
@@ -322,8 +322,7 @@ CHAPTERS = [
     ("p", "<b>Live shows</b> are set up in Aertonn Pro → <b>Shows</b> (chapter 4). When one starts, the show and the "
           "presenter's name go out on RDS and the website, but the playout stays in AUTO until the presenter says they are "
           "there. If someone is logged in on air, a blue <b>SHOW</b> bar over the playlist and the presenter view, which opens "
-          "by itself, ask whether they are presenting it. <b>I'm here: ASSISTED</b> switches to ASSISTED, so each item waits "
-          "for the presenter to press Play; <b>Keep AUTO</b> lets the show run by itself. If nobody is logged in, nothing "
+          "by itself, ask whether they are presenting it. <b>I'm here: ASSISTED</b> switches to ASSISTED, so the playlist advances without counting plays toward rotation; <b>Keep AUTO</b> lets the show run by itself. If nobody is logged in, nothing "
           "changes until a presenter logs in, and then they are asked."),
     ("p", "If nobody has said they are presenting the show 2 minutes after it starts, the log says so and, if it is set up in "
           "Settings → Alerts, an alert is sent. The station keeps playing in AUTO: a show nobody turned up for never leaves "

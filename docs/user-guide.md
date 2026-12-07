@@ -60,7 +60,7 @@ they are changed in Pro only.
 
 ## 1. Aertonn Broadcast (on air)
 
-Double-click the scrolling waveform or the overview to jump to the point under the cursor. The jump stays between Cue In and Cue Out.
+Double-click either waveform to jump to the point under the cursor, between Cue In and Cue Out. Enable **Blend deck waveforms during track mixes** in **Settings → Screen** to keep both waveforms moving through the handoff during overlapping playback. The standard view switches directly to the new waveform.
 
 ### The screen
 
@@ -68,7 +68,7 @@ Double-click the scrolling waveform or the overview to jump to the point under t
   (talk over the intro), **OUTRO** and **MIX** points, and **NEXT**. The badge shows *ON AIR*, *STOPPED*, *SILENCE*
   (nothing heard although something plays) or *BREAK IN mm:ss* before an ad break.
 - **Transport:** **Play** (F5), **Pause** (F6), **Next** (F7: crossfades to the next item now), **Stop** (F8).
-  **AUTO** runs through the playlist; **ASSISTED** stops after each item until you start the next. In ASSISTED,
+  The mode button cycles through **AUTO**, **ASSISTED** and **MANUAL**. Assisted advances and honours playlist pauses, while its plays go to history without affecting rotation. Manual waits for you to start each item. In Manual,
   each song in the playlist has a green **▶** that puts it on air at once, and the song on air an orange **fade-out**
   button: it fades out over 3 seconds, and the next item waits for you.
 - **Notes for the presenter** (from the daily playlists, Pro): under **NEXT**, the note of the item on air and of the
@@ -120,7 +120,8 @@ station can still be run, and says so on the status line.
   **Open… / Save…** M3U playlists, **▲ ▼** move, **Remove**, **Clear** (keeps the item on air and what the schedule
   locked). Ctrl/Cmd+O still adds files from anywhere.
 - **Double-click** (or Enter) an item to put it on air now. **Drag** rows to reorder, or drop files from the
-  library, the folders tab or your file manager.
+  library, the folders tab or your file manager. Existing library files go into the playlist at the drop indicator.
+  New files open an import dialog with a primary category and optional additional categories.
 - Right-click an item: *Edit cue points…* (Ctrl/Cmd+E), *Segue with the next…* (Ctrl/Cmd+G), *Edit tags…*
   (Ctrl/Cmd+T), *Remove* (Delete).
 - **Segue editor:** the end of one song above the start of the next, joined where the next starts. Drag either song
@@ -142,10 +143,13 @@ on air; the plan isn't changed by that, and the as-run log has what really playe
 - Click a cart to play it; click again to stop. Carts play over the music on the Cartwall output. Each cart shows how
   long it lasts, and while it plays the time left.
 - Several cartwalls: choose one in the list next to the tab. Keys for carts: Settings → Shortcuts.
-- The cartwalls are the station's: they are made in Aertonn Pro → **Cartwalls**, and every studio gets them
-  within a minute.
+- Drop one audio file on a tile to assign it. Right-click a tile to choose or clear its file. Broadcast and Pro push
+  saved assignments to each other. Pro → **Cartwalls** manages wall names, colours and icons.
 
 ### Library tab (Ctrl/Cmd+F)
+
+Select a category before dropping files to target it. New files open the import dialog with that category
+selected. For existing tracks, Broadcast asks before adding the new category and keeps any existing memberships.
 
 - Search every song as you type (artist, title, album, file name; case and accents ignored). Filter by category
   (a category includes the ones under it).
@@ -180,7 +184,7 @@ phone remembers the user name). The page is laid out as the on-air screen (on a 
 the deck with the waveform, time played and left, the talk-over and ad break countdowns, **▶ ❚❚ ⏭ ■** and **AUTO**;
 the station panel with the clock, top of hour, playlist end, next event and the level meters; the playlist with its
 colours and tags (tap an item for *▶ Now* and ✕); and **CARTWALL** (any of the cartwalls) / **LIBRARY** (search, add
-a song after the item on air). In ASSISTED with nothing on air, a red bar says the station waits for PLAY, with an
+a song after the item on air). In MANUAL with nothing on air, a red bar says the station waits for PLAY, with an
 **AUTO** button that also starts the playlist. An advert on air is only
 cut after a question. Five wrong passwords lock it for a minute. It is plain HTTP: for the station's own network, or
 from outside only through the station's VPN — never open the port on the router.
@@ -212,7 +216,7 @@ the database can be fixed.
 | Shortcuts | keys for transport, MIC, stream and carts |
 | RDS | whether this computer sends to the RDS encoder, and how it reaches it |
 | Playlist | how much of the next hour the playlist shows |
-| Screen | the status lamps (a panel or small lights, which ones), big counters, the ON AIR sign |
+| Screen | the status lamps (a panel or small lights, which ones), big counters, the ON AIR sign, waveform blends |
 | GPIO | the desk's faders and lights, by a serial port, the network or MIDI: what each input does (fader start, Next, Stop, a cart) and what each output shows (on air, an advert, a live input, silence, the ON AIR sign for a studio lamp); an input can be the mic fader (MIC LIVE) — see below |
 | Remote | the web remote: on/off, port, its address (it logs in with the station's users) |
 | About | version, updates, the manual |
@@ -553,7 +557,7 @@ Choose how it starts:
   and leave its end to it). With the time signal set to stop what plays, a break that ends on the hour ends as the pips
   start (09:59:54); after the pips, what was left of the 09:00 hour doesn't play: the 10:00 hour starts. Songs you
   add in front of it that don't fit are moved after it (in AUTO); one that couldn't start before it shows **WON'T
-  PLAY** in the playlist (in ASSISTED, or until it is moved), so the list shows what will really go on air.
+  PLAY** in the playlist (in MANUAL, or until it is moved), so the list shows what will really go on air.
 
 and what the host may do with it in the playlist (remove/move, only move, or nothing).
 
@@ -564,8 +568,7 @@ the week calendar. **On air**: **Live** (a presenter in the studio) or **Automat
 day; AUTO goes on). Either way the show and the presenter go to RDS and the website (`{show}`, `{presenter}`).
 
 - A **live** show doesn't take over by itself. When it starts and someone is logged in on air, a blue **SHOW** bar
-  over the playlist and the presenter view (it opens) ask whether they are presenting it: **I'm here: ASSISTED** (each
-  item waits for them, until the show ends or they log out) or **Keep AUTO**. Nobody logged in: AUTO goes on, and
+  over the playlist and the presenter view (it opens) ask whether they are presenting it: **I'm here: ASSISTED** (the playlist advances without counting plays toward rotation until the show ends or they log out) or **Keep AUTO**. Nobody logged in: AUTO goes on, and
   whoever logs in during the show is asked.
 - Nobody said they are there 2 minutes after the start: the log says so and an alert goes (Settings → Alerts, *A live
   show started and nobody said they are presenting it*). The station keeps playing in AUTO.

@@ -44,6 +44,34 @@ bool WaitUi(Func<bool> until, double seconds)
     return until();
 }
 
+{
+    var views = Enum.GetValues<Playout.App.Controls.WaveformMode>().Select(mode =>
+        new Playout.App.Controls.WaveformView { Mode = mode, Height = 72 }).ToArray();
+    double pointsPerSecond = 50;
+    float[] first = Enumerable.Repeat(0.7f, 600).ToArray();
+    float[] second = Enumerable.Repeat(0.3f, 600).ToArray();
+    foreach (var view in views)
+    {
+        view.Measure(new Size(480, 72));
+        view.Arrange(new Rect(0, 0, 480, 72));
+        view.SetTrack(new Waveform(first, first, pointsPerSecond), 12);
+        view.UpdatePosition(4, playing: true, trackChanged: true);
+        view.BeginBlend(2.0);
+        view.SetTrack(new Waveform(second, second, pointsPerSecond), 12);
+        view.UpdatePosition(0, playing: true, trackChanged: true);
+    }
+    bool Draw(Playout.App.Controls.WaveformView view, bool blending)
+    {
+        using var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(480, 72));
+        using (var context = bitmap.CreateDrawingContext()) view.Render(context);
+        return view.IsBlending == blending;
+    }
+    Check(!new ScreenSettings().BlendWaveforms && views.All(v => Draw(v, blending: true)),
+        "waveform blending is opt-in and both deck views render through the overlap");
+    Check(WaitUi(() => views.All(v => Draw(v, blending: false)), 3),
+        "both waveforms settle on the new track when the dissolve ends");
+}
+
 // ───────────────────────── The on-air engine ─────────────────────────
 
 Console.WriteLine("The on-air engine");
@@ -69,6 +97,47 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     Check(row.Intro == "", "playlist intro is blank when the cue is unset");
     row.Track = row.Track with { Cues = new CuePoints(Intro: 32.5) };
     Check(changed && row.Intro == 32.5.ToString("0.#"), "playlist intro updates in seconds when cue points change");
+}
+{
+    var db = LibraryDb.Open(new LibrarySettings { File = Path.Combine(work, "file-drops.db") });
+    long main = db.AddCategory("Main", "Music", null);
+    long extra = db.AddCategory("Extra", "Music", null);
+    long target = db.AddCategory("Target", "Music", null);
+    var path = SharedPaths.ToLibrary(songs[0]);
+    Check(db.FindFiles([path]).Count == 0, "an audio file on disk without a library row is unknown");
+    LibraryScanner.ImportFiles(db, [path], main, [extra]);
+    var found = db.FindFiles(songs);
+    Check(found.Count == 1 && found[path].CategoryId == main && found[path].AlsoIn.Contains(extra),
+        "importing a drop adds only the named file and the selected categories");
+    long id = found[path].Id;
+    Check(db.AddToCategory([id], target) == 1 && db.AddToCategory([id], target) == 0 &&
+        db.FindFiles([path])[path] is { } updated && updated.CategoryId == main && updated.AlsoIn.ToHashSet().SetEquals([extra, target]),
+        "adding an existing drop to another category keeps both original memberships without duplication");
+    var now = DateTime.UtcNow;
+    db.RecordPlay(path, "Artist", "Assisted trial", now, "playlist", countsForRotation: false);
+    Check(db.LastPlayFile()?.Path == path && db.PlaysSince(now.AddMinutes(-1)).Count == 1 &&
+        db.PlaysSince(now.AddMinutes(-1), rotationOnly: true).Count == 0 && db.RotationTracks([main]).Single().LastPlayed == null,
+        "Assisted plays remain in history and do not enter rotation");
+    db.RecordPlay(path, "Artist", "Auto trial", now, "playlist");
+    Check(db.PlaysSince(now.AddMinutes(-1), rotationOnly: true).Count == 1 && db.RotationTracks([main]).Single().LastPlayed != null,
+        "Auto plays still count in rotation");
+}
+{
+    using var engine = NewEngine();
+    engine.Mode = AutomationMode.Assisted;
+    engine.CrossfadeSeconds = 1.2;
+    engine.AddFiles([songs[0], songs[1]]);
+    Thread.Sleep(200);
+    engine.Play();
+    Wait(() => OnAir(engine) == songs[0], 3);
+    var outgoing = engine.GetStatus().Current?.Id;
+    Check(Wait(() => OnAir(engine) == songs[1], 6) && engine.GetStatus().Overlap is { Seconds: > 0.2 } mix && mix.OutgoingId == outgoing,
+        "Assisted advances and reports the previous deck while two files overlap");
+    engine.Mode = AutomationMode.Manual;
+    engine.AddFiles([songs[2]]);
+    Check(Wait(() => engine.State == PlayerState.Stopped, 6), "Manual waits when the current item ends");
+    engine.Play();
+    Check(Wait(() => OnAir(engine) == songs[2], 3), "Play starts the waiting Manual item");
 }
 {
     var e = NewEngine();
@@ -602,7 +671,7 @@ Console.WriteLine("The on-air program (a library of its own)");
     settings.Library = new LibrarySettings { File = Path.Combine(work, "library.db") };
     settings.FillEnabled = false;
     settings.WasStandby = true; // even so: a library of its own is never standby
-    settings.AutoAdvance = true;
+    settings.Mode = AutomationMode.Auto;
     settings.Save();
     // A live show on air now: it started 10 minutes ago, for an hour.
     var showStart = DateTime.Now.AddMinutes(-10);
@@ -643,6 +712,48 @@ Console.WriteLine("The on-air program (a library of its own)");
         station.Cartwalls[0].Carts[0].Path = null;
         pro.Save(station, version, "Pro checks");
         Check(WaitUi(() => ToolTip.GetTip(tile) == null, 4), "a cart cleared by Pro disappears in Broadcast before its next recovery check");
+        var db = pro.Db;
+        var schedule = new ScheduleStore(db);
+        var (data, scheduleVersion) = schedule.Load();
+        var proWindow = new ScheduleWindow(data, media, schedule, scheduleVersion, null, settings: settings);
+        proWindow.Show();
+        proWindow.FindControl<TabControl>("Tabs")!.SelectedItem = proWindow.FindControl<TabItem>("CartwallsTab");
+        var proTab = proWindow.FindControl<TabItem>("CartwallsTab")!;
+        Button? ProTile() => (proTab.Content as Control)?.GetLogicalDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("cart"));
+        WaitUi(() => ProTile() != null, 4);
+        win.LogIn(new SintonizaUser { Name = "Cart check", Permissions = [Permission.OnAir] });
+        var wall = (CartwallPage)typeof(MainWindow).GetField("_page", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(win)!;
+        var dropped = win.SetCartFile(wall, 0, songs[1]);
+        Check(WaitUi(() => dropped.IsCompletedSuccessfully && Equals(ToolTip.GetTip(tile), songs[1]) &&
+            ProTile() is { } proTile && Equals(ToolTip.GetTip(proTile), songs[1]), 5),
+            "a Broadcast cart assignment updates the open Pro editor before its recovery check");
+        proWindow.Close();
+    }
+    {
+        var db = LibraryDb.Open(settings.Library);
+        long category = db.AddCategory("File drop check", "Music", null);
+        var tracks = win.FindControl<TrackLibraryView>("Tracks")!;
+        win.FindControl<ToggleButton>("LibraryTab")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        win.LogIn(new SintonizaUser { Name = "Import check", Permissions = [Permission.OnAir, Permission.Library] });
+        string file = Path.Combine(work, "Dropped library file.wav");
+        File.Copy(songs[0], file, overwrite: true);
+        var drop = tracks.DropIntoLibrary([file], category);
+        FileImportWindow? dialog = null;
+        bool opened = WaitUi(() => (dialog = win.OwnedWindows.OfType<FileImportWindow>().FirstOrDefault())?
+            .FindControl<Button>("ImportButton")?.IsEnabled == true, 5);
+        dialog?.FindControl<Button>("ImportButton")?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(opened && WaitUi(() => drop.IsCompletedSuccessfully, 5) && db.GetByPath(file)?.CategoryId == category,
+            "a file dropped on the library opens import with the target category selected");
+
+        engine.AddFiles([songs[0], songs[1]]);
+        var rows = win.FindControl<ListBox>("Playlist")!;
+        WaitUi(() => rows.ItemCount == 2, 5);
+        var anchor = rows.Items.OfType<PlaylistRow>().LastOrDefault()?.Id;
+        var known = win.DropIntoPlaylist([file], 1, anchor, null);
+        Check(WaitUi(() => known.IsCompletedSuccessfully && rows.Items.OfType<PlaylistRow>().ElementAtOrDefault(1)?.Track.Path == file, 5)
+            && !win.OwnedWindows.OfType<FileImportWindow>().Any(), "a known file drops straight into the targeted playlist position");
+        engine.Clear();
+        WaitUi(() => rows.ItemCount == 0, 5);
     }
     engine.AddFiles([songs[0]]);
     Pump(10);
@@ -710,7 +821,7 @@ Console.WriteLine("The on-air program (a library of its own)");
     }
 
     // The show on air: ASSISTED, and the presenter view open.
-    var autoSwitch = win.FindControl<ToggleButton>("AutoSwitch")!;
+    var autoSwitch = win.FindControl<Button>("AutoSwitch")!;
     var scheduler = (Scheduler)typeof(MainWindow).GetField("_scheduler", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(win)!;
     var follow = typeof(MainWindow).GetMethod("FollowShow", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
     WaitUi(() => scheduler.Loaded && scheduler.ShowAt(DateTime.Now) != null, 15);
@@ -722,16 +833,16 @@ Console.WriteLine("The on-air program (a library of its own)");
     lockScreen.Invoke(win, null); // nobody logged in on air
     follow.Invoke(win, [DateTime.Now]); // as the screen does once a second (headless, its timer comes round rarely)
     Pump(5);
-    Check(autoSwitch.IsChecked == true && engine.AutoAdvance && !showBar.IsVisible, "a live show with nobody logged in on air: AUTO goes on");
+    Check(engine.Mode == AutomationMode.Auto && engine.AutoAdvance && !showBar.IsVisible, "a live show with nobody logged in on air: AUTO goes on");
     logInOnAir.Invoke(win, [rita]);
     follow.Invoke(win, [DateTime.Now]);
     Pump(5);
-    Check(autoSwitch.IsChecked == true && showBar.IsVisible, "…someone logs in: it asks whether they are presenting it, AUTO meanwhile");
+    Check(engine.Mode == AutomationMode.Auto && showBar.IsVisible, "…someone logs in: it asks whether they are presenting it, AUTO meanwhile");
     Check(WaitUi(() => Field("_presenter") is PresenterWindow { IsVisible: true } p && p.FindControl<Border>("HereBox")!.IsVisible, 3),
         "…and the presenter view opens, asking too");
     win.FindControl<Button>("ShowHereButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     Pump(5);
-    Check(autoSwitch.IsChecked == false && !engine.AutoAdvance && !showBar.IsVisible, "…I'm here: ASSISTED");
+    Check(engine.Mode == AutomationMode.Assisted && engine.AutoAdvance && !showBar.IsVisible, "…I'm here: ASSISTED");
 
     // A request taken, then put on next by the presenter, with who it is for as its note.
     Check(win.AddRequest(songs[2], "Song", "Band", "Ana", "Happy birthday", "staff") == null && win.Requests.Count == 1, "a request is taken");
@@ -781,21 +892,21 @@ Console.WriteLine("The on-air program (a library of its own)");
     lockScreen.Invoke(win, null);
     follow.Invoke(win, [DateTime.Now]);
     Pump(3);
-    Check(autoSwitch.IsChecked == true && engine.AutoAdvance, "logged out during the live show: AUTO again");
+    Check(engine.Mode == AutomationMode.Auto && engine.AutoAdvance, "logged out during the live show: AUTO again");
     logInOnAir.Invoke(win, [rita]);
     follow.Invoke(win, [DateTime.Now]);
     Pump(3);
     bool askedAgain = showBar.IsVisible;
     // Keep AUTO, with the switch on ASSISTED by hand: AUTO really (not just said).
-    autoSwitch.IsChecked = false;
+    autoSwitch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     Pump(2);
     win.FindControl<Button>("ShowKeepAutoButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     Pump(3);
-    Check(askedAgain && autoSwitch.IsChecked == true && engine.AutoAdvance && !showBar.IsVisible, "…logged in again: asked again; Keep AUTO switches AUTO on, even from ASSISTED");
+    Check(askedAgain && engine.Mode == AutomationMode.Auto && engine.AutoAdvance && !showBar.IsVisible, "…logged in again: asked again; Keep AUTO switches AUTO on, even from ASSISTED");
     // Later, from the presenter view: I'm here.
     (Field("_presenter") as PresenterWindow)?.FindControl<Button>("HereButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     Pump(3);
-    Check(autoSwitch.IsChecked == false, "…and I'm here from the presenter view, later: ASSISTED");
+    Check(engine.Mode == AutomationMode.Assisted, "…and I'm here from the presenter view, later: ASSISTED");
 
     // The show ends: AUTO again (as the screen sees it a second after the end).
     // The screen's own once-a-second update follows the show by the real clock, where it is still on: so the end is
@@ -805,7 +916,7 @@ Console.WriteLine("The on-air program (a library of its own)");
     {
         follow.Invoke(win, [showStart.AddMinutes(60).AddSeconds(1)]);
         signUpdate.Invoke(win, [null]);
-        return autoSwitch.IsChecked == true && engine.AutoAdvance;
+        return engine.Mode == AutomationMode.Auto && engine.AutoAdvance;
     }
     Check(WaitUi(Ended, 3), "the show is over: AUTO again");
     Check(Ended() && !sign.IsVisible, "…and the ON AIR sign goes out");
@@ -817,21 +928,22 @@ Console.WriteLine("The on-air program (a library of its own)");
     engine.AddFiles([songs[1]]);
     engine.Stop();
     WaitUi(() => engine.State == PlayerState.Stopped, 5);
-    bool wasAssisted = autoSwitch.IsChecked == false;
+    bool wasAssisted = engine.Mode == AutomationMode.Assisted;
     follow.Invoke(win, [later.AddMinutes(1)]);
-    Check(wasAssisted && autoSwitch.IsChecked == true && WaitUi(() => engine.State == PlayerState.Playing, 5),
+    Check(wasAssisted && engine.Mode == AutomationMode.Auto && WaitUi(() => engine.State == PlayerState.Playing, 5),
         "a live show straight into another, the player stopped: AUTO, and the playlist goes on");
     engine.Stop();
     WaitUi(() => engine.State == PlayerState.Stopped, 5);
-    // ASSISTED: a song's ▶ puts it on air now; the song on air fades out with its button.
-    autoSwitch.IsChecked = false;
+    // MANUAL: a song's ▶ puts it on air now; the song on air fades out with its button.
+    autoSwitch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    autoSwitch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     Pump(3);
     engine.AddFiles([songs[1], songs[2]]);
     var rowsById = (Dictionary<Guid, PlaylistRow>)Field("_rowsById")!;
     PlaylistRow? target = null;
     // The one just added (not one that played earlier).
     WaitUi(() => (target = rowsById.Values.FirstOrDefault(r => r.IsMusic && !r.IsPlaying && !r.IsPlayed && !r.IsPreview && r.Track.Path == songs[2])) != null, 5);
-    Check(target is { ShowPlayButton: true, ShowFadeButton: false }, $"ASSISTED: a song in the playlist has a ▶ ({(target == null ? "no row" : $"auto {autoSwitch.IsChecked}, playing {target.IsPlaying}, rows {rowsById.Count}")}; {win.FindControl<TextBlock>("LastLog")?.Text})");
+    Check(target is { ShowPlayButton: true, ShowFadeButton: false }, $"MANUAL: a song in the playlist has a ▶ ({(target == null ? "no row" : $"mode {engine.Mode}, playing {target.IsPlaying}, rows {rowsById.Count}")}; {win.FindControl<TextBlock>("LastLog")?.Text})");
     var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
     typeof(MainWindow).GetMethod("RowPlay_Click", flags)!.Invoke(win, [new Button { DataContext = target }, new RoutedEventArgs()]);
     Check(WaitUi(() => engine.GetStatus().Current?.Path == songs[2], 5), "…which puts it on air now");
@@ -843,8 +955,8 @@ Console.WriteLine("The on-air program (a library of its own)");
     typeof(MainWindow).GetMethod("RowFade_Click", flags)!.Invoke(win, [new Button { DataContext = target }, new RoutedEventArgs()]);
     Check(WaitUi(() => engine.State == PlayerState.Stopped, 8), "…which fades it out, and the player waits");
     var remoteStatus = System.Text.Json.JsonSerializer.SerializeToNode(typeof(MainWindow).GetMethod("StatusNow", flags)!.Invoke(win, null))!;
-    Check(remoteStatus["waiting"]?.GetValue<bool>() == true, "the web remote says ASSISTED is waiting with nothing on air");
-    autoSwitch.IsChecked = true;
+    Check(remoteStatus["waiting"]?.GetValue<bool>() == true, "the web remote says MANUAL is waiting with nothing on air");
+    autoSwitch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     Pump(3);
     Check(!target!.ShowPlayButton && !target.ShowFadeButton, "AUTO: no buttons on the rows");
 
@@ -859,7 +971,7 @@ Console.WriteLine("The on-air program (a library of its own)");
         $"STREAM by hand: not for a presenter without the Stream permission ({said}); yes with it; admins have it");
     // What plays next is read into memory ahead (a share that stops answering while it plays is never heard).
     {
-        autoSwitch.IsChecked = true;
+        autoSwitch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         if (engine.State != PlayerState.Playing) engine.Play();
         engine.AddFiles([songs[3]]);
         var cache = typeof(PlayoutEngine).GetField("_cache", flags)!.GetValue(engine)!;
@@ -921,7 +1033,7 @@ Console.WriteLine("A restart (yesterday's playlist saved, a daily playlist for e
         .Concat(Enumerable.Range(0, 3).Select(i => new PlaylistEntry { Path = tracks[i], Kind = TrackKind.Jingle })).ToList();
     settings.OnAirIndex = 49;
     settings.WasPlaying = true;
-    settings.AutoAdvance = true;
+    settings.Mode = AutomationMode.Auto;
     settings.ResumeOnStart = true;
     settings.FillEnabled = false;
     settings.WasStandby = false;

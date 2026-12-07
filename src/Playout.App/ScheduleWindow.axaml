@@ -839,7 +839,7 @@
                                          PlaceholderText="Running order, guests, what to mention" />
                             </StackPanel>
                             <TextBlock Classes="note"
-                                       Text="A live show asks whoever is logged in on air whether they are presenting it: once they say so (I'm here), the playout is in ASSISTED (each item waits for the presenter) until the show ends or they log out; then AUTO again and, if nothing is on air, the playlist starts. Nobody logged in, or nobody saying so: AUTO goes on (and an alert after 2 minutes). An automated show stays in AUTO. Either way the show and presenter go to RDS and the website. Ad breaks and events play as usual." />
+                                       Text="A live show asks whoever is logged in on air whether they are presenting it: once they say so (I'm here), the playout is in ASSISTED (the playlist advances without counting plays toward rotation) until the show ends or they log out; then AUTO again and, if nothing is on air, the playlist starts. Nobody logged in, or nobody saying so: AUTO goes on (and an alert after 2 minutes). An automated show stays in AUTO. Either way the show and presenter go to RDS and the website. Ad breaks and events play as usual." />
                         </StackPanel>
                         </StackPanel>
                     </ScrollViewer>

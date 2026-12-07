@@ -1,0 +1,35 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Playout.App.FileImportWindow"
+        Title="Import dropped files"
+        Icon="/Assets/import.ico"
+        Width="720" Height="460" MinWidth="580" MinHeight="360"
+        WindowStartupLocation="CenterOwner">
+    <Grid RowDefinitions="Auto,*,Auto" Margin="18">
+        <TextBlock x:Name="FilesLabel" FontWeight="SemiBold" Margin="0,0,0,10" />
+        <Grid Grid.Row="1" ColumnDefinitions="3*,2*" ColumnSpacing="16">
+            <Border Classes="panel" Padding="8">
+                <ListBox x:Name="FilesList" Background="Transparent">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <TextBlock Text="{Binding}" TextTrimming="PrefixCharacterEllipsis" ToolTip.Tip="{Binding}" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+            <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,*">
+                <TextBlock Text="Category" Classes="caption" Margin="0,0,0,4" />
+                <ComboBox Grid.Row="1" x:Name="CategoryBox" HorizontalAlignment="Stretch" />
+                <TextBlock Grid.Row="2" Text="Also in" Classes="caption" Margin="0,12,0,4" />
+                <ListBox Grid.Row="3" x:Name="ExtraCategories" SelectionMode="Multiple,Toggle" />
+            </Grid>
+        </Grid>
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" Margin="0,14,0,0" ColumnSpacing="8">
+            <TextBlock x:Name="StatusText" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center"
+                       Text="Files stay where they are." />
+            <Button Grid.Column="1" x:Name="CancelButton" Content="Cancel" IsCancel="True" />
+            <Button Grid.Column="2" x:Name="ImportButton" Content="Import" Classes="accent"
+                    IsDefault="True" IsEnabled="False" />
+        </Grid>
+    </Grid>
+</Window>

@@ -128,7 +128,7 @@ sealed class LibraryFill
                 try
                 {
                     var window = _songGap > _artistGap ? _songGap : _artistGap;
-                    var plays = db.PlaysSince(now - window - TimeSpan.FromMinutes(5));
+                    var plays = db.PlaysSince(now - window - TimeSpan.FromMinutes(5), rotationOnly: true);
                     Candidate[]? found = null;
                     if (tracks)
                     {

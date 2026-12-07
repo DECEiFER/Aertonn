@@ -4,8 +4,7 @@ namespace Playout.App;
 
 /// <summary>
 /// Shows (Aertonn Pro → Shows). A live one asks whoever is logged in on air whether they are presenting it (the
-/// presenter view and the bar over the playlist): once they say so, the playout is ASSISTED (each item waits for the
-/// presenter) until it ends or they log out, then AUTO again, and the playlist starts if nothing is on air. Nobody
+/// presenter view and the bar over the playlist): once they say so, the playout is ASSISTED (automatic advance without affecting rotation) until it ends or they log out, then AUTO again, and the playlist starts if nothing is on air. Nobody
 /// logged in, nobody saying so, or "Keep AUTO": AUTO goes on (an alert when nobody said so in 2 minutes). An
 /// automated show only names that part of the day.
 /// </summary>
@@ -153,7 +152,7 @@ public partial class MainWindow
         if (_show is not { } show || _showMode is not (ShowMode.Asking or ShowMode.KeptAuto)) return;
         _showMode = ShowMode.Assisted;
         _showAlerted = true;
-        AutoSwitch.IsChecked = false; // ASSISTED: the presenter starts each item
+        SetAutomationMode(AutomationMode.Assisted);
         _settings.AssistedForShow = true;
         ShowMessage(L.F("{0} with {1}, until {2:HH:mm}: ASSISTED", ShowName(show.Show), _user?.Name ?? show.Show.Presenter.Trim(), show.End));
         UpdateShowBar();
@@ -166,7 +165,7 @@ public partial class MainWindow
         _showMode = ShowMode.KeptAuto;
         _showAlerted = true;
         // ASSISTED from before (by hand, or the web remote): AUTO now, and on with the playlist if it waits.
-        bool wasAssisted = AutoSwitch.IsChecked != true;
+        bool wasAssisted = _settings.Mode != AutomationMode.Auto;
         AutoOn(play: wasAssisted && _engine is { } engine && Idle(engine));
         ShowMessage(L.F("{0}: AUTO, as asked", ShowName(show.Show)));
     }
@@ -178,7 +177,7 @@ public partial class MainWindow
     void AutoOn(bool play)
     {
         _settings.AssistedForShow = false;
-        AutoSwitch.IsChecked = true;
+        SetAutomationMode(AutomationMode.Auto);
         if (play) _engine?.Play();
         UpdateShowBar();
     }
@@ -200,7 +199,7 @@ public partial class MainWindow
 /// <summary>What the presenter view shows, read from the on-air screen a few times a second.</summary>
 public sealed record PresenterState(
     string ShowName, string Presenter, DateTime? ShowEnds, string ShowNotes, bool Asking, bool KeptAuto,
-    PlayerState State, bool Auto, Track? OnAir, double Remaining, bool OpenEnded, double? TalkUp,
+    PlayerState State, AutomationMode Mode, Track? OnAir, double Remaining, bool OpenEnded, double? TalkUp,
     IReadOnlyList<Track> Next, string? NoteNow, string? NoteNext, (DateTime At, string Name)? Break);
 
 public partial class MainWindow
@@ -232,7 +231,7 @@ public partial class MainWindow
         var show = _show;
         return new PresenterState(
             show?.Show.Name.Trim() ?? "", show?.Show.Presenter.Trim() ?? "", show?.End, show?.Show.Notes.Trim() ?? "", ShowAsking, _show != null && _showMode == ShowMode.KeptAuto,
-            st.State, AutoSwitch.IsChecked == true, on, Math.Max(0, end - st.Position), on?.IsOpenEnded == true, talkUp,
+            st.State, _settings.Mode, on, Math.Max(0, end - st.Position), on?.IsOpenEnded == true, talkUp,
             next, Note(on), Note(next.FirstOrDefault()), _nextBreak is { } b ? (b.At, b.Name) : null);
     }
 

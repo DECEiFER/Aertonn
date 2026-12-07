@@ -49,7 +49,7 @@
             <Grid ColumnDefinitions="*,Auto,10,Auto">
                 <TextBlock x:Name="HereText" FontSize="18" TextWrapping="Wrap" VerticalAlignment="Center" />
                 <Button Grid.Column="1" x:Name="HereButton" Classes="transport accent" Content="I'm here: ASSISTED"
-                        ToolTip.Tip="You are presenting the show: each item waits for you to start it, until the show ends or you log out" />
+                        ToolTip.Tip="The playlist advances without counting plays toward rotation until the show ends or you log out" />
                 <Button Grid.Column="3" x:Name="KeepAutoButton" Classes="transport" Content="Keep AUTO"
                         ToolTip.Tip="The show goes on by itself" />
             </Grid>
@@ -57,7 +57,7 @@
 
         <!-- Transport -->
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="12" Margin="0,14,0,0">
-            <Button x:Name="PlayButton" Classes="transport accent" Content="▶  PLAY" ToolTip.Tip="Starts the next item (in ASSISTED, each item waits for this)" />
+            <Button x:Name="PlayButton" Classes="transport accent" Content="▶  PLAY" ToolTip.Tip="Starts the next item (in MANUAL, each item waits for this)" />
             <Button x:Name="NextButton" Classes="transport" Content="⏭  NEXT" ToolTip.Tip="Goes to the next item now" />
             <Button x:Name="StopButton" Classes="transport" Content="■  STOP" />
             <TextBlock x:Name="ModeText" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" Margin="12,0,0,0" />

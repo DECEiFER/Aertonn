@@ -1087,6 +1087,7 @@ public partial class SettingsWindow : PageWindow
         StatusPanelBox.IsChecked = screen.LampsAsPanel;
         BigCountersBox.IsChecked = screen.BigCounters;
         OnAirSignBox.IsChecked = screen.OnAirSign;
+        BlendWaveformsBox.IsChecked = screen.BlendWaveforms;
         foreach (var (id, name) in MainWindow.LampIds)
         {
             var box = new CheckBox { Content = name, IsChecked = !screen.HiddenLamps.Contains(id) };
@@ -1100,6 +1101,7 @@ public partial class SettingsWindow : PageWindow
         LampsAsPanel = StatusPanelBox.IsChecked == true,
         BigCounters = BigCountersBox.IsChecked == true,
         OnAirSign = OnAirSignBox.IsChecked == true,
+        BlendWaveforms = BlendWaveformsBox.IsChecked == true,
         HiddenLamps = _lampBoxes.Where(b => b.Value.IsChecked != true).Select(b => b.Key).ToList(),
     };
 

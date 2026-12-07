@@ -83,7 +83,7 @@
                 <TextBlock Text="SHOW" FontSize="18" FontWeight="Bold" Foreground="#7FB2FF" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" x:Name="ShowBarText" Margin="16,0" VerticalAlignment="Center" TextWrapping="Wrap" />
                 <Button Grid.Column="2" x:Name="ShowHereButton" Classes="accent" Content="I'm here: ASSISTED"
-                        ToolTip.Tip="You are presenting the show: each item waits for you to start it, until the show ends or you log out" />
+                        ToolTip.Tip="The playlist advances without counting plays toward rotation until the show ends or you log out" />
                 <Button Grid.Column="4" x:Name="ShowKeepAutoButton" Content="Keep AUTO"
                         ToolTip.Tip="The show goes on by itself (you can still say you are here later, from the presenter view)" />
             </Grid>
@@ -131,7 +131,7 @@
                                 <TextBlock x:Name="BreakHowText" Opacity="0.85" />
                             </StackPanel>
                         </Border>
-                        <ToggleButton Grid.Column="3" x:Name="AutoSwitch" Classes="mode" IsChecked="True">
+                        <Button Grid.Column="3" x:Name="AutoSwitch" Classes="mode auto">
                             <Panel>
                                 <StackPanel x:Name="AutoContent" Orientation="Horizontal" Spacing="7">
                                     <PathIcon Data="{StaticResource IconAuto}" />
@@ -141,8 +141,12 @@
                                     <PathIcon Data="{StaticResource IconAssisted}" />
                                     <TextBlock Text="ASSISTED" />
                                 </StackPanel>
+                                <StackPanel x:Name="ManualContent" Orientation="Horizontal" Spacing="7" IsVisible="False">
+                                    <PathIcon Data="{StaticResource IconAssisted}" />
+                                    <TextBlock Text="MANUAL" />
+                                </StackPanel>
                             </Panel>
-                        </ToggleButton>
+                        </Button>
                     </Grid>
 
                     <!-- Album cover (when the file has one) beside the title and the waveforms -->
@@ -398,7 +402,7 @@
                                         <TextBlock Grid.Column="1" Classes="muted digits" Text="{Binding NumberText}" VerticalAlignment="Center" />
                                         <Panel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
                                             <PathIcon Classes="kind music" Data="{StaticResource IconMusic}" IsVisible="{Binding ShowMusicIcon}" ToolTip.Tip="{x:Static app:Strings.Music}" />
-                                            <!-- ASSISTED: put this song on air now; the song on air fades out -->
+                                            <!-- MANUAL: put this song on air now; the song on air fades out -->
                                             <Button Classes="row-play" Focusable="False" IsVisible="{Binding ShowPlayButton}" Click="RowPlay_Click" ToolTip.Tip="{x:Static app:Strings.PlayThisNow}">
                                                 <PathIcon Width="9" Height="10" Data="{StaticResource IconPlay}" />
                                             </Button>
@@ -466,11 +470,9 @@
                                       ToolTip.Tip="Search the music library (Ctrl/Cmd+F)" />
                         <ToggleButton Grid.Column="2" x:Name="FoldersTab" Classes="sidetab" Content="FOLDERS" Margin="2,0,0,0"
                                       ToolTip.Tip="Browse the music folders on disk" />
-                        <Grid Grid.Column="3" x:Name="CartwallTools" ColumnDefinitions="*,Auto" Margin="10,0,0,0">
+                        <Grid Grid.Column="3" x:Name="CartwallTools" Margin="10,0,0,0">
                             <ComboBox x:Name="CartwallPicker" HorizontalAlignment="Stretch" Margin="0,0,6,0"
                                       FontSize="12" MinHeight="0" ToolTip.Tip="Choose a cartwall" />
-                            <Button Grid.Column="1" x:Name="CartwallMenuButton" Classes="tool" Content="⋯"
-                                    ToolTip.Tip="New, save as, rename or delete cartwalls" />
                         </Grid>
                         <Button Grid.Column="3" x:Name="ScanButton" Classes="tool" Content="Scan" HorizontalAlignment="Right" IsVisible="False"
                                 ToolTip.Tip="Bring the library up to date with the music folders (Settings → Library)" />
@@ -478,7 +480,7 @@
                     <Panel>
                         <DockPanel x:Name="CartwallPanel">
                             <TextBlock DockPanel.Dock="Bottom" Classes="muted" FontSize="11" Margin="4,6,0,0"
-                                       Text="Click a cart to play it, again to stop. The cartwalls are made in Aertonn Pro." />
+                                       Text="Click a cart to play or stop it. Drop an audio file to assign it." />
                             <UniformGrid x:Name="Cartwall" Columns="3" />
                         </DockPanel>
                         <app:TrackLibraryView x:Name="Tracks" IsVisible="False" />

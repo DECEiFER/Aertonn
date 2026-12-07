@@ -7,7 +7,7 @@ using Dapper;
 namespace Playout.Library;
 
 /// <summary>
-/// A studio subscribes through the shared library; changes are signalled directly from Pro over UDP.
+/// Pro and Broadcast subscribe through the shared library and signal changes directly over UDP.
 /// A notification only prompts a read of the saved settings from the library.
 /// </summary>
 public sealed class StationChangeFeed : IDisposable

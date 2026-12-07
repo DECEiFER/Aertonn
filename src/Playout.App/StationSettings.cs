@@ -195,6 +195,22 @@ public sealed class StationStore(LibraryDb db, long? station = null)
         return row.Settings == null ? (null, 0) : (StationSettings.FromJson(row.Settings), row.Version);
     }
 
+    /// <summary>Edits one cart file, preserving concurrent edits to other slots and station settings.</summary>
+    public bool SetCartFile(string wall, int index, string? before, string? path, StationSettings fallback, string by)
+    {
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            var (settings, version) = Load();
+            settings ??= fallback.Clone();
+            var cart = settings.Cartwalls.FirstOrDefault(p => p.Name == wall)?.Carts.ElementAtOrDefault(index);
+            if (cart == null || cart.Path != before) return false;
+            cart.Path = path;
+            try { Save(settings, version, by); return true; }
+            catch (ScheduleStore.ChangedException) { /* Reload before retrying against the newer version. */ }
+        }
+        return false;
+    }
+
     /// <summary>
     /// Saves them as a new version. With <paramref name="expected"/>: only if nobody saved since that version was read
     /// (else <see cref="ScheduleStore.ChangedException"/>); with 0, only if they were never saved. Returns the new version.

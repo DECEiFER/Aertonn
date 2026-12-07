@@ -204,6 +204,39 @@ public static class LibraryScanner
         tx.Commit();
     }
 
+    /// <summary>Imports just the named files. The files are left in place and folder scanning rules are untouched.</summary>
+    public static IReadOnlyList<string> ImportFiles(LibraryDb db, IEnumerable<string> paths, long? categoryId, IReadOnlyList<long> alsoIn)
+    {
+        var files = new List<Read>();
+        foreach (string path in paths.Distinct(PathComparer))
+        {
+            var info = new FileInfo(SharedPaths.ToLocal(path));
+            if (!info.Exists || !IsAudio(info.Name)) continue;
+            var file = Row(info);
+            if (file.Path.Length <= LibraryDb.MaxPathLength) files.Add(ReadFile(file));
+        }
+        if (files.Count == 0) return [];
+
+        using var c = db.Connect();
+        using var tx = c.BeginTransaction();
+        var imported = new List<string>();
+        var ids = new List<long>();
+        foreach (var file in files)
+        {
+            string path = file.File.Path;
+            if (db.TrackIdByPath(c, path, tx) is { } existing) Update(c, tx, existing, file);
+            else Insert(db, c, tx, file, categoryId);
+            if (db.TrackIdByPath(c, path, tx) is not { } id) continue;
+            ids.Add(id);
+            imported.Add(path);
+        }
+        if (categoryId is { } primary) db.AddToCategory(c, tx, ids, primary);
+        foreach (long category in alsoIn.Where(id => id != categoryId).Distinct())
+            db.AddToCategory(c, tx, ids, category);
+        tx.Commit();
+        return imported;
+    }
+
     static IEnumerable<FileInfoRow> Files(string folder)
     {
         var options = new EnumerationOptions

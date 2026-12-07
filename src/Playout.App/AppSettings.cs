@@ -80,7 +80,9 @@ public sealed class AppSettings
     /// <summary>Look for a new version on GitHub at start and every few hours.</summary>
     public bool CheckForUpdates { get; set; } = true;
     public Dictionary<string, string> Shortcuts { get; set; } = global::Playout.App.Shortcuts.Defaults();
-    public bool AutoAdvance { get; set; } = true;
+    public AutomationMode Mode { get; set; }
+    [JsonPropertyName("AutoAdvance"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? LegacyAutoAdvance { get; set; }
     /// <summary>ASSISTED because a live show was on: AUTO again when the app finds no show on (it was closed during it).</summary>
     public bool AssistedForShow { get; set; }
     public List<PlaylistEntry> PlaylistItems { get; set; } = new();
@@ -270,6 +272,9 @@ public sealed class AppSettings
 
     void Normalize()
     {
+        if (LegacyAutoAdvance == false) Mode = AutomationMode.Manual;
+        LegacyAutoAdvance = null;
+        if (!Enum.IsDefined(Mode)) Mode = AutomationMode.Auto;
         AudioBufferMs = Math.Clamp(AudioBufferMs, PlayoutEngine.MinAudioBufferMs, PlayoutEngine.MaxAudioBufferMs);
         NormalizeCartwalls();
 

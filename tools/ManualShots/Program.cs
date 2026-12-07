@@ -107,7 +107,7 @@ settings.Language = lang;
 settings.StationName = "Rádio Exemplo 99.9";
 settings.StationGenre = T("Pop / Hits", "Pop / Êxitos");
 settings.StationUrl = "https://www.radioexemplo.pt";
-settings.AutoAdvance = true;
+settings.Mode = AutomationMode.Auto;
 settings.Crossfade = 3;
 settings.Library = new LibrarySettings { Folders = [music, jinglesDir, adsDir] };
 settings.MusicFolder = media;
@@ -274,13 +274,14 @@ main.FindControl<TextBlock>("NoteNextText")!.IsVisible = false;
 main.FindControl<Border>("NoteBox")!.IsVisible = true;
 Pump(10);
 Shot(main, "main", deck);
-// ASSISTED: a ▶ on each song, the fade-out on the one on air
+// MANUAL: a ▶ on each song, the fade-out on the one on air
 {
-    var auto = main.FindControl<Avalonia.Controls.Primitives.ToggleButton>("AutoSwitch")!;
-    auto.IsChecked = false;
+    var auto = main.FindControl<Button>("AutoSwitch")!;
+    auto.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    auto.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
     Pump(10);
     Shot(main, "main-assisted", "AutoSwitch", "Playlist");
-    auto.IsChecked = true;
+    auto.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
     Pump(5);
 }
 // The ON AIR sign (the desk's mic fader up, by GPIO) and big counters

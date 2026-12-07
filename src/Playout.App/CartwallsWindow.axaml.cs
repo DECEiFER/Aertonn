@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Playout.Engine;
+using System.Text.Json;
 
 namespace Playout.App;
 
@@ -16,7 +17,8 @@ namespace Playout.App;
 public partial class CartwallsWindow : PageWindow
 {
     readonly List<CartwallPage> _pages;
-    readonly Func<List<CartwallPage>, string?> _save = _ => null;
+    string _original;
+    Func<List<CartwallPage>, string?> _save;
     readonly AudioRouting _routing = new(new(), new(), new());
     readonly Button[] _buttons = new Button[AppSettings.CartCount];
     readonly Dictionary<string, double> _lengths = new();
@@ -34,13 +36,8 @@ public partial class CartwallsWindow : PageWindow
         InitializeComponent();
         Localization.Apply(this);
         // A copy: nothing changes until Save.
-        _pages = pages.Select(p => new CartwallPage
-        {
-            Name = p.Name,
-            Carts = Enumerable.Range(0, AppSettings.CartCount)
-                .Select(i => p.Carts.ElementAtOrDefault(i) is { } c ? new CartItem { Path = c.Path, Color = c.Color, Icon = c.Icon } : new CartItem()).ToList(),
-        }).ToList();
-        if (_pages.Count == 0) _pages.Add(NewPage(L.T("Default")));
+        _pages = CopyPages(pages);
+        _original = JsonSerializer.Serialize(_pages);
         _routing = routing;
         _save = save;
 
@@ -66,6 +63,59 @@ public partial class CartwallsWindow : PageWindow
             _deck?.Dispose();
         };
         ShowPages(0);
+    }
+
+    internal bool HasEdits => JsonSerializer.Serialize(_pages) != _original;
+    internal (string? Wall, int Cart) Selection => (_page?.Name, _cart);
+
+    internal void RestoreSelection(string? wall, int cart)
+    {
+        ShowPages(_pages.FindIndex(p => p.Name == wall));
+        SelectCart(Math.Clamp(cart, 0, AppSettings.CartCount - 1));
+    }
+
+    internal void ShowExternalChange() => ErrorText.Text = L.T("Cartwalls changed in another window. Your unsaved edits are still here.");
+
+    /// <summary>Applies pushed file changes alongside unsaved edits if those edits do not affect the same paths.</summary>
+    internal bool RefreshFiles(IEnumerable<CartwallPage> pages, Func<List<CartwallPage>, string?> save)
+    {
+        var saved = JsonSerializer.Deserialize<List<CartwallPage>>(_original)!;
+        var incoming = CopyPages(pages);
+        if (!saved.Select(p => p.Name).SequenceEqual(incoming.Select(p => p.Name))) return false;
+
+        var updates = new List<(CartItem Item, string? Path)>();
+        foreach (var (oldPage, newPage) in saved.Zip(incoming))
+        {
+            var edited = _pages.FirstOrDefault(p => p.Name == oldPage.Name);
+            for (int i = 0; i < AppSettings.CartCount; i++)
+            {
+                var previous = oldPage.Carts[i];
+                var next = newPage.Carts[i];
+                if (previous.Color != next.Color || previous.Icon != next.Icon) return false;
+                if (previous.Path == next.Path) continue;
+                if (edited?.Carts[i] is not { } cart || (cart.Path != previous.Path && cart.Path != next.Path)) return false;
+                updates.Add((cart, next.Path));
+            }
+        }
+
+        foreach (var (item, path) in updates) item.Path = path;
+        _original = JsonSerializer.Serialize(incoming);
+        _save = save;
+        ErrorText.Text = "";
+        ShowCarts();
+        return true;
+    }
+
+    static List<CartwallPage> CopyPages(IEnumerable<CartwallPage> pages)
+    {
+        var copy = pages.Select(p => new CartwallPage
+        {
+            Name = p.Name,
+            Carts = Enumerable.Range(0, AppSettings.CartCount)
+                .Select(i => p.Carts.ElementAtOrDefault(i) is { } c ? new CartItem { Path = c.Path, Color = c.Color, Icon = c.Icon } : new CartItem()).ToList(),
+        }).ToList();
+        if (copy.Count == 0) copy.Add(NewPage(L.T("Default")));
+        return copy;
     }
 
     static CartwallPage NewPage(string name) => new() { Name = name, Carts = Enumerable.Range(0, AppSettings.CartCount).Select(_ => new CartItem()).ToList() };

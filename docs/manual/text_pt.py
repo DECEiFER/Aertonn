@@ -137,7 +137,7 @@ CHAPTERS = [
         ("NextButton", "<b>Seguinte</b>, ou F7, faz já o crossfade para o próximo item."),
         ("StopButton", "<b>Parar</b>, ou F8."),
         ("Remaining", "O tempo que falta ao que está no ar."),
-        ("AutoSwitch", "Em <b>AUTO</b> o programa segue a playlist sozinho. Em <b>ASSISTIDO</b> para no fim de cada item e espera que o locutor lance o seguinte. Em ASSISTIDO cada música da playlist tem um <b>▶</b> verde para a pôr logo no ar, e a música no ar um botão cor de laranja para a <b>desvanecer</b>. As já tocadas não têm (um duplo clique continua a tocá-las de novo)."),
+        ("AutoSwitch", "Em <b>AUTO</b> a playlist avança e as passagens contam para a rotação. Em <b>ASSISTIDO</b> avança e regista as passagens sem as contar na rotação. Em <b>MANUAL</b> aguarda que o locutor inicie cada item. O <b>▶</b> verde põe a música no ar e o botão laranja desvanece a música no ar."),
         ("Clock", "O relógio, com o nome e o logótipo da estação."),
         ("TopOfHourText", "A contagem para a hora certa."),
         ("PlaylistEndsText", "A hora a que a playlist acaba."),
@@ -243,8 +243,7 @@ CHAPTERS = [
     ("p", "Quando um programa ao vivo marcado na Pro começa (capítulo 4, Programas), o nome do programa e do locutor seguem "
           "para o RDS e para o site, mas a emissão continua em AUTO até o locutor dizer que está. Se alguém tiver sessão "
           "iniciada no ar, uma barra azul <b>PROGRAMA</b> por cima da playlist e a <b>vista do locutor</b>, que se abre sozinha, "
-          "perguntam se é quem o apresenta. <b>Estou aqui: ASSISTIDO</b> passa para <b>ASSISTIDO</b>, e cada item espera que o "
-          "locutor carregue em Play; <b>Manter AUTO</b> deixa o programa correr sozinho. Se ninguém tiver sessão iniciada, nada "
+          "perguntam se é quem o apresenta. <b>Estou aqui: ASSISTIDO</b> passa para <b>ASSISTIDO</b>, e a playlist avança sem contar as passagens para a rotação; <b>Manter AUTO</b> deixa o programa correr sozinho. Se ninguém tiver sessão iniciada, nada "
           "muda até um locutor entrar, e aí é-lhe perguntado."),
     ("p", "Se 2 minutos depois do início ninguém tiver dito que apresenta o programa, o registo diz isso e, se estiver "
           "configurado em Definições → Alertas, é enviado um alerta. A estação continua a tocar em AUTO: um programa a que "
@@ -270,7 +269,7 @@ CHAPTERS = [
     ], True),
     ("list", [
         "<b>Clique</b> num cart para o tocar e outra vez para o parar. Os carts tocam por cima da música, na saída do Cartwall. Cada um mostra quanto dura e, enquanto toca, quanto lhe falta.",
-        "As cartwalls são da estação. Fazem-se na Aertonn Pro, em <b>Cartwalls</b>, e chegam a todos os estúdios no espaço de um minuto.",
+        "Largue um ficheiro num cart do Broadcast para o atribuir. As alterações do Broadcast e da Aertonn Pro são enviadas para a outra aplicação.",
         "Pode dar uma tecla a cada cart em Definições → Atalhos.",
     ]),
     ("h2", "Biblioteca"),

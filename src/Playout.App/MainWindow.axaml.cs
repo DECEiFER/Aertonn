@@ -1,5 +1,6 @@
 using Playout.Library;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -63,10 +64,10 @@ public partial class MainWindow : Window, IShowsProblems
                 Dispatcher.UIThread.Post(() => LastLog.Text = msg);
             };
             Watchdog.Watch(_engine);
-            _engine.OnAir += track => _library.RecordPlay(track, "playlist");
+            var engine = _engine;
+            _engine.OnAir += track => _library.RecordPlay(track, "playlist", engine.Mode != AutomationMode.Assisted);
             _engine.OnAir += track => _asRun.Started(track, DateTime.UtcNow);
             _engine.OffAir += (track, started, ended) => _asRun.Ended(track, started, ended);
-            var engine = _engine;
             _library.AttachCues(cues, paths => engine.ReloadCues(paths));
             _engine.PlaylistChanged += snap => Dispatcher.UIThread.Post(() =>
             {
@@ -92,6 +93,7 @@ public partial class MainWindow : Window, IShowsProblems
         Tracks.Attach(_library);
         Tracks.CategoryFolders = () => CategoryFolders();
         Tracks.CanEditCategories = false; // Aertonn Pro edits them
+        Tracks.AuthorizeDropImport = AuthorizeDropImport;
         _library.Changed += MoveFolderCategories;
         _asRun.Database = () => _library.Db;
         _library.Changed += () => _asRun.Sync(now: true); // the history in the files, once the database is open
@@ -110,7 +112,7 @@ public partial class MainWindow : Window, IShowsProblems
         {
             _engine.CrossfadeSeconds = _settings.Crossfade;
             _engine.OtherCrossfadeSeconds = _settings.OtherCrossfade;
-            _engine.AutoAdvance = _settings.AutoAdvance;
+            _engine.Mode = _settings.Mode;
             _engine.ConfigureMic(_settings.ActiveMic);
             _engine.ConfigureTimeSignal(_settings.TimeSignal);
             // Takes: the time and temperature, put together when they go on air
@@ -202,13 +204,7 @@ public partial class MainWindow : Window, IShowsProblems
         WaveMain.SeekRequested += position => SeekOnAir(position).Report();
         WaveOverview.SeekRequested += position => SeekOnAir(position).Report();
 
-        AutoSwitch.IsCheckedChanged += (_, _) =>
-        {
-            _settings.AutoAdvance = AutoSwitch.IsChecked == true;
-            if (_engine != null) _engine.AutoAdvance = _settings.AutoAdvance;
-            ShowRowButtons();
-            ShowAutomationMode();
-        };
+        AutoSwitch.Click += (_, _) => SetAutomationMode(NextMode(_settings.Mode));
 
         ShowHereButton.Click += (_, _) => PresenterHere();
         ShowKeepAutoButton.Click += (_, _) => PresenterKeepsAuto();
@@ -226,7 +222,7 @@ public partial class MainWindow : Window, IShowsProblems
 
         Playlist.DoubleTapped += (_, e) =>
         {
-            // On a row's own button (ASSISTED's ▶ or fade-out) the button did it: a double-click isn't Play now again.
+            // On a row's own button (MANUAL's ▶ or fade-out) the button did it: a double-click isn't Play now again.
             if (e.Source is Visual v && (v is Button || v.FindAncestorOfType<Button>() != null)) return;
             if ((e.Source as Control)?.DataContext is PlaylistRow row) PlayNow(row).Report();
         };
@@ -276,16 +272,21 @@ public partial class MainWindow : Window, IShowsProblems
         Playlist.AddHandler(DragDrop.DropEvent, (_, e) =>
         {
             DropIndicator.IsVisible = false;
-            int insertAt = DropIndex(e);
+            int insertAt = EngineIndex(DropIndex(e));
 
             if (e.DataTransfer.TryGetValue(RowDragFormat) is { } ids)
             {
-                _engine?.Move(ids, EngineIndex(insertAt));
+                _engine?.Move(ids, insertAt);
+                e.Handled = true;
                 return;
             }
-            var paths = e.DataTransfer.TryGetValue(AudioFiles.DragFormat)
-                ?? e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray();
-            if (paths is { Length: > 0 }) AddPaths(paths, _rows.Count == 0 ? -1 : EngineIndex(insertAt));
+            var paths = DroppedFiles.Paths(e.DataTransfer);
+            if (paths.Length == 0) return;
+            e.Handled = true;
+            var items = _snapshot?.Items;
+            var before = items?.ElementAtOrDefault(insertAt)?.Id;
+            var after = insertAt > 0 ? items?.ElementAtOrDefault(insertAt - 1)?.Id : null;
+            DropIntoPlaylist(paths, insertAt, before, after).Report();
         });
 
         Library.AddRequested += (paths, asNext) => AddPaths(paths, asNext ? NextInsertIndex() : -1, reveal: true);
@@ -553,24 +554,24 @@ public partial class MainWindow : Window, IShowsProblems
         return again;
     }
 
-    /// <summary>ASSISTED: a song's ▶ in the playlist puts it on air now.</summary>
+    /// <summary>MANUAL: a song's ▶ in the playlist puts it on air now.</summary>
     async void RowPlay_Click(object? sender, RoutedEventArgs e)
     {
         if (RowButtonPressedAgain()) return;
         if ((sender as Control)?.DataContext is PlaylistRow row) await PlayNow(row);
     }
 
-    /// <summary>ASSISTED: the song on air fades out (a few seconds); the next waits for Play.</summary>
+    /// <summary>MANUAL: the song on air fades out (a few seconds); the next waits for Play.</summary>
     async void RowFade_Click(object? sender, RoutedEventArgs e)
     {
         if (RowButtonPressedAgain()) return;
         if (await MayCutAdvert(L.T("Fade out"), L.T("Fade it out anyway?"))) _engine?.FadeOut();
     }
 
-    /// <summary>ASSISTED here: the rows' ▶ and fade-out (not on a standby computer: it plays nothing).</summary>
+    /// <summary>MANUAL here: the rows' ▶ and fade-out (not on a standby computer: it plays nothing).</summary>
     bool RowButtonsOn => _engine?.AutoAdvance == false && !IsStandby;
 
-    /// <summary>The playlist rows' ▶ and fade-out buttons follow AUTO / ASSISTED, and on air / standby.</summary>
+    /// <summary>The playlist rows' ▶ and fade-out buttons follow the automation mode, and on air / standby.</summary>
     void ShowRowButtons()
     {
         bool on = RowButtonsOn;
@@ -792,40 +793,70 @@ public partial class MainWindow : Window, IShowsProblems
     async Task SeekOnAir(double seconds)
     {
         if (_engine is not { } engine || _waveTrackId is not { } id || engine.GetStatus().Current?.Id != id) return;
-        if (await MayCutAdvert(L.T("Seek"), L.T("Jump to this point in the advert anyway?"))) engine.Seek(id, seconds);
+        if (await MayCutAdvert(L.T("Seek"), L.T("Jump to this point in the advert anyway?")))
+        {
+            WaveMain.EndBlend();
+            WaveOverview.EndBlend();
+            engine.Seek(id, seconds);
+        }
     }
+
+    string? _prefetchedWavePath;
 
     void UpdateWaveforms(PlayerStatus st)
     {
-        if (st.Current?.Id != _waveTrackId)
+        bool playing = st.State == PlayerState.Playing;
+        bool blend = _settings.Screen.BlendWaveforms && playing;
+        var next = NextItem();
+        bool changed = st.Current?.Id != _waveTrackId;
+        if (changed)
         {
+            var old = _waveTrackId;
             _waveTrackId = st.Current?.Id;
+            double seconds = blend && st.Overlap is { } overlap && overlap.OutgoingId == old
+                ? Math.Min(overlap.Seconds, 2.5) - Stopwatch.GetElapsedTime(overlap.Started).TotalSeconds
+                : 0;
+            WaveMain.BeginBlend(seconds >= 0.2 ? seconds : 0);
+            WaveOverview.BeginBlend(seconds >= 0.2 ? seconds : 0);
             WaveMain.SetTrack(null, 0);
             WaveOverview.SetTrack(null, 0);
             if (st.Current is { } track && _engine != null)
             {
                 var id = track.Id;
                 double length = st.Length;
-                _engine.LoadWaveformAsync(track.Path).ContinueWith(t =>
+                var loading = _engine.LoadWaveformAsync(track.Path);
+                void ShowWave(Waveform? wave)
                 {
-                    if (t.IsCompletedSuccessfully)
-                        Dispatcher.UIThread.Post(() =>
-                        {
-                            if (_waveTrackId != id) return; // track changed while decoding
-                            if (t.Result is { } wave) _remoteWave = (id, wave);
-                            WaveMain.SetTrack(t.Result, length);
-                            WaveOverview.SetTrack(t.Result, length);
-                        });
+                    if (_waveTrackId != id) return;
+                    if (wave != null) _remoteWave = (id, wave);
+                    WaveMain.SetTrack(wave, length);
+                    WaveOverview.SetTrack(wave, length);
+                }
+                if (blend && loading.IsCompletedSuccessfully) ShowWave(loading.Result);
+                else loading.ContinueWith(t =>
+                {
+                    if (t.IsCompletedSuccessfully) Dispatcher.UIThread.Post(() => ShowWave(t.Result));
                 });
             }
         }
 
-        bool playing = st.State == PlayerState.Playing;
-        var markers = st.Current is { } t ? CueMarkers.For(t, _engine?.CrossfadeBetween(t, NextItem()) ?? 0) : (CueMarkers?)null;
+        if (!blend)
+        {
+            WaveMain.EndBlend();
+            WaveOverview.EndBlend();
+            _prefetchedWavePath = null;
+        }
+        else if (next is { IsStream: false, IsTake: false, IsPause: false } && next.Path != _prefetchedWavePath)
+        {
+            _prefetchedWavePath = next.Path;
+            _ = _engine?.LoadWaveformAsync(next.Path);
+        }
+
+        var markers = st.Current is { } t ? CueMarkers.For(t, _engine?.CrossfadeBetween(t, next) ?? 0) : (CueMarkers?)null;
         WaveMain.SetMarkers(markers);
         WaveOverview.SetMarkers(markers);
-        WaveMain.UpdatePosition(st.Position, playing);
-        WaveOverview.UpdatePosition(st.Position, playing);
+        WaveMain.UpdatePosition(st.Position, playing, changed);
+        WaveOverview.UpdatePosition(st.Position, playing, changed);
     }
 
     /// <summary>Talk-over countdown: time left in the intro, then (from the Outro marker) time left until Cue Out.</summary>
@@ -2010,15 +2041,35 @@ public partial class MainWindow : Window, IShowsProblems
         LogoFrame.IsVisible = LogoImage.Source != null;
     }
 
-    /// <summary>AUTO runs through the playlist; ASSISTED stops after each item until the operator starts the next.</summary>
+    static AutomationMode NextMode(AutomationMode mode) => mode switch
+    {
+        AutomationMode.Auto => AutomationMode.Assisted,
+        AutomationMode.Assisted => AutomationMode.Manual,
+        _ => AutomationMode.Auto,
+    };
+
+    void SetAutomationMode(AutomationMode mode)
+    {
+        _settings.Mode = mode;
+        if (_engine != null) _engine.Mode = mode;
+        ShowRowButtons();
+        ShowAutomationMode();
+    }
+
     void ShowAutomationMode()
     {
-        bool auto = AutoSwitch.IsChecked == true;
-        AutoContent.IsVisible = auto;
-        AssistedContent.IsVisible = !auto;
-        ToolTip.SetTip(AutoSwitch, auto
-            ? L.T("AUTO: plays through the playlist with crossfades. Click for ASSISTED.")
-            : L.T("ASSISTED: stops after each item; start the next one yourself. Click for AUTO."));
+        var mode = _settings.Mode;
+        AutoSwitch.Classes.Set("auto", mode == AutomationMode.Auto);
+        AutoSwitch.Classes.Set("manual", mode == AutomationMode.Manual);
+        AutoContent.IsVisible = mode == AutomationMode.Auto;
+        AssistedContent.IsVisible = mode == AutomationMode.Assisted;
+        ManualContent.IsVisible = mode == AutomationMode.Manual;
+        ToolTip.SetTip(AutoSwitch, mode switch
+        {
+            AutomationMode.Auto => L.T("AUTO plays through the playlist and counts plays toward rotation. Click for ASSISTED."),
+            AutomationMode.Assisted => L.T("ASSISTED plays through the playlist without counting plays toward rotation. Click for MANUAL."),
+            _ => L.T("MANUAL waits for you to start each item. Click for AUTO."),
+        });
     }
 
     /// <summary>Web radio gets a MIC button; on FM the mic goes through the desk.</summary>
@@ -2048,10 +2099,9 @@ public partial class MainWindow : Window, IShowsProblems
         if (_settings.AssistedForShow)
         {
             _settings.AssistedForShow = false;
-            _settings.AutoAdvance = true;
+            _settings.Mode = AutomationMode.Auto;
         }
-        AutoSwitch.IsChecked = _settings.AutoAdvance;
-        ShowAutomationMode();
+        SetAutomationMode(_settings.Mode);
         Library.SetRoot(_settings.MusicFolder);
         ApplyStationBranding();
     }
@@ -2269,7 +2319,7 @@ public partial class MainWindow : Window, IShowsProblems
         // Missing files are not added again: count what's left up to the item that was on air.
         int index = _settings.PlaylistItems.Take(_settings.OnAirIndex + 1).Count(Playable) - 1;
         // In AUTO it plays (as when it closed, or when it was stopped and closed: AUTO is what the station runs on).
-        bool play = _settings.ResumeOnStart && _settings.AutoAdvance && (_settings.WasPlaying || _settings.PlaylistItems.Count > 0);
+        bool play = _settings.ResumeOnStart && _settings.Mode != AutomationMode.Manual && (_settings.WasPlaying || _settings.PlaylistItems.Count > 0);
         await _engine!.Resume(index, play || _playWhenRestored);
         _restored = true;
         if (!IsStandby && _settings.ResumeOnStart && _settings.StreamingOn && _settings.UsesStreaming && !string.IsNullOrWhiteSpace(_settings.StreamHost)

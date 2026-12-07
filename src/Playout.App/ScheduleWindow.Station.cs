@@ -1,6 +1,7 @@
 using Playout.Library;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
+using Avalonia.Threading;
 using Playout.Engine;
 namespace Playout.App;
 
@@ -8,6 +9,8 @@ namespace Playout.App;
 public partial class ScheduleWindow
 {
     readonly Dictionary<TabItem, PageWindow> _pages = new();
+    long _cartwallsVersion = -1;
+    int _cartwallsLoad;
 
     /// <summary>
     /// The station's tools as pages in the middle (made the first time they are opened): Categories, Import music,
@@ -45,7 +48,36 @@ public partial class ScheduleWindow
             else if (tab == DownloadsTab && tab.Content == null) tab.Content = new DownloadsView(new StationStore(db), Who, () => StationSettings.From(_settings ?? AppSettings.Load()));
             else if (tab == MusicReportTab && tab.Content == null) tab.Content = new MusicReportView(db, () => _data);
         };
+        ListenForCartwalls(db);
         Closed += (_, _) => { foreach (var page in _pages.Values) page.Discard(); };
+    }
+
+    void ListenForCartwalls(LibraryDb db)
+    {
+        if (!May(Permission.Station)) return;
+        long station = CurrentStation.Id;
+        var store = new StationStore(db, station);
+        bool closed = false;
+        void Refresh()
+        {
+            if (!closed && _pages.ContainsKey(CartwallsTab)) ShowCartwalls(store, refresh: true).Report();
+        }
+
+        StationChangeFeed? feed = null;
+        try { feed = new StationChangeFeed(db, station, () => Dispatcher.UIThread.Post(Refresh)); }
+        catch (Exception ex) { AppLog.Write($"Cartwall notifications unavailable: {ex.Message}"); }
+
+        async Task Renew()
+        {
+            if (feed == null) return;
+            try { await Task.Run(feed.Renew); }
+            catch (Exception ex) { AppLog.Write($"Cartwall subscription not renewed: {ex.Message}"); }
+        }
+
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        Opened += async (_, _) => { timer.Start(); await Renew(); };
+        timer.Tick += async (_, _) => { await Renew(); Refresh(); };
+        Closed += (_, _) => { closed = true; _cartwallsLoad++; timer.Stop(); feed?.Dispose(); };
     }
 
     /// <summary>Puts a tool in its page (in place of what it showed), without the button that would close a window.</summary>
@@ -97,21 +129,40 @@ public partial class ScheduleWindow
         if (window.FindControl<Button>("CancelButton") is { } cancel) cancel.Content = L.T("Undo changes");
     }
 
-    async Task ShowCartwalls(StationStore store)
+    async Task ShowCartwalls(StationStore store, bool refresh = false)
     {
+        int load = ++_cartwallsLoad;
         if (await LoadStation(store) is not var (station, version)) return;
-        var window = new CartwallsWindow(station.Cartwalls, _settings?.Routing ?? new AppSettings().Routing, pages =>
+        if (load != _cartwallsLoad || (refresh && version == _cartwallsVersion)) return;
+        var displayed = _pages.GetValueOrDefault(CartwallsTab) as CartwallsWindow;
+        string? SavePages(List<CartwallPage> pages)
         {
             var updated = station.Clone();
             updated.Cartwalls = pages;
             return SaveStation(store, updated, version);
-        });
+        }
+        if (refresh && displayed != null)
+        {
+            if (displayed.RefreshFiles(station.Cartwalls, SavePages))
+            {
+                _cartwallsVersion = version;
+                return;
+            }
+            if (displayed.HasEdits)
+            {
+                displayed.ShowExternalChange();
+                return;
+            }
+        }
+        var window = new CartwallsWindow(station.Cartwalls, _settings?.Routing ?? new AppSettings().Routing, SavePages);
         window.Finished += async saved =>
         {
             if (saved is true) SavedText.Text = L.F("Cartwalls saved at {0:HH:mm:ss}.", StationTime.Now);
             await ShowCartwalls(store);
         };
         Show(CartwallsTab, window);
+        _cartwallsVersion = version;
+        if (displayed != null) window.RestoreSelection(displayed.Selection.Wall, displayed.Selection.Cart);
         if (window.FindControl<Button>("CancelButton") is { } cancel) cancel.Content = L.T("Undo changes");
     }
 

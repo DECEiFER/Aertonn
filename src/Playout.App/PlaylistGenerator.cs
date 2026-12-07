@@ -160,7 +160,7 @@ public sealed class PlaylistGenerator
         {
             // Back to the Monday too, for songs that may play only so many times a week.
             var since = new[] { from - window, SongRestrictions.WeekStart(from) }.Min();
-            foreach (var p in _db.PlaysSince(StationTime.ToUtc(since)))
+            foreach (var p in _db.PlaysSince(StationTime.ToUtc(since), rotationOnly: true))
                 Note(p.TrackId, p.Artist, null, StationTime.FromUtc(p.At), p.Album, p.Tempo, p.TrackId != null);
         }
         catch { /* no history: the rest times count only what is planned */ }

@@ -18,6 +18,7 @@ public sealed class ScreenSettings
     public List<string> HiddenLamps { get; set; } = new();
     /// <summary>Remaining, the cue points, the next event and the top of the hour in big digits, to be read across the studio.</summary>
     public bool BigCounters { get; set; }
+    public bool BlendWaveforms { get; set; }
     /// <summary>A red ON AIR / MIC LIVE sign while the mic is open or a live show or input is on air.</summary>
     public bool OnAirSign { get; set; } = true;
 }

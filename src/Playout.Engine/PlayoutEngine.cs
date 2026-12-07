@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using ManagedBass;
 using ManagedBass.Enc;
 using ManagedBass.Mix;
@@ -172,7 +173,7 @@ public sealed class PlayoutEngine : IDisposable
     double _silenceSeconds;              // dead air so far (Volatile)
     long _heartbeat = Environment.TickCount64; // last time the engine thread was free to take commands (Volatile)
 
-    volatile bool _autoAdvance = true;
+    volatile AutomationMode _mode;
     double _crossfadeSeconds = 5;
     double _otherCrossfadeSeconds;
 
@@ -180,7 +181,7 @@ public sealed class PlayoutEngine : IDisposable
     /// <param name="Started">When it went on air (UTC).</param>
     /// <param name="GainDb">Loudness levelling applied to it.</param>
     sealed record Deck(int Handle, Track Track, double Length, int MixSync, int CueOutSync, double? MixFade, DateTime Started = default, double GainDb = 0,
-        double MixAt = 0);
+        double MixAt = 0, DeckOverlap? Overlap = null);
 
     public event Action<PlaylistSnapshot>? PlaylistChanged;
     public event Action<string>? Log;
@@ -347,7 +348,10 @@ public sealed class PlayoutEngine : IDisposable
         {
             if (deck.MixSync != 0) BassMix.ChannelRemoveSync(deck.Handle, deck.MixSync);
             if (deck.CueOutSync != 0) BassMix.ChannelRemoveSync(deck.Handle, deck.CueOutSync);
-            _current = Arm(deck.Handle, deck.Track with { Cues = cues.HasValues ? cues : null }, deck.Length) with { Started = deck.Started, GainDb = deck.GainDb };
+            _current = Arm(deck.Handle, deck.Track with { Cues = cues.HasValues ? cues : null }, deck.Length) with
+            {
+                Started = deck.Started, GainDb = deck.GainDb, Overlap = deck.Overlap,
+            };
         }
     }
 
@@ -486,14 +490,25 @@ public sealed class PlayoutEngine : IDisposable
 
     volatile bool _standby;
 
-    public bool AutoAdvance
+    public AutomationMode Mode
     {
-        get => _autoAdvance;
+        get => _mode;
         set
         {
-            _autoAdvance = value;
-            Post(PlaylistUpdated); // switched to AUTO on the last item: fill the playlist now
+            if (_mode == value) return;
+            _mode = value;
+            Post(() =>
+            {
+                if (!AutoAdvance && _waitingForFill && _current == null && _connecting == null) StopInternal();
+                else PlaylistUpdated();
+            });
         }
+    }
+
+    public bool AutoAdvance
+    {
+        get => Mode != AutomationMode.Manual;
+        set => Mode = value ? AutomationMode.Auto : AutomationMode.Manual;
     }
 
     /// <summary>Sets up dead air detection.</summary>
@@ -639,7 +654,7 @@ public sealed class PlayoutEngine : IDisposable
                 StartTrack(tracks[0], _current == null ? 0 : EventFadeSeconds);
                 return;
             }
-            int at = playing && _autoAdvance ? BacktimePosition(left, startAt) : -1;
+            int at = playing && AutoAdvance ? BacktimePosition(left, startAt) : -1;
             if (at < 0) InsertAfterOnAir(tracks, afterWaiting: true);
             else
             {
@@ -771,7 +786,7 @@ public sealed class PlayoutEngine : IDisposable
     /// </summary>
     void WaitForItems()
     {
-        if (!_autoAdvance || _standby) return;
+        if (!AutoAdvance || _standby) return;
         _waitingForFill = true;
         _state = (int)PlayerState.Playing;
         Emit(L.T("Waiting for something to play: the first item put in the playlist goes on air"));
@@ -805,13 +820,17 @@ public sealed class PlayoutEngine : IDisposable
     public double CrossfadeBetween(Track from, Track? to) =>
         from.IsPause || to?.IsPause == true ? 0 : IsSong(from) && (to == null || IsSong(to)) ? CrossfadeSeconds : OtherCrossfadeSeconds;
 
-    public void AddFiles(IEnumerable<string> paths, int insertAt = -1)
+    /// <summary>Adds files at an index, or between surviving neighbours when a drop needed an import dialog first.</summary>
+    public void AddFiles(IEnumerable<string> paths, int insertAt = -1, Guid? before = null, Guid? after = null)
     {
         var list = paths.ToList();
         Post(() =>
         {
             // Adding a large folder can take a while: still alive.
-            Insert(list.Select(p => { Volatile.Write(ref _heartbeat, Environment.TickCount64); return SafeProbe(p); }).OfType<Track>().ToList(), insertAt);
+            var tracks = list.Select(p => { Volatile.Write(ref _heartbeat, Environment.TickCount64); return SafeProbe(p); }).OfType<Track>().ToList();
+            int right = before is { } r ? _playlist.FindIndex(t => t.Id == r) : -1;
+            int left = after is { } l ? _playlist.FindIndex(t => t.Id == l) : -1;
+            Insert(tracks, right >= 0 ? right : left >= 0 ? left + 1 : insertAt);
         });
     }
 
@@ -836,7 +855,7 @@ public sealed class PlayoutEngine : IDisposable
         if (_loudness.Enabled) foreach (var t in tracks) if (!t.IsStream && !t.IsTake) _loudnessWorker.Add(t.Path);
         PlaylistUpdated();
         // AUTO ran out and was waiting for fill music (none could be had): what was just added goes on air now.
-        if (_waitingForFill && _current == null && _connecting == null && _autoAdvance && !_standby && NextTrack() is { } next)
+        if (_waitingForFill && _current == null && _connecting == null && AutoAdvance && !_standby && NextTrack() is { } next)
         {
             _waitingForFill = false;
             StartTrack(next, 0);
@@ -917,7 +936,7 @@ public sealed class PlayoutEngine : IDisposable
         _connecting = null;
         DropConnection();
         if (_current != null) return;
-        if (_autoAdvance && NextTrack() is { } next) StartTrack(next, 0);
+        if (AutoAdvance && NextTrack() is { } next) StartTrack(next, 0);
         else StopInternal();
     }
 
@@ -1146,7 +1165,7 @@ public sealed class PlayoutEngine : IDisposable
         bool streaming = (StreamState)_streamState == StreamState.OnAir && keeper != null;
         return new PlayerStatus(State, deck?.Track, pos, len, left, right,
             (StreamState)_streamState, _streamError, Volatile.Read(ref _silenceSeconds),
-            streaming ? keeper!.Stalled : 0, streaming && keeper!.OnFallback);
+            streaming ? keeper!.Stalled : 0, streaming && keeper!.OnFallback, deck?.Overlap);
     }
 
     public PlayerState State => (PlayerState)_state;
@@ -1162,7 +1181,7 @@ public sealed class PlayoutEngine : IDisposable
             $"paused in mixer {(BassMix.ChannelFlags(deck.Handle, 0, 0) & BassFlags.MixerChanPause) != 0}, bus position {Bass.ChannelGetPosition(_graph.MusicBus)}, " +
             $"pos {BassMix.ChannelGetPosition(deck.Handle, PositionFlags.Bytes)} / delayed {BassMix.ChannelGetPosition(deck.Handle, PositionFlags.Bytes, _graph.MusicDelay)} ({Bass.LastError})";
         return $"state {State}, current {current}, card queue {_graph.MusicDelay} bytes, playing out {_playingOut.Count}, fading {_fading.Count}, " +
-               $"connecting {_connecting?.ToString() ?? "no"}, auto {_autoAdvance}";
+               $"connecting {_connecting?.ToString() ?? "no"}, auto {AutoAdvance}";
     }
 
     /// <summary>Connects to the streaming server. Until <see cref="StopStreaming"/>, a lost or failed connection is retried.</summary>
@@ -1408,7 +1427,7 @@ public sealed class PlayoutEngine : IDisposable
     }
 
     /// <summary>Goes on to the next item by itself: in AUTO, and through an ad break put on air while the player was stopped.</summary>
-    bool Advancing => _autoAdvance || _breakThenStop != null;
+    bool Advancing => AutoAdvance || _breakThenStop != null;
 
     /// <summary>The ad break put on air while the player was stopped ends before <paramref name="next"/>: the player stops then.</summary>
     bool StopsAfterBreak(Track next) => _breakThenStop != null && next.Event != _breakThenStop;
@@ -1621,7 +1640,7 @@ public sealed class PlayoutEngine : IDisposable
             DropConnection();
             _retryPreconnect = DateTime.UtcNow.AddSeconds(3);
         }
-        if (!_autoAdvance || _connecting != null || _streamConnection != null) return;
+        if (!AutoAdvance || _connecting != null || _streamConnection != null) return;
         if (_current is not { } deck || deck.Track.IsOpenEnded || NextTrack() is not { IsStream: true } next) return;
         long bytes = BassMix.ChannelGetPosition(deck.Handle, PositionFlags.Bytes);
         if (bytes < 0) return;
@@ -1641,13 +1660,24 @@ public sealed class PlayoutEngine : IDisposable
             Bass.StreamFree(handle);
             _played.Add(track.Id);
             if (_playlist.FindIndex(t => t.Id == track.Id) is var skipped and >= 0) _cursorIndex = skipped;
-            if (_current == null && _autoAdvance && NextTrack() is { } next) StartTrack(next, 0);
+            if (_current == null && AutoAdvance && NextTrack() is { } next) StartTrack(next, 0);
             else PlaylistUpdated();
             return;
         }
 
+        DeckOverlap? overlap = null;
         if (_current is { } old)
         {
+            if (State == PlayerState.Playing && Playable(old.Track) && Playable(track) && NextTrack()?.Id == track.Id)
+            {
+                long position = BassMix.ChannelGetPosition(old.Handle, PositionFlags.Bytes);
+                if (position >= 0)
+                {
+                    double tail = Math.Min(old.Length, old.Track.End) - Bass.ChannelBytes2Seconds(old.Handle, position);
+                    double seconds = Math.Min(tail, outgoingFade ?? tail);
+                    if (seconds > 0) overlap = new(old.Track.Id, Stopwatch.GetTimestamp(), seconds);
+                }
+            }
             // Manual changes while paused should not un-pause the old deck into a fade.
             if (State == PlayerState.Paused) FadeOutAndFree(old.Handle, 0);
             else if (outgoingFade is { } fade) FadeOutAndFree(old.Handle, fade);
@@ -1658,7 +1688,10 @@ public sealed class PlayoutEngine : IDisposable
         BassMix.ChannelSetSync(handle, SyncFlags.End | SyncFlags.Mixtime, 0, _endSync);
         double gainDb = GainFor(track.Path, track.IsStream);
         SetGain(handle, gainDb);
-        var deck = (track.IsStream ? ArmStream(handle, track) : Arm(handle, track, length)) with { Started = DateTime.UtcNow, GainDb = gainDb };
+        var deck = (track.IsStream ? ArmStream(handle, track) : Arm(handle, track, length)) with
+        {
+            Started = DateTime.UtcNow, GainDb = gainDb, Overlap = overlap,
+        };
         BassMix.ChannelFlags(handle, BassFlags.Default, BassFlags.MixerChanPause);
 
         SetCurrent(deck);
@@ -1864,7 +1897,7 @@ public sealed class PlayoutEngine : IDisposable
             return;
         }
         var track = deck.Track;
-        if (!_autoAdvance || _silenceSkips >= MaxSilenceSkips || NextTrack() is not { } next || next.Id == _connecting)
+        if (Mode != AutomationMode.Auto || _silenceSkips >= MaxSilenceSkips || NextTrack() is not { } next || next.Id == _connecting)
         {
             if (_silenceReported != track.Id)
                 Emit(_silenceSkips >= MaxSilenceSkips
@@ -1886,7 +1919,7 @@ public sealed class PlayoutEngine : IDisposable
     /// </summary>
     bool Fill()
     {
-        if (!_autoAdvance || (_current == null && _connecting == null) || NextTrack() != null) return false;
+        if (Mode != AutomationMode.Auto || (_current == null && _connecting == null) || NextTrack() != null) return false;
         if (FillTrack() is not { } track) return false;
         TrimPlayed();
         Emit(L.F("Playlist ran out: added {0}", track.Display));
@@ -1900,7 +1933,7 @@ public sealed class PlayoutEngine : IDisposable
     /// </summary>
     bool StartFill()
     {
-        if (!_autoAdvance || _fill == null || _standby) return false;
+        if (Mode != AutomationMode.Auto || _fill == null || _standby) return false;
         _waitingForFill = true;
         _state = (int)PlayerState.Playing; // still on duty: what's on air is coming
         if (FillTrack() is { } track)
@@ -1925,7 +1958,7 @@ public sealed class PlayoutEngine : IDisposable
     /// </summary>
     void RetryFill()
     {
-        if (_fill == null || !_autoAdvance || DateTime.UtcNow < _nextFillTry) return;
+        if (_fill == null || Mode != AutomationMode.Auto || DateTime.UtcNow < _nextFillTry) return;
         _nextFillTry = DateTime.UtcNow.AddSeconds(FillRetrySeconds);
         if (_current != null && _connecting == null && NextTrack() == null) PlaylistUpdated(); // runs Fill
         else if (_waitingForFill && _current == null && _connecting == null)
@@ -2028,7 +2061,7 @@ public sealed class PlayoutEngine : IDisposable
             StartTrack(timed, _current == null ? 0 : EventFadeSeconds);
             return;
         }
-        if (timed.Backtime && _autoAdvance && _connecting == null) Backtime(ti, left);
+        if (timed.Backtime && AutoAdvance && _connecting == null) Backtime(ti, left);
     }
 
     /// <summary>
@@ -2098,7 +2131,7 @@ public sealed class PlayoutEngine : IDisposable
     /// </summary>
     void FillGap()
     {
-        if (!_autoAdvance || _standby || _gapFilling || FillerFill is not { } fillers || _current is not { } deck || _connecting != null) return;
+        if (Mode != AutomationMode.Auto || _standby || _gapFilling || FillerFill is not { } fillers || _current is not { } deck || _connecting != null) return;
         if (deck.Track.Tag == FillerTag || _gapLooked == deck.Track.Id) return;
         if (Upcoming() is not { Count: > 0 } upcoming) return;
         var (nextIndex, nextIn) = upcoming[0];
@@ -2431,7 +2464,7 @@ public sealed class PlayoutEngine : IDisposable
             FadeOutAndFree(deck.Handle, SignalFadeSeconds);
             // Only just started (the next hour's opening jingle, crossfaded in as a break ending on the hour ended):
             // it plays after the signal, from the start, rather than being lost.
-            if (_autoAdvance && DateTime.UtcNow - deck.Started < JustStarted && !deck.Track.IsStream && deck.Track.Tag != FillerTag
+            if (AutoAdvance && DateTime.UtcNow - deck.Started < JustStarted && !deck.Track.IsStream && deck.Track.Tag != FillerTag
                 && _playlist.FindIndex(t => t.Id == deck.Track.Id) is var i and >= 0 && i == _cursorIndex)
             {
                 _played.Remove(deck.Track.Id);

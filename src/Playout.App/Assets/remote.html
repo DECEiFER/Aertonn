@@ -170,9 +170,10 @@
 <template id="t-nothing">{{Nothing on air}}</template>
 <template id="t-auto">{{AUTO}}</template>
 <template id="t-assisted">{{ASSISTED}}</template>
+<template id="t-manual">{{MANUAL}}</template>
 <template id="t-breakin">{{BREAK IN}}</template>
 <template id="t-silence">{{SILENCE}}</template>
-<template id="t-waiting">{{ASSISTED: nothing on air, it waits for PLAY. AUTO plays the playlist.}}</template>
+<template id="t-waiting">{{MANUAL: the player is waiting for PLAY. AUTO plays the playlist.}}</template>
 
 <svg width="0" height="0" style="position:absolute">
   <symbol id="i-play" viewBox="0 0 11 14"><path d="M0,0 L11,7 L0,14 Z"/></symbol>
@@ -338,7 +339,7 @@ async function command(c) {
   return !!r.data.ok;
 }
 document.querySelectorAll("[data-cmd]").forEach(b => b.onclick = () => command({ cmd: b.dataset.cmd }));
-$("auto").onclick = () => command({ cmd: "auto", on: !(last && last.auto) });
+$("auto").onclick = () => command({ cmd: "mode" });
 $("waitingAuto").onclick = () => command({ cmd: "auto", on: true, play: true });
 $("cartwall").onchange = () => command({ cmd: "cartwall", name: $("cartwall").value });
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
@@ -383,7 +384,7 @@ async function refresh() {
   if (s.breakIn) $("breakIn").textContent = `${s.currency}  ${t("breakin")}  ${s.breakIn.time} ${s.breakIn.how || ""}`;
   $("auto").classList.toggle("on", s.auto);
   $("waiting").classList.toggle("hidden", !s.waiting); $("waitingText").textContent = t("waiting");
-  $("auto").innerHTML = `<svg><use href="#i-${s.auto ? "auto" : "assisted"}"/></svg><span>${esc(s.auto ? t("auto") : t("assisted"))}</span>`;
+  $("auto").innerHTML = `<svg><use href="#i-${s.auto ? "auto" : "assisted"}"/></svg><span>${esc(t(s.mode || (s.auto ? "auto" : "manual")))}</span>`;
   ["play", "pause", "stop"].forEach(k => document.querySelector(".transport ." + k).classList.toggle("active",
     k === "play" ? s.state === "playing" : k === "pause" ? s.state === "paused" : s.state === "stopped"));
   $("transport").classList.toggle("guarded", !!(s.onAir && s.onAir.advert));

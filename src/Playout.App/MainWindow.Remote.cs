@@ -84,8 +84,9 @@ public partial class MainWindow : IRemoteHandler
             nextEvent = NextEventPanel.IsVisible ? NextEventText.Text : null,
             state = st.State switch { PlayerState.Playing => "playing", PlayerState.Paused => "paused", _ => "stopped" },
             stateText = OnAirText.Text,
-            auto = _engine?.AutoAdvance == true,
-            // ASSISTED with nothing on air: the station is silent until someone presses PLAY (or AUTO).
+            auto = _settings.Mode == AutomationMode.Auto,
+            mode = _settings.Mode.ToString().ToLowerInvariant(),
+            // MANUAL with nothing on air: the station is silent until someone presses PLAY (or AUTO).
             waiting = _engine?.AutoAdvance == false && st.State is PlayerState.Stopped or PlayerState.Paused,
             onAir = st.Current is { } t && st.State != PlayerState.Stopped
                 ? new { id = t.Id.ToString(), title = t.Title, artist = t.Artist, position = st.Position, length = st.Length, advert = t.Kind == TrackKind.Commercial }
@@ -190,9 +191,12 @@ public partial class MainWindow : IRemoteHandler
                 engine.Stop();
                 break;
             case "auto":
-                AutoSwitch.IsChecked = c["on"]?.GetValue<bool>() == true; // as the switch on screen
+                SetAutomationMode(c["on"]?.GetValue<bool>() == true ? AutomationMode.Auto : AutomationMode.Manual);
                 // From the "it waits for PLAY" warning: and the playlist goes on now.
-                if (c["play"]?.GetValue<bool>() == true && AutoSwitch.IsChecked == true && engine.State is PlayerState.Stopped or PlayerState.Paused) engine.Play();
+                if (c["play"]?.GetValue<bool>() == true && engine.Mode == AutomationMode.Auto && engine.State is PlayerState.Stopped or PlayerState.Paused) engine.Play();
+                break;
+            case "mode":
+                SetAutomationMode(NextMode(engine.Mode));
                 break;
             case "cart":
                 int index = c["index"]?.GetValue<int>() ?? -1;

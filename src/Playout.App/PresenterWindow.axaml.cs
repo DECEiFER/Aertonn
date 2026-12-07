@@ -91,8 +91,13 @@ public partial class PresenterWindow : Window
         BreakText.Text = s.Break is { } b && b.At > now ? "-" + Clock(b.At - now) : "—";
         BreakText.Foreground = s.Break is { } br && br.At - now <= TimeSpan.FromMinutes(1) ? Amber : Brushes.White;
 
-        ModeText.Text = s.Auto ? L.T("AUTO") : L.T("ASSISTED: each item waits for PLAY");
-        ModeText.Foreground = s.Auto ? Brushes.White : Amber;
+        ModeText.Text = s.Mode switch
+        {
+            AutomationMode.Auto => L.T("AUTO"),
+            AutomationMode.Assisted => L.T("ASSISTED"),
+            _ => L.T("MANUAL: each item waits for PLAY"),
+        };
+        ModeText.Foreground = s.Mode == AutomationMode.Auto ? Brushes.White : Amber;
         PlayButton.IsEnabled = s.State != PlayerState.Playing || s.OnAir == null;
     }
 }

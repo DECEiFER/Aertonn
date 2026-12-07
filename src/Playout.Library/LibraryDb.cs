@@ -108,7 +108,7 @@ public sealed record TrackAttributes(int? Tempo = null, string? Voice = null, st
 /// </summary>
 public sealed partial class LibraryDb
 {
-    public const int SchemaVersion = 31;
+    public const int SchemaVersion = 32;
 
     /// <summary>Longest path the library takes (the MySQL unique index limit); longer ones are skipped by scans.</summary>
     public const int MaxPathLength = 760;
@@ -217,7 +217,12 @@ public sealed partial class LibraryDb
                 try
                 {
                     using var tx = c.BeginTransaction();
-                    c.Execute(script, transaction: tx);
+                    // Broadcast and Pro may open the same library while it is being upgraded.
+                    bool initialized = v > 1 || c.ExecuteScalar<long>(
+                        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_info'", transaction: tx) > 0;
+                    int applied = initialized ? int.Parse(c.ExecuteScalar<string>(
+                        "SELECT value FROM schema_info WHERE name = 'version'", transaction: tx) ?? "0", CultureInfo.InvariantCulture) : 0;
+                    if (applied < v) c.Execute(script, transaction: tx);
                     tx.Commit();
                 }
                 finally
@@ -384,6 +389,31 @@ public sealed partial class LibraryDb
     {
         using var c = Connect();
         return TrackIdByPath(c, path) is { } id ? c.QueryFirstOrDefault<LibraryTrack>($"SELECT {TrackColumns} FROM tracks WHERE id = @id", new { id }) : null;
+    }
+
+    /// <summary>Finds the dropped paths as the library keeps them, including each track's other categories.</summary>
+    public Dictionary<string, LibraryTrack> FindFiles(IEnumerable<string> paths)
+    {
+        using var c = Connect();
+        var found = new Dictionary<string, LibraryTrack>(LibraryScanner.PathComparer);
+        foreach (var chunk in paths.Distinct(LibraryScanner.PathComparer).Chunk(400))
+        {
+            var exact = c.Query<LibraryTrack>($"SELECT {TrackColumns} FROM tracks WHERE path IN @chunk", new { chunk })
+                .ToDictionary(t => t.Path, StringComparer.Ordinal);
+            foreach (string path in chunk)
+            {
+                if (exact.TryGetValue(path, out var track)) found.Add(path, track);
+                else if (!OperatingSystem.IsLinux() && TrackIdByPath(c, path) is { } id &&
+                    c.QueryFirstOrDefault<LibraryTrack>($"SELECT {TrackColumns} FROM tracks WHERE id = @id", new { id }) is { } alternate)
+                    found.Add(path, alternate);
+            }
+        }
+
+        var byId = found.Values.ToLookup(t => t.Id);
+        foreach (var ids in byId.Select(g => g.Key).Chunk(400))
+            foreach (var (id, category) in c.Query<(long, long)>("SELECT track_id, category_id FROM track_categories WHERE track_id IN @ids", new { ids }))
+                foreach (var track in byId[id]) track.AlsoIn.Add(category);
+        return found;
     }
 
     /// <summary>Whether the song with this file is kept off the website (false for files not in the library).</summary>
@@ -727,6 +757,38 @@ public sealed partial class LibraryDb
         tx.Commit();
     }
 
+    /// <summary>Adds membership in a category, keeping all categories the tracks already have.</summary>
+    public int AddToCategory(IEnumerable<long> trackIds, long categoryId)
+    {
+        using var c = Connect();
+        using var tx = c.BeginTransaction();
+        int added = AddToCategory(c, tx, trackIds, categoryId);
+        tx.Commit();
+        return added;
+    }
+
+    internal int AddToCategory(System.Data.IDbConnection c, System.Data.IDbTransaction tx, IEnumerable<long> trackIds, long categoryId)
+    {
+        int added = 0;
+        foreach (var ids in trackIds.Distinct().Chunk(400))
+        {
+            var args = new { ids, categoryId, now = Now() };
+            // Use the main category when there wasn't one. Leave existing memberships in place.
+            int changed = c.Execute("""
+                UPDATE tracks SET category_id = @categoryId, updated_at = @now
+                WHERE id IN @ids AND category_id IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM track_categories a WHERE a.track_id = tracks.id AND a.category_id = @categoryId)
+                """, args, tx);
+            int extra = c.Execute($"""
+                INSERT {(_mySql ? "IGNORE" : "OR IGNORE")} INTO track_categories (track_id, category_id)
+                SELECT id, @categoryId FROM tracks WHERE id IN @ids AND category_id <> @categoryId
+                """, args, tx);
+            if (extra > 0) c.Execute("UPDATE tracks SET updated_at = @now WHERE id IN @ids", args, tx);
+            added += changed + extra;
+        }
+        return added;
+    }
+
     /// <summary>A song's own category (null: none). If it was also in that category, now it is just its own.</summary>
     public void SetCategory(IEnumerable<long> trackIds, long? categoryId)
     {
@@ -852,14 +914,14 @@ public sealed partial class LibraryDb
     // ───────────────────────── History ─────────────────────────
 
     /// <summary>Records an item going on air (linked to its track when the file is in the library).</summary>
-    public void RecordPlay(string path, string artist, string title, DateTime startedUtc, string source)
+    public void RecordPlay(string path, string artist, string title, DateTime startedUtc, string source, bool countsForRotation = true)
     {
         using var c = Connect();
         long? trackId = TrackIdByPath(c, path);
         c.Execute("""
-            INSERT INTO plays (track_id, path, artist, title, started_at, source, station_id)
-            VALUES (@trackId, @path, @artist, @title, @started, @source, @station)
-            """, new { trackId, path, artist = Clip(artist, 500), title = Clip(title, 500), started = Time(startedUtc), source, station = CurrentStation.Id });
+            INSERT INTO plays (track_id, path, artist, title, started_at, source, station_id, counts_for_rotation)
+            VALUES (@trackId, @path, @artist, @title, @started, @source, @station, @rotation)
+            """, new { trackId, path, artist = Clip(artist, 500), title = Clip(title, 500), started = Time(startedUtc), source, station = CurrentStation.Id, rotation = countsForRotation ? 1 : 0 });
     }
 
     /// <summary>When a file last went on air (UTC) on this station, in any of its studios; null if never.</summary>
@@ -903,7 +965,7 @@ public sealed partial class LibraryDb
                        t.cue_in AS CueIn, t.cue_out AS CueOut, t.mix AS Mix, t.cues_auto AS CuesAuto, t.cues_auto_size AS CuesAutoSize, t.file_size AS FileSize, t.album AS Album, t.tempo AS Tempo, t.energy AS Energy,
                        t.play_from AS PlayFrom, t.play_until AS PlayUntil, t.play_days AS PlayDays, t.play_hours AS PlayHours,
                        t.max_day AS MaxDay, t.max_week AS MaxWeek,
-                       (SELECT MAX(p.started_at) FROM plays p WHERE p.track_id = t.id AND p.station_id = @station) AS Last
+                       (SELECT MAX(p.started_at) FROM plays p WHERE p.track_id = t.id AND p.station_id = @station AND p.counts_for_rotation = 1) AS Last
                 FROM tracks t
                 WHERE t.enabled = 1 AND t.missing = 0
                   AND (t.category_id IN @categories OR t.id IN (SELECT track_id FROM track_categories WHERE category_id IN @categories))
@@ -955,11 +1017,12 @@ public sealed partial class LibraryDb
     }
 
     /// <summary>What went on air on this station since <paramref name="sinceUtc"/>, in any of its studios.</summary>
-    public List<RecentPlay> PlaysSince(DateTime sinceUtc)
+    public List<RecentPlay> PlaysSince(DateTime sinceUtc, bool rotationOnly = false)
     {
         using var c = Connect();
         return c.Query<(long? TrackId, string Artist, string At, string? Album, int? Tempo)>(
-                "SELECT p.track_id, p.artist, p.started_at, t.album, t.tempo FROM plays p LEFT JOIN tracks t ON t.id = p.track_id WHERE p.station_id = @station AND p.started_at >= @since",
+                "SELECT p.track_id, p.artist, p.started_at, t.album, t.tempo FROM plays p LEFT JOIN tracks t ON t.id = p.track_id WHERE p.station_id = @station AND p.started_at >= @since" +
+                (rotationOnly ? " AND p.counts_for_rotation = 1" : ""),
                 new { since = Time(sinceUtc), station = CurrentStation.Id })
             .Select(r => new RecentPlay(r.TrackId, r.Artist, ParseTime(r.At), r.Album ?? "", r.Tempo))
             .ToList();

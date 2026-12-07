@@ -139,39 +139,47 @@
             <Setter Property="BorderBrush" Value="#E5484D" />
         </Style>
 
-        <!-- Automation mode button: AUTO (green) / ASSISTED (amber) -->
-        <Style Selector="ToggleButton.mode">
+        <!-- Automation mode button -->
+        <Style Selector="Button.mode">
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Padding" Value="10,5" />
             <Setter Property="CornerRadius" Value="6" />
             <Setter Property="Cursor" Value="Hand" />
         </Style>
-        <Style Selector="ToggleButton.mode TextBlock">
+        <Style Selector="Button.mode TextBlock">
             <Setter Property="FontSize" Value="11" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="LetterSpacing" Value="1.5" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-        <Style Selector="ToggleButton.mode PathIcon">
+        <Style Selector="Button.mode PathIcon">
             <Setter Property="Width" Value="14" />
             <Setter Property="Height" Value="14" />
         </Style>
-        <Style Selector="ToggleButton.mode /template/ ContentPresenter">
+        <Style Selector="Button.mode /template/ ContentPresenter">
             <Setter Property="Background" Value="#4A3510" />
             <Setter Property="BorderBrush" Value="#F5A524" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Foreground" Value="#FFD48A" />
         </Style>
-        <Style Selector="ToggleButton.mode:pointerover /template/ ContentPresenter">
+        <Style Selector="Button.mode:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="#5C4214" />
             <Setter Property="Foreground" Value="#FFD48A" />
         </Style>
-        <Style Selector="ToggleButton.mode:checked /template/ ContentPresenter">
+        <Style Selector="Button.mode.manual /template/ ContentPresenter">
+            <Setter Property="Background" Value="#293445" />
+            <Setter Property="BorderBrush" Value="#8394AD" />
+            <Setter Property="Foreground" Value="#DCE5F0" />
+        </Style>
+        <Style Selector="Button.mode.manual:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#384760" />
+        </Style>
+        <Style Selector="Button.mode.auto /template/ ContentPresenter">
             <Setter Property="Background" Value="#174A33" />
             <Setter Property="BorderBrush" Value="#3ECF8E" />
             <Setter Property="Foreground" Value="#9CF0C8" />
         </Style>
-        <Style Selector="ToggleButton.mode:checked:pointerover /template/ ContentPresenter">
+        <Style Selector="Button.mode.auto:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="#1D5C40" />
             <Setter Property="Foreground" Value="#9CF0C8" />
         </Style>

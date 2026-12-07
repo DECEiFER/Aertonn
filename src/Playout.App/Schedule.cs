@@ -405,7 +405,7 @@ public sealed class SeriesFile
 /// <summary>
 /// A show: on air for <see cref="Minutes"/> from each of its times; its name and presenter go to RDS and the website,
 /// and its notes to the presenter view. A live one (a presenter in the studio) asks the presenter logged in on air
-/// whether they are there, and is ASSISTED (each item waits for the presenter) once they say so, AUTO again after it.
+/// whether they are there, and is ASSISTED (automatic advance without affecting rotation) once they say so, AUTO again after it.
 /// An automated one only names that part of the day: AUTO goes on. Nothing is put in the playlist for it.
 /// </summary>
 public sealed class LiveShow : ScheduleEntry

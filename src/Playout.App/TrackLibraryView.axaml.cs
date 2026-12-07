@@ -68,6 +68,7 @@ public partial class TrackLibraryView : UserControl
         };
         DragHelper.Attach(TrackList, Selected,
             rows => DragHelper.Paths(rows.Select(r => r.Path)));
+        WireFileDrops();
     }
 
     internal void Attach(LibraryService service)

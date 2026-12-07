@@ -20,7 +20,7 @@ engine for decoding, mixing and streaming.
 ## Features
 
 - **On-air deck**: title and artist, the album cover (when the file has one), a scrolling waveform with a playhead, a full-track overview with the
-  crossfade zone marked, elapsed/remaining time (turns red in the last 10 s), and the next item.
+  crossfade zone marked, elapsed/remaining time (turns red in the last 10 s), and the next item. Enable **Blend deck waveforms during track mixes** in Settings → Screen for an eased transition between overlapping tracks.
 - **Status lamps and the ON AIR sign**: in the status bar, a lamp for the studio, stream, listeners (with their number), RDS, website, Aertonn Rec,
   library, today's daily playlists, dead air, the mic, GPIO and alerts (point at one for what it is doing, click it for
   its settings; or a panel under the deck that says it); a red **MIC LIVE / ON AIR** sign above the meters while the
@@ -29,11 +29,12 @@ engine for decoding, mixing and streaming.
 - **Transport**: Play, Pause, Next (crossfades straight away) and Stop. The button for the current state lights up,
   and Next flashes on every track change. **Adverts are protected**: while one is on air, Next, Pause and Stop
   (and putting another item on air) ask first, and only a click on the button in that question does it, so a paid
-  spot isn't cut by accident but still can be in an emergency. The mode button switches between **AUTO**
-  (runs through the playlist) and **ASSISTED** (stops after each item until you start the next). In ASSISTED each
+  spot isn't cut by accident but still can be in an emergency. The mode button cycles through **AUTO**, **ASSISTED** and **MANUAL**.
+  Assisted advances through the playlist and honours pause entries. Its plays appear in Reports and are excluded from rotation.
+  Manual waits for you to start the next item. In Manual each
   song in the playlist has a **▶** that puts it on air straight away, and the song on air a **fade-out** button
   (it fades out over 3 seconds and the next waits).
-- **Playlist**: drag and drop from the built-in music browser or your file manager, drag rows to reorder,
+- **Playlist**: drag and drop from the built-in music browser or your file manager. Known files drop at the cursor and new files open an import dialog. Drag rows to reorder. The playlist shows
   estimated start time for each item, played/on-air/next markers, a type icon (music, jingle, commercial, stream,
   programme), a tag on items put there by a scheduled event or ad break, and an on-air row that fills from left
   to right as the track plays. Everything that isn't a song has its own background: ad breaks green, jingles and
@@ -130,9 +131,9 @@ engine for decoding, mixing and streaming.
   can't be edited until it has finished playing.
 - **Cartwall**: 12 instant buttons that play over the music. Each cart shows its waveform and playable length.
   The countdown and progress fill follow the waveform during playback, with leading and trailing silence trimmed.
-  Pro pushes a notification to Broadcast when station settings, including cartwalls, are saved. SQLite uses loopback.
-  Shared MySQL or MariaDB libraries use direct UDP between the apps, with a 30-second recovery check when a
-  notification is missed. Apps that share a library need to support schema version 31.
+  Drop an audio file on a tile in Broadcast to assign it. Right-click a tile to assign or clear its file.
+  Pro and Broadcast push cartwall changes to each other. SQLite uses loopback. Shared MySQL or MariaDB libraries
+  use direct UDP with a 30-second recovery check. Update both apps when you upgrade a shared library to schema 32.
 - **Several stations in one library**: the music and the users are shared; each station has its own schedule,
   daily playlists, settings, cartwalls, studios and history. Aertonn Pro makes stations (Station → New station…,
   starting from a copy of the settings, without the stream server, RDS name or website upload) and works on one at a time (chosen in its log-in, or Station → Work on, still logged in), without moving a studio's
@@ -160,7 +161,7 @@ engine for decoding, mixing and streaming.
   in the studio) or **automated** (it only names that part of the day), and is placed on the week like an event; the
   show and presenter go to RDS and the website. A live one asks whoever is logged in on air whether they are
   presenting it (a bar over the playlist and the **presenter view**, which opens): **I'm here** puts Broadcast in ASSISTED
-  (each item waits for the presenter's Play) until the show ends or they log out, then AUTO again and, if nothing is
+  (automatic advance with plays excluded from rotation) until the show ends or they log out, then AUTO again and, if nothing is
   on air, the playlist starts. Nobody logged in, nobody saying so, or **Keep AUTO**: AUTO goes on, with an alert when
   nobody said so in 2 minutes. Pro warns about shows that start again before they end, two shows at the same time
   and a live show without a presenter (on the Shows page, when saving, on Home and in tomorrow's check). Ad breaks
@@ -176,7 +177,7 @@ engine for decoding, mixing and streaming.
 - **Web remote** (Settings → Remote): a web page for a phone or computer on the station's network, laid out as the
   on-air screen — the deck with the waveform and countdowns, ▶ ❚❚ ⏭ ■ and AUTO, the clock and level meters, the
   playlist (play now / remove), the cartwalls, a library search to add a song or take a listener's **request** (♥),
-  and the requests waiting (play next / turn down). In ASSISTED with nothing on air, a red bar says it waits for
+  and the requests waiting (play next / turn down). In MANUAL with nothing on air, a red bar says it waits for
   PLAY, with AUTO that starts the playlist. It logs in with a station user who has the *Web remote* permission; five wrong
   passwords lock it for a minute. Plain HTTP: for the station's own network or its VPN only.
 - **Station panel**: logo, station name, clock and date, countdown to the top of the hour, playlist end time,
@@ -449,7 +450,7 @@ Right-click a playlist item (or a file in the music browser) and choose **Edit c
 | **Intro** | End of the intro. While it runs, a green **INTRO** countdown shows how long you can talk. |
 | **Outro** | Start of the ending. From here a purple **OUTRO** countdown runs to Cue Out. |
 | **Mix** | The next item starts here, and this one keeps playing unfaded until its Cue Out. Use it for songs that end on a hit or a long tail. With no Mix marker, the normal crossfade (Settings → Audio) applies. |
-| **Cue Out** | Playback stops here, which cuts silence or a long fade at the end. In ASSISTED mode the deck stops here. |
+| **Cue Out** | Playback stops here, which cuts silence or a long fade at the end. In MANUAL mode the deck stops here. |
 
 In the editor, pre-listen on the **Preview** output (Settings → Audio). Click the waveform to jump, and use Space to
 play or pause and ←/→ to move 1 s (hold Shift for 0.1 s). The mouse wheel zooms. **Set** puts a marker at the

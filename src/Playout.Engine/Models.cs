@@ -206,13 +206,19 @@ public readonly record struct PlayerStatus(
     string? StreamError,
     double Silence,
     double StreamStalled = 0,
-    bool StreamOnFallback = false);
+    bool StreamOnFallback = false,
+    DeckOverlap? Overlap = null);
+
+/// <summary>Which file is mixing out and how long it overlaps the incoming deck, in seconds.</summary>
+public readonly record struct DeckOverlap(Guid OutgoingId, long Started, double Seconds);
 
 /// <summary>
 /// Dead air: while an item is playing and the output stays under <paramref name="ThresholdDb"/> (peak, dBFS) for
-/// <paramref name="Seconds"/>, AUTO skips to the next item (ASSISTED only warns).
+/// <paramref name="Seconds"/>, AUTO skips to the next item (ASSISTED and MANUAL only warn).
 /// </summary>
 public sealed record SilenceSettings(bool Enabled = true, double ThresholdDb = -45, double Seconds = 15);
+
+public enum AutomationMode { Auto, Assisted, Manual }
 
 public enum StreamFormat { Mp3, Ogg }
 

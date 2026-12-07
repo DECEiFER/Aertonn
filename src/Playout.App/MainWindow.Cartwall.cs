@@ -8,6 +8,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Playout.App.Controls;
 using Playout.Engine;
+using Playout.Library;
 
 namespace Playout.App;
 
@@ -49,9 +50,6 @@ public partial class MainWindow
         public double Length => End - Start;
     }
 
-    /// <summary>Carts can be assigned and cartwalls made here (false: the station's, from Aertonn Pro).</summary>
-    static readonly bool CartsEditable = false;
-
     void BuildCartwall()
     {
         _page = _settings.Cartwalls.First(c => c.Name == _settings.ActiveCartwall);
@@ -90,19 +88,11 @@ public partial class MainWindow
             button.Classes.Add("cart");
             button.Click += (_, _) => ToggleCart(index);
 
-            // The cartwalls are the station's, made in Aertonn Pro: here they are only played.
-            if (!CartsEditable)
-            {
-                _carts[i] = new CartSlot { Button = button, Name = name, Time = time, Number = number, Icon = icon, Color = color, Progress = progress, Waveform = waveform };
-                Cartwall.Children.Add(button);
-                continue;
-            }
-
             // Drop a file (from the music browser or the file manager) on a cart to assign it.
             DragDrop.SetAllowDrop(button, true);
             button.AddHandler(DragDrop.DragOverEvent, (_, e) =>
             {
-                e.DragEffects = DroppedAudioFile(e) != null ? DragDropEffects.Copy : DragDropEffects.None;
+                e.DragEffects = !_locked && DroppedFiles.HasPaths(e.DataTransfer) ? DragDropEffects.Copy : DragDropEffects.None;
                 button.Classes.Set("drop", e.DragEffects != DragDropEffects.None);
                 e.Handled = true;
             });
@@ -110,7 +100,7 @@ public partial class MainWindow
             button.AddHandler(DragDrop.DropEvent, (_, e) =>
             {
                 button.Classes.Set("drop", false);
-                if (DroppedAudioFile(e) is { } path) SetCart(index, path);
+                if (!_locked) DropOnCart(index, DroppedFiles.Paths(e.DataTransfer)).Report();
                 e.Handled = true;
             });
 
@@ -127,19 +117,6 @@ public partial class MainWindow
             if (!_fillingPicker && CartwallPicker.SelectedItem is string name && name != _page.Name) ShowCartwall(name);
         };
 
-        var create = new MenuItem { Header = L.T("New cartwall…") };
-        create.Click += async (_, _) => await AddCartwall(copy: false);
-        var saveAs = new MenuItem { Header = L.T("Save as new cartwall…") };
-        saveAs.Click += async (_, _) => await AddCartwall(copy: true);
-        var rename = new MenuItem { Header = L.T("Rename…") };
-        rename.Click += async (_, _) => await RenameCartwall();
-        var delete = new MenuItem { Header = L.T("Delete…") };
-        delete.Click += async (_, _) => await DeleteCartwall();
-        var flyout = new MenuFlyout { Items = { create, saveAs, rename, new Separator(), delete } };
-        flyout.Opening += (_, _) => delete.IsEnabled = _settings.Cartwalls.Count > 1;
-        CartwallMenuButton.Flyout = flyout;
-        CartwallMenuButton.IsVisible = CartsEditable;
-
         FillCartwallPicker();
         for (int i = 0; i < _carts.Length; i++) ShowCart(i);
     }
@@ -148,70 +125,66 @@ public partial class MainWindow
 
     void FillCartMenu(ContextMenu menu, int index)
     {
-        var item = _page.Carts[index];
         menu.Items.Clear();
-
         var assign = new MenuItem { Header = L.T("Assign file…") };
-        assign.Click += async (_, _) => await AssignCart(index);
+        assign.Click += (_, _) => AssignCart(index).Report();
+        var clear = new MenuItem { Header = L.T("Clear"), IsEnabled = _page.Carts[index].Path != null };
+        clear.Click += (_, _) => SetCartFile(_page, index, null).Report();
         menu.Items.Add(assign);
-
-        var colors = new MenuItem { Header = L.T("Colour") };
-        colors.Items.Add(LookItem(L.T("None"), item.Color == null, null, () => item.Color = null, index));
-        foreach (var (name, hex) in CartLook.Colors)
-        {
-            var swatch = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(3), Background = CartLook.Brush(hex) };
-            colors.Items.Add(LookItem(L.T(name), item.Color == hex, swatch, () => item.Color = hex, index));
-        }
-        menu.Items.Add(colors);
-
-        var icons = new MenuItem { Header = L.T("Icon") };
-        icons.Items.Add(LookItem(L.T("None"), item.Icon == null, null, () => item.Icon = null, index));
-        foreach (var (key, name, _) in CartLook.Icons)
-            icons.Items.Add(LookItem(L.T(name), item.Icon == key, new PathIcon { Width = 14, Height = 14, Data = CartLook.Icon(key) }, () => item.Icon = key, index));
-        menu.Items.Add(icons);
-
-        menu.Items.Add(new Separator());
-        var clear = new MenuItem { Header = L.T("Clear"), IsEnabled = item.Path != null || item.Color != null || item.Icon != null };
-        clear.Click += (_, _) => ClearCart(index);
         menu.Items.Add(clear);
     }
 
-    MenuItem LookItem(string name, bool current, Control? icon, Action apply, int index)
+    async Task DropOnCart(int index, string[] paths)
     {
-        var mi = new MenuItem { Header = current ? $"{name}  ✓" : name, Icon = icon };
-        mi.Click += (_, _) =>
+        var page = _page;
+        var path = await Task.Run(() => paths.Where(p => AudioFiles.IsAudio(p) && SharedPaths.FileExists(p))
+            .Select(SharedPaths.ToLibrary).FirstOrDefault());
+        if (path == null)
         {
-            apply();
-            ShowCart(index);
+            DroppedFiles.Notify(this, L.T("No audio files were found in this drop."));
+            return;
+        }
+        await SetCartFile(page, index, path);
+    }
+
+    internal async Task SetCartFile(CartwallPage page, int index, string? path)
+    {
+        if (_locked || !_settings.Cartwalls.Contains(page)) return;
+        string? before = page.Carts[index].Path;
+        if (path == before) return;
+        var db = _library.Db;
+        long station = CurrentStation.Id;
+        if (db != null)
+        {
+            var store = new StationStore(db, station);
+            var fallback = StationSettings.From(_settings).Clone();
+            string by = _user?.Name ?? Environment.UserName;
+            try
+            {
+                if (!await Task.Run(() => store.SetCartFile(page.Name, index, before, path, fallback, by)))
+                {
+                    DroppedFiles.Notify(this, L.T("The cart changed meanwhile. Try again once it refreshes."));
+                    _nextStationCheck = DateTime.MinValue;
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                DroppedFiles.Notify(this, L.F("The cart could not be saved: {0}", ex.Message));
+                return;
+            }
+        }
+        if (station != CurrentStation.Id || !ReferenceEquals(db, _library.Db)) return;
+        // A pushed refresh can have arrived while the save was in flight.
+        if (_settings.Cartwalls.FirstOrDefault(p => p.Name == page.Name) is { } current && current.Carts[index].Path == before)
+        {
+            current.Carts[index].Path = path;
+            if (ReferenceEquals(current, _page)) ShowCart(index);
             _settings.Save();
-        };
-        return mi;
-    }
-
-    /// <summary>The audio file being dragged (the first one, if several), or null.</summary>
-    static string? DroppedAudioFile(DragEventArgs e)
-    {
-        var paths = e.DataTransfer.TryGetValue(AudioFiles.DragFormat)
-            ?? e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray();
-        return paths?.Where(p => SharedPaths.FileExists(p) && AudioFiles.IsAudio(p)).Select(SharedPaths.ToLibrary).FirstOrDefault();
-    }
-
-    /// <summary>Puts a file on a cart (keeping its colour and icon); stops it first if it is playing.</summary>
-    void SetCart(int index, string path)
-    {
-        StopCart(_page, index);
-        _page.Carts[index].Path = path;
-        ShowCart(index);
-        _settings.Save();
-        _engine?.MeasureLoudness([path]);
-    }
-
-    void ClearCart(int index)
-    {
-        StopCart(_page, index);
-        _page.Carts[index] = new CartItem();
-        ShowCart(index);
-        _settings.Save();
+        }
+        _nextStationCheck = DateTime.MinValue;
+        SyncStationSettings(DateTime.UtcNow);
+        if (path != null) _engine?.MeasureLoudness([path]);
     }
 
     /// <summary>Shows each cart's number and keyboard shortcut in its corner.</summary>
@@ -270,12 +243,13 @@ public partial class MainWindow
 
     async Task AssignCart(int index)
     {
+        var page = _page;
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = L.F("Assign cart {0}", index + 1),
             FileTypeFilter = [new FilePickerFileType(L.T("Audio")) { Patterns = AudioFiles.Patterns }],
         });
-        if (files.FirstOrDefault()?.TryGetLocalPath() is { } path) SetCart(index, SharedPaths.ToLibrary(path));
+        if (files.FirstOrDefault()?.TryGetLocalPath() is { } path) await SetCartFile(page, index, SharedPaths.ToLibrary(path));
     }
 
     void ToggleCart(int index)
@@ -291,7 +265,7 @@ public partial class MainWindow
         {
             _playingCarts[key] = h;
             _cartsOnAir[h] = (path, DateTime.UtcNow);
-            if (!IsStandby) _library.RecordPlay(path, "", Path.GetFileNameWithoutExtension(path), "cart"); // standby: not on air
+            if (!IsStandby) _library.RecordPlay(path, "", Path.GetFileNameWithoutExtension(path), "cart", _engine.Mode != AutomationMode.Assisted); // standby: not on air
         }
     }
 
@@ -360,55 +334,5 @@ public partial class MainWindow
         CartwallPicker.ItemsSource = _settings.Cartwalls.Select(c => c.Name).ToList();
         CartwallPicker.SelectedItem = _page.Name;
         _fillingPicker = false;
-    }
-
-    /// <summary>Error for a cartwall name, or null if it can be used. <paramref name="current"/> may keep its own name.</summary>
-    string? CheckCartwallName(string name, CartwallPage? current)
-    {
-        if (name.Length == 0) return L.T("Enter a name.");
-        if (_settings.Cartwalls.Any(c => c != current && string.Equals(c.Name, name, StringComparison.CurrentCultureIgnoreCase)))
-            return L.F("There is already a cartwall called “{0}”.", name);
-        return null;
-    }
-
-    /// <summary>Creates a cartwall, empty or as a copy of the one shown, and switches to it.</summary>
-    async Task AddCartwall(bool copy)
-    {
-        int n = _settings.Cartwalls.Count + 1;
-        while (CheckCartwallName(L.F("Cartwall {0}", n), null) != null) n++;
-        string? name = await Dialogs.AskText(this, copy ? L.T("Save as new cartwall") : L.T("New cartwall"), L.T("Name of the cartwall:"),
-            copy ? L.F("{0} copy", _page.Name) : L.F("Cartwall {0}", n), text => CheckCartwallName(text, null));
-        if (name == null) return;
-
-        var carts = copy
-            ? _page.Carts.Select(c => new CartItem { Path = c.Path, Color = c.Color, Icon = c.Icon }).ToList()
-            : Enumerable.Range(0, AppSettings.CartCount).Select(_ => new CartItem()).ToList();
-        _settings.Cartwalls.Add(new CartwallPage { Name = name, Carts = carts });
-        ShowCartwall(name);
-    }
-
-    async Task RenameCartwall()
-    {
-        var page = _page;
-        string? name = await Dialogs.AskText(this, L.T("Rename cartwall"), L.T("Name of the cartwall:"), page.Name, text => CheckCartwallName(text, page));
-        if (name == null || name == page.Name) return;
-        page.Name = name;
-        if (_page == page) _settings.ActiveCartwall = name;
-        FillCartwallPicker();
-        _settings.Save();
-    }
-
-    async Task DeleteCartwall()
-    {
-        if (_settings.Cartwalls.Count <= 1) return;
-        var page = _page;
-        if (!await Dialogs.Confirm(this, L.T("Delete cartwall"),
-                L.F("Delete the cartwall “{0}”? Its carts are removed; the audio files are not touched.", page.Name), L.T("Delete")))
-            return;
-        for (int i = 0; i < AppSettings.CartCount; i++) StopCart(page, i);
-        _settings.Cartwalls.Remove(page);
-        if (_page == page) ShowCartwall(_settings.Cartwalls[0].Name);
-        else FillCartwallPicker();
-        _settings.Save();
     }
 }
