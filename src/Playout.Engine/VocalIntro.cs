@@ -1,0 +1,133 @@
+using ManagedBass;
+using ManagedBass.Mix;
+using Microsoft.ML.OnnxRuntime;
+using Microsoft.ML.OnnxRuntime.Tensors;
+
+namespace Playout.Engine;
+
+/// <summary>Finds the first confident vocal in short sections of the original mix.</summary>
+static class VocalIntro
+{
+    const int SampleRate = 16000;
+    const int WindowSamples = 12864; // 75 frames at a 160-sample hop and a 1024-sample Hann window
+    const int HopSamples = 3840;
+    const float PossibleVoice = 0.60f;
+    const float ClearVoice = 0.80f;
+    const float StrongVoice = 0.97f;
+    const float MinimumPeak = 0.003f;
+
+    static readonly Lazy<InferenceSession?> Model = new(OpenModel);
+    static readonly object InferenceLock = new();
+
+    static InferenceSession? OpenModel()
+    {
+        try
+        {
+            using var resource = typeof(VocalIntro).Assembly.GetManifestResourceStream("Aertonn.VocalIntro.onnx");
+            if (resource == null) return null;
+            var weights = new byte[resource.Length];
+            resource.ReadExactly(weights);
+            using var options = new SessionOptions { IntraOpNumThreads = 1, InterOpNumThreads = 1 };
+            options.AddSessionConfigEntry("session.intra_op.allow_spinning", "0");
+            return new InferenceSession(weights, options);
+        }
+        catch (Exception ex) when (ex is OnnxRuntimeException or DllNotFoundException or EntryPointNotFoundException
+            or TypeInitializationException or BadImageFormatException)
+        {
+            // The other auto cues can still be generated if the classifier isn't available on this computer.
+            return null;
+        }
+    }
+
+    public static double? Find(string path, double start, double end)
+    {
+        if (end <= start || !double.IsFinite(end) || Model.Value is not { } model) return null;
+
+        int source = Bass.CreateStream(SharedPaths.ToLocal(path), 0, 0, BassFlags.Decode | BassFlags.Float);
+        if (source == 0) return null;
+        int mixer = 0;
+        try
+        {
+            if (start > 0 && !Bass.ChannelSetPosition(source, Bass.ChannelSeconds2Bytes(source, start))) return null;
+            mixer = BassMix.CreateMixerStream(SampleRate, 1, BassFlags.Decode | BassFlags.Float);
+            if (mixer == 0 || !BassMix.MixerAddChannel(mixer, source, BassFlags.MixerChanDownMix)) return null;
+            return Analyze(mixer, model, start, end);
+        }
+        catch (OnnxRuntimeException)
+        {
+            return null;
+        }
+        finally
+        {
+            if (mixer != 0) Bass.StreamFree(mixer);
+            Bass.StreamFree(source);
+        }
+    }
+
+    static double? Analyze(int mixer, InferenceSession model, double start, double end)
+    {
+        var samples = new float[WindowSamples];
+        var input = new[] { NamedOnnxValue.CreateFromTensor("audio", new DenseTensor<float>(samples, [1, WindowSamples, 1])) };
+        long length = (long)Math.Ceiling((end - start) * SampleRate);
+        int buffered = 0;
+        int clearWindows = 0, strongWindows = 0, missedWindows = 2;
+        long first = 0;
+        for (long offset = 0; offset < length; offset += HopSamples)
+        {
+            int wanted = (int)Math.Min(WindowSamples - buffered, length - offset - buffered);
+            int read = ReadSamples(mixer, samples, buffered, wanted);
+            if (read == 0) break;
+            buffered += read;
+            Array.Clear(samples, buffered, WindowSamples - buffered);
+
+            // Near-silence is below the model's useful range and does not need an inference pass.
+            float confidence = samples.Any(sample => Math.Abs(sample) >= MinimumPeak) ? Score(model, input) : 0;
+            // Once confirmed, keep the earlier pickup even if a single window dipped between syllables.
+            if (confidence >= PossibleVoice)
+            {
+                if (missedWindows >= 2) first = offset;
+                missedWindows = 0;
+            }
+            else missedWindows++;
+
+            // Corroboration avoids treating a brief resemblance to a voice as a cue.
+            clearWindows = confidence >= ClearVoice ? clearWindows + 1 : 0;
+            strongWindows = confidence >= StrongVoice ? strongWindows + 1 : 0;
+            if (clearWindows >= 4 || strongWindows >= 2)
+            {
+                // Bias the estimate toward the front of the window to leave a little room before a vocal.
+                double position = Math.Round(start + (first == 0 ? 0 : (first + HopSamples / 2.0) / SampleRate), 2);
+                return position < end ? Math.Max(start, position) : null;
+            }
+            if (buffered < WindowSamples) break;
+            buffered -= HopSamples;
+            Array.Copy(samples, HopSamples, samples, 0, buffered);
+        }
+        return null;
+    }
+
+    static float Score(InferenceSession model, NamedOnnxValue[] input)
+    {
+        lock (InferenceLock)
+        {
+            using var output = model.Run(input);
+            return output.First().AsTensor<float>()[0];
+        }
+    }
+
+    static unsafe int ReadSamples(int mixer, float[] samples, int offset, int wanted)
+    {
+        if (wanted <= 0) return 0;
+        fixed (float* first = &samples[offset])
+        {
+            int read = 0;
+            while (read < wanted)
+            {
+                int bytes = Bass.ChannelGetData(mixer, (nint)(first + read), (wanted - read) * sizeof(float));
+                if (bytes <= 0) break;
+                read += bytes / sizeof(float);
+            }
+            return read;
+        }
+    }
+}

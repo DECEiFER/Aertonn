@@ -47,7 +47,9 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
   load up rotations into the playlist. Manual is fully self-operated and does not advance the playlist automatically.
 - **File drops and auto cue.** Drop files onto the playlist at the target position. Enable the category prompt if you
   want to choose categories and import options for new files. Imports and files loaded from playlists are analyzed
-  for cues automatically. The station's **Auto cue** setting controls whether generated cues are used on air.
+  for cues automatically. A small local vocal detector marks the first confident vocal as **Intro** and leaves
+  it blank when it finds none. Use **Auto cue points** on selected library tracks to fill existing cues in bulk.
+  Manually marked intros are kept. The station's **Auto cue** setting controls whether generated cues are used on air.
   Drop files into Library to choose or confirm categories. A file can belong to several categories.
 - **Cartwall.** Tiles show waveforms and trim leading and trailing silence. Drop files onto tiles in Broadcast.
   Cartwall edits push both ways between the apps, with polling as a fallback for shared libraries.
@@ -709,6 +711,7 @@ About, Aertonn Production's Help menu and the ☕ button in Aertonn Rec.
   selling the software, needs a licence from [un4seen](https://www.un4seen.com/).
 - **Avalonia** and **ManagedBass** are MIT licensed.
 - **TagLib#** (tag editing, library scanning) is LGPL 2.1.
+- **Sangeun Kum's Singing Voice Detection model** (automatic vocal intro cues) and **ONNX Runtime** are MIT licensed.
 - **Microsoft.Data.Sqlite**, **MySqlConnector** and **System.IO.Ports** (RDS on a serial port) are MIT licensed,
   **Dapper** is Apache 2.0, and SQLite itself is public domain.
 - The licence for this project's own code hasn't been chosen yet.

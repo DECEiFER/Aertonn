@@ -86,10 +86,26 @@ public partial class CueEditorWindow : Window
         Fwd1Button.Click += (_, _) => Nudge(+1);
         Fwd5Button.Click += (_, _) => Nudge(+5);
 
-        AutoButton.Click += (_, _) =>
+        AutoButton.Click += async (_, _) =>
         {
-            if (_wave == null) return;
-            Load(CueDetector.Detect(_wave, Current()));
+            if (_wave is not { } wave) return;
+            CommitFocusedBox();
+            var cues = CueDetector.Detect(wave, Current());
+            if (cues.Intro == null)
+            {
+                AutoButton.IsEnabled = false;
+                try
+                {
+                    var intro = await Task.Run(() => AudioProbe.FindVocalIntro(path, cues.CueIn ?? 0, cues.CueOut ?? wave.Duration));
+                    if (!IsVisible) return;
+                    CommitFocusedBox();
+                    cues = CueDetector.Detect(wave, Current());
+                    if (cues.Intro == null && intro is { } at && at >= (cues.CueIn ?? 0) && at < (cues.CueOut ?? wave.Duration))
+                        cues = cues with { Intro = at };
+                }
+                finally { AutoButton.IsEnabled = true; }
+            }
+            Load(cues);
             Refresh();
         };
         ClearAllButton.Click += (_, _) =>

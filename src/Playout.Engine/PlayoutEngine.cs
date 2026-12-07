@@ -59,7 +59,6 @@ public sealed class PlayoutEngine : IDisposable
     bool _autoCue;                       // auto cue on (engine thread)
     string? _autoCueing;                 // the file auto cue is looking at now (one at a time)
     Task? _autoCueLoad;                  // its waveform being read (may still hang after its minute)
-    readonly WaveformLoader _autoCueWaves = new();
     readonly HashSet<string> _autoCueFailed = new(); // files whose sound couldn't be read: not tried again
     readonly Queue<string> _importCueFiles = new();
 
@@ -444,7 +443,6 @@ public sealed class PlayoutEngine : IDisposable
                 if (run.IsCompletedSuccessfully)
                 {
                     _waveforms.Forget(path);
-                    _autoCueWaves.Forget(path);
                     _autoCueFailed.Remove(path);
                     if (_cues.GetAny(path) is { Auto: true } old)
                     {
@@ -610,20 +608,17 @@ public sealed class PlayoutEngine : IDisposable
             .FirstOrDefault(t => t.Kind == TrackKind.Music && !t.IsTake && !IsUrl(t.Path) && NeedsCues(t.Path))?.Path : null);
         if (path == null) return;
         _autoCueing = path;
-        // A loader of its own: the screen's waveforms (the item on air, the next) stay in theirs.
-        var wave = _autoCueWaves.LoadAsync(path);
-        // With the file's size: another file under its name later (fetched again) has them made again.
-        var load = wave.ContinueWith(w => (Wave: w.Result, Size: FileSize(path)), TaskScheduler.Default);
+        // The waveform and vocal detector run off the playout thread. The file's size ties the cues to this version.
+        var load = Task.Run(() => AudioProbe.AnalyzeCuePoints(path, FileSize(path)));
         _autoCueLoad = load;
         load.ContinueWith(_ => Post(AutoCueNext), TaskScheduler.Default); // also after it ran out of time
         // A file on a share that doesn't answer: passed over after a minute, so the others still get theirs.
         Task.WhenAny(load, Task.Delay(TimeSpan.FromMinutes(1))).ContinueWith(_ => Post(() =>
         {
             _autoCueing = null;
-            if (load.IsCompletedSuccessfully && load.Result is { Wave.Peak.Length: > 0 } got)
+            if (load.IsCompletedSuccessfully && load.Result is { } cues)
             {
                 // Only if it still has none: set by hand (here or in another studio) meanwhile, those stay.
-                var cues = CueDetector.Auto(got.Wave!, got.Size);
                 if ((imported != null || _autoCue) && _cues.SetIfNone(path, cues))
                     ApplyCues(path, _cues.Get(path) ?? CuePoints.None);
             }
@@ -1687,7 +1682,6 @@ public sealed class PlayoutEngine : IDisposable
         // Auto cue's for another file of the same name (fetched again): not this one's, made again.
         if (track.Cues is { } made && made.MadeForAnother(Bass.StreamGetFilePosition(handle, FileStreamPosition.End)))
         {
-            _autoCueWaves.Forget(track.Path);
             _cues.DropAuto(track.Path, made);
             ApplyCues(track.Path, CuePoints.None);
             track = track with { Cues = null };

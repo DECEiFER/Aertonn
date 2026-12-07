@@ -17,7 +17,6 @@ public sealed class AutoCueWindow : Window
     readonly IReadOnlyList<string> _paths;
     readonly Func<string, CuePoints> _getCues;
     readonly Func<string, CuePoints, Task> _saveCues;
-    readonly WaveformLoader _waves = new(); // its own: the editors' waveforms stay in theirs
     readonly CheckBox _replace;
     readonly ProgressBar _progress;
     readonly TextBlock _status;
@@ -42,7 +41,7 @@ public sealed class AutoCueWindow : Window
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        _replace = new CheckBox { Content = L.T("Also songs whose cue points were set by hand (their Intro and Outro stay)") };
+        _replace = new CheckBox { Content = L.T("Also redo Cue In, Mix and Cue Out on tracks with manual cues") };
         _progress = new ProgressBar { Minimum = 0, Maximum = paths.Count, Height = 6, IsVisible = false };
         _status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12 };
         _start = new Button { Content = L.T("Make cue points"), IsDefault = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
@@ -80,7 +79,7 @@ public sealed class AutoCueWindow : Window
                     },
                     new TextBlock
                     {
-                        Text = L.T("Cue In past the silence at the start, Cue Out before the silence at the end, and Mix where a fade-out has gone quiet. They are saved as cue points set by hand: every studio uses them, also with auto cue off, and they can be edited in the cue editor."),
+                        Text = L.T("Finds the first confident vocal for Intro, trims silence, and marks where a fade-out has gone quiet. It keeps existing manual cues unless you choose to redo the cuts. A manually marked Intro and Outro are kept. The results are saved for every studio."),
                         TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Muted(),
                     },
                     _replace,
@@ -104,10 +103,8 @@ public sealed class AutoCueWindow : Window
         _next = _done = _kept = _nothing = Saved = 0;
         _failed.Clear();
         _progress.Value = 0;
-        // A couple at a time where the computer has cores to spare; BASS needs its "no sound" device to read them.
+        // A couple of waveform reads at a time. The vocal model uses one CPU thread across the workers.
         int workers = Math.Clamp(Environment.ProcessorCount / 4, 1, 3);
-        // No file: only BASS started (a file on a share that doesn't answer could hang here).
-        await Task.Run(() => AudioProbe.Duration(""));
         await Task.WhenAll(Enumerable.Range(0, workers).Select(_ => Worker()));
         _running = false;
         _close.IsEnabled = true;
@@ -152,27 +149,33 @@ public sealed class AutoCueWindow : Window
     async Task<Outcome> One(string path, bool replace)
     {
         var current = await Task.Run(() => _getCues(path));
-        // Auto cue's own (where the station uses them) are made again; set by hand only when asked.
+        // Recompute auto cues. For manually cued files the default only fills a missing Intro.
         var own = current.Auto ? CuePoints.None : current;
-        if (own.HasValues && !replace) return Outcome.Kept;
+        bool introOnly = own.HasValues && !replace;
+        if (introOnly && own.Intro != null) return Outcome.Kept;
         if (!SharedPaths.FileExists(path)) throw new FileNotFoundException(L.T("The file isn't there"));
-        var load = _waves.LoadAsync(path);
+        var load = Task.Run(() => introOnly
+            ? own with { Intro = AudioProbe.FindVocalIntro(path, own.CueIn ?? 0, own.CueOut) }
+            : AudioProbe.AnalyzeCuePoints(path));
         // A file on a share that doesn't answer: passed over after a minute.
         bool read = await Task.WhenAny(load, Task.Delay(TimeSpan.FromMinutes(1))) == load;
-        _waves.Forget(path);
         if (!read) throw new TimeoutException(L.T("The file couldn't be read within a minute"));
-        if (load.Result is not { Peak.Length: > 0 } wave) throw new InvalidOperationException(L.T("Its sound couldn't be read"));
-        var found = CueDetector.Auto(wave);
+        if (await load is not { } found) throw new InvalidOperationException(L.T("Its sound couldn't be read"));
         // What the sound shows nothing to cut for keeps the song's own (a Cue In past a count-in, a Mix on a hard ending).
         double? cueIn = found.CueIn ?? own.CueIn, cueOut = found.CueOut ?? own.CueOut;
         double? mix = found.Mix ?? own.Mix;
-        if (mix is { } m && (m < (cueIn ?? 0) || cueOut is { } o && m > o)) mix = null; // the old Mix outside the new cut
-        // Intro and Outro stay, inside the new Cue In and Cue Out.
-        bool Inside(double? t) => t is not { } v || v >= (cueIn ?? 0) && (cueOut is not { } end || v <= end);
+        // Keep manual talk-up cues and their playable range even if newly proposed cuts cross them.
+        foreach (var marker in new[] { own.Intro, own.Outro })
+        {
+            if (marker is not { } at) continue;
+            if (cueIn > at) cueIn = own.CueIn;
+            if (cueOut < at) cueOut = own.CueOut;
+        }
+        if (mix is { } overlap && (overlap < (cueIn ?? 0) || cueOut is { } end && overlap > end)) mix = null;
         var cues = own with
         {
             CueIn = cueIn, Mix = mix, CueOut = cueOut, Auto = false, FileSize = null,
-            Intro = Inside(own.Intro) ? own.Intro : null, Outro = Inside(own.Outro) ? own.Outro : null,
+            Intro = own.Intro ?? (found.Intro is { } intro && intro >= (cueIn ?? 0) && (cueOut is not { } outAt || intro < outAt) ? intro : null),
         };
         if (cues == own) return Outcome.Nothing; // nothing to cut (and nothing to change)
         await _saveCues(path, cues);

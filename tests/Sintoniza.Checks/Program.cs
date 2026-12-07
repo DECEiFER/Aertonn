@@ -264,8 +264,8 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
         "adding an existing drop to another category keeps both original memberships without duplication");
     var silent = Audio.SilentEdges(Path.Combine(work, "import-cues.wav"), seconds: 26);
     var importedPath = LibraryScanner.ImportFiles(db, [silent], null, []).Single();
-    Check(db.CueChanges(null).Any(c => c.Path == importedPath && c.Cues is { Auto: true, CueIn: > 0.9 and < 1.1, CueOut: > 23.9 and < 24.1 }),
-        "import analyzes leading and trailing silence even while use of automatic cues is off");
+    Check(db.CueChanges(null).Any(c => c.Path == importedPath && c.Cues is { Auto: true, Intro: null, CueIn: > 0.9 and < 1.1, CueOut: > 23.9 and < 24.1 }),
+        "import trims an instrumental's silence and leaves its Intro blank even while use of automatic cues is off");
     db.SetCues(importedPath, new CuePoints(CueIn: 0.3));
     LibraryScanner.ImportFiles(db, [silent], null, []);
     Check(db.GetCues(importedPath) == new CuePoints(CueIn: 0.3), "reimporting preserves manually edited cue points");

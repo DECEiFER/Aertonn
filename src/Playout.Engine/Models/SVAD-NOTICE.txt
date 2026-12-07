@@ -1,0 +1,9 @@
+Singing Voice Detection by Sangeun Kum, copyright 2018.
+Distributed under the MIT License. See SVAD-LICENSE.txt.
+
+Original model, weights, feature statistics and inference source:
+https://github.com/keums/SingingVoiceDetection
+
+Aertonn converts the weights to ONNX, stores convolution weights at half
+precision, and normalizes features over each analysis window. The conversion
+source is in tools/export-vocal-model.py in the Aertonn source tree.

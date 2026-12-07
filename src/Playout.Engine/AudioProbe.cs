@@ -23,7 +23,7 @@ public static class AudioProbe
     });
 
     /// <summary>Decodes a file for auto-cue analysis without requiring a playout engine. Call off the UI thread.</summary>
-    public static CuePoints? AnalyzeCuePoints(string path, long fileSize)
+    public static CuePoints? AnalyzeCuePoints(string path, long? fileSize = null)
     {
         if (!Ready.Value) return null;
         var wave = WaveformLoader.Build(path);
@@ -32,8 +32,14 @@ public static class AudioProbe
             Bass.Init(0);
             wave = WaveformLoader.Build(path);
         }
-        return wave is { Peak.Length: > 0 } ? CueDetector.Auto(wave, fileSize) : null;
+        if (wave is not { Peak.Length: > 0 }) return null;
+        var cues = CueDetector.Auto(wave, fileSize);
+        return cues with { Intro = VocalIntro.Find(path, cues.CueIn ?? 0, cues.CueOut ?? wave.Duration) };
     }
+
+    /// <summary>First confident vocal position in seconds from the start of the file. Call off the UI thread.</summary>
+    public static double? FindVocalIntro(string path, double start, double? end = null) =>
+        Ready.Value && (end ?? Duration(path)) is { } stop ? VocalIntro.Find(path, start, stop) : null;
 
     /// <summary>Length in seconds, or null when BASS isn't available or can't open the file.</summary>
     public static double? Duration(string path)

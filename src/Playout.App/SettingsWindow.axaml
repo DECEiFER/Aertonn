@@ -139,7 +139,7 @@
                     <StackPanel Classes="station">
                         <CheckBox x:Name="AutoCueBox" Content="Auto cue: use generated cue points on air" FontWeight="SemiBold" />
                         <TextBlock Classes="note" Margin="0,4,0,0"
-                                   Text="Imports and files opened from playlists are analyzed automatically. With Auto cue on, upcoming songs without cues are also analyzed, and playout uses generated Cue In, Mix and Cue Out. Cue points set by hand take precedence. To keep a song as it is, type 0:00 as its Cue In in the cue editor." />
+                                   Text="Imports and files opened from playlists are analyzed automatically. With Auto cue on, upcoming songs without cues are also analyzed, and playout uses generated Cue In, Intro, Mix and Cue Out. Intro is left blank when no confident vocal is found. Cue points set by hand take precedence." />
                     </StackPanel>
                     <StackPanel Classes="computer">
                         <TextBlock Classes="label" Text="Playback buffer (ms)" />
