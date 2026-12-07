@@ -8,7 +8,7 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// Sintoniza Pro → ERC quotas → Look up on MusicBrainz: each song's performer country, language and first edition from
+/// Aertonn Pro → ERC quotas → Look up on MusicBrainz: each song's performer country, language and first edition from
 /// MusicBrainz, and what that suggests for the ERC; what is ticked is saved. Closes with true when something was saved.
 /// </summary>
 public partial class ErcLookupWindow : Window
@@ -79,7 +79,7 @@ public partial class ErcLookupWindow : Window
     async Task LookUp()
     {
         _running = true;
-        var mb = new MusicBrainz($"Sintoniza/{Updates.CurrentText} ( {Updates.ReleasesPage} )");
+        var mb = new MusicBrainz($"Aertonn/{Updates.CurrentText} ( {Updates.ReleasesPage} )");
         int done = 0, found = 0;
         try
         {

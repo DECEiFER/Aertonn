@@ -52,7 +52,7 @@ public sealed class SintonizaUser
 }
 
 /// <summary>
-/// The station's users, in the library database: checked by Sintoniza Pro, Sintoniza Import, the playout's Settings
+/// The station's users, in the library database: checked by Aertonn Pro, Aertonn Import, the playout's Settings
 /// and the web remote. Passwords are salted PBKDF2-SHA256 hashes.
 /// </summary>
 public sealed class UserStore(LibraryDb db)

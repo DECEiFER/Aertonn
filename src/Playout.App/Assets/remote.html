@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111318">
-<title>Sintoniza</title>
+<title>Aertonn Broadcast</title>
 <style>
   /* The on-air program's look: same colours, panels, captions and badges. */
   :root { --bg:#111318; --panel:#1A1D24; --line:#2A2F3A; --text:#E7E9EE; --muted:#8B93A3; --accent:#4C8DFF; --onair:#E5484D; --next:#F5A524; --ok:#3ECF8E;
@@ -191,7 +191,7 @@
 
 <section id="login" class="hidden">
   <div class="panel">
-    <div class="head"><svg><use href="#i-logo"/></svg><div><h1>Sintoniza Emi</h1><div class="muted" id="loginStation" style="font-size:12px"></div></div></div>
+    <div class="head"><svg><use href="#i-logo"/></svg><div><h1>Aertonn Broadcast</h1><div class="muted" id="loginStation" style="font-size:12px"></div></div></div>
     <label>{{User}}<input id="user" type="text" autocomplete="username" autocapitalize="none"></label>
     <label>{{Password}}<input id="password" type="password" autocomplete="current-password"></label>
     <div class="msg" id="loginMsg"></div>
@@ -360,7 +360,7 @@ async function refresh() {
   let r;
   try { r = await api("/api/status"); } catch (e) { if (e.message !== "login") toast(t("offline")); return; }
   const s = last = r.data;
-  document.title = (s.station || "Sintoniza") + " — Sintoniza";
+  document.title = (s.station || "Aertonn Broadcast") + " — Aertonn Broadcast";
   $("stationName").textContent = s.station || "";
   $("loginStation").textContent = s.station || "";
   $("clock").textContent = s.clock || "";

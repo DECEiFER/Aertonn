@@ -7,7 +7,7 @@ using Playout.Engine;
 namespace Playout.App;
 
 /// <summary>
-/// Sintoniza Rec: records the station's sound around the clock (as the Lei da Rádio asks: kept at least 30 days), with
+/// Aertonn Rec: records the station's sound around the clock (as the Lei da Rádio asks: kept at least 30 days), with
 /// its level, live listening, the recordings of any day to listen back, and a stretch exported in one file. It starts
 /// recording when it opens.
 /// </summary>

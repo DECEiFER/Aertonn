@@ -1,6 +1,6 @@
 # Now playing on the station's website
 
-Sintoniza can send what is on air to your website (Settings → **Website**). Whenever the item on air (or the next
+Aertonn can send what is on air to your website (Settings → **Website**). Whenever the item on air (or the next
 one) changes, the app sends a `POST` to the address you set, with this JSON body:
 
 ```json
@@ -13,7 +13,7 @@ one) changes, the app sends a `POST` to the address you set, with this JSON body
 }
 ```
 
-- `show` is the live show on air (Sintoniza Pro → Shows), with when it ends; `null` when none is.
+- `show` is the live show on air (Aertonn Pro → Shows), with when it ends; `null` when none is.
 - `cover` is there only with **Send the song's cover picture too** ticked and when the file has one: the picture as a
   `data:image/jpeg;base64,…` (or `image/png`) address, at most 1 MB. The PHP example saves it as `cover.jpg` (or
   `cover.png`) and puts that file's address from the website's root (`/nowplaying/cover.jpg?…`) in `nowplaying.json`

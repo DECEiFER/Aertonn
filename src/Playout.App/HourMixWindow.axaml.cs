@@ -7,7 +7,7 @@ using Playout.Engine;
 namespace Playout.App;
 
 /// <summary>
-/// The hour mix editor (Sintoniza Pro → Daily playlists): a whole hour on one time line, every item where it starts.
+/// The hour mix editor (Aertonn Pro → Daily playlists): a whole hour on one time line, every item where it starts.
 /// An item can be made to start earlier, over the end of the one before (this hour only); a join opens in the segue
 /// editor for its cue points (every time they play); and the hour can be heard from anywhere, through its joins, on
 /// the Preview output. Returns true when the hour was saved.

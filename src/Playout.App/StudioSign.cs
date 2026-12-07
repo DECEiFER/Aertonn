@@ -3,9 +3,9 @@ using System.Text.Json;
 namespace Playout.App;
 
 /// <summary>
-/// The on-air program's red sign (MIC LIVE, ON AIR · show) for the studio clock on the same computer (Sintoniza Tempo):
-/// written to the settings folder when it changes and every few seconds while Emi runs; a sign not written for a while is
-/// out (Emi closed).
+/// The on-air program's red sign (MIC LIVE, ON AIR · show) for the studio clock on the same computer (Aertonn Tempo):
+/// written to the settings folder when it changes and every few seconds while Broadcast runs; a sign not written for a while is
+/// out (Broadcast closed).
 /// </summary>
 public static class StudioSign
 {
@@ -42,7 +42,7 @@ public static class StudioSign
         catch (Exception) { /* tried again with the next update */ }
     }
 
-    /// <summary>The sign as the on-air program last wrote it; null when it is out or Emi isn't running here.</summary>
+    /// <summary>The sign as the on-air program last wrote it; null when it is out or Broadcast isn't running here.</summary>
     public static string? Read()
     {
         try

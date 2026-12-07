@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Sintoniza Import.app: starts the main app as the import program; build.sh fills in @VERSION@. -->
+<!-- Aertonn Import.app: starts the main app as the import program; build.sh fills in @VERSION@. -->
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key>                 <string>Sintoniza Import</string>
-    <key>CFBundleDisplayName</key>          <string>Sintoniza Import</string>
+    <key>CFBundleName</key>                 <string>Aertonn Import</string>
+    <key>CFBundleDisplayName</key>          <string>Aertonn Import</string>
     <key>CFBundleIdentifier</key>           <string>net.cesararaujo.sintoniza.import</string>
     <key>CFBundleExecutable</key>           <string>sintoniza-import</string>
     <key>CFBundleIconFile</key>             <string>import</string>

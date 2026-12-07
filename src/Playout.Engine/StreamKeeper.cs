@@ -58,7 +58,7 @@ sealed class StreamKeeper : IDisposable
     public int Handle { get; }
 
     /// <summary>
-    /// How long after the card stopped the fallback file is sent instead of silence. Sintoniza Online sets it to 0 while
+    /// How long after the card stopped the fallback file is sent instead of silence. Aertonn Online sets it to 0 while
     /// it holds back a silent source, so the fallback comes as soon as the stream runs dry.
     /// </summary>
     public TimeSpan FallbackAfter
@@ -70,7 +70,7 @@ sealed class StreamKeeper : IDisposable
     long _fallbackAfter = TimeSpan.FromSeconds(10).Ticks;
 
     /// <param name="program">The channel whose sound is streamed (its blocks copied as the card takes them); 0: none,
-    /// the sound is given with <see cref="Feed"/> instead (Sintoniza Online: an input, or a stream it relays).</param>
+    /// the sound is given with <see cref="Feed"/> instead (Aertonn Online: an input, or a stream it relays).</param>
     /// <param name="streaming">Whether a stream is on air now: only then is a stall said in the log.</param>
     public StreamKeeper(int program, Action<string> log, Func<bool> streaming)
     {

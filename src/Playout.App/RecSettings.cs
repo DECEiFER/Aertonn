@@ -4,11 +4,11 @@ using Playout.Engine;
 
 namespace Playout.App;
 
-/// <summary>Where Sintoniza Rec records from.</summary>
+/// <summary>Where Aertonn Rec records from.</summary>
 public enum RecSource { Input, Stream }
 
 /// <summary>
-/// Sintoniza Rec's settings, this computer's own (rec.json in the settings folder): where it records from, how and
+/// Aertonn Rec's settings, this computer's own (rec.json in the settings folder): where it records from, how and
 /// where the files go and for how long they are kept, the archive copy, monitoring and alerts.
 /// </summary>
 public sealed class RecSettings
@@ -60,7 +60,7 @@ public sealed class RecSettings
     public PodcastSettings Podcasts { get; set; } = new();
 
     public static string DefaultFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic, Environment.SpecialFolderOption.Create) is { Length: > 0 } music
-        ? music : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Sintoniza Rec");
+        ? music : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Aertonn Rec");
 
     static string File => Path.Combine(AppSettings.DataFolder, "rec.json");
 

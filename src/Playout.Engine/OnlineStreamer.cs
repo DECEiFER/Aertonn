@@ -5,7 +5,7 @@ using ManagedBass.Mix;
 
 namespace Playout.Engine;
 
-/// <summary>An Icecast or Shoutcast server Sintoniza Online sends to.</summary>
+/// <summary>An Icecast or Shoutcast server Aertonn Online sends to.</summary>
 /// <param name="User">Icecast's source user (empty: "source", the usual one).</param>
 public sealed record OnlineServer(string Host, int Port, string Mount, string User, string Password, bool Shoutcast = false)
 {
@@ -23,7 +23,7 @@ public sealed record OnlineServer(string Host, int Port, string Mount, string Us
     public override string ToString() => Address;
 }
 
-/// <summary>What Sintoniza Online streams, and how it keeps the stream up.</summary>
+/// <summary>What Aertonn Online streams, and how it keeps the stream up.</summary>
 /// <param name="Input">The input to stream (empty: the default input); used when <paramref name="SourceUrl"/> is null.</param>
 /// <param name="SourceUrl">A stream to relay instead of an input.</param>
 /// <param name="Backup">A second server, used when the main one fails <paramref name="BackupAfter"/> times in a row.</param>
@@ -55,7 +55,7 @@ public sealed record OnlineOptions(
 public enum OnlineState { Off, Connecting, Online, Waiting }
 
 /// <summary>
-/// Sintoniza Online's engine: sends an input of this computer (or a stream it relays) to an Icecast or Shoutcast
+/// Aertonn Online's engine: sends an input of this computer (or a stream it relays) to an Icecast or Shoutcast
 /// server and keeps it there. The sound goes through a <see cref="StreamKeeper"/>, the stream's own clock: when the
 /// source stops (an input unplugged, a relayed stream that dropped) or stays silent, the server keeps getting
 /// silence, or the fallback file, and its listeners. A connection that fails or is lost is tried again every
@@ -184,16 +184,16 @@ public sealed class OnlineStreamer : IDisposable
         PlayoutEngine.LoadPlugins();
         if (!Bass.Init(0) && Bass.LastError != Errors.Already)
             throw new InvalidOperationException(L.F("The audio library can't start ({0})", Bass.LastError));
-        _keeper = new StreamKeeper(0, m => Log?.Invoke(m), () => false); // stalls said here, in Sintoniza Online's words
+        _keeper = new StreamKeeper(0, m => Log?.Invoke(m), () => false); // stalls said here, in Aertonn Online's words
         _keeper.SetFallback(_o.Fallback, TimeSpan.FromSeconds(_o.FallbackSeconds));
         _running = true;
         long now = Environment.TickCount64;
         Interlocked.Exchange(ref _lastData, now);
         Interlocked.Exchange(ref _lastReal, now);
         Interlocked.Exchange(ref _lastSound, now);
-        _source = new Thread(_o.SourceUrl != null ? Relay : WatchInput) { IsBackground = true, Name = "Sintoniza Online source" };
+        _source = new Thread(_o.SourceUrl != null ? Relay : WatchInput) { IsBackground = true, Name = "Aertonn Online source" };
         _source.Start();
-        _link = new Thread(Link) { IsBackground = true, Name = "Sintoniza Online link", Priority = ThreadPriority.AboveNormal };
+        _link = new Thread(Link) { IsBackground = true, Name = "Aertonn Online link", Priority = ThreadPriority.AboveNormal };
         _link.Start();
     }
 

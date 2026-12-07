@@ -25,7 +25,7 @@ git fetch -q --tags origin
 
 "$ROOT/build.sh" mac "$version"
 
-files=("$DIST/Sintoniza-$version-macos-arm64.dmg" "$DIST/Sintoniza-$version-macos-x64.dmg")
+files=("$DIST/Aertonn-$version-macos-arm64.dmg" "$DIST/Aertonn-$version-macos-x64.dmg")
 for f in "${files[@]}"; do [[ -f $f ]] || fail "Missing $f"; done
 
 echo "▶ Adding the macOS apps to $tag"

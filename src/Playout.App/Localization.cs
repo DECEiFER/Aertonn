@@ -78,12 +78,12 @@ static class Localization
 
     /// <summary>How to make a translation file: the README put in the translations folder.</summary>
     public const string TranslatorNotes = """
-        Sintoniza translations
+        Aertonn translations
         ======================
 
         A file here named after a language adds it to Settings -> Station -> Language (from the next start):
         de.json for German, es.json for Spanish, pt-BR.json for Brazilian Portuguese, and so on.
-        A file named after a language Sintoniza already has (pt.json, fr.json) corrects or completes its texts.
+        A file named after a language Aertonn already has (pt.json, fr.json) corrects or completes its texts.
 
         The file is a list of the English texts and their translations:
 

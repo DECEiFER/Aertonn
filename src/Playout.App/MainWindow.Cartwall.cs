@@ -49,7 +49,7 @@ public partial class MainWindow
         public double Length => End - Start;
     }
 
-    /// <summary>Carts can be assigned and cartwalls made here (false: the station's, from Sintoniza Pro).</summary>
+    /// <summary>Carts can be assigned and cartwalls made here (false: the station's, from Aertonn Pro).</summary>
     static readonly bool CartsEditable = false;
 
     void BuildCartwall()
@@ -90,7 +90,7 @@ public partial class MainWindow
             button.Classes.Add("cart");
             button.Click += (_, _) => ToggleCart(index);
 
-            // The cartwalls are the station's, made in Sintoniza Pro: here they are only played.
+            // The cartwalls are the station's, made in Aertonn Pro: here they are only played.
             if (!CartsEditable)
             {
                 _carts[i] = new CartSlot { Button = button, Name = name, Time = time, Number = number, Icon = icon, Color = color, Progress = progress, Waveform = waveform };

@@ -163,7 +163,7 @@ def build():
     parts.append(f"<div class='toc'><h2>{WORDS['contents']}</h2><ol>{''.join(toc)}</ol></div>")
     for i, (title, anchor, blocks) in enumerate(CHAPTERS, 1):
         parts.append(f"<h1 id='{anchor}'><span class='n'>{i}</span>{title}</h1>" + "".join(block(b) for b in blocks))
-    page = f"<!doctype html><html lang='{LANG}'><head><meta charset='utf-8'><title>Sintoniza — {WORDS['subtitle']}</title><style>{CSS}</style></head><body>{''.join(parts)}</body></html>"
+    page = f"<!doctype html><html lang='{LANG}'><head><meta charset='utf-8'><title>Aertonn — {WORDS['subtitle']}</title><style>{CSS}</style></head><body>{''.join(parts)}</body></html>"
     with tempfile.TemporaryDirectory() as tmp:
         src = os.path.join(tmp, "manual.html")
         open(src, "w", encoding="utf-8").write(page)

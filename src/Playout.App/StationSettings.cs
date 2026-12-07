@@ -8,7 +8,7 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// The station's settings, the same in every studio: kept in the database (station_settings) and edited in Sintoniza
+/// The station's settings, the same in every studio: kept in the database (station_settings) and edited in Aertonn
 /// Pro. A playout's own Settings only has what belongs to that computer (sound cards, microphone, the database
 /// login, keys…); these are put over its settings when it starts and whenever Pro saves them.
 /// </summary>
@@ -60,7 +60,7 @@ public sealed class StationSettings
     public int StreamFormat { get; set; }
     public int StreamBitrateIndex { get; set; } = 2;
     public bool Shoutcast { get; set; }
-    /// <summary>Files fetched again and again, such as the news (Sintoniza Pro → Station → Downloads).</summary>
+    /// <summary>Files fetched again and again, such as the news (Aertonn Pro → Station → Downloads).</summary>
     public List<DownloadSettings> Downloads { get; set; } = new();
     /// <summary>Auto cue: songs with no cue points get them from their sound.</summary>
     public bool AutoCue { get; set; }

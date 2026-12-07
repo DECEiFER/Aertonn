@@ -3,7 +3,7 @@
         xmlns:app="using:Playout.App"
         x:Class="Playout.App.ImportWindow"
         Icon="/Assets/import.ico"
-        Title="Sintoniza Import"
+        Title="Aertonn Import"
         Width="1000" Height="800" MinWidth="820" MinHeight="620"
         WindowStartupLocation="CenterScreen">
 

@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Playout.App.RecSettingsWindow"
         Icon="/Assets/rec.ico"
-        Title="Sintoniza Rec — Settings"
+        Title="Aertonn Rec — Settings"
         Width="760" Height="620" MinWidth="680" MinHeight="520"
         WindowStartupLocation="CenterOwner">
     <Window.Styles>
@@ -36,7 +36,7 @@
                     <TextBox x:Name="StreamBox" Margin="28,0,0,0" PlaceholderText="http://stream.example.com:8000/radio.mp3" />
                     <TextBlock Classes="note"
                                Text="Record what really goes out: the desk's programme output (with the microphones), or the station's stream. The playout's own sound has no microphones." />
-                    <CheckBox x:Name="AutostartBox" Content="Start Sintoniza Rec when I log in to this computer (it starts recording by itself)" />
+                    <CheckBox x:Name="AutostartBox" Content="Start Aertonn Rec when I log in to this computer (it starts recording by itself)" />
                 </StackPanel>
             </TabItem>
             <TabItem Header="Files">
@@ -152,7 +152,7 @@
                         <Button x:Name="PodcastMakeButton" Content="Make the last one now" ToolTip.Tip="With the settings as saved (Save first after changing them)" />
                         <TextBlock x:Name="PodcastMakeText" Classes="note" VerticalAlignment="Center" MaxWidth="460" />
                     </StackPanel>
-                    <TextBlock Classes="note" Text="A few minutes after a show ends (its times one after the other are one show), its stretch of the recordings is saved as an MP3 and the feed is written with the latest episodes; older ones are deleted. The shows are those of the schedule the on-air program on this computer has (Sintoniza Pro → Shows). Podcast apps subscribe to the feed's address (the folder's address + podcast.xml)." />
+                    <TextBlock Classes="note" Text="A few minutes after a show ends (its times one after the other are one show), its stretch of the recordings is saved as an MP3 and the feed is written with the latest episodes; older ones are deleted. The shows are those of the schedule the on-air program on this computer has (Aertonn Pro → Shows). Podcast apps subscribe to the feed's address (the folder's address + podcast.xml)." />
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>

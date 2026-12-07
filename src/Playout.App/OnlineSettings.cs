@@ -5,7 +5,7 @@ using Playout.Engine;
 namespace Playout.App;
 
 /// <summary>
-/// Sintoniza Online's settings, this computer's own (online.json in the settings folder, readable only by this
+/// Aertonn Online's settings, this computer's own (online.json in the settings folder, readable only by this
 /// computer's user: it holds the servers' passwords): what it streams, where to, how it keeps the stream up, alerts
 /// and the lock.
 /// </summary>

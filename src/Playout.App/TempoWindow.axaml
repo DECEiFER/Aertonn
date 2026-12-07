@@ -3,7 +3,7 @@
         xmlns:app="using:Playout.App"
         x:Class="Playout.App.TempoWindow"
         Icon="/Assets/tempo.ico"
-        Title="Sintoniza Tempo"
+        Title="Aertonn Tempo"
         Width="900" Height="900" MinWidth="320" MinHeight="320"
         Background="#08090C"
         WindowStartupLocation="CenterScreen">
@@ -21,7 +21,7 @@
         <Grid ColumnDefinitions="*,Auto">
             <TextBlock x:Name="StationText" FontSize="22" FontWeight="SemiBold" Foreground="#9AA3B2" VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis" />
-            <!-- The on-air program's red sign, when Emi runs on this computer -->
+            <!-- The on-air program's red sign, when Broadcast runs on this computer -->
             <Border Grid.Column="1" x:Name="SignBox" Background="#E5484D" CornerRadius="10" Padding="22,8" IsVisible="False">
                 <TextBlock x:Name="SignText" FontSize="26" FontWeight="Bold" Foreground="White" />
             </Border>

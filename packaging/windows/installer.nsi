@@ -1,28 +1,28 @@
-; Windows installer for Sintoniza (Emi, Pro, Rec, Tempo, Online and Import). Built by build.sh with:
+; Windows installer for Aertonn (Broadcast, Pro, Rec, Tempo, Online and Import). Built by build.sh with:
 ;   makensis -DVERSION=<version> -DSRCDIR=<publish dir> -DOUTFILE=<setup.exe> installer.nsi
 Unicode true
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 
-!define APPNAME "Sintoniza Emi" ; the on-air program
+!define APPNAME "Aertonn Broadcast" ; the on-air program
 !define OLDNAME "Radio Playout" ; shortcuts made by versions before the rename
-!define OLDAPPNAME "Sintoniza Radio Broadcast system" ; its name before Sintoniza Emi
+!define OLDAPPNAME "Sintoniza Radio Broadcast system" ; an earlier playout name
 !define EXENAME "SintonizaEmi.exe"
 !define OLDEXE "RadioPlayout" ; its executable before (.exe, .dll…)
-!define RECNAME "Sintoniza Rec" ; the recorder: its own exe and icon
+!define RECNAME "Aertonn Rec" ; the recorder: its own exe and icon
 !define RECEXE "SintonizaRec.exe"
-!define TEMPONAME "Sintoniza Tempo" ; the studio clock: its own exe and icon
+!define TEMPONAME "Aertonn Tempo" ; the studio clock: its own exe and icon
 !define TEMPOEXE "SintonizaTempo.exe"
-!define ONLINENAME "Sintoniza Online" ; the stream sender: its own exe and icon
+!define ONLINENAME "Aertonn Online" ; the stream sender: its own exe and icon
 !define ONLINEEXE "SintonizaOnline.exe"
-!define SCHEDNAME "Sintoniza Pro" ; the production program: its own exe (SintonizaPro.exe) and icon
+!define SCHEDNAME "Aertonn Pro" ; the production program: its own exe (SintonizaPro.exe) and icon
 !define SCHEDEXE "SintonizaPro.exe"
 !define OLDSCHEDNAME "Sintoniza Schedule" ; its names before
 !define OLDSCHEDEXE "SintonizaSchedule.exe"
 !define OLDPRODNAME "Sintoniza Production"
 !define OLDPRODEXE "SintonizaProduction.exe"
-!define IMPORTNAME "Sintoniza Import" ; the import program: the same exe with --import, its own icon
-!define PLAYLISTSNAME "Sintoniza Playlists" ; shortcuts of versions that had it apart (now in Sintoniza Pro)
+!define IMPORTNAME "Aertonn Import" ; the import program: the same exe with --import, its own icon
+!define PLAYLISTSNAME "Sintoniza Playlists" ; shortcuts of versions that had it apart (now in Aertonn Pro)
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\RadioPlayout"
 
 Name "${APPNAME}"
@@ -44,16 +44,33 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
+!macro RemovePreviousSuiteShortcuts
+  Delete "$SMPROGRAMS\Sintoniza Emi.lnk"
+  Delete "$DESKTOP\Sintoniza Emi.lnk"
+  Delete "$SMPROGRAMS\Sintoniza Pro.lnk"
+  Delete "$DESKTOP\Sintoniza Pro.lnk"
+  Delete "$SMPROGRAMS\Sintoniza Rec.lnk"
+  Delete "$DESKTOP\Sintoniza Rec.lnk"
+  Delete "$SMPROGRAMS\Sintoniza Tempo.lnk"
+  Delete "$DESKTOP\Sintoniza Tempo.lnk"
+  Delete "$SMPROGRAMS\Sintoniza Online.lnk"
+  Delete "$DESKTOP\Sintoniza Online.lnk"
+  Delete "$SMPROGRAMS\Sintoniza Import.lnk"
+  Delete "$DESKTOP\Sintoniza Import.lnk"
+  Delete "$SMPROGRAMS\Sintoniza Manual (English).lnk"
+  Delete "$SMPROGRAMS\Manual do Sintoniza (Português).lnk"
+!macroend
+
 Section "Install"
   SetShellVarContext all
   ; An in-app update starts this silently and then closes the app: its files come free in a few seconds (the app as
   ; it is now, or under its name before when updating from an older version). SintonizaEmi.dll is loaded by every
-  ; program (Emi, Pro, Rec, Tempo, Online, Import): free only when they are all closed.
+  ; program (Broadcast, Pro, Rec, Tempo, Online, Import): free only when they are all closed.
   StrCpy $1 0
-  StrCpy $3 0 ; Sintoniza Rec was closed here: started again after
-  StrCpy $4 0 ; Sintoniza Emi was closed here: started again after
-  StrCpy $5 0 ; Sintoniza Tempo was closed here: started again after
-  StrCpy $6 0 ; Sintoniza Online was closed here: started again after (the station back on the internet)
+  StrCpy $3 0 ; Aertonn Rec was closed here: started again after
+  StrCpy $4 0 ; Aertonn Broadcast was closed here: started again after
+  StrCpy $5 0 ; Aertonn Tempo was closed here: started again after
+  StrCpy $6 0 ; Aertonn Online was closed here: started again after (the station back on the internet)
   wait:
     IfFileExists "$INSTDIR\SintonizaEmi.dll" 0 waitexe
     ClearErrors
@@ -73,9 +90,9 @@ Section "Install"
     IfErrors 0 opened
   busy:
     IntOp $1 $1 + 1
-    ; After 5 s, whatever of Sintoniza is still open is closed, and again every half second until its files are free:
-    ; Emi with the supervisor that starts it again after a crash (the same program: otherwise it would come straight
-    ; back and the files would never be free), Import (also the same program), Pro, Rec, Tempo and Online. Emi, Rec,
+    ; After 5 s, whatever part of Aertonn is still open is closed, and again every half second until its files are free:
+    ; Broadcast with the supervisor that starts it again after a crash (the same program: otherwise it would come straight
+    ; back and the files would never be free), Import (also the same program), Pro, Rec, Tempo and Online. Broadcast, Rec,
     ; Tempo and Online are started again after the update.
     IntCmp $1 10 close notyet close
   close:
@@ -116,9 +133,10 @@ Section "Install"
   File "${__FILEDIR__}/../../src/Playout.App/Assets/schedule.ico"
   File "${__FILEDIR__}/../../src/Playout.App/Assets/import.ico"
 
+  !insertmacro RemovePreviousSuiteShortcuts
   Delete "$SMPROGRAMS\${OLDNAME}.lnk"
   Delete "$DESKTOP\${OLDNAME}.lnk"
-  ; Renamed to Sintoniza Emi: the old executable and its shortcuts go.
+  ; Remove the old RadioPlayout executable and shortcuts.
   Delete "$SMPROGRAMS\${OLDAPPNAME}.lnk"
   Delete "$DESKTOP\${OLDAPPNAME}.lnk"
   Delete "$INSTDIR\${OLDEXE}.exe"
@@ -144,9 +162,9 @@ Section "Install"
   CreateShortcut "$DESKTOP\${IMPORTNAME}.lnk" "$INSTDIR\${EXENAME}" "--import" "$INSTDIR\import.ico" 0
   ; The user manual (PDF), in English and in Portuguese.
   IfFileExists "$INSTDIR\Sintoniza-Manual.pdf" 0 +2
-    CreateShortcut "$SMPROGRAMS\Sintoniza Manual (English).lnk" "$INSTDIR\Sintoniza-Manual.pdf"
+    CreateShortcut "$SMPROGRAMS\Aertonn Manual (English).lnk" "$INSTDIR\Sintoniza-Manual.pdf"
   IfFileExists "$INSTDIR\Sintoniza-Manual-PT.pdf" 0 +2
-    CreateShortcut "$SMPROGRAMS\Manual do Sintoniza (Português).lnk" "$INSTDIR\Sintoniza-Manual-PT.pdf"
+    CreateShortcut "$SMPROGRAMS\Manual do Aertonn (Português).lnk" "$INSTDIR\Sintoniza-Manual-PT.pdf"
   Delete "$SMPROGRAMS\${PLAYLISTSNAME}.lnk"
   Delete "$DESKTOP\${PLAYLISTSNAME}.lnk"
   Delete "$SMPROGRAMS\${OLDSCHEDNAME}.lnk"
@@ -168,7 +186,7 @@ Section "Install"
   WriteRegDWORD HKLM "${UNINSTKEY}" "NoModify" 1
   WriteRegDWORD HKLM "${UNINSTKEY}" "NoRepair" 1
 
-  ; In-app update (/S /RESTART), or Emi was running and closed for the update: start the new version, so the
+  ; In-app update (/S /RESTART), or Broadcast was running and closed for the update: start the new version, so the
   ; station is on air again.
   ${GetParameters} $0
   ClearErrors
@@ -188,7 +206,8 @@ SectionEnd
 
 Section "Uninstall"
   SetShellVarContext all
-  ; Everything of Sintoniza closed first (Emi with its supervisor, Import, Pro, Rec, Tempo, Online), or its files would stay behind.
+  !insertmacro RemovePreviousSuiteShortcuts
+  ; All Aertonn programs closed first (Broadcast with its supervisor, Import, Pro, Rec, Tempo, Online), or its files would stay behind.
   nsExec::Exec 'taskkill /F /T /IM ${EXENAME}'
   Pop $0
   nsExec::Exec 'taskkill /F /IM ${SCHEDEXE}'
@@ -220,8 +239,8 @@ Section "Uninstall"
   Delete "$DESKTOP\${OLDSCHEDNAME}.lnk"
   Delete "$SMPROGRAMS\${OLDPRODNAME}.lnk"
   Delete "$DESKTOP\${OLDPRODNAME}.lnk"
-  Delete "$SMPROGRAMS\Sintoniza Manual (English).lnk"
-  Delete "$SMPROGRAMS\Manual do Sintoniza (Português).lnk"
+  Delete "$SMPROGRAMS\Aertonn Manual (English).lnk"
+  Delete "$SMPROGRAMS\Manual do Aertonn (Português).lnk"
   RMDir /r "$INSTDIR"
   DeleteRegKey HKLM "${UNINSTKEY}"
   DeleteRegKey HKLM "Software\RadioPlayout"

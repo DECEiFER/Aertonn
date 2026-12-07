@@ -11,11 +11,11 @@ using Playout.Library;
 
 namespace Playout.App;
 
-/// <summary>Which settings the window shows: this computer's (the playout) or the station's (Sintoniza Pro).</summary>
+/// <summary>Which settings the window shows: this computer's (the playout) or the station's (Aertonn Pro).</summary>
 public enum SettingsScope { Computer, Station }
 
 /// <summary>
-/// Settings. In the playout: this computer's (sound cards, microphone, database, keys…). In Sintoniza Pro: the
+/// Settings. In the playout: this computer's (sound cards, microphone, database, keys…). In Aertonn Pro: the
 /// station's (saved to the database for every studio). The parts of the other kind are hidden (classes "computer" and
 /// "station" in the layout). Edits a copy; <see cref="AppSettings"/> is only changed on Save.
 /// </summary>
@@ -31,7 +31,7 @@ public partial class SettingsWindow : PageWindow
     readonly MainWindow? _main;
     readonly Func<LibraryDb?>? _database;
 
-    /// <summary>The library: the on-air program's, or the one Sintoniza Pro gave (null: not reachable).</summary>
+    /// <summary>The library: the on-air program's, or the one Aertonn Pro gave (null: not reachable).</summary>
     LibraryDb? Db => _main?.MusicLibrary.Db ?? _database?.Invoke();
     UpdateInfo? _update;
     string? _logoPath;
@@ -249,10 +249,10 @@ public partial class SettingsWindow : PageWindow
         WatchFoldersBox.IsChecked = library.WatchFolders;
         LibraryFoldersList.ItemsSource = _libraryFolders;
         LoadPathMap(library.PathMap);
-        // The folders of categories (Sintoniza Import, Categories…) are in the database and scanned too.
+        // The folders of categories (Aertonn Import, Categories…) are in the database and scanned too.
         if (_main?.MusicLibrary.CategoryFolders is { Count: > 0 } categoryFolders)
         {
-            CategoryFoldersText.Text = L.F("Also scanned, as the folders of categories (Sintoniza Import, Categories…): {0}", string.Join(" · ", categoryFolders));
+            CategoryFoldersText.Text = L.F("Also scanned, as the folders of categories (Aertonn Import, Categories…): {0}", string.Join(" · ", categoryFolders));
             CategoryFoldersText.IsVisible = true;
         }
         ShowLibraryType();
@@ -1139,7 +1139,7 @@ public partial class SettingsWindow : PageWindow
         StationBox.SelectedIndex = Math.Max(0, _stations.FindIndex(s => s.Id == current));
         StationChoicePanel.IsVisible = _scope == SettingsScope.Computer;
         StationBox.SelectionChanged += (_, _) => StationNote.Text = StationBox.SelectedIndex >= 0 && _stations[StationBox.SelectedIndex].Id != current
-            ? L.T("This computer goes on air for that station the next time Sintoniza Emi starts: its schedule, daily playlists and settings.")
+            ? L.T("This computer goes on air for that station the next time Aertonn Broadcast starts: its schedule, daily playlists and settings.")
             : "";
     }
 

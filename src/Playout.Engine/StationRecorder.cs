@@ -8,7 +8,7 @@ namespace Playout.Engine;
 public enum RecFormat { Mp3, Wav }
 
 /// <summary>
-/// Records the station as it goes out (Sintoniza Rec): from an input of the computer (the desk's programme output
+/// Records the station as it goes out (Aertonn Rec): from an input of the computer (the desk's programme output
 /// into the sound card) or from the station's own stream (a URL). Gives its level for meters, can be heard on an
 /// output (monitoring), and writes the audio into files: <see cref="StartFile"/> adds a writer, <see cref="StopFile"/>
 /// finishes one — a new file is started before the old one is stopped, so nothing is lost between files.
@@ -75,7 +75,7 @@ public sealed class StationRecorder : IDisposable
         Interlocked.Exchange(ref _lastData, Environment.TickCount64);
         if (_url != null)
         {
-            _pump = new Thread(PumpStream) { IsBackground = true, Name = "Sintoniza Rec stream" };
+            _pump = new Thread(PumpStream) { IsBackground = true, Name = "Aertonn Rec stream" };
             _pump.Start();
             return;
         }

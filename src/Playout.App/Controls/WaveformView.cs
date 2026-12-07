@@ -79,7 +79,10 @@ public sealed class WaveformView : Control
     /// <summary>Clicks and drags raise <see cref="SeekRequested"/>; the mouse wheel zooms the scrolling view.</summary>
     public bool Interactive { get; set; }
 
-    /// <summary>The user clicked or dragged to this time (seconds). Only raised when <see cref="Interactive"/>.</summary>
+    /// <summary>Double-click seeks on a loaded waveform (the on-air deck).</summary>
+    public bool SeekOnDoubleClick { get; set; }
+
+    /// <summary>The position the user asked to seek to, in seconds from the start of the file.</summary>
     public event Action<double>? SeekRequested;
 
     public void SetMarkers(CueMarkers? markers)
@@ -256,16 +259,21 @@ public sealed class WaveformView : Control
         ctx.DrawText(ft, new Point(lx, bottom ? b.Height - ft.Height - 2 : 2));
     }
 
-    // ───────────────────────── Interaction (cue editor) ─────────────────────────
+    // ───────────────────────── Interaction ─────────────────────────
 
     bool _dragging;
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (!Interactive || _duration <= 0 || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        _dragging = true;
-        e.Pointer.Capture(this);
+        if (_duration <= 0 || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (Interactive)
+        {
+            _dragging = true;
+            e.Pointer.Capture(this);
+        }
+        else if (!SeekOnDoubleClick || _wave == null || e.ClickCount != 2) return;
+
         SeekRequested?.Invoke(TimeAt(e.GetPosition(this).X));
         e.Handled = true;
     }
@@ -297,7 +305,7 @@ public sealed class WaveformView : Control
         double w = Math.Max(1, Bounds.Width);
         double t = Mode == WaveformMode.Overview
             ? x / w * _duration
-            : DisplayPosition() + (x - Math.Round(w * PlayheadFraction)) / (w / WindowSeconds);
+            : Math.Clamp(DisplayPosition(), 0, _duration) + (x - Math.Round(w * PlayheadFraction)) / (w / WindowSeconds);
         return Math.Clamp(t, 0, _duration);
     }
 

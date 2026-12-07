@@ -1,7 +1,9 @@
-# Sintoniza
+# Aertonn
 
-Sintoniza Emi (on air), Sintoniza Pro (production), Sintoniza Rec (the broadcast recorder), Sintoniza Tempo (the
-studio clock), Sintoniza Online (the stream sender) and Sintoniza Import.
+Aertonn is a fork of [Sintoniza Radio Automation Software](https://github.com/BrixSat/Sintoniza-Radio-automation-software) by César Araújo and contributors.
+
+Aertonn Broadcast (on air), Aertonn Pro (production), Aertonn Rec (the broadcast recorder), Aertonn Tempo (the
+studio clock), Aertonn Online (the stream sender) and Aertonn Import.
 A broadcast radio automation / playout app for **Linux, macOS and Windows**, with the same look on all three.
 It is built in C# with [Avalonia](https://avaloniaui.net/) and uses the [BASS](https://www.un4seen.com/) audio
 engine for decoding, mixing and streaming.
@@ -10,16 +12,16 @@ engine for decoding, mixing and streaming.
 
 > **Status:** in use, still growing. It plays a playlist on air with crossfades, fires jingles from a cartwall,
 > streams to Icecast/Shoutcast, plays events and ad breaks at set times, makes each hour's playlist from hour
-> templates and music rules ahead of time (Sintoniza Pro), takes voice tracks, levels loudness, sends now playing to
+> templates and music rules ahead of time (Aertonn Pro), takes voice tracks, levels loudness, sends now playing to
 > an RDS encoder and the station's website, keeps a music library, play history and as-run log (music reports, ERC
-> quotas and proof of broadcast), records what goes out (Sintoniza Rec), and guards against dead air. What comes next
+> quotas and proof of broadcast), records what goes out (Aertonn Rec), and guards against dead air. What comes next
 > is in the [Roadmap](#roadmap).
 
 ## Features
 
 - **On-air deck**: title and artist, the album cover (when the file has one), a scrolling waveform with a playhead, a full-track overview with the
   crossfade zone marked, elapsed/remaining time (turns red in the last 10 s), and the next item.
-- **Status lamps and the ON AIR sign**: in the status bar, a lamp for the studio, stream, listeners (with their number), RDS, website, Sintoniza Rec,
+- **Status lamps and the ON AIR sign**: in the status bar, a lamp for the studio, stream, listeners (with their number), RDS, website, Aertonn Rec,
   library, today's daily playlists, dead air, the mic, GPIO and alerts (point at one for what it is doing, click it for
   its settings; or a panel under the deck that says it); a red **MIC LIVE / ON AIR** sign above the meters while the
   mic is open (the MIC button or the desk's mic fader by GPIO) or a live show or input is on air, also on a GPIO output
@@ -62,7 +64,7 @@ engine for decoding, mixing and streaming.
   a folder added there is scanned by the library by itself.
   Right-click sets the category, tempo, voice and language of one or many songs. On the **Folders** tab, right-click
   a folder → Category puts all its songs (subfolders too) in a category, and new songs found there by a scan get it
-  as well. The folders of categories (from Sintoniza Import or the categories editor) are scanned and watched too,
+  as well. The folders of categories (from Aertonn Import or the categories editor) are scanned and watched too,
   on every studio sharing the library. Songs whose files are deleted, and all the songs of a deleted folder, are
   taken out of the library by the next scan (a drive or share that isn't connected is left alone); fill music and
   the daily playlists pass over a file that isn't there. **Scan** adds new music and
@@ -71,7 +73,7 @@ engine for decoding, mixing and streaming.
   Settings → Library). Every item that goes on air is written to the play history. Studios sharing a MySQL
   library share categories, cue points and history. `radio-import` does the scanning from the command line. The
   tables are documented for other programs in [docs/library-database.md](docs/library-database.md).
-- **Sintoniza Import** — a separate program (its own entry in the app menu / Start menu, or
+- **Aertonn Import** — a separate program (its own entry in the app menu / Start menu, or
   `radio-playout --import`) that brings a folder of audio into the library in categories. Choose the folder, the
   category (new or existing, at the top or under another one), and whether the folders inside it become
   sub-categories, 1 to 3 levels deep (`Music/80s/Rock` → *Music › 80s › Rock*). **Preview import** shows the
@@ -80,7 +82,7 @@ engine for decoding, mixing and streaming.
   keep it and are also in the new one, move to it, or are left alone (your choice). **Import** makes the
   categories, reads the songs into the library, puts each in its category, and keeps every folder for its
   category so songs put there later get it too. It can be stopped and run again.
-- **Daily playlists** — the **Daily playlists** tab of Sintoniza Pro (or `sintoniza-pro --playlists` to
+- **Daily playlists** — the **Daily playlists** tab of Aertonn Pro (or `sintoniza-pro --playlists` to
   open on it): place hour templates for your shows on the calendar (Playlists tab), then build each hour song by
   song or let your rules fill it. **Seasons** (summer, Christmas: days of the year, every year) have templates of
   their own that play on those days instead of the all-year ones. Each hour is made ahead of time from the hour template placed there: its lines in
@@ -110,7 +112,7 @@ engine for decoding, mixing and streaming.
   really played. With no template in an hour, or the database out of reach without a copy, fill music plays (the
   playout keeps a copy of the next day of plans for when the database can't be reached).
 - **Everything in the database**: the schedule (events, ad breaks, hour templates, clients and campaigns), the daily playlists, the
-  folders of each category and the as-run log are in the library database, with the music. With MySQL, Sintoniza
+  folders of each category and the as-run log are in the library database, with the music. With MySQL, Aertonn
   Pro can run on another computer (the commercial department) and the studio picks up a save within seconds.
   If the database can't be reached, the playout carries on with its copy of the last schedule and its own as-run
   files, and puts in what the database missed when it is back. The first start with this version moves an older
@@ -120,31 +122,32 @@ engine for decoding, mixing and streaming.
   vocals), **Outro** (start of the ending), **Mix** (where the next item starts while this one finishes) and
   **Cue Out** (stop). Playback, lengths, start times and the waveforms follow them, and an INTRO / OUTRO countdown
   appears above the waveform for talking over. The playlist's **INTRO (S)** column shows the intro cue point in
-  seconds from the start of the file. See [Cue points](#cue-points).
+  seconds from the start of the file. Double-click either waveform in Broadcast to jump to the point under the
+  cursor. The file stays within its Cue In and Cue Out. See [Cue points](#cue-points).
 - **Tag editor**: right-click a playlist item or a file in the music browser → *Edit tags…* (Ctrl/Cmd+T) to
   change title, artist, album, genre, year, track number and comment, and to set or remove the cover picture
   (choose a JPEG/PNG or drop one on it). MP3s get ID3v2.3 tags; FLAC, OGG, M4A and WAV work too. The file on air
   can't be edited until it has finished playing.
 - **Cartwall**: 12 instant buttons that play over the music. Each cart shows its waveform and playable length.
   The countdown and progress fill follow the waveform during playback, with leading and trailing silence trimmed.
-  Pro pushes a notification to Emi when station settings, including cartwalls, are saved. SQLite uses loopback.
+  Pro pushes a notification to Broadcast when station settings, including cartwalls, are saved. SQLite uses loopback.
   Shared MySQL or MariaDB libraries use direct UDP between the apps, with a 30-second recovery check when a
   notification is missed. Apps that share a library need to support schema version 31.
 - **Several stations in one library**: the music and the users are shared; each station has its own schedule,
-  daily playlists, settings, cartwalls, studios and history. Sintoniza Pro makes stations (Station → New station…,
+  daily playlists, settings, cartwalls, studios and history. Aertonn Pro makes stations (Station → New station…,
   starting from a copy of the settings, without the stream server, RDS name or website upload) and works on one at a time (chosen in its log-in, or Station → Work on, still logged in), without moving a studio's
   on-air program; each studio chooses the station it puts on air (Settings → General → Station). A user can be
   limited to some stations (Users). Each station has its **time zone** (Station settings; each computer's own by
   default): its schedule, time signal, clock, logs and reports go by the station's time, whatever the clock of the
   studio or server playing it says.
-- **Users and permissions**: the on-air program, Sintoniza Pro, Sintoniza Import, the playout's Settings and the web
+- **Users and permissions**: the on-air program, Aertonn Pro, Aertonn Import, the playout's Settings and the web
   remote log in with the station's users (kept in the library, the same in every studio; passwords only as a salted PBKDF2 hash). Each user
   gets what they may do — on air, library, programming, voice tracks, traffic, station, users, this computer's settings, web
   remote — and Pro shows them only those tools. A new library has **admin** / **admin** (everything) and **dj** / **dj**
   (on air, voice tracks and the web remote); Pro's Home reminds you to change those passwords. The on-air program
   opens locked behind its log-in — what is on air carries on, and in AUTO it starts playing by itself — and
   **Log out** locks it again; Pro has File → Log out.
-- **ERC quotas (Portuguese music)** (Sintoniza Pro → Programming → ERC quotas): the Lei da Rádio's quotas for a period —
+- **ERC quotas (Portuguese music)** (Aertonn Pro → Programming → ERC quotas): the Lei da Rádio's quotas for a period —
   at least 30 % Portuguese music, of it 60 % in Portuguese by EU performers and 35 % recent — over the whole month and
   Monday–Friday 7–20h, from what went on air and the daily playlists still to play, with the songs still to classify;
   and the monthly XML file for the ERC's portal. Songs are classified one by one or through their category's defaults,
@@ -153,10 +156,10 @@ engine for decoding, mixing and streaming.
   kept by the daily playlists and fill music.
 - **Takes**: the time and the temperature (from Open-Meteo) put together from recorded files (HRS10 + MIN15, TMP18)
   the moment they go on air; a take line in an hour template.
-- **Shows** (Sintoniza Pro → Shows): a show has a name, a presenter, a length and notes, is **live** (a presenter
+- **Shows** (Aertonn Pro → Shows): a show has a name, a presenter, a length and notes, is **live** (a presenter
   in the studio) or **automated** (it only names that part of the day), and is placed on the week like an event; the
   show and presenter go to RDS and the website. A live one asks whoever is logged in on air whether they are
-  presenting it (a bar over the playlist and the **presenter view**, which opens): **I'm here** puts Emi in ASSISTED
+  presenting it (a bar over the playlist and the **presenter view**, which opens): **I'm here** puts Broadcast in ASSISTED
   (each item waits for the presenter's Play) until the show ends or they log out, then AUTO again and, if nothing is
   on air, the playlist starts. Nobody logged in, nobody saying so, or **Keep AUTO**: AUTO goes on, with an alert when
   nobody said so in 2 minutes. Pro warns about shows that start again before they end, two shows at the same time
@@ -178,7 +181,7 @@ engine for decoding, mixing and streaming.
   passwords lock it for a minute. Plain HTTP: for the station's own network or its VPN only.
 - **Station panel**: logo, station name, clock and date, countdown to the top of the hour, playlist end time,
   tracks played today, stream time (when streaming is used), the next scheduled event, and stereo peak meters.
-- **Pro** — a separate program, **Sintoniza Pro** (the station's production program; its own executable,
+- **Pro** — a separate program, **Aertonn Pro** (the station's production program; its own executable,
   `SintonizaPro` / `sintoniza-pro`, with its own entry in the app menu / Start menu and on the desktop):
   the **station's settings** (name, logo, crossfades, fill music, time signal, streaming, RDS texts, website, alerts),
   the **categories** (under eight fixed ones: Music, Jingles, Promos, ProgAutor, Fillers, Redação, Spots, Takes), the
@@ -259,21 +262,21 @@ engine for decoding, mixing and streaming.
   (`{artist}`, `{title}`, `{next_title}`, `{show}`, `{presenter}`…: a line for the website or a streaming encoder, an
   XML or HTML page) and the **cover picture** (or the station's logo when a song has none), to a file, by **FTP / FTPS**
   or by **HTTP PUT**. Every change can be **held back** by the stream's delay, so the website changes when listeners
-  hear it. A **Test** button beside the page's address and on each text and the cover (also in Sintoniza Pro) sends that
+  hear it. A **Test** button beside the page's address and on each text and the cover (also in Aertonn Pro) sends that
   one once and says what the page or the FTP server answered. Songs marked **Not on the website** in the library
   (right-click) are never sent: the website keeps what it had. [docs/now-playing](docs/now-playing) has the format and a PHP page that keeps it in `nowplaying.txt` and
   `nowplaying.json`, and takes the uploaded files.
-- **Listener counts** (Sintoniza Pro → Station settings → Streaming → *Count the listeners*): every minute the computer on
+- **Listener counts** (Aertonn Pro → Station settings → Streaming → *Count the listeners*): every minute the computer on
   air reads how many listen from the Icecast or Shoutcast server's public statistics (several mount points added up, also
-  for a stream from another encoder) and keeps it in the database; the status bar shows the number now, and Sintoniza
+  for a stream from another encoder) and keeps it in the database; the status bar shows the number now, and Aertonn
   Pro → Station → **Listeners** shows a day hour by hour (average, most, fewest) with what played in each hour and the
   listeners when each item started. Reports has *Listeners per hour*, and the as-run log a listeners column.
-- **The studios' logs in Sintoniza Pro** (Station → **Studios**): each studio computer (on air or standby) sends its log to the database every
+- **The studios' logs in Aertonn Pro** (Station → **Studios**): each studio computer (on air or standby) sends its log to the database every
   15 seconds (also its watchdog's, and Rec's and Pro's on that computer; what it couldn't send while the database was
   away, once it is back), kept 14 days: a computer and a day, the problems in red (the sound stalling, the database or
   the stream lost, silence, restarts, alerts, errors), only the problems, a search, saved as a file. Home → *Needs
   attention* lists each computer with problems in the last hour.
-- **Downloads** (Sintoniza Pro → Station → **Downloads**): files fetched again and again, such as the news bulletin an
+- **Downloads** (Aertonn Pro → Station → **Downloads**): files fetched again and again, such as the news bulletin an
   agency puts on its website every hour, always saved under the same name, so the playlists and events that play that
   file get the latest. From the file's own address, from a **page** with a link to it (the first link on the page
   that matches a pattern, by default the first address ending in `.mp3`, also when it is written in the page's
@@ -287,17 +290,17 @@ engine for decoding, mixing and streaming.
   at most 5 minutes and 200 MB (a live stream behind the link isn't a bulletin). `ftps://` is FTP with explicit TLS.
   On a Windows computer on air writing to a share, the file is put in place only when no other computer has it open
   (else tried again).
-- **Music report** (Sintoniza Pro → Library → Music report): for the last 7, 30 or 90 days, the songs and artists played
+- **Music report** (Aertonn Pro → Library → Music report): for the last 7, 30 or 90 days, the songs and artists played
   most (from the as-run log), each category's share of the songs played, how many hours of the daily playlists kept
   each hour template's targets (by what played in each hour that went by), and the songs of a category not played for so many days (or never).
-- **Shows as podcasts** (Sintoniza Rec → Settings → Podcasts): once a show has ended and the recording file holding its
+- **Shows as podcasts** (Aertonn Rec → Settings → Podcasts): once a show has ended and the recording file holding its
   end has closed, its stretch of the recordings is saved as an MP3 in the podcast folder, a feed (`podcast.xml`, with the iTunes tags podcast apps read)
   lists the latest episodes (older ones deleted), and both can be sent to an FTP folder or a folder; which shows, how
   many kept, the bitrate, the feed's name and the address it is published at; **Make the last one now** to try it.
 - **A risky setup is said**: on Wi-Fi with no network cable, on battery, or (Windows) a Wi-Fi adapter Windows may switch
   off to save power — the STUDIO lamp turns amber with what to do, the log says it, and Pro's Home (and, with a shared library, its studios list) shows it.
 - **Streaming**: MP3 or OGG to Icecast 2 or Shoutcast v1, with "now playing" titles sent to the server.
-- **Sintoniza Online** (the stream sender, a program of its own): an input of the computer (the desk's programme output,
+- **Aertonn Online** (the stream sender, a program of its own): an input of the computer (the desk's programme output,
   with the microphones) or another stream, relayed, to Icecast or Shoutcast, MP3 or Ogg Vorbis. It stays on air by
   itself: a connection that fails or drops is tried again every N seconds for as long as it takes, a backup server
   after so many failures (and back to the main one, with no gap, once it answers), a server that stops taking the
@@ -318,7 +321,7 @@ engine for decoding, mixing and streaming.
   *When the sound card stops*). Once the card plays again the stream follows it; the STREAM lamp is amber meanwhile
   and the log (and Pro's studios' logs) says it.
 - **Playback buffer** (Settings → Audio): defaults to 50 ms. Increase it if audio breaks up under load.
-  The value is local to each Emi computer and takes effect on restart.
+  The value is local to each Broadcast computer and takes effect on restart.
 - **Separate outputs for the mixing desk**: music and cartwall can each go to their own sound card or output pair
   (Out 1–2, 3–4, …), so they come up on separate desk faders. A test tone helps you find which fader is which.
   The stream always carries music and cartwall together. A third output, **Preview**, is for pre-listening in the
@@ -337,7 +340,7 @@ engine for decoding, mixing and streaming.
   database is unavailable, a disk is nearly full, the computer's clock is off (checked against a time server), a
   backup fails, or — from an hour you choose, 18:00 by default, and only from the computer on air — tomorrow's daily
   playlists aren't ready (hours with no playlist, empty or short, files not found, an ad break or event that would be
-  left out; a news folder that gets a fresh file each hour isn't counted); and again when it is fixed. Sintoniza Pro's
+  left out; a news folder that gets a fresh file each hour isn't counted); and again when it is fixed. Aertonn Pro's
   Home lists the same about tomorrow. *Send a test alert* checks the setup.
 - **Graphics on Linux with NVIDIA**: the app tells the driver to sleep instead of spinning a CPU core while it waits
   for the screen (`__GL_YIELD=USLEEP`, unless set already).
@@ -459,7 +462,7 @@ folders is added to the library for this. Each computer also keeps its own copy 
 settings, which is used while the library can't be reached. Cue points apply wherever the file is used, and
 changes to the item on air take effect straight away.
 
-**Auto cue** (Sintoniza Pro → Station settings → Audio, off by default): the computer on air gives the songs coming
+**Auto cue** (Aertonn Pro → Station settings → Audio, off by default): the computer on air gives the songs coming
 up that have no cue points theirs from their sound, one at a time in the background (from the waveform it reads
 anyway): Cue In past silence at the start (up to 10 s), Cue Out before silence at the end, and Mix where a fade-out
 has gone quiet (on a hard ending none: the crossfade, from the new Cue Out). They are kept in the library like the
@@ -526,24 +529,24 @@ To publish a GitHub Release, commit and push your changes, then run `./release.s
 tags the commit `v1.0.0` and uploads them to the repository's Releases page. It needs the
 [GitHub CLI](https://cli.github.com/) (`sudo apt install gh`, then `gh auth login`). First it runs
 `scripts/check.sh` — everything builds with no warnings, every text is translated, and the headless checks in
-`tests/Sintoniza.Checks` pass (the on-air engine, the on-air program and Sintoniza Pro, with no sound and settings of
+`tests/Sintoniza.Checks` pass (the on-air engine, the on-air program and Aertonn Pro, with no sound and settings of
 their own) — and after building it opens the Windows and Linux packages to check that the programs in them can start.
 Nothing is published if any of it fails. `scripts/check.sh` can be run on its own at any time (about a minute).
 
 #### macOS
 
-`./build.sh mac 1.0.0` builds, for Apple Silicon (`arm64`) and Intel (`x64`) Macs, **Sintoniza Emi.app**,
-**Sintoniza Pro.app**, **Sintoniza Rec.app**, **Sintoniza Tempo.app**, **Sintoniza Online.app** and **Sintoniza Import.app** (which start the
-first's production, recorder, clock or stream sender program, or it as the import program; keep them in the same folder, normally Applications; *Sintoniza Radio
-Broadcast system.app*, its name before, can be deleted once Sintoniza Emi.app is there), with their icons and the
-microphone permission text.
+`./build.sh mac 1.0.0` builds, for Apple Silicon (`arm64`) and Intel (`x64`) Macs, **Aertonn Broadcast.app**,
+**Aertonn Pro.app**, **Aertonn Rec.app**, **Aertonn Tempo.app**, **Aertonn Online.app** and **Aertonn Import.app** (which start the
+first's production, recorder, clock or stream sender program, or it as the import program; keep them in the same folder, normally Applications), with their icons and the
+microphone permission text. When upgrading from Sintoniza, open each renamed app you use once to refresh its login item.
+You can then remove the older Sintoniza bundles.
 
-- **On a Mac** (best): they are signed and put in `dist/Sintoniza-1.0.0-macos-arm64.dmg` and `-x64.dmg`, a disk image
+- **On a Mac** (best): they are signed and put in `dist/Aertonn-1.0.0-macos-arm64.dmg` and `-x64.dmg`, a disk image
   with a link to Applications to drag them onto. To add them to a release made with `./release.sh` on Linux: on the
   Mac, `git pull`, then `./release-mac.sh 1.0.0` (needs `brew install gh` and `gh auth login`).
 - **On Linux**: they go in `.zip` files. An Apple Silicon Mac only starts signed apps, so these are signed ad hoc if
   [`rcodesign`](https://github.com/indygreg/apple-platform-rs) is installed; otherwise sign them once on the Mac after
-  copying them to Applications: `codesign --force --deep --sign - "/Applications/Sintoniza Emi.app" "/Applications/Sintoniza Pro.app" "/Applications/Sintoniza Rec.app" "/Applications/Sintoniza Tempo.app" "/Applications/Sintoniza Online.app" "/Applications/Sintoniza Import.app"`.
+  copying them to Applications: `codesign --force --deep --sign - "/Applications/Aertonn Broadcast.app" "/Applications/Aertonn Pro.app" "/Applications/Aertonn Rec.app" "/Applications/Aertonn Tempo.app" "/Applications/Aertonn Online.app" "/Applications/Aertonn Import.app"`.
 
 **Signed so macOS opens them without a warning (no "Move to Trash").** macOS only trusts apps downloaded from the
 internet when they are signed with an Apple **Developer ID** and **notarized** by Apple; nothing else avoids the
@@ -567,7 +570,7 @@ is stapled to them (a few minutes each): they open straight away, on any Mac.
 **Without a Developer ID** the apps are signed *ad hoc*, and the first time macOS says it can't check them — on recent
 macOS with **Done** and **Move to Trash**. Press **Done** (not Move to Trash), then System Settings → Privacy &
 Security → **Open Anyway** (once for each app); or, in Terminal, once after copying them to Applications:
-`xattr -dr com.apple.quarantine /Applications/Sintoniza*.app`. `scripts/make-icns.py` remakes the icons.
+`xattr -dr com.apple.quarantine /Applications/Aertonn*.app`. `scripts/make-icns.py` remakes the icons.
 
 To publish by hand instead, build a self-contained release, which needs no .NET installed on the target machine:
 
@@ -597,12 +600,12 @@ Then start the app:
 
 **The user manual (PDF, with screenshots):** [English](docs/manual/Sintoniza-Manual.pdf) ·
 [Português](docs/manual/Sintoniza-Manual-PT.pdf) — each
-program step by step: first setup, the on-air screen, Sintoniza Pro with the daily playlists, Sintoniza Import,
+program step by step: first setup, the on-air screen, Aertonn Pro with the daily playlists, Aertonn Import,
 everyday tasks and what to do when something isn't right. The same in text: [docs/user-guide.md](docs/user-guide.md).
 
 It is installed with the program: Settings → About → **User manual** opens it in the program's language; Windows has
 it in the Start menu, the macOS disk image next to the apps, and Linux in `/usr/share/doc/radio-playout` with a
-"Sintoniza Manual" entry in the app menu.
+"Aertonn Manual" entry in the app menu.
 
 To make the manuals again after a change (a demo station is built in `/tmp/sintoniza`, every window photographed
 headless, then printed to PDF; needs ffmpeg, python3 with Pillow and Chromium): `docs/manual/make-manual.sh` (both),
@@ -614,11 +617,11 @@ or `docs/manual/make-manual.sh en` / `pt`.
 src/Playout.Engine   Audio engine: BASS, main mixer, playlist automation, carts, streaming, waveforms.
                      Runs on its own thread; the UI only calls its public API.
 src/Playout.Library  The database (SQLite / MySQL): music library, schema, backups, and the folder scanner.
-src/Playout.App      Avalonia desktop UI: every window of Sintoniza Emi, Pro, Rec, Tempo, Online and Import.
-src/Sintoniza.Pro    Starts Playout.App as Sintoniza Pro (SintonizaPro).
-src/Sintoniza.Rec    Starts Playout.App as Sintoniza Rec (SintonizaRec).
-src/Sintoniza.Tempo  Starts Playout.App as Sintoniza Tempo, the studio clock (SintonizaTempo).
-src/Sintoniza.Online Starts Playout.App as Sintoniza Online, the stream sender (SintonizaOnline).
+src/Playout.App      Avalonia desktop UI: every window of Aertonn Broadcast, Pro, Rec, Tempo, Online and Import.
+src/Sintoniza.Pro    Starts Playout.App as Aertonn Pro (SintonizaPro).
+src/Sintoniza.Rec    Starts Playout.App as Aertonn Rec (SintonizaRec).
+src/Sintoniza.Tempo  Starts Playout.App as Aertonn Tempo, the studio clock (SintonizaTempo).
+src/Sintoniza.Online Starts Playout.App as Aertonn Online, the stream sender (SintonizaOnline).
 src/Sintoniza.Import radio-import: command-line library scanner.
 scripts/             fetch-bass.sh / fetch-bass.ps1: download the BASS native libraries.
 native/<platform>/   BASS libraries (downloaded, not committed).
@@ -638,9 +641,9 @@ The same folder has the schedule (`schedule.json`), the as-run log (`as-run`), t
 
 ## Support
 
-If Sintoniza is useful to your station, you can support it at
-[buymeacoffee.com/sintoniza](https://buymeacoffee.com/sintoniza) — also from the programs: Sintoniza Emi's Settings →
-About, Sintoniza Pro's Help menu and the ☕ button in Sintoniza Rec.
+You can support the original Sintoniza project at
+[buymeacoffee.com/sintoniza](https://buymeacoffee.com/sintoniza) — also from the programs: Aertonn Broadcast's Settings →
+About, Aertonn Pro's Help menu and the ☕ button in Aertonn Rec.
 
 ## Licensing
 

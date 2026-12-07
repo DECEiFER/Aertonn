@@ -6,7 +6,7 @@ using Playout.Engine;
 namespace Playout.App;
 
 /// <summary>
-/// Sintoniza Tempo: the studio clock, for a screen in the studio. The station's time (its time zone) on a clock face
+/// Aertonn Tempo: the studio clock, for a screen in the studio. The station's time (its time zone) on a clock face
 /// with a ring of seconds, the date, the time to the top of the hour and, when the on-air program runs on this computer,
 /// its red sign (MIC LIVE, ON AIR). Full screen with F11 or a double-click (Esc leaves it); the rest on the right-click menu.
 /// </summary>

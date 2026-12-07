@@ -43,11 +43,11 @@ tar -xzf "$DIST/RadioPlayout-$version-linux-x64.tar.gz" -C "$check" --wildcards 
 rm -rf "${check:?}"
 
 echo "▶ Publishing $tag"
-git tag -a "$tag" -m "Sintoniza $tag"
+git tag -a "$tag" -m "Aertonn $tag"
 git push -q origin "$tag"
 # What's new: the commit messages since the version before (the app's update window shows them).
 previous=$(git describe --tags --abbrev=0 "$tag^" 2>/dev/null || true)
 news=$(git log --no-merges --format='%s' "${previous:+$previous..}$tag" | sed 's/^[[:space:]]*//; s/[[:space:]]\{2,\}/ /g; s/^/- /')
-gh release create "$tag" "${files[@]}" --verify-tag --title "Sintoniza $tag" --notes "## What's new
+gh release create "$tag" "${files[@]}" --verify-tag --title "Aertonn $tag" --notes "## What's new
 $news" --generate-notes
 "$ROOT/scripts/release-downloads.sh" "$version"

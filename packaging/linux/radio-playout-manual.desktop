@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Sintoniza Manual
-Name[pt]=Manual do Sintoniza
-Comment=The user manual of Sintoniza (PDF)
-Comment[pt]=O manual do utilizador do Sintoniza (PDF)
+Name=Aertonn Manual
+Name[pt]=Manual do Aertonn
+Comment=The user manual of Aertonn (PDF)
+Comment[pt]=O manual do utilizador do Aertonn (PDF)
 Exec=sintoniza-manual
 Icon=radio-playout
 Terminal=false

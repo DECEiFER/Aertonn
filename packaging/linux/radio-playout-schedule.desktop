@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Sintoniza Pro
+Name=Aertonn Pro
 GenericName=Radio production: station, library, schedule and advertising
-Comment=Events, ad breaks, clients, hour templates and daily playlists for Sintoniza Emi
+Comment=Events, ad breaks, clients, hour templates and daily playlists for Aertonn Broadcast
 Exec=sintoniza-pro
 Icon=radio-playout-schedule
 StartupWMClass=SintonizaPro

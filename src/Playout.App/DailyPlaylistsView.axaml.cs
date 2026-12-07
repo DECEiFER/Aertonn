@@ -10,7 +10,7 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// The daily playlists (a tab of Sintoniza Pro): made ahead from the hour templates, as they will play.
+/// The daily playlists (a tab of Aertonn Pro): made ahead from the hour templates, as they will play.
 /// A day's hours, and for the selected hour each song and jingle in order with its start time, and the ad breaks and
 /// events booked in it (with their adverts, as booked now). Songs can be replaced, moved, removed and put in from the
 /// library; an hour changed by hand is never made again by itself. The playout plays these playlists.
@@ -49,7 +49,7 @@ public partial class DailyPlaylistsView : UserControl
 
     /// <summary>The library may be changed from here (its categories edited, songs taken out): only with the Library permission.</summary>
     public bool MayEditLibrary { set => Tracks.CanEditCategories = value; }
-    /// <summary>Changes the schedule and saves it straight away (Sintoniza Pro does it); returns why not, or null.</summary>
+    /// <summary>Changes the schedule and saves it straight away (Aertonn Pro does it); returns why not, or null.</summary>
     readonly Func<Action<ScheduleData>, string?>? _changeSchedule;
     ScheduleData _schedule;
     long _scheduleVersion = -1;
@@ -645,7 +645,7 @@ public partial class DailyPlaylistsView : UserControl
         }
     }
 
-    /// <summary>The schedule (templates, breaks, events) as saved in Sintoniza Pro, when it changed.</summary>
+    /// <summary>The schedule (templates, breaks, events) as saved in Aertonn Pro, when it changed.</summary>
     void ReloadSchedule()
     {
         if (_scheduleStore == null) return;
@@ -1029,7 +1029,7 @@ public partial class DailyPlaylistsView : UserControl
     }
 
     /// <summary>
-    /// Another station's stream at a time in the hour: an event on that date (Sintoniza Pro → Events shows it), so
+    /// Another station's stream at a time in the hour: an event on that date (Aertonn Pro → Events shows it), so
     /// the playout starts it on time, on the dot or after the item on air, like any event.
     /// </summary>
     async Task AddStream()

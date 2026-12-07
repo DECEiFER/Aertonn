@@ -4,7 +4,7 @@
         xmlns:app="using:Playout.App"
         x:Class="Playout.App.MainWindow"
         Icon="/Assets/icon.ico"
-        Title="Sintoniza Emi"
+        Title="{x:Static app:AppInfo.Name}"
         Width="1480" Height="920" MinWidth="1200" MinHeight="740"
         WindowStartupLocation="CenterScreen">
 
@@ -157,8 +157,10 @@
                             <TextBlock Grid.Row="1" x:Name="NowArtist" Classes="muted" FontSize="16" Margin="0,0,0,10" Text=" "
                                        TextTrimming="CharacterEllipsis" />
                             <Grid Grid.Row="2" RowDefinitions="78,4,22">
-                                <c:WaveformView x:Name="WaveMain" Mode="Scrolling" />
-                                <c:WaveformView Grid.Row="2" x:Name="WaveOverview" Mode="Overview" />
+                                <c:WaveformView x:Name="WaveMain" Mode="Scrolling" SeekOnDoubleClick="True"
+                                                ToolTip.Tip="Double-click to seek within the track on air" />
+                                <c:WaveformView Grid.Row="2" x:Name="WaveOverview" Mode="Overview" SeekOnDoubleClick="True"
+                                                ToolTip.Tip="Double-click to seek within the track on air" />
                             </Grid>
                         </Grid>
                     </Grid>
@@ -318,7 +320,7 @@
                 </StackPanel>
             </Button>
             <Button Grid.Column="4" x:Name="UpdateButton" Classes="tool update" Margin="8,0,0,0" IsVisible="False" />
-            <!-- Status lights: stream, RDS, Sintoniza Rec, the library, alerts (filled in by the window) -->
+            <!-- Status lights: stream, RDS, Aertonn Rec, the library, alerts (filled in by the window) -->
             <StackPanel Grid.Column="5" x:Name="Lights" Orientation="Horizontal" Spacing="6" Margin="14,0,0,0" VerticalAlignment="Center" />
             <TextBlock Grid.Column="6" x:Name="LastLog" Classes="muted" FontSize="12" HorizontalAlignment="Right"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -476,7 +478,7 @@
                     <Panel>
                         <DockPanel x:Name="CartwallPanel">
                             <TextBlock DockPanel.Dock="Bottom" Classes="muted" FontSize="11" Margin="4,6,0,0"
-                                       Text="Click a cart to play it, again to stop. The cartwalls are made in Sintoniza Pro." />
+                                       Text="Click a cart to play it, again to stop. The cartwalls are made in Aertonn Pro." />
                             <UniformGrid x:Name="Cartwall" Columns="3" />
                         </DockPanel>
                         <app:TrackLibraryView x:Name="Tracks" IsVisible="False" />

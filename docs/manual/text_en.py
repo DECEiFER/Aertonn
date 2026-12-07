@@ -5,7 +5,7 @@ controls to point at, in order; each gets a number on the picture and the same n
 
 # The manual's own words (cover, contents, notes).
 WORDS = {
-    "title": "Sintoniza",
+    "title": "Aertonn",
     "subtitle": "User manual",
     "contents": "Contents",
     "tip": "Tip",
@@ -15,18 +15,18 @@ WORDS = {
 }
 
 CHAPTERS = [
-("Sintoniza at a glance", "intro", [
-    ("p", "Sintoniza is radio automation for stations that stay on air around the clock. This chapter explains what each "
+("Aertonn at a glance", "intro", [
+    ("p", "Aertonn is radio automation for stations that stay on air around the clock. This chapter explains what each "
           "of its programs is for and how a day of radio is planned and played. Read it first, whatever your job at the station."),
-    ("p", "Sintoniza is made of six programs. Three of them share one database, which we call the <b>library</b>. It holds "
+    ("p", "Aertonn is made of six programs. Three of them share one database, which we call the <b>library</b>. It holds "
           "the music and its categories, the schedule, the daily playlists and the history of everything that went on air."),
     ("icons", [
-        ("radio-playout.png", "Sintoniza Emi", "The on-air program, in the studio. The name comes from <i>emissão</i>, Portuguese for broadcast. Presenters use it for the playlist, the cartwall, the microphone and the stream."),
-        ("radio-playout-schedule.png", "Sintoniza Pro", "The station's production program. Whoever runs the station uses it for the settings, categories and cartwalls, the events and ad breaks, clients and campaigns, the hour templates for your shows and the daily playlists."),
-        ("radio-playout-import.png", "Sintoniza Import", "Brings folders of music into the library and sorts them into categories."),
-        ("radio-playout-rec.png", "Sintoniza Rec", "Records everything the station broadcasts and keeps it for as long as the law asks. It works on its own and doesn't need the library."),
-        ("radio-playout-tempo.png", "Sintoniza Tempo", "The studio clock, for a screen in the studio: the seconds in a ring of lights, the date, and the ON AIR sign."),
-        ("radio-playout-online.png", "Sintoniza Online", "Sends the station's sound to the streaming server and keeps it there: it reconnects by itself, with a backup server and a fallback file. It works on its own and doesn't need the library."),
+        ("radio-playout.png", "Aertonn Broadcast", "The on-air program, in the studio. Presenters use it for the playlist, the cartwall, the microphone and the stream."),
+        ("radio-playout-schedule.png", "Aertonn Pro", "The station's production program. Whoever runs the station uses it for the settings, categories and cartwalls, the events and ad breaks, clients and campaigns, the hour templates for your shows and the daily playlists."),
+        ("radio-playout-import.png", "Aertonn Import", "Brings folders of music into the library and sorts them into categories."),
+        ("radio-playout-rec.png", "Aertonn Rec", "Records everything the station broadcasts and keeps it for as long as the law asks. It works on its own and doesn't need the library."),
+        ("radio-playout-tempo.png", "Aertonn Tempo", "The studio clock, for a screen in the studio: the seconds in a ring of lights, the date, and the ON AIR sign."),
+        ("radio-playout-online.png", "Aertonn Online", "Sends the station's sound to the streaming server and keeps it there: it reconnects by itself, with a backup server and a fallback file. It works on its own and doesn't need the library."),
     ]),
     ("p", "Each program has its own entry in the app menu on Linux, in the Start menu and on the desktop on Windows, and in "
           "Applications on a Mac. Only one copy of each can run on a computer at a time."),
@@ -35,19 +35,19 @@ CHAPTERS = [
           "sees their changes within seconds."),
     ("tip", "The on-air program's <b>Settings</b> only holds what belongs to that one computer: its sound cards, the microphone, "
             "the database and the keys. Everything about the station itself, such as its name and logo, crossfades, fill music, "
-            "the time signal, streaming, RDS, the website, alerts, categories and cartwalls, is set once in Sintoniza Pro and "
+            "the time signal, streaming, RDS, the website, alerts, categories and cartwalls, is set once in Aertonn Pro and "
             "reaches every studio."),
     ("h2", "How the day is planned and played"),
     ("steps", [
         "<b>Import</b> the music into categories. Every station has eight fixed categories at the top, and your own go under them, such as Music › Current, Music › Gold or Music › 80s.",
         "In <b>Pro</b>, make an <b>hour template</b> for each of your shows. A template says which categories play, in which order. Place the templates on the week, then set up the <b>ad breaks</b> and book your <b>clients</b> into them.",
-        "Sintoniza makes the <b>daily playlists</b> from the templates, for today and the next few days. You can look through them, swap songs by hand, or simply let the rules fill them.",
+        "Aertonn makes the <b>daily playlists</b> from the templates, for today and the next few days. You can look through them, swap songs by hand, or simply let the rules fill them.",
         "The <b>on-air program</b> plays the daily playlists. It starts the ad breaks and events at their times and keeps every hour on time.",
     ]),
 ]),
 
 ("First setup", "setup", [
-    ("p", "This chapter is for whoever installs Sintoniza: usually the station's technician. Some settings are made on each "
+    ("p", "This chapter is for whoever installs Aertonn: usually the station's technician. Some settings are made on each "
           "studio computer, and the rest once for the whole station."),
     ("h2", "On each studio computer"),
     ("p", "Open the on-air program and click <b>Settings</b> at the bottom left, or press Ctrl+, (Cmd+, on a Mac). You will "
@@ -56,7 +56,7 @@ CHAPTERS = [
           "<b>admin</b> with the password <b>admin</b>."),
     ("fig", "settings-station", "Settings → General", [("LanguageBox", "The <b>language</b> of every window and message: English, Português or Français. The change applies the next time the program starts.")]),
     ("p", "<b>Other languages.</b> You can add a language without waiting for a new version. Click <b>Add a language…</b> under "
-          "the language list and Sintoniza opens its translations folder. Put a translation file there, named after its "
+          "the language list and Aertonn opens its translations folder. Put a translation file there, named after its "
           "language, such as <i>de.json</i> for German or <i>es.json</i> for Spanish, and that language appears in the list. "
           "A file named after a built-in language, such as <i>pt.json</i>, corrects or completes its texts. Any text the file "
           "leaves out stays in English."),
@@ -69,11 +69,11 @@ CHAPTERS = [
     ("h3", "Shared music on Windows, Mac and Linux"),
     ("p", "With a shared library, each song is stored with the path seen by the computer that found it. On a Linux studio "
           "that might be <i>/mnt/radio/Pop/song.mp3</i>. A Windows or Mac computer sees the same shared folder somewhere else, "
-          "such as <i>Z:\\</i>, <i>\\\\server\\radio</i> or <i>/Volumes/radio</i>. You tell Sintoniza where, once, further "
+          "such as <i>Z:\\</i>, <i>\\\\server\\radio</i> or <i>/Volumes/radio</i>. You tell Aertonn where, once, further "
           "down the Library tab."),
     ("fig", "settings-paths", "Settings → Library → This computer's paths", [
         ("PathMapRows", "On the left, how the library's paths start. On the right, where that folder is on this computer. Type it, or use <b>Folder…</b> to pick it."),
-        ("AddPathMapButton", "<b>Add</b> a line. Sintoniza suggests where the library's songs start."),
+        ("AddPathMapButton", "<b>Add</b> a line. Aertonn suggests where the library's songs start."),
         ("TestPathMapButton", "<b>Test</b> looks for a few of the library's songs on this computer…"),
         ("PathMapNote", "…and tells you how many it found. If it missed one, it says where it looked. When it finds them, click <b>Save</b>."),
     ], True),
@@ -83,15 +83,15 @@ CHAPTERS = [
             "or <i>\\\\server\\share</i> on Windows, a folder mounted under /mnt on Linux, or /Volumes on a Mac. An <i>smb://</i> "
             "address from the file manager won't do."),
     ("fig", "settings-safety", "Settings → Safety", [
-        ("ResumeBox", "Three switches for a station that is never off air. With them on, Sintoniza carries on playing when it starts in AUTO, starts itself again after a crash, and starts when you log in to the computer."),
+        ("ResumeBox", "Three switches for a station that is never off air. With them on, Aertonn carries on playing when it starts in AUTO, starts itself again after a crash, and starts when you log in to the computer."),
         ("BackupBox", "<b>Backups</b> of the database and the station's files, made every day.")]),
     ("h2", "Once, for the whole station"),
-    ("p", "Open <b>Sintoniza Pro</b> and go to <b>Station settings</b>. Log in as <b>admin</b> with the password <b>admin</b>, "
+    ("p", "Open <b>Aertonn Pro</b> and go to <b>Station settings</b>. Log in as <b>admin</b> with the password <b>admin</b>, "
           "and change that password straight away in Station → Users."),
     ("fig", "station-station", "Station settings → Station", [("StationNameBox", "The <b>station name</b>, <b>logo</b>, genre and website. They appear next to the clock and go out with the stream and RDS. "
         "Below them, the <b>time zone</b>: where the station is on air. Leave it at <i>Each computer's own</i> when the studios' clocks are set to the station's time; "
         "choose one when a studio or a server is somewhere else, and the schedule, the time signal, the clock, the logs and the reports go by the station's time. "
-        "Each program takes a change the next time it starts (Emi and Pro say so); backups keep the computer's clock. "
+        "Each program takes a change the next time it starts (Broadcast and Pro say so); backups keep the computer's clock. "
         "Then the <b>station type</b>: <i>FM radio</i> if the microphones go through a mixing desk, <i>Web radio</i> if they go through the computer.")]),
     ("fig", "station-audio", "Station settings → Audio", [("CrossfadeBox", "How long one song overlaps the next, in seconds."),
         ("OtherCrossfadeBox", "The crossfade into or out of jingles, adverts and programmes. Zero gives a clean cut, which is usual."),
@@ -109,8 +109,8 @@ CHAPTERS = [
             "Then switch the on-air program to <b>AUTO</b> and press <b>Play</b>."),
 ]),
 
-("Sintoniza Emi, the on-air program", "onair", [
-    ("p", "Sintoniza Emi is the program the presenter works with in the studio. This chapter walks through its screen, the "
+("Aertonn Broadcast, the on-air program", "onair", [
+    ("p", "Aertonn Broadcast is the program the presenter works with in the studio. This chapter walks through its screen, the "
           "playlist and the cartwall, and then the things a technician sets up: GPIO, the web remote and backup computers."),
     ("p", "The top half of the screen shows what is on air now. The bottom half shows what comes next, in the playlist, and "
           "what you have at hand: the cartwall, the library and your folders."),
@@ -132,7 +132,7 @@ CHAPTERS = [
     ("fig", "main", "The on-air screen", [
         ("OnAirBadge", "The state of the playout: <b>ON AIR</b>, <b>STOPPED</b>, <b>SILENCE</b> when nothing is heard, or a countdown to the next ad break."),
         ("NowTitle", "The title and artist on air."),
-        ("WaveMain", "The waveform. The red part has already played. The thin bar underneath is the whole song."),
+        ("WaveMain", "The waveform. The red part has already played. The thin bar underneath is the whole song. Double-click either waveform to jump to the point under the cursor."),
         ("Elapsed", "How long it has played. The <b>NEXT</b> item is shown below."),
         ("NoteBox", "<b>Notes for the presenter</b>, written in the daily playlists: for example, which sponsor to mention before the next song."),
         ("PlayButton", "<b>Play</b> (F5)."),
@@ -171,11 +171,11 @@ CHAPTERS = [
          "Green: sending. Red: the encoder doesn't answer. Grey: RDS is off, or this computer is standby."],
         ["WEBSITE", "Now playing on the station's website: the song on air sent to the website, to files or by FTP.",
          "Green: sent. Red: it can't send (the website or FTP server doesn't answer). Grey: off, or standby."],
-        ["REC", "Sintoniza Rec, the program that records the broadcast (the recording the law asks for), on this computer.",
+        ["REC", "Aertonn Rec, the program that records the broadcast (the recording the law asks for), on this computer.",
          "Green: recording. Amber: it is recording silence. Red: it is open but NOT recording. Grey: it isn't running."],
         ["LIBRARY", "The connection to the database with the songs, the playlists and the station's settings.",
          "Green: open. Red: it doesn't answer (the playout carries on with what it has). Grey: no library."],
-        ["TODAY'S PLAYLIST", "The daily playlists for the hours left today, made in Sintoniza Pro.",
+        ["TODAY'S PLAYLIST", "The daily playlists for the hours left today, made in Aertonn Pro.",
          "Green: all made. Amber: one is missing later on. Red: this hour's or the next one's is missing. Grey: no hour templates."],
         ["DEAD AIR", "Silence detection: the air going quiet for too long.",
          "Green: watching. Red: silence on air (in AUTO the next item plays). Grey: detection is off."],
@@ -201,7 +201,7 @@ CHAPTERS = [
     ("p", "<b>Big counters</b> make the time remaining, the cue points, the next event and the top of the hour much larger, so "
           "a presenter can read them from across the studio."),
     ("fig", "main-onair", "MIC LIVE from the mixing desk, with the big counters", [
-        ("OnAirSign", "The red sign: <b>MIC LIVE</b>. This is an FM station, so the mic is on the desk and there is no MIC button: the desk's mic fader is up, and GPIO tells Sintoniza so."),
+        ("OnAirSign", "The red sign: <b>MIC LIVE</b>. This is an FM station, so the mic is on the desk and there is no MIC button: the desk's mic fader is up, and GPIO tells Aertonn so."),
         ("Remaining", "With big counters on, the time remaining is shown large…"),
         ("NextEventCountdown", "…and so is the countdown to the next event."),
         ("Lights", "The status lamps."),
@@ -244,7 +244,7 @@ CHAPTERS = [
           "but it never goes out on RDS, the stream or the website. There is no crossfade into or out of a pause, and silence "
           "detection leaves it alone. To change a pause before it plays, right-click it and choose <b>Edit pause…</b>."),
     ("h3", "Where the songs come from"),
-    ("p", "The songs come from the daily playlists, which are made in Sintoniza Pro (chapter 4). About half an hour before each "
+    ("p", "The songs come from the daily playlists, which are made in Aertonn Pro (chapter 4). About half an hour before each "
           "hour, its songs are put into the playlist."),
     ("p", "Near the end of the hour, the playout keeps time. If the next hour would start late, it leaves out an item marked "
           "<i>optional</i>. If it would start early, it adds songs. You can still change the playlist on air whenever you like."),
@@ -258,7 +258,7 @@ CHAPTERS = [
     ("list", [
         "<b>Click</b> a cart to play it, and click again to stop it. Carts play over the music, on the Cartwall output.",
         "Each cart shows how long it lasts, and while it plays, how much is left.",
-        "The cartwalls belong to the station. They are made in Sintoniza Pro → <b>Cartwalls</b>, and every studio gets them within a minute.",
+        "The cartwalls belong to the station. They are made in Aertonn Pro → <b>Cartwalls</b>, and every studio gets them within a minute.",
         "You can give each cart a key in Settings → Shortcuts.",
     ]),
     ("h2", "Library"),
@@ -271,7 +271,7 @@ CHAPTERS = [
     ]),
     ("fig", "main-folders", "The Folders tab", [("Library", "The music folders on disk. Drag files or whole folders into the playlist. Right-click a folder and choose <i>Category</i> to put all its songs in a category. Songs added to that folder later get it too.")]),
     ("h2", "Cue points"),
-    ("p", "Cue points tell Sintoniza where a song really starts and ends, and how long its intro lasts so you can talk over it. "
+    ("p", "Cue points tell Aertonn where a song really starts and ends, and how long its intro lasts so you can talk over it. "
           "Right-click an item and choose <b>Edit cue points…</b>, or press Ctrl+E."),
     ("fig", "cue-editor", "Edit cue points…", []),
     ("list", [
@@ -283,12 +283,12 @@ CHAPTERS = [
     ]),
     ("p", "<b>Auto-detect</b> finds the first and last sound and a good Mix point for you. Space plays and pauses on the Preview "
           "output. The arrow keys move one second, or a tenth with Shift held, and the mouse wheel zooms."),
-    ("tip", "With <b>auto cue</b> on (Sintoniza Pro → Station settings → Audio), the songs coming up that have no cue points get "
+    ("tip", "With <b>auto cue</b> on (Aertonn Pro → Station settings → Audio), the songs coming up that have no cue points get "
             "them by themselves, from their sound: Cue In, Cue Out and, on a fade-out, Mix. Cue points you set by hand always stay, "
             "and editing auto cue's makes them yours. To keep a song exactly as it is, type 0:00 as its Cue In in the cue editor."),
     ("h2", "Segues"),
     ("p", "The segue editor shows exactly how one song runs into the next, and lets you shape the join by ear. Right-click a "
-          "playlist item and choose <b>Segue with the next…</b> (Ctrl+G). In Sintoniza Pro, the same editor is under "
+          "playlist item and choose <b>Segue with the next…</b> (Ctrl+G). In Aertonn Pro, the same editor is under "
           "<b>Segue…</b> in Daily playlists."),
     ("fig", "segue", "Segue with the next…", [
         ("Join", "The end of the first song on top, the start of the next below, joined at zero. <b>Drag</b> either song to move the join. The yellow line is the first song's level as it fades."),
@@ -319,7 +319,7 @@ CHAPTERS = [
     ("h2", "Live shows, the presenter view and requests"),
     ("p", "When a presenter is live, they want a calm screen with only what matters, and a simple way to deal with listeners "
           "who call in. That is what the presenter view and the requests list are for."),
-    ("p", "<b>Live shows</b> are set up in Sintoniza Pro → <b>Shows</b> (chapter 4). When one starts, the show and the "
+    ("p", "<b>Live shows</b> are set up in Aertonn Pro → <b>Shows</b> (chapter 4). When one starts, the show and the "
           "presenter's name go out on RDS and the website, but the playout stays in AUTO until the presenter says they are "
           "there. If someone is logged in on air, a blue <b>SHOW</b> bar over the playlist and the presenter view, which opens "
           "by itself, ask whether they are presenting it. <b>I'm here: ASSISTED</b> switches to ASSISTED, so each item waits "
@@ -347,18 +347,18 @@ CHAPTERS = [
           "and the message as its note, so it is in front of them when the song starts. <b>Turn down</b> drops it. The "
           "requests list belongs to the studio, and nothing is open to the internet."),
     ("h2", "The microphone (web radio)"),
-    ("p", "On an FM station the microphones go through the mixing desk, and Sintoniza doesn't handle them. On a web radio, with "
+    ("p", "On an FM station the microphones go through the mixing desk, and Aertonn doesn't handle them. On a web radio, with "
           "<i>Web radio</i> chosen in Pro → Station settings, the microphone goes through the computer instead."),
     ("p", "The <b>MIC</b> button (F9) then opens the microphone, and the music and carts fade down while it is open. You can "
           "hold it to talk, or set it in Settings → Microphone to press once to open and again to close."),
     ("fig", "settings-microphone", "Settings → Microphone", []),
     ("h2", "GPIO: the desk's faders and lights"),
-    ("p", "GPIO connects Sintoniza to your mixing desk. Pushing up a fader can start the next song, the mic fader can light "
+    ("p", "GPIO connects Aertonn to your mixing desk. Pushing up a fader can start the next song, the mic fader can light "
           "the MIC LIVE sign, and the playout can light lamps on the desk or over the studio door. You set it up in "
           "<b>Settings → GPIO</b>, using a serial port, the network or MIDI. You can use all three together."),
     ("fig", "settings-gpio", "Settings → GPIO", []),
     ("h3", "A serial port"),
-    ("p", "Sintoniza uses a serial port's control lines, and a USB serial adapter works fine. There are three inputs: "
+    ("p", "Aertonn uses a serial port's control lines, and a USB serial adapter works fine. There are three inputs: "
           "<b>CTS</b> (pin 8), <b>DSR</b> (pin 6) and <b>DCD</b> (pin 1). Each one is a contact between that pin and DTR "
           "(pin 4) or RTS (pin 7)."),
     ("p", "For each input you choose what happens when the contact <b>closes</b> and when it <b>opens</b>:"),
@@ -376,11 +376,11 @@ CHAPTERS = [
             "air. <b>Test the inputs</b> shows each one change as you move the faders."),
     ("h3", "The network and MIDI"),
     ("p", "<b>Network</b> is for a GPIO-to-network box or a desk that sends text messages over TCP or UDP. Each <b>text</b> "
-          "that arrives does something, such as FADER1_ON for Play. Sintoniza also <b>sends</b> texts when a signal starts and "
+          "that arrives does something, such as FADER1_ON for Play. Aertonn also <b>sends</b> texts when a signal starts and "
           "ends, such as ONAIR_ON and ONAIR_OFF. <b>Only from</b> lists the addresses allowed to send, because anyone who "
           "can reach the port could press Play."),
     ("p", "<b>MIDI</b>, on Linux and Windows, is for a digital mixer or a controller. Each <b>note</b> or <b>controller</b> "
-          "does something when pressed and when released, and Sintoniza can light the controller's buttons by sending notes."),
+          "does something when pressed and when released, and Aertonn can light the controller's buttons by sending notes."),
     ("p", "For both, <b>Listen</b> shows what arrives as you press a button or move a fader, and <b>Add the last received</b> "
           "puts it in the list, so there is nothing to type."),
     ("h2", "Web remote"),
@@ -405,10 +405,10 @@ CHAPTERS = [
              "station's VPN, and never open its port on the router. Five wrong passwords lock the page for a minute."),
     ("h2", "Several computers: one on air, the others on standby"),
     ("p", "Many stations keep a second computer ready in case the first one fails. With a shared MySQL library, every computer "
-          "running Sintoniza Emi for the station knows about the others."),
+          "running Aertonn Broadcast for the station knows about the others."),
     ("p", "<b>One computer is on air.</b> The others are on <b>standby</b>: ready and silent. They have no playlist, play no "
           "time signal, send no stream and write nothing to the play history. The first one to start goes on air. On that "
-          "computer, the STUDIO lamp lists the ones on standby, and Sintoniza Pro's status bar shows them too. A standby "
+          "computer, the STUDIO lamp lists the ones on standby, and Aertonn Pro's status bar shows them too. A standby "
           "computer that goes on air in another's place streams if that one was streaming."),
     ("fig", "main-standby", "A computer on standby", [
         ("StandbyBanner", "An amber <b>STANDBY</b> bar across the top."),
@@ -417,7 +417,7 @@ CHAPTERS = [
     ], True),
     ("fig", "settings-studios", "Settings → Safety → Several computers on air", [
         ("TakeOverBox", "With this on, a standby computer goes on air by itself when the one on air hasn't answered for a while, because it crashed, was switched off or lost the network."),
-        ("TakeOverSecondsBox", "How long to wait, in seconds: 15 to start with. Switch it off on a computer that should never take over, such as a production computer that happens to have Emi open."),
+        ("TakeOverSecondsBox", "How long to wait, in seconds: 15 to start with. Switch it off on a computer that should never take over, such as a production computer that happens to have Broadcast open."),
     ], True),
     ("warn", "A computer cut off from the network keeps playing, because it can't know another one has taken over. Until the "
              "network is back, both play. Then it finds the other on air and goes to standby. Carts still play on a standby "
@@ -439,7 +439,7 @@ CHAPTERS = [
         ["Remote", "The web remote: on or off, its port and its address"],
         ["About", "The version, updates and this manual"],
     ]),
-    ("p", "These belong to the whole station, in <b>Sintoniza Pro → Station settings</b>:"),
+    ("p", "These belong to the whole station, in <b>Aertonn Pro → Station settings</b>:"),
     ("table", ["Tab", "What it is for"], [
         ["Station", "Name, logo, genre, website, FM or web radio, and the money sign"],
         ["Audio", "Crossfades, auto cue (songs with no cue points get them from their sound) and loudness levelling"],
@@ -455,12 +455,12 @@ CHAPTERS = [
     ]),
 ]),
 
-("Sintoniza Pro", "schedule", [
-    ("p", "Sintoniza Pro is where the station is run from: the programme director, the music office and the commercial "
+("Aertonn Pro", "schedule", [
+    ("p", "Aertonn Pro is where the station is run from: the programme director, the music office and the commercial "
           "department all work here. This chapter covers the library and its categories, the cartwalls, users, the website, "
           "and then the schedule: events, shows, ad breaks, clients, hour templates and the daily playlists."),
     ("p", "Pro opens on <b>Home</b>, which shows the station at a glance and anything that needs your attention."),
-    ("fig", "production", "Sintoniza Pro: Home", [
+    ("fig", "production", "Aertonn Pro: Home", [
         ("MainMenu", "The <b>menu</b>: File, Library, Programming, Traffic, Station and Help."),
         ("SaveButton", "The <b>toolbar</b>, with Save (Ctrl+S) and the tools you use most."),
         ("NavPanel", "The <b>tools</b>, grouped as on the menu: the library, the programming, traffic for advertising, and the station."),
@@ -542,14 +542,14 @@ CHAPTERS = [
     ("p", "One library can hold several stations, for example a music station and a news station of the same group. "
           "They share the music and the users. Each keeps its own schedule, daily playlists, settings, cartwalls and history."),
     ("list", [
-        "<b>Station → New station…</b> in Sintoniza Pro makes one. It starts with a copy of the current station's settings and an empty schedule. Its stream server, RDS name and website upload start blank, so it never goes out as the other station.",
-        "Sintoniza Pro's log-in has a <b>Station</b> list when there are several: choose the one to work on as you log in. <b>Station → Work on</b> switches later. Pro starts again on it, and you stay logged in. The studio's on-air program on the same computer keeps its own station.",
-        "In each studio, <b>Settings → General → Station</b> chooses the station it puts on air. It only shows once the library has two stations, and applies the next time Sintoniza Emi starts.",
+        "<b>Station → New station…</b> in Aertonn Pro makes one. It starts with a copy of the current station's settings and an empty schedule. Its stream server, RDS name and website upload start blank, so it never goes out as the other station.",
+        "Aertonn Pro's log-in has a <b>Station</b> list when there are several: choose the one to work on as you log in. <b>Station → Work on</b> switches later. Pro starts again on it, and you stay logged in. The studio's on-air program on the same computer keeps its own station.",
+        "In each studio, <b>Settings → General → Station</b> chooses the station it puts on air. It only shows once the library has two stations, and applies the next time Aertonn Broadcast starts.",
         "In <b>Users</b>, a user can be limited to some stations. Logging in to another station is then refused.",
         "An admin of <b>All stations</b> manages every user. An admin limited to one station, the station's own admin, can do everything on that station, and nothing with the other stations' schedules, settings or users. The music library, its categories and importing are shared by every station, so changes there reach all of them. In Users they only see and manage that station's users, and every user they add is for it. A user who also works on another station, or on all of them, isn't theirs to change, and nobody changes their own stations.",
     ]),
     ("h2", "Users and permissions"),
-    ("p", "Every program asks for a <b>user and password</b>: the on-air program, Sintoniza Pro, Sintoniza Import, the on-air "
+    ("p", "Every program asks for a <b>user and password</b>: the on-air program, Aertonn Pro, Aertonn Import, the on-air "
           "program's Settings and the web remote. They are the station's users, the same in every studio."),
     ("p", "A new library comes with two: <b>admin</b> with the password <b>admin</b>, who may do everything, and <b>dj</b> "
           "with the password <b>dj</b>, a presenter who may work on air, record voice tracks and use the web remote. "
@@ -571,7 +571,7 @@ CHAPTERS = [
     ]),
     ("table", ["Permission", "Lets them"], [
         ["On air", "Work the on-air program in the studio: playing, the playlist, the cartwall, the microphone"],
-        ["Library", "Manage songs and categories, and import music, including with Sintoniza Import"],
+        ["Library", "Manage songs and categories, and import music, including with Aertonn Import"],
         ["Programming", "Make hour templates, daily playlists and events"],
         ["Voice tracks", "Record voice tracks. They see the daily playlists but can't change the songs."],
         ["Traffic", "Manage ad breaks, clients and campaigns"],
@@ -585,11 +585,11 @@ CHAPTERS = [
             "the <b>Users</b> permission sets a new one. Nobody can delete or lock out themselves, or take away their own "
             "<b>Users</b> permission."),
     ("h2", "Now playing on the station's website"),
-    ("p", "Most stations show the song on air on their website, and often in their streaming player. Sintoniza sends it "
+    ("p", "Most stations show the song on air on their website, and often in their streaming player. Aertonn sends it "
           "every time what is on air changes. You set it up once in <b>Station settings → Website</b>. Only the computer "
           "on air sends it, so a standby studio never interferes."),
     ("fig", "station-website", "Station settings → Website", [
-        ("WebUrlBox", "The address of the page that receives now playing. Sintoniza posts it there as JSON: the station, what is on air and what is next, and the live show. The <b>key</b> below it goes with every post, so the page can refuse anyone else. Leave the address empty if you only want the files further down."),
+        ("WebUrlBox", "The address of the page that receives now playing. Aertonn posts it there as JSON: the station, what is on air and what is next, and the live show. The <b>key</b> below it goes with every post, so the page can refuse anyone else. Leave the address empty if you only want the files further down."),
         ("WebPostTestButton", "<b>Test</b> posts once to this page, with the key, and tells you what it answered: <i>The page took it</i>, or why not (a wrong key gives 403)."),
         ("WebCoverBox", "Send the song's cover picture too, when the file has one. Just above, <b>Songs only</b> keeps the last song on the website during jingles, adverts and programmes."),
         ("WebDelayBox", "<b>Hold every change back</b> by this many seconds. Set it to your stream's delay, so the website changes when listeners actually hear the new song."),
@@ -608,17 +608,17 @@ CHAPTERS = [
     ("list", [
         "<b>A file</b>, on this computer or on a shared folder;",
         "an <b>FTP</b> server, with an address such as <i>ftp://server/folder/song.txt</i>, or <i>ftps://</i> for FTP over TLS, with its user and password;",
-        "a web page that takes it by <b>HTTP PUT</b>. The example PHP page that comes with Sintoniza does this; its key goes in the password box.",
+        "a web page that takes it by <b>HTTP PUT</b>. The example PHP page that comes with Aertonn does this; its key goes in the password box.",
     ]),
     ("p", "Each text and the cover has its own <b>Test</b> button, at the top of its box. It writes that one once, to its file, "
           "FTP server or PHP page, and says underneath whether it worked or what went wrong. The test sends what is on air "
           "now, with the same rules as on air: with <b>Songs only</b> a jingle or an advert isn't sent, nor is a song marked "
           "<i>Not on the website</i>. If nothing is on air, a text gets the station's name, never made-up test words on your "
           "website. The cover test sends the cover of the song on air, or else the picture for songs without a cover; with "
-          "neither, it says nothing was written, as on air. The tests work in Sintoniza Pro too, so you can set everything "
+          "neither, it says nothing was written, as on air. The tests work in Aertonn Pro too, so you can set everything "
           "up from the office. From Pro they don't know what is next or the live show; the studio sends those with the next song."),
     ("p", "In the studio, the on-air program also has <b>Send now</b>, which sends to all of them at once. If the website or "
-          "the FTP server can't be reached, Sintoniza tries again every 30 seconds, and the WEBSITE lamp in the studio turns red."),
+          "the FTP server can't be reached, Aertonn tries again every 30 seconds, and the WEBSITE lamp in the studio turns red."),
     ("tip", "Songs marked <b>Not on the website</b> in the library are never sent. A pause isn't either. The website simply "
             "keeps what it showed before."),
     ("h2", "ERC quotas (Portuguese music)"),
@@ -657,13 +657,13 @@ CHAPTERS = [
           "Portuguese by EU performers and recent ones where those fall short. The songs still come from each line's category "
           "and follow the other rules."),
     ("h2", "Listeners"),
-    ("p", "How many people listen to the stream? Sintoniza can count them. Tick <b>Count the listeners</b> in "
+    ("p", "How many people listen to the stream? Aertonn can count them. Tick <b>Count the listeners</b> in "
           "<b>Station settings → Streaming</b>. Every minute, the computer on air asks the Icecast or Shoutcast server how many "
           "are listening and keeps the number in the database. The server's public statistics are enough, no password needed."),
-    ("p", "If your stream comes from another encoder, not from Sintoniza, type the server's address under <b>Statistics from</b>, "
+    ("p", "If your stream comes from another encoder, not from Aertonn, type the server's address under <b>Statistics from</b>, "
           "for example <code>http://stream.example.com:8000</code>. With more than one mount point, say an MP3 and an AAC stream, "
           "list them: <code>/live, /live.aac</code>. They are added up, and <code>*</code> counts every mount on the server."),
-    ("p", "In the studio, the <b>LISTENERS</b> lamp in the status bar shows the number now. In Sintoniza Pro, <b>Station → "
+    ("p", "In the studio, the <b>LISTENERS</b> lamp in the status bar shows the number now. In Aertonn Pro, <b>Station → "
           "Listeners</b> shows a day hour by hour: each bar is the hour's average, and pointing at it gives the most and the "
           "fewest. Click an hour to see what played in it, with how many were listening when each song started. So you can see "
           "which shows and which songs keep people listening. The Home page shows the listeners now too."),
@@ -677,7 +677,7 @@ CHAPTERS = [
     ("p", "<i>Not played for a while</i> finds the songs of a category that haven't played for so many days, or ever, those "
           "rested longest first: the ones to bring back, or to take out of the rotation."),
     ("h2", "The studios' logs"),
-    ("p", "Each studio computer, on air or standby, sends its log to the database every 15 seconds, including what its watchdog, Sintoniza Rec "
+    ("p", "Each studio computer, on air or standby, sends its log to the database every 15 seconds, including what its watchdog, Aertonn Rec "
           "and Pro write in it. In <b>Station → Studios</b>, choose the computer and the day to read what happened there "
           "without going to the studio. Problems are in red: the sound stalling, the database or the stream lost, silence, "
           "restarts, alerts and errors. <b>Only problems</b> and the search help you find things, and <b>Save as file…</b> "
@@ -721,12 +721,12 @@ CHAPTERS = [
           "the temperature, or both."),
     ("fig", "station-takes", "Station settings → Takes", [
         ("TakesFolderText", "The <b>folder</b> with the recordings: HRS00 to HRS23 for the hours, MIN01 to MIN59 for the minutes, and TMP0 to TMP45 for the temperature, with TMPM1 and so on below zero. A whole time, such as HRS10_15, works too."),
-        ("TakesFolderNote", "What Sintoniza found in the folder."),
+        ("TakesFolderNote", "What Aertonn found in the folder."),
         ("LatitudeBox", "Where the station is, so it can read the local temperature. It comes from Open-Meteo, free, every 10 minutes…"),
         ("TemperatureButton", "…and <b>Read the temperature</b> lets you try it."),
     ]),
     ("tip", "The files can be in subfolders, such as Hours, Minutes and Temperature. If you record the same take more than once, "
-            "say HRS10a and HRS10b, Sintoniza picks one at random, so it sounds less repetitive. The time said is the nearest "
+            "say HRS10a and HRS10b, Aertonn picks one at random, so it sounds less repetitive. The time said is the nearest "
             "minute when the take starts. If a file is missing, the take is skipped and the log says which file it needed."),
     ("h2", "The schedule"),
     ("p", "The schedule is everything planned ahead: events, shows, ad breaks, clients and campaigns, hour templates and the "
@@ -776,7 +776,7 @@ CHAPTERS = [
         ("EventSeriesDates", "A file for a <b>given date</b>: an episode on its day, or a special for a holiday. Leave a date's file empty and nothing plays that day."),
         ("EventSeriesDateButton", "Pick a date and click <b>Add a date</b>. <b>Remove past dates</b>, next to it, clears dates that have gone by."),
     ]),
-    ("p", "On any day, Sintoniza looks first for that date's file, then for that weekday's, and finally plays the event's own "
+    ("p", "On any day, Aertonn looks first for that date's file, then for that weekday's, and finally plays the event's own "
           "file. If there is none of these, the event is skipped that day and the log says so."),
     ("p", "A date left empty is how you take a day off: add 25 December with no file, and there is no horoscope on Christmas Day."),
     ("h2", "Shows"),
@@ -818,13 +818,13 @@ CHAPTERS = [
     ("p", "<b>In every break</b> books a campaign into every break that has its section. <b>Position</b> is automatic, or 1 to 5 "
           "from the start of the section, or 6 to 10 at its end."),
     ("p", "<b>Sectors keep competitors apart.</b> Give each client a <b>sector</b>, such as Cars, Banks or Supermarkets. "
-          "Sintoniza then places the adverts so that the same client, or two clients of the same sector, never follow each "
+          "Aertonn then places the adverts so that the same client, or two clients of the same sector, never follow each "
           "other where that can be avoided. No advert is ever left out for this, and Home tells you when it couldn't be avoided."),
     ("p", "<b>Certificate…</b>, under the clients, compares what was booked for a client with what actually went on air, spot "
           "by spot, for a period and one campaign or all. Each spot is <b>On air</b> with its time, <b>NOT ON AIR</b>, "
           "<b>On air, not booked</b> or <b>To come</b>. <b>Certificate to print…</b> gives you a page to print or save as PDF "
           "for the client."),
-    ("p", "If Sintoniza Rec records the station, <b>▶ Listen</b> plays the selected advert exactly as it went out, and "
+    ("p", "If Aertonn Rec records the station, <b>▶ Listen</b> plays the selected advert exactly as it went out, and "
           "<b>Save its audio…</b> saves it as an MP3 to send to the client. Home warns you when adverts booked for yesterday "
           "didn't go on air."),
     ("p", "<b>Billing…</b> counts every client's spots over a month, last month by default, campaign by campaign: booked, on "
@@ -919,7 +919,7 @@ CHAPTERS = [
         "<b>Build an hour song by song</b> with Another song, ▲ ▼, Remove and the library. Each change is saved at once, and the hour is marked ✎ so it is never remade by itself.",
         "<b>Or let the rules do it.</b> Today and the next days are always made, and an hour whose template changes is made again within minutes, unless it was changed by hand or is about to play.",
     ]),
-    ("p", "When picking songs, Sintoniza plays the songs that have rested longest first. It keeps the same song and the same "
+    ("p", "When picking songs, Aertonn plays the songs that have rested longest first. It keeps the same song and the same "
           "artist apart for the rest times in Station settings → Safety, and never plays the same artist twice in a row while "
           "another can play. Songs the studio adds to keep time show as <i>added on air to keep time</i>."),
     ("h2", "Voice tracks"),
@@ -944,10 +944,10 @@ CHAPTERS = [
             "moving the song moves it too, and on air it is skipped if the song can't play."),
 ]),
 
-("Sintoniza Import", "import", [
-    ("p", "Sintoniza Import brings a folder of music into the library, turning the folders inside it into categories. It is "
+("Aertonn Import", "import", [
+    ("p", "Aertonn Import brings a folder of music into the library, turning the folders inside it into categories. It is "
           "for whoever looks after the music, and it asks for a user with the <b>Library</b> permission."),
-    ("fig", "import", "Sintoniza Import", [
+    ("fig", "import", "Aertonn Import", [
         ("FolderBox", "The <b>folder</b> to import…"),
         ("ChooseButton", "…which you can pick with <b>Choose…</b>."),
         ("NameBox", "The <b>category</b> it goes into. By default it takes the folder's name…"),
@@ -972,13 +972,13 @@ CHAPTERS = [
           "A drive or share that isn't connected is left alone, so nothing is lost if a server is down."),
 ]),
 
-("Sintoniza Rec", "rec", [
-    ("p", "Sintoniza Rec is the station's recorder. It records everything that goes out, all day and every day, and keeps it. "
+("Aertonn Rec", "rec", [
+    ("p", "Aertonn Rec is the station's recorder. It records everything that goes out, all day and every day, and keeps it. "
           "In Portugal the Lei da Rádio (article 39) asks for broadcasts to be recorded and kept for at least 30 days, and a "
           "recording also settles any question from a client or a listener."),
     ("p", "Rec doesn't need the library or a user, so it can run on the studio computer or on any other. On a computer of its "
           "own, it keeps recording while the studio computer is restarted."),
-    ("fig", "rec", "Sintoniza Rec", [
+    ("fig", "rec", "Aertonn Rec", [
         ("RecText", "<b>● REC</b> while it records, and for how long. It shows STOPPED in red when it isn't recording, and SILENCE when there has been no sound for a while."),
         ("SourceText", "What it records from, and how."),
         ("MeterL", "The level of what comes in."),
@@ -999,7 +999,7 @@ CHAPTERS = [
         ("InputBox", "…and which one. The best choice is the desk's programme output, wired into the sound card, because it includes the microphones. The playout's own sound has none."),
         ("StreamRadio", "Or record the station's <b>stream</b>…"),
         ("StreamBox", "…from this address. If the stream drops, Rec opens it again by itself, in a new file."),
-        ("AutostartBox", "<b>Start Sintoniza Rec when I log in</b>, so it records again by itself after a power cut or a restart."),
+        ("AutostartBox", "<b>Start Aertonn Rec when I log in</b>, so it records again by itself after a power cut or a restart."),
     ]),
     ("h2", "The files"),
     ("fig", "rec-files", "Settings → Files", [
@@ -1030,19 +1030,19 @@ CHAPTERS = [
           "ones are deleted, here and where it is published, so the folder never grows without end. An episode is made once "
           "the recording file that holds the show's end has closed, so with hour-long files it can take up to an hour."),
     ("p", "Tick the shows you want, or none for every show. They are the shows of the schedule that the on-air program on "
-          "this computer has, as set in Sintoniza Pro → Shows. Give the feed a name and the web address where the folder is "
+          "this computer has, as set in Aertonn Pro → Shows. Give the feed a name and the web address where the folder is "
           "published, so its links work. To publish it, Rec can send each episode and the feed to an FTP folder or to a shared "
           "folder. <b>Make the last one now</b> makes the latest show that ended, so you can try it straight away."),
 ]),
 
-("Sintoniza Tempo", "tempo", [
-    ("p", "Sintoniza Tempo is the studio clock. Put it on a screen the presenter can see: the time large, the seconds going "
+("Aertonn Tempo", "tempo", [
+    ("p", "Aertonn Tempo is the studio clock. Put it on a screen the presenter can see: the time large, the seconds going "
           "round in a ring of lights, so a presenter can count down to the news or the top of the hour at a glance."),
-    ("fig", "tempo", "Sintoniza Tempo", [
+    ("fig", "tempo", "Aertonn Tempo", [
         ("StationText", "The station's name."),
         ("SignBox", "The <b>ON AIR sign</b> of the on-air program, when it runs on the same computer: <b>MIC LIVE</b> while the microphone is open, <b>ON AIR</b> during a live show."),
         ("Clock", "The time: hours and minutes, the seconds under them, and the ring of 60 lights lit round to the second. The marks outside are the hours."),
-        ("DateText", "The date. With a time zone set for the station, the clock shows the station's time and its zone, as Sintoniza Emi keeps them on this computer. On a computer without Emi it shows the computer's own time."),
+        ("DateText", "The date. With a time zone set for the station, the clock shows the station's time and its zone, as Aertonn Broadcast keeps them on this computer. On a computer without Broadcast it shows the computer's own time."),
         ("TopText", "How long until the top of the hour."),
     ]),
     ("p", "Double-click the clock, or press <b>F11</b>, for full screen; <b>Esc</b> leaves it. Tempo opens again on the screen "
@@ -1052,11 +1052,11 @@ CHAPTERS = [
           "exact only as well as the computer does: keep it set by a time server."),
 ]),
 
-("Sintoniza Online", "online", [
-    ("p", "Sintoniza Online sends the station's sound to the streaming server, Icecast or Shoutcast, and keeps it there day "
+("Aertonn Online", "online", [
+    ("p", "Aertonn Online sends the station's sound to the streaming server, Icecast or Shoutcast, and keeps it there day "
           "and night. Use it when the stream should carry the desk's programme output, with the microphones in it, rather "
           "than the playout's own sound, or when a computer of its own does the streaming. It doesn't need the library or a user."),
-    ("fig", "online", "Sintoniza Online", [
+    ("fig", "online", "Aertonn Online", [
         ("StateText", "<b>● ONLINE</b> in green while the server gets the stream; amber on the backup server, with the fallback file on, or in silence; red <b>OFF THE AIR</b> while it can't connect."),
         ("SinceText", "How long it has been online, or how long until it tries again."),
         ("ServerText", "The server it sends to, and how: the format and quality."),
@@ -1096,7 +1096,7 @@ CHAPTERS = [
           "is opened again the same way, and a server that stops taking the stream for 20 seconds counts as dropped."),
     ("h2", "Security"),
     ("fig", "online-security", "Settings → Security", [
-        ("StartOnlineBox", "<b>Go online by itself</b> when Sintoniza Online opens…"),
+        ("StartOnlineBox", "<b>Go online by itself</b> when Aertonn Online opens…"),
         ("AutostartBox", "…and <b>start it when you log in</b>. Both together bring the station back on the internet after a power cut or a restart, with nobody there."),
         ("LockBox", "<b>Ask for a password</b> to stop streaming, change the settings or close."),
         ("LockPasswordBox", "The lock password, twice. Only a hash of it is kept, never the password itself."),
@@ -1125,11 +1125,11 @@ CHAPTERS = [
                "Choose <b>Ends at its time</b>. The break then ends exactly on the hour, as the last thing in the hour before.", "Book the campaigns in <b>Clients and campaigns</b>, then <b>Save</b>."]),
     ("h3", "…keep two car dealers out of the same stretch of adverts?"),
     ("p", "In Pro → <b>Clients and campaigns</b>, give both clients the same <b>sector</b>, such as Cars, and <b>Save</b>. "
-          "Sintoniza keeps them apart wherever it can."),
+          "Aertonn keeps them apart wherever it can."),
     ("h3", "…change a song in tomorrow's 09:00 hour?"),
     ("steps", ["In Pro, open <b>Daily playlists</b>, press ▶ to go to tomorrow, and select <b>09:00</b>.", "Select the song and click <b>Another song</b>. Or <b>Remove</b> it and double-click one in the library."]),
     ("h3", "…put a folder of songs in Gold?"),
-    ("p", "Run Sintoniza Import with that folder, into the category Gold, with no sub-categories. Or, in the on-air program, "
+    ("p", "Run Aertonn Import with that folder, into the category Gold, with no sub-categories. Or, in the on-air program, "
           "go to the Folders tab, right-click the folder and choose Category → Gold."),
     ("h3", "…show the song on air on our website?"),
     ("p", "In Pro → Station settings → <b>Website</b>, tick <b>Send now playing to the station's website</b>. Fill in the "

@@ -5,7 +5,7 @@ using ManagedBass.Mix;
 namespace Playout.Engine;
 
 /// <summary>
-/// A stretch of the station's recordings in one file (Sintoniza Rec → Export): from a time to a time, across as many
+/// A stretch of the station's recordings in one file (Aertonn Rec → Export): from a time to a time, across as many
 /// recording files as it takes, cut to the second. A gap (the recorder was stopped) is left out.
 /// </summary>
 public static class RecordingExport

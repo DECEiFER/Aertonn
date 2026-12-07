@@ -1,7 +1,7 @@
-// Sintoniza Pro.app, Sintoniza Rec.app, Sintoniza Tempo.app, Sintoniza Online.app, Sintoniza Import.app: start their program inside Sintoniza Emi.app (one
-// .NET runtime for all). Sintoniza Emi.app is looked for next to this app (both in Applications), then in
+// Aertonn Pro.app, Aertonn Rec.app, Aertonn Tempo.app, Aertonn Online.app, Aertonn Import.app: start their program inside Aertonn Broadcast.app (one
+// .NET runtime for all). Aertonn Broadcast.app is looked for next to this app (both in Applications), then in
 // /Applications and ~/Applications, also under its name before. build.sh compiles it once per app:
-//   clang -DPROGRAM='"SintonizaPro"' -DARGUMENT='""' -DTITLE='"Sintoniza Pro"' launcher.c -o sintoniza-schedule
+//   clang -DPROGRAM='"SintonizaPro"' -DARGUMENT='""' -DTITLE='"Aertonn Pro"' launcher.c -o sintoniza-schedule
 // A small program rather than a script, so it is signed and notarized like any other.
 #include <libgen.h>
 #include <limits.h>
@@ -36,11 +36,11 @@ int main(int argc, char **argv)
     char self[PATH_MAX], real[PATH_MAX];
     uint32_t size = sizeof self;
     if (_NSGetExecutablePath(self, &size) != 0 || realpath(self, real) == NULL) strcpy(real, "/Applications/x.app/Contents/MacOS/x");
-    // …/Applications/Sintoniza Pro.app/Contents/MacOS/sintoniza-schedule → …/Applications
+    // …/Applications/Aertonn Pro.app/Contents/MacOS/sintoniza-schedule → …/Applications
     char *dir = dirname(dirname(dirname(dirname(real))));
     const char *home = getenv("HOME");
-    const char *apps[] = { "Sintoniza Emi.app", "Sintoniza Radio Broadcast system.app" };
-    for (int a = 0; a < 2; a++) {
+    const char *apps[] = { "Aertonn Broadcast.app", "Sintoniza Emi.app", "Sintoniza Radio Broadcast system.app" };
+    for (size_t a = 0; a < sizeof apps / sizeof apps[0]; a++) {
         char path[PATH_MAX];
         snprintf(path, sizeof path, "%s/%s", dir, apps[a]);
         try_start(path, argc, argv);
@@ -51,6 +51,6 @@ int main(int argc, char **argv)
             try_start(path, argc, argv);
         }
     }
-    system("osascript -e 'display alert \"" TITLE "\" message \"Put " TITLE " in the same folder as Sintoniza Emi (Applications).\"'");
+    system("osascript -e 'display alert \"" TITLE "\" message \"Put " TITLE " in the same folder as Aertonn Broadcast (Applications).\"'");
     return 1;
 }

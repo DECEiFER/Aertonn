@@ -31,8 +31,8 @@ public sealed class CertificateRow(CertificateLine line)
 }
 
 /// <summary>
-/// Sintoniza Pro → Clients → Certificate…: what was booked for a client against what went on air, spot by spot, to
-/// print (or save as PDF) for them; and each advert as it went out, from Sintoniza Rec's recordings.
+/// Aertonn Pro → Clients → Certificate…: what was booked for a client against what went on air, spot by spot, to
+/// print (or save as PDF) for them; and each advert as it went out, from Aertonn Rec's recordings.
 /// </summary>
 public partial class CertificateWindow : Window
 {
@@ -151,7 +151,7 @@ public partial class CertificateWindow : Window
 
     async Task ChooseRecordings()
     {
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = L.T("Sintoniza Rec's recordings") });
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = L.T("Aertonn Rec's recordings") });
         if (folders.FirstOrDefault()?.TryGetLocalPath() is not { } folder) return;
         if (_settings != null)
         {

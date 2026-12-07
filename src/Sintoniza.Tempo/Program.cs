@@ -1,6 +1,6 @@
 namespace Sintoniza.Tempo;
 
-/// <summary>Sintoniza Tempo: the studio clock, as its own program.</summary>
+/// <summary>Aertonn Tempo: the studio clock, as its own program.</summary>
 static class Program
 {
     [STAThread]

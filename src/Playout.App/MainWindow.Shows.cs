@@ -3,7 +3,7 @@ using Playout.Engine;
 namespace Playout.App;
 
 /// <summary>
-/// Shows (Sintoniza Pro → Shows). A live one asks whoever is logged in on air whether they are presenting it (the
+/// Shows (Aertonn Pro → Shows). A live one asks whoever is logged in on air whether they are presenting it (the
 /// presenter view and the bar over the playlist): once they say so, the playout is ASSISTED (each item waits for the
 /// presenter) until it ends or they log out, then AUTO again, and the playlist starts if nothing is on air. Nobody
 /// logged in, nobody saying so, or "Keep AUTO": AUTO goes on (an alert when nobody said so in 2 minutes). An

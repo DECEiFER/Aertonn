@@ -7,7 +7,7 @@ namespace Playout.App;
 
 /// <summary>
 /// The log-in: a user and password checked against the station's users. In the log-in window, and on the screen of a
-/// program that is locked (the on-air program before anyone logs in, Sintoniza Pro after Log out).
+/// program that is locked (the on-air program before anyone logs in, Aertonn Pro after Log out).
 /// </summary>
 public partial class LoginPanel : UserControl
 {
@@ -18,11 +18,11 @@ public partial class LoginPanel : UserControl
 
     /// <summary>Only users with it get in (null: any user).</summary>
     public string? Permission { get; set; }
-    /// <summary>The program works on the whole library, not a station (Sintoniza Import): any station's user may log in.</summary>
+    /// <summary>The program works on the whole library, not a station (Aertonn Import): any station's user may log in.</summary>
     public bool AnyStation { get; set; }
 
     /// <summary>
-    /// Sintoniza Pro: with several stations in the library, which one to work on is chosen here too (each user may
+    /// Aertonn Pro: with several stations in the library, which one to work on is chosen here too (each user may
     /// work on some of them). Set before the panel is shown.
     /// </summary>
     public bool ChooseStation { get; set; }
@@ -75,7 +75,7 @@ public partial class LoginPanel : UserControl
         CancelButton.IsVisible = cancel != null;
         if (cancel != null) CancelButton.Content = cancel;
         Clear();
-        LoadStations().Report(); // set up after it was shown (the lock screen of Sintoniza Pro)
+        LoadStations().Report(); // set up after it was shown (the lock screen of Aertonn Pro)
     }
 
     /// <summary>The station's users (null: not reachable yet; Log in waits).</summary>
@@ -138,15 +138,15 @@ public partial class LoginPanel : UserControl
         }
         if (!AnyStation && !StationPanel.IsVisible && !user.MayUse(CurrentStation.Id))
         {
-            // Sintoniza Pro, on a station this user may not work on: it opens again on one they may.
+            // Aertonn Pro, on a station this user may not work on: it opens again on one they may.
             if (AppSettings.ForPro && user.Stations.Count > 0)
             {
                 long to = user.Stations.Min();
                 AppSettings.Change(s => s.ProStation = to);
-                AppLog.Write($"Sintoniza Pro: {user.Name} may not work on station {CurrentStation.Id}; opening on station {to}");
+                AppLog.Write($"Aertonn Pro: {user.Name} may not work on station {CurrentStation.Id}; opening on station {to}");
                 if (ScheduleWindow.RestartPro(user) == null)
                 {
-                    Show(L.F("{0} works on another station: Sintoniza Pro opens again on it.", user.Name));
+                    Show(L.F("{0} works on another station: Aertonn Pro opens again on it.", user.Name));
                     (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Shutdown();
                     return;
                 }

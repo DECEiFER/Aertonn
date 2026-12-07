@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Sintoniza Online
+Name=Aertonn Online
 GenericName=Radio stream sender
 Comment=Sends the station's sound to an Icecast or Shoutcast server and keeps it there: reconnects by itself, backup server, fallback file
 Exec=sintoniza-online

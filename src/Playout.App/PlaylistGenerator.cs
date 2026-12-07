@@ -15,7 +15,7 @@ public sealed record PlannedEntry(DateTime At, ScheduleEntry Entry, IReadOnlyLis
 public sealed record PlannedPart(string Path, TrackKind Kind, string Title, string? Advertiser, double Seconds);
 
 /// <summary>
-/// Makes the hours of the daily playlists from the hour templates placed on the calendar (Sintoniza Pro →
+/// Makes the hours of the daily playlists from the hour templates placed on the calendar (Aertonn Pro →
 /// Playlists): each line of the template in turn (a song from a library category, a file from a folder), until the
 /// hour is full with the ad breaks and events booked in it. Songs and artists are kept apart by the rest times, counting
 /// what played and what is planned before; the songs rested longest come first. The music rules: a line may ask for a

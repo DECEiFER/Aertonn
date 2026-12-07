@@ -4,7 +4,7 @@ using Playout.Engine;
 namespace Playout.App;
 
 /// <summary>
-/// Sintoniza Rec at work: records with <see cref="StationRecorder"/>, a new file every so many minutes (in a folder a
+/// Aertonn Rec at work: records with <see cref="StationRecorder"/>, a new file every so many minutes (in a folder a
 /// day), the archive copy beside it, deletes what is older than kept, watches for silence and files that can't be
 /// written, and sends alerts. Ticked once a second by the window (on its thread).
 /// </summary>
@@ -255,10 +255,10 @@ sealed class RecService : IDisposable
         }
     }
 
-    /// <summary>What Sintoniza Emi's REC light shows (this computer's): written every 5 seconds.</summary>
+    /// <summary>What Aertonn Broadcast's REC light shows (this computer's): written every 5 seconds.</summary>
     public static string StatusFile => Path.Combine(AppSettings.DataFolder, "rec-status.json");
 
-    /// <summary>Sintoniza Rec's state as written for the REC light.</summary>
+    /// <summary>Aertonn Rec's state as written for the REC light.</summary>
     public sealed record Status(DateTime At, bool Recording, double SilentSeconds, string? File);
 
     DateTime _nextStatus = DateTime.MinValue;
@@ -275,7 +275,7 @@ sealed class RecService : IDisposable
         catch { /* the light shows it as not running */ }
     }
 
-    /// <summary>Sintoniza Rec's state on this computer; null when it isn't running (nothing written in the last 20 s).</summary>
+    /// <summary>Aertonn Rec's state on this computer; null when it isn't running (nothing written in the last 20 s).</summary>
     public static Status? ReadStatus()
     {
         try

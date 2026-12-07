@@ -4,7 +4,7 @@ using Avalonia.LogicalTree;
 using Playout.Engine;
 namespace Playout.App;
 
-/// <summary>Sintoniza Pro's station tools: its settings, categories, cartwalls and music import.</summary>
+/// <summary>Aertonn Pro's station tools: its settings, categories, cartwalls and music import.</summary>
 public partial class ScheduleWindow
 {
     readonly Dictionary<TabItem, PageWindow> _pages = new();

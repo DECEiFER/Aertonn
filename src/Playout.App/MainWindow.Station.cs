@@ -4,14 +4,14 @@ using Playout.Library;
 
 namespace Playout.App;
 
-/// <summary>The station's settings (Sintoniza Pro): read from the database at start and when they change.</summary>
+/// <summary>The station's settings (Aertonn Pro): read from the database at start and when they change.</summary>
 public partial class MainWindow
 {
     long _stationVersion = -1;
     /// <summary>After the date: the station's time zone, when its time isn't this computer's.</summary>
     internal static string ZoneSuffix => StationTime.IsComputers ? "" : " · " + StationTime.Name;
 
-    /// <summary>The station's time zone changed in Pro: said until Emi starts again with it.</summary>
+    /// <summary>The station's time zone changed in Pro: said until Broadcast starts again with it.</summary>
     string? _zoneNote;
     DateTime _nextStationCheck;
     bool _stationBusy;
@@ -99,13 +99,13 @@ public partial class MainWindow
             {
                 string text = StationTime.Find(zone) == null
                     ? L.F("The station's time zone ({0}) isn't known on this computer: its own clock is used", zone)
-                    : L.F("The station's time zone is now {0}: Sintoniza Emi goes by it when it starts again", zone.Length > 0 ? zone : L.T("this computer's"));
+                    : L.F("The station's time zone is now {0}: Aertonn Broadcast goes by it when it starts again", zone.Length > 0 ? zone : L.T("this computer's"));
                 AppLog.Write(text);
                 _zoneNote = text;
             }
             _settings.Save(); // this computer's copy, for when the database can't be reached
             ApplyStationSettings();
-            if (!first) LastLog.Text = L.T("The station's settings changed (Sintoniza Pro)");
+            if (!first) LastLog.Text = L.T("The station's settings changed (Aertonn Pro)");
             if (_zoneNote != null) LastLog.Text = _zoneNote;
             StartHeldStream();
         }));

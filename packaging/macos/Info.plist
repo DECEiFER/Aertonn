@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Sintoniza Emi.app (the on-air program); build.sh fills in @VERSION@. -->
+<!-- Aertonn Broadcast.app (the on-air program); build.sh fills in @VERSION@. -->
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key>                 <string>Sintoniza</string>
-    <key>CFBundleDisplayName</key>          <string>Sintoniza Emi</string>
+    <key>CFBundleName</key>                 <string>Aertonn Broadcast</string>
+    <key>CFBundleDisplayName</key>          <string>Aertonn Broadcast</string>
     <key>CFBundleIdentifier</key>           <string>net.cesararaujo.sintoniza</string>
     <key>CFBundleExecutable</key>           <string>SintonizaEmi</string>
     <key>CFBundleIconFile</key>             <string>icon</string>
@@ -13,7 +13,7 @@
     <key>CFBundleVersion</key>              <string>@VERSION@</string>
     <key>LSMinimumSystemVersion</key>       <string>12.0</string>
     <key>NSHighResolutionCapable</key>      <true/>
-    <key>NSMicrophoneUsageDescription</key> <string>Sintoniza uses the microphone input for the MIC button and the stream.</string>
+    <key>NSMicrophoneUsageDescription</key> <string>Aertonn Broadcast uses the microphone input for the MIC button and the stream.</string>
     <key>NSHumanReadableCopyright</key>     <string>César Araújo — cesararaujo.net</string>
 </dict>
 </plist>

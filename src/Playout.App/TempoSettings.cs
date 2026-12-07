@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Playout.App;
 
-/// <summary>Sintoniza Tempo's settings, this computer's own (tempo.json in the settings folder): how the clock is shown.</summary>
+/// <summary>Aertonn Tempo's settings, this computer's own (tempo.json in the settings folder): how the clock is shown.</summary>
 public sealed class TempoSettings
 {
     /// <summary>Full screen (a screen of its own in the studio).</summary>
@@ -12,7 +12,7 @@ public sealed class TempoSettings
     public int? Y { get; set; }
     public double Width { get; set; }
     public double Height { get; set; }
-    /// <summary>The on-air program's red sign (MIC LIVE, ON AIR) over the clock, when Emi runs on this computer.</summary>
+    /// <summary>The on-air program's red sign (MIC LIVE, ON AIR) over the clock, when Broadcast runs on this computer.</summary>
     public bool ShowSign { get; set; } = true;
     /// <summary>The countdown to the top of the hour under the date.</summary>
     public bool ShowTopOfHour { get; set; } = true;

@@ -177,7 +177,7 @@ that only set `tracks.category_id` stay correct: a song is in a category if eith
 
 ### `category_folders`
 
-The folders given to a category (Settings → Library → Categories…, right-click a folder, or Sintoniza Import): their
+The folders given to a category (Settings → Library → Categories…, right-click a folder, or Aertonn Import): their
 songs are in it, and new songs found there by a scan get it too. When folders are inside one another
 (`Music` and `Music/80s`), a song gets the category of the deepest folder it is in.
 
@@ -205,8 +205,8 @@ advertisers) are made from. Each studio also keeps its own CSV files and puts in
 ### `listeners`
 
 How many listened to the stream, minute by minute (schema 25): the studio on air reads it from the Icecast or
-Shoutcast server's public statistics every minute, when Sintoniza Pro → Station settings → Streaming → Count the
-listeners is on. Sintoniza Pro shows them hour by hour beside what played.
+Shoutcast server's public statistics every minute, when Aertonn Pro → Station settings → Streaming → Count the
+listeners is on. Aertonn Pro shows them hour by hour beside what played.
 
 | Column | Type | |
 | --- | --- | --- |
@@ -220,7 +220,7 @@ listeners is on. Sintoniza Pro shows them hour by hour beside what played.
 logo (base64), crossfades, loudness, silence detection, fill music, time signal, RDS texts, website now playing,
 alerts, streaming server, `Listeners` (`Enabled`, `Server`, `Mounts`), cartwalls, the library's other folders, and for the ERC its `ErcAlias` (the programme
 service's name in the ERC's file), `ErcCountries` (`Name`, `Code` — the ERC's code — and `Eu`) and `ErcPlan` (the daily
-playlists are made to meet the quotas), and the `Takes` (`Folder`, `Latitude`, `Longitude`) — saved by Sintoniza Pro; `version` goes up
+playlists are made to meet the quotas), and the `Takes` (`Folder`, `Latitude`, `Longitude`) — saved by Aertonn Pro; `version` goes up
 by one on every save and the playouts read it again; `updated_at` (UTC) and `updated_by`. What belongs to one
 computer (sound cards, microphone, the database login, keys) stays in that computer's settings file.
 
@@ -229,13 +229,13 @@ computer (sound cards, microphone, the database login, keys) stays in that compu
 `stations`: the stations in the library (`id`, `name`, `time_zone`, `active`). The music (tracks, categories, folders)
 and the users are shared; everything else is the station's own, by `station_id`: its schedule and seasons, daily
 playlists, settings and cartwalls (`station_settings`), studios, play history and as-run log. Each computer's on-air
-program works for one station (its Settings → General → Station; 1 by default), and Sintoniza Pro for the one chosen
+program works for one station (its Settings → General → Station; 1 by default), and Aertonn Pro for the one chosen
 in it (Station → Work on). A new station (Station → New station…) starts with a copy of the station's settings it
 was made from (its stream server, RDS PS and website upload blank) and an empty schedule. The name follows the station name in its settings.
 
 ## Users
 
-`users`: who may log in to the on-air program, Sintoniza Pro, Sintoniza Import, a playout's Settings and the web remote — the same in
+`users`: who may log in to the on-air program, Aertonn Pro, Aertonn Import, a playout's Settings and the web remote — the same in
 every studio.
 
 | Column | Type | |
@@ -254,7 +254,7 @@ password as it is.
 
 ## The schedule
 
-What the schedule program (Sintoniza Pro) edits, for each station (`station_id`; one station, 1, for now).
+What the schedule program (Aertonn Pro) edits, for each station (`station_id`; one station, 1, for now).
 It saves everything at once, as a new version in `schedule_versions`; the playout reads it again when the version
 changes. Ids are text (`CHAR(36)`, a GUID). Days: `weekday` 0 = Sunday … 6 = Saturday; times `HH:mm:ss`; dates
 `yyyy-MM-dd`.
@@ -277,7 +277,7 @@ changes. Ids are text (`CHAR(36)`, a GUID). Days: `weekday` 0 = Sunday … 6 = S
 
 ## The daily playlists
 
-Made ahead of time from the hour templates by the playout and by Sintoniza Pro (its Daily playlists tab), which also edits them; the
+Made ahead of time from the hour templates by the playout and by Aertonn Pro (its Daily playlists tab), which also edits them; the
 playout plays them. One row per hour in `plan_hours`, its items in `plan_items`. Ad breaks and events aren't stored
 here: they come from the schedule, as booked at air time. Hours are local times `yyyy-MM-ddTHH:00:00`.
 
@@ -291,7 +291,7 @@ again. Hours from two days back are removed by the playout.
 
 ## The studios (which computer is on air)
 
-From 16. Every computer running Sintoniza Emi for the station writes its row in `studios` every 2 seconds; one of
+From 16. Every computer running Aertonn Broadcast for the station writes its row in `studios` every 2 seconds; one of
 them has `on_air` = 1 and plays, the others are standby (silent, ready). A standby one goes on air when the
 operator presses **Take on air** there, or by itself when the one on air hasn't been seen for a while (its Settings);
 the one that finds another on air in its place goes standby.
@@ -304,7 +304,7 @@ the one that finds another on air in its place goes standby.
 | `since` | when it went on air (UTC; null: standby) |
 | `playing` | what it is playing, `Artist - Title` (empty: nothing) |
 | `streaming` | from 26: 1 it is streaming (or trying to), 0 not, null not known yet (starting, or an older version); a standby computer that goes on air in its place streams if the one on air said 1 |
-| `version` | its Sintoniza Emi version |
+| `version` | its Aertonn Broadcast version |
 
 A computer takes the air in one transaction: it locks the station's rows (`SELECT … FOR UPDATE`), checks that none
 is on air or the one on air hasn't been seen for long enough, then sets `on_air` = 0 on the others and 1 on its

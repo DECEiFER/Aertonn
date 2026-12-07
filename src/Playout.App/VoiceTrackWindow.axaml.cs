@@ -13,7 +13,7 @@ namespace Playout.App;
 public sealed record VoiceTake(string File, double Overlap, double? NextAt, double Length);
 
 /// <summary>
-/// Records a voice track between two items of a daily playlist (Sintoniza Pro): the end of the item before
+/// Records a voice track between two items of a daily playlist (Aertonn Pro): the end of the item before
 /// plays on the Preview output, the host talks (over its ending if they like) and brings in the next item (under the
 /// voice if they keep talking). The take can be played back as on air, its joins nudged, and recorded again.
 /// </summary>

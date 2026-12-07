@@ -5,7 +5,7 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// Sintoniza Pro → Station: the stations in the library. Pro works on one at a time (this computer's choice, its own:
+/// Aertonn Pro → Station: the stations in the library. Pro works on one at a time (this computer's choice, its own:
 /// the studio's on-air program keeps its station); the music library is shared by all.
 /// </summary>
 public partial class ScheduleWindow
@@ -39,7 +39,7 @@ public partial class ScheduleWindow
         }
     }
 
-    /// <summary>Starts Sintoniza Pro again (it waits for this copy to let go), with <paramref name="user"/> still logged in; null, or why it can't.</summary>
+    /// <summary>Starts Aertonn Pro again (it waits for this copy to let go), with <paramref name="user"/> still logged in; null, or why it can't.</summary>
     public static string? RestartPro(SintonizaUser? user = null)
     {
         try
@@ -111,11 +111,11 @@ public partial class ScheduleWindow
             s.ProStation = station.Id == s.Station ? 0 : station.Id; // the computer's own: follows it
             if (who != null) s.LastUser = who.Name;
         });
-        AppLog.Write($"Sintoniza Pro: working on {station.Name} (station {station.Id})");
+        AppLog.Write($"Aertonn Pro: working on {station.Name} (station {station.Id})");
         if (RestartPro(who) is { } error)
         {
             AppSettings.Change(s => s.ProStation = before); // this copy stays on its station
-            string message = L.F("Sintoniza Pro can't start again: {0}. Open it again by hand.", error);
+            string message = L.F("Aertonn Pro can't start again: {0}. Open it again by hand.", error);
             ErrorText.Text = message;
             return message;
         }

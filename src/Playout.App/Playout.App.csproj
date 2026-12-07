@@ -10,8 +10,8 @@
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <!-- build.sh sets the real version; a build from source is 0.0.0 and never offers updates. -->
     <Version>0.0.0</Version>
-    <Product>Sintoniza</Product>
-    <AssemblyTitle>Sintoniza Emi</AssemblyTitle>
+    <Product>Aertonn</Product>
+    <AssemblyTitle>Aertonn Broadcast</AssemblyTitle>
     <Company>César Araújo</Company>
   </PropertyGroup>
 

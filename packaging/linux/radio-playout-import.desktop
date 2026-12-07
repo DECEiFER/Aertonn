@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Sintoniza Import
+Name=Aertonn Import
 GenericName=Radio music import
-Comment=Folders of audio into the Sintoniza library, in categories
+Comment=Folders of audio into the Aertonn library, in categories
 Exec=radio-playout --import
 Icon=radio-playout-import
 StartupWMClass=SintonizaImport

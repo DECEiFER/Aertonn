@@ -91,7 +91,7 @@ public partial class MainWindow : Window, IShowsProblems
         _library.Changed += () => ScanButton.Content = _library.IsScanning ? L.T("Stop") : L.T("Scan");
         Tracks.Attach(_library);
         Tracks.CategoryFolders = () => CategoryFolders();
-        Tracks.CanEditCategories = false; // Sintoniza Pro edits them
+        Tracks.CanEditCategories = false; // Aertonn Pro edits them
         _library.Changed += MoveFolderCategories;
         _asRun.Database = () => _library.Db;
         _library.Changed += () => _asRun.Sync(now: true); // the history in the files, once the database is open
@@ -199,6 +199,8 @@ public partial class MainWindow : Window, IShowsProblems
             if (e.Property == Button.IsPressedProperty) UpdateMic();
         };
         MicButton.Click += (_, _) => ToggleMic();
+        WaveMain.SeekRequested += position => SeekOnAir(position).Report();
+        WaveOverview.SeekRequested += position => SeekOnAir(position).Report();
 
         AutoSwitch.IsCheckedChanged += (_, _) =>
         {
@@ -241,7 +243,7 @@ public partial class MainWindow : Window, IShowsProblems
         Playlist.ContextMenu = new ContextMenu { Items = { editCues, editSegue, editTags, editPause, remove } };
         Playlist.ContextMenu.Opening += (_, _) =>
         {
-            // Only what can be done to the row: a scheduled one still to come is changed in Sintoniza Pro; a stream has no file.
+            // Only what can be done to the row: a scheduled one still to come is changed in Aertonn Pro; a stream has no file.
             var row = Playlist.SelectedItem as PlaylistRow;
             bool file = row is { IsPreview: false, Track.IsStream: false };
             editCues.IsEnabled = editSegue.IsEnabled = editTags.IsEnabled = file;
@@ -362,7 +364,7 @@ public partial class MainWindow : Window, IShowsProblems
         };
         Closed += (_, _) => _rds?.Dispose();
         Closed += (_, _) => StudioSign.Clear(); // the studio clock's sign goes out with the on-air program
-        // This computer's log, for Sintoniza Pro → Station → Studios.
+        // This computer's log, for Aertonn Pro → Station → Studios.
         var lib = _settings.Library;
         _logShipper = new LogShipper(() => _library.Db, $"{CurrentStation.Id}|{(lib.IsMySql ? $"{lib.Server}/{lib.Database}" : lib.SqliteFile)}");
         Closed += (_, _) => _logShipper.Dispose();
@@ -785,6 +787,12 @@ public partial class MainWindow : Window, IShowsProblems
         if (_tickErrors.TryGetValue(part, out long last) && now - last < 10_000) return;
         _tickErrors[part] = now;
         AppLog.Write($"Screen update failed ({part}): {ex}");
+    }
+
+    async Task SeekOnAir(double seconds)
+    {
+        if (_engine is not { } engine || _waveTrackId is not { } id || engine.GetStatus().Current?.Id != id) return;
+        if (await MayCutAdvert(L.T("Seek"), L.T("Jump to this point in the advert anyway?"))) engine.Seek(id, seconds);
     }
 
     void UpdateWaveforms(PlayerStatus st)
@@ -1408,7 +1416,7 @@ public partial class MainWindow : Window, IShowsProblems
 
     /// <summary>Why a scheduled item still to come can't be changed here.</summary>
     static string ScheduledNote(PlaylistRow row) =>
-        L.F("{0} is scheduled: it is changed in Sintoniza Pro (Events, Ad breaks), and comes into the playlist when it is due", row.Track.Event ?? row.Track.Display);
+        L.F("{0} is scheduled: it is changed in Aertonn Pro (Events, Ad breaks), and comes into the playlist when it is due", row.Track.Event ?? row.Track.Display);
 
     /// <summary>The selected row for an editor, or null and why not (said in the status line).</summary>
     PlaylistRow? FileRow()
@@ -1853,7 +1861,7 @@ public partial class MainWindow : Window, IShowsProblems
     bool MayToggleStream()
     {
         if (_user == null || _user.Can(Permission.Stream)) return true; // no log-in (no library): the station can still be run
-        LastLog.Text = L.F("{0} may not start or stop the stream (the Stream permission, Sintoniza Pro → Users)", _user.Name);
+        LastLog.Text = L.F("{0} may not start or stop the stream (the Stream permission, Aertonn Pro → Users)", _user.Name);
         return false;
     }
 

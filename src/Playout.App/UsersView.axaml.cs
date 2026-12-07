@@ -6,7 +6,7 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// Sintoniza Pro → Users: the users and what each may use. Whoever works on every station manages everyone; whoever
+/// Aertonn Pro → Users: the users and what each may use. Whoever works on every station manages everyone; whoever
 /// works only on some (a station's own admin) sees and manages only the users of those stations, and gives only them.
 /// </summary>
 public partial class UsersView : UserControl

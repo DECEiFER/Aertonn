@@ -13,7 +13,7 @@ public sealed class RemoteSettings
 {
     public bool Enabled { get; set; }
     public int Port { get; set; } = 8090;
-    /// <summary>Before Sintoniza users: the remote's own password (no longer used: it asks for a user).</summary>
+    /// <summary>Before Aertonn users: the remote's own password (no longer used: it asks for a user).</summary>
     public string Password { get; set; } = "";
 }
 
@@ -26,7 +26,7 @@ public interface IRemoteHandler
     Task<object> Command(JsonObject command);
     /// <summary>Songs in the library for the search box.</summary>
     Task<object> Search(string text);
-    /// <summary>A Sintoniza user who may use the web remote (null: wrong name or password, or not allowed).</summary>
+    /// <summary>A Aertonn user who may use the web remote (null: wrong name or password, or not allowed).</summary>
     Task<string?> LogIn(string user, string password);
     /// <summary>The output levels and where the item on air is, asked for several times a second (the meters).</summary>
     Task<object> Levels();

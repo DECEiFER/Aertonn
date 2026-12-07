@@ -17,7 +17,7 @@ public sealed record UpdateAsset(string Name, string Url, long Size, string? Sha
 /// <summary>Checks GitHub Releases for a newer version, downloads it and starts the installer.</summary>
 static class Updates
 {
-    const string Repo = "BrixSat/Sintoniza-Radio-automation-software";
+    const string Repo = "DECEiFER/Aertonn";
     public const string ReleasesPage = $"https://github.com/{Repo}/releases";
     const string DebInstallDir = "/opt/radio-playout/"; // where the .deb and the .rpm put the app
 
@@ -29,7 +29,7 @@ static class Updates
     static HttpClient CreateClient()
     {
         var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
-        http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("RadioPlayout", CurrentText));
+        http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Aertonn", CurrentText));
         return http;
     }
 

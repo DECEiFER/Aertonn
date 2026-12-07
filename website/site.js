@@ -1,10 +1,10 @@
-// Sintoniza website: the language switch (remembered in this browser) and the screenshot viewer.
+// Aertonn website: the language switch (remembered in this browser) and the screenshot viewer.
 (function () {
   var root = document.documentElement;
   var KEY = "sintoniza-lang";
   var titles = {
-    en: "Sintoniza: radio automation for FM and web radio",
-    pt: "Sintoniza: automação de rádio para FM e web rádio"
+    en: "Aertonn: radio automation for FM and web radio",
+    pt: "Aertonn: automação de rádio para FM e web rádio"
   };
   var descs = {
     en: "Free radio automation for FM and web radio stations on air 24/7: on-air playout, production, music import and the broadcast recorder. Windows, macOS and Linux.",

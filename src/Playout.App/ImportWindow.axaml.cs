@@ -7,7 +7,7 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// Sintoniza Import (its own menu entry): brings a folder of audio into the library, in a category, with the folders
+/// Aertonn Import (its own menu entry): brings a folder of audio into the library, in a category, with the folders
 /// inside it as categories under that one. A preview shows what will be made before anything is changed.
 /// </summary>
 public partial class ImportWindow : PageWindow, IShowsProblems

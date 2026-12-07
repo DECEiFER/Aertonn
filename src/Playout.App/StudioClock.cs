@@ -8,7 +8,7 @@ using Playout.Engine;
 namespace Playout.App;
 
 /// <summary>
-/// A studio clock face (Sintoniza Tempo): the seconds as a ring of 60 lights, lit round to the second now, the hours
+/// A studio clock face (Aertonn Tempo): the seconds as a ring of 60 lights, lit round to the second now, the hours
 /// as marks outside it, and the time in large figures in the middle (hours and minutes, the seconds under them). The
 /// station's time (<see cref="StationTime"/>). Each figure keeps its own width, so nothing moves as they change.
 /// </summary>

@@ -141,7 +141,7 @@ sealed class LibraryService
 
     IReadOnlyList<string> _autoFolders = [];
 
-    // The folders of categories (Sintoniza Import, Categories…) are in the database, shared by every computer: they
+    // The folders of categories (Aertonn Import, Categories…) are in the database, shared by every computer: they
     // are scanned and watched too, with the music folders of Settings → Library (those here that exist).
     static readonly TimeSpan CategoryFoldersInterval = TimeSpan.FromMinutes(5);
     IReadOnlyList<string> _categoryFolders = [];
@@ -275,7 +275,7 @@ sealed class LibraryService
             try
             {
                 int n = await Task.Run(db.FolderCategoriesOverParents);
-                Message?.Invoke(L.T("This computer can't reach these folders: Sintoniza Emi on the studio computer that has them finds the new songs at its next scan.")
+                Message?.Invoke(L.T("This computer can't reach these folders: Aertonn Broadcast on the studio computer that has them finds the new songs at its next scan.")
                     + (n > 0 ? " " + L.F("{0:N0} put in their folder's category", n) : ""));
                 if (n > 0) Changed?.Invoke();
             }
@@ -361,7 +361,7 @@ sealed class LibraryService
     bool _readingStamp;
 
     /// <summary>
-    /// Categories or songs changed by another program or computer (Sintoniza Import, a scan elsewhere, Pro): those
+    /// Categories or songs changed by another program or computer (Aertonn Import, a scan elsewhere, Pro): those
     /// showing the library read it again. Checked every 30 seconds, in the background.
     /// </summary>
     /// <param name="notify">false: only take note of how the library is now (its own change, or just opened).</param>

@@ -1,16 +1,16 @@
 # User guide
 
-Sintoniza is six programs and a command, sharing one database (the **library**: music, categories, the schedule,
+Aertonn is six programs and a command, sharing one database (the **library**: music, categories, the schedule,
 the daily playlists and the play history):
 
 | Program | Who uses it | What for |
 | --- | --- | --- |
-| [**Sintoniza Emi**](#1-sintoniza-emi-on-air) | the host, in the studio | what goes on air: the playlist, cartwall, microphone, streaming |
-| [**Sintoniza Pro**](#2-sintoniza-pro) | programming, the commercial department, whoever runs the station | the station's settings, categories and cartwalls; events, ad breaks, clients and campaigns, hour templates, and the **daily playlists** song by song |
-| [**Sintoniza Import**](#3-sintoniza-import) | whoever looks after the music | bringing folders of music into the library, in categories |
-| [**Sintoniza Rec**](#4-sintoniza-rec) | the technician, the station's management | records what the station broadcasts and keeps it (the law asks for 30 days); exports a stretch for the regulator, a client or a complaint |
-| [**Sintoniza Tempo**](#5-sintoniza-tempo) | the host, in the studio | the studio clock on a screen: the seconds in a ring of lights, the date, the ON AIR sign |
-| [**Sintoniza Online**](#6-sintoniza-online) | the technician | sends the station's sound to the streaming server (Icecast, Shoutcast) and keeps it there |
+| [**Aertonn Broadcast**](#1-aertonn-broadcast-on-air) | the host, in the studio | what goes on air: the playlist, cartwall, microphone, streaming |
+| [**Aertonn Pro**](#2-aertonn-pro) | programming, the commercial department, whoever runs the station | the station's settings, categories and cartwalls; events, ad breaks, clients and campaigns, hour templates, and the **daily playlists** song by song |
+| [**Aertonn Import**](#3-aertonn-import) | whoever looks after the music | bringing folders of music into the library, in categories |
+| [**Aertonn Rec**](#4-aertonn-rec) | the technician, the station's management | records what the station broadcasts and keeps it (the law asks for 30 days); exports a stretch for the regulator, a client or a complaint |
+| [**Aertonn Tempo**](#5-aertonn-tempo) | the host, in the studio | the studio clock on a screen: the seconds in a ring of lights, the date, the ON AIR sign |
+| [**Aertonn Online**](#6-aertonn-online) | the technician | sends the station's sound to the streaming server (Icecast, Shoutcast) and keeps it there |
 | [**radio-import**](#7-radio-import-command-line) | the technician | the same scan from the command line, e.g. every night |
 
 Each has its own entry in the app menu (Linux), the Start menu and desktop (Windows) or Applications (macOS). Only one
@@ -18,7 +18,7 @@ copy of each runs on a computer. With a MySQL / MariaDB library, Pro and Import 
 commercial department, a music office): the studio sees their changes within seconds.
 
 The **on-air program's Settings** only has what belongs to that computer (sound cards,
-microphone, the database, keys); **everything about the station is set in Sintoniza Pro**, once for every
+microphone, the database, keys); **everything about the station is set in Aertonn Pro**, once for every
 studio.
 
 The screens follow the language chosen in the on-air program's Settings → General (English, Português, Français).
@@ -43,12 +43,12 @@ library is set up it asks for a user with *This computer's settings*, e.g. admin
 3. **Safety** → *Carry on playing when the app starts, if it is in AUTO*, *Start the app again if it crashes*, *Start
    the app when I log in*, and the daily backups.
 
-Then once, for the whole station, in [**Sintoniza Pro**](#2-sintoniza-pro) (log in as **admin** / **admin**):
+Then once, for the whole station, in [**Aertonn Pro**](#2-aertonn-pro) (log in as **admin** / **admin**):
 
 4. **Station settings** → name, logo, *FM* (mic through the desk) or *Web radio* (mic through the computer),
    crossfades, silence detection and **fill music** (what plays if the playlist ever runs out), time signal,
    streaming, RDS texts, website, alerts.
-5. Put the music in categories with **Import music** (or [Sintoniza Import](#3-sintoniza-import)), make the
+5. Put the music in categories with **Import music** (or [Aertonn Import](#3-aertonn-import)), make the
    **Cartwalls**, then build the hour templates and ad breaks.
 6. Back in the on-air program: switch to **AUTO** and press **Play**. From then on the playout plays the daily
    playlists, the ad breaks and events at their times, and keeps each hour on time.
@@ -58,7 +58,9 @@ they are changed in Pro only.
 
 ---
 
-## 1. Sintoniza Emi (on air)
+## 1. Aertonn Broadcast (on air)
+
+Double-click the scrolling waveform or the overview to jump to the point under the cursor. The jump stays between Cue In and Cue Out.
 
 ### The screen
 
@@ -82,7 +84,7 @@ they are changed in Pro only.
 - **Status line** (bottom): **Settings**, **Reports**, **Log out**, the **status lamps** and the last thing that
   happened (also in the log, Settings → Safety → Open log folder). The lamps are **STUDIO** (this computer on air, and
   the standby ones; amber, named on the lamp, when its setup is risky: on Wi-Fi with no cable, on battery, a Wi-Fi
-  adapter Windows may switch off to save power — point at it for what to do), **STREAM**, **RDS**, **WEBSITE**, **REC** (Sintoniza Rec on this computer: green recording, amber
+  adapter Windows may switch off to save power — point at it for what to do), **STREAM**, **RDS**, **WEBSITE**, **REC** (Aertonn Rec on this computer: green recording, amber
   recording silence, red open but not recording, grey not running), **LIBRARY**, **TODAY'S PLAYLIST** (red when an hour
   coming up has an hour template but no daily playlist), **DEAD AIR**, **MIC**, **GPIO** and **ALERTS** (red while a
   problem is going on). Green working, amber a warning, red a problem, grey off; point at one for the whole story,
@@ -125,14 +127,14 @@ station can still be run, and says so on the status line.
   (or nudge the first one's **Mix** and **Cue Out** and the next one's **Cue In**) and **Play the join** — exactly as
   on air, on the Preview output. Moving the Mix makes a Mix marker (the first song then plays on at full level to its
   Cue Out); *Automatic* goes back to the usual crossfade. Saved as the songs' cue points, for every studio.
-- Rows tagged **SCHEDULED** are ad breaks and events coming up (from Sintoniza Pro), shown where they will play.
+- Rows tagged **SCHEDULED** are ad breaks and events coming up (from Aertonn Pro), shown where they will play.
 - **Adverts are protected:** while one is on air, Next, Pause, Stop and putting another item on air ask first, and
   only a click on the button in the question does it.
 
-Where the songs come from: the **daily playlists** made in Sintoniza Pro. The playout puts each hour in the
+Where the songs come from: the **daily playlists** made in Aertonn Pro. The playout puts each hour in the
 playlist about half an hour before it plays, and near the end of every hour it keeps time: when the next hour would
 start late it leaves out an *optional* item, when it would start early it adds songs from the hour's template. What
-it does is written back to the plan, so Sintoniza Pro shows what really plays. You can still change the playlist
+it does is written back to the plan, so Aertonn Pro shows what really plays. You can still change the playlist
 on air; the plan isn't changed by that, and the as-run log has what really played.
 
 ### Cartwall
@@ -140,7 +142,7 @@ on air; the plan isn't changed by that, and the as-run log has what really playe
 - Click a cart to play it; click again to stop. Carts play over the music on the Cartwall output. Each cart shows how
   long it lasts, and while it plays the time left.
 - Several cartwalls: choose one in the list next to the tab. Keys for carts: Settings → Shortcuts.
-- The cartwalls are the station's: they are made in Sintoniza Pro → **Cartwalls**, and every studio gets them
+- The cartwalls are the station's: they are made in Aertonn Pro → **Cartwalls**, and every studio gets them
   within a minute.
 
 ### Library tab (Ctrl/Cmd+F)
@@ -156,7 +158,7 @@ on air; the plan isn't changed by that, and the as-run log has what really playe
   end, Mix where a fade-out has gone quiet, made from each song's sound and saved as cue points set by hand (every
   studio uses them, also with auto cue off). Songs whose cue points were set by hand keep them unless you tick
   *Also songs whose cue points were set by hand*; Intro and Outro always stay. Also in the daily playlists' library and
-  Sintoniza Pro's Songs.
+  Aertonn Pro's Songs.
 - **✎** next to the filter: the categories editor. **Scan**: bring the library up to date now.
 
 ### Folders tab
@@ -229,7 +231,7 @@ paths**:
 **Add** a line (it suggests where the library's songs start), type or pick (**Folder…**) where that is here, and
 **Test**: it looks for a few of the library's songs and says how many it found (and, for one it didn't, where it
 looked). Then **Save**. From then on everything on that computer — playing, previews, waveforms, cue points, tags,
-scans, Sintoniza Import, category folders, takes, the time signal, voice tracks — opens the files where they are on
+scans, Aertonn Import, category folders, takes, the time signal, voice tracks — opens the files where they are on
 it, and whatever it adds (a scan, a file picked or dropped) is kept as the library's path, so every studio finds it.
 The other programs on the computer (Pro, Rec, Import) use the same settings. A computer that sees the music under
 the library's own paths leaves it empty.
@@ -247,7 +249,7 @@ or with its own copy of the music (its paths pointing at the copy).
 ### Several computers on air: one on air, the others standby
 
 **Several stations in one library.** One library can hold several stations: the music and the users are shared,
-and each station has its own schedule, daily playlists, settings, cartwalls and history. In Sintoniza Pro,
+and each station has its own schedule, daily playlists, settings, cartwalls and history. In Aertonn Pro,
 **Station → New station…** makes one (it starts with a copy of the current station's settings, without its stream
 server, RDS name or website upload, and an empty schedule). Pro's log-in has a **Station** list when there are
 several, and **Station → Work on** switches later (Pro starts again on it, still logged in). Each studio's on-air program
@@ -258,19 +260,19 @@ there and nothing with the other stations' schedules, settings or users (the mus
 shared by all), and in Users sees and manages only that station's users (and adds users only for it); nobody changes
 their own stations.
 
-With a shared MySQL library every computer running Sintoniza Emi for the station knows the others. **One is on
+With a shared MySQL library every computer running Aertonn Broadcast for the station knows the others. **One is on
 air**; the others are **standby**: ready and silent — no playlist, no time signal, no stream, nothing in the play
 history — with an amber **STANDBY** bar at the top saying which computer is on air and what it is playing. One going on
 air in another's place streams if that one was streaming. The
 first to start goes on air. On the one on air the **STUDIO** lamp lists the standby computers;
-Sintoniza Pro's status bar shows them too.
+Aertonn Pro's status bar shows them too.
 
 - **Take on air** (or Play) on a standby computer puts it on air, after asking: the one on air stops and goes
   standby. In AUTO it starts the hour now from the item planned for now (what you put in its playlist yourself
   plays first).
 - **By itself**: when the computer on air hasn't answered for 15 s (it crashed, was switched off, lost the network),
   a standby one goes on air. Settings → Safety → *Several computers on air*: on or off, and after how long, for each
-  computer. A computer that should never take over (a production computer with Emi open) has it off.
+  computer. A computer that should never take over (a production computer with Broadcast open) has it off.
 - A computer cut off from the network keeps playing, as it can't know another took over: until it is back, both
   play. Then it finds the other on air and goes standby.
 - Carts still play on a standby computer (its own sound card), but don't go in the play history.
@@ -311,7 +313,7 @@ install (Windows: the app restarts on the new version; Linux: it asks for the pa
 
 ---
 
-## 2. Sintoniza Pro
+## 2. Aertonn Pro
 
 The station's production program, laid out as a workstation: a **menu** (File, Library, Programming, Traffic,
 Station, Help) and a **toolbar** at the top; the **tools** on the left (Home · Library: songs, categories, import ·
@@ -346,7 +348,7 @@ computer is on air and which are standby.
   playout takes them within a minute. The **time zone** is where the station is on air (*Each computer's own* by
   default): with one set, the schedule, daily playlists, time signal and takes, clock, logs, as-run and reports go by
   the station's time whatever a studio's or server's clock says, and the date line shows it (*· Atlantic/Azores*);
-  each program takes a change the next time it starts (Emi and Pro say so), and backups keep the computer's clock.
+  each program takes a change the next time it starts (Broadcast and Pro say so), and backups keep the computer's clock.
   History kept before the zone was set stays in the computer's time it was written in.
 - **Categories** — the library's categories. Every station has the same eight at the top, which can't be renamed,
   moved or deleted: **Music**, **Jingles**, **Promos**, **ProgAutor** (shows recorded outside), **Fillers**,
@@ -360,7 +362,7 @@ computer is on air and which are standby.
   to the category of a folder above (Music for Music/80s), if there is one. Their other categories stay.
 - **Cartwalls** — the cartwalls every studio plays: New, Copy, Rename, Delete; click a cart to give it a file
   (or drop one on it), a colour and an icon, and listen to it.
-- **Import music** — Sintoniza Import, inside Pro.
+- **Import music** — Aertonn Import, inside Pro.
 - **Users** — the station's users and what each may do (below).
 
 ### Users and permissions
@@ -372,7 +374,7 @@ with the log-in until someone logs in (or **Close**). Each user has a name, a pa
 | Permission | Lets them |
 | --- | --- |
 | On air | the on-air program in the studio: playing, the playlist, the cartwall, the microphone |
-| Library | songs, categories, importing music (and Sintoniza Import) |
+| Library | songs, categories, importing music (and Aertonn Import) |
 | Programming | hour templates, daily playlists, events |
 | Voice tracks | record voice tracks (they see the daily playlists, but can't change the songs) |
 | Traffic | ad breaks, clients and campaigns |
@@ -393,7 +395,7 @@ Station settings → **Streaming** → *Count the listeners*: every minute the c
 how many listen from the Icecast (`status-json.xsl`) or Shoutcast (`statistics?json=1`, `7.html`) server's public
 statistics, no password needed, and keeps it in the database. *Statistics from*: empty for the stream server above, or
 another server's address (a stream from another encoder). *Mount points counted*: empty for the stream's, several
-added up (`/live, /live.aac`), `*` for every mount of the server. The **LISTENERS** lamp in Emi's status bar shows the
+added up (`/live, /live.aac`), `*` for every mount of the server. The **LISTENERS** lamp in Broadcast's status bar shows the
 number now (point at it for the server, or why it can't be read).
 
 **Station → Listeners** shows a day hour by hour (the bar is the average; point at it for the most and fewest), and for
@@ -409,7 +411,7 @@ a number of days, the songs not played in that time or never, those rested longe
 
 ### The studios' logs
 
-Each studio computer (on air or standby) sends its log to the library every 15 seconds (also what its watchdog, Sintoniza Rec and Pro
+Each studio computer (on air or standby) sends its log to the library every 15 seconds (also what its watchdog, Aertonn Rec and Pro
 write in it on that computer), and what it couldn't send while the database was away once it is back. **Station →
 Studios**: a computer and a day, its lines with the problems in red (the sound stalling, the database or the stream
 lost, silence, restarts, alerts, errors), **Only problems**, a search, and **Save as file…** to send them on. Kept 14
@@ -596,8 +598,8 @@ hour's first item, if it had only just started when the pips came, plays after t
   spot, for a period (*Last month*, *This month*, any dates) and one campaign or all: **On air** with the time it went
   out (a break that ends at its time starts a little before), **NOT ON AIR**, **On air, not booked**, **To come**.
   **Certificate to print…** opens it as a page to print or save as PDF for the client; **CSV…** for a spreadsheet.
-  With Sintoniza Rec recording the station, **▶ Listen** plays the selected advert as it went out, and **Save its
-  audio…** saves it as an MP3 to send to the client (Sintoniza Rec's folder on this computer, or **Change…** to
+  With Aertonn Rec recording the station, **▶ Listen** plays the selected advert as it went out, and **Save its
+  audio…** saves it as an MP3 to send to the client (Aertonn Rec's folder on this computer, or **Change…** to
   where its recordings are, e.g. a shared folder). The Home page warns when yesterday's booked adverts didn't go on air.
 
 ### Playlists (hour templates)
@@ -684,11 +686,11 @@ within N minutes (Station settings → Safety → fill music), never the same ar
 
 ---
 
-## 3. Sintoniza Import
+## 3. Aertonn Import
 
 Brings a folder of music into the library, in categories. It asks for a user with the *Library* permission.
 
-1. **Choose…** the folder (e.g. `D:\Music\Sintoniza`).
+1. **Choose…** the folder (e.g. `D:\Music\Aertonn`).
 2. **Into the category**: its name (by default the folder's), **Under** (one of the station's eight — Music by
    default — or a category under them), and the **Kind** for new categories (it follows the one it goes under).
 3. **Folders inside become sub-categories**: none, or 1–3 levels (`Music/80s/Rock` → *Music › 80s › Rock*).
@@ -702,7 +704,7 @@ Brings a folder of music into the library, in categories. It asks for a user wit
 
 ---
 
-## 4. Sintoniza Rec
+## 4. Aertonn Rec
 
 The station's recorder (from *gravação*): it records what goes out, all day, every day, and keeps it. The Lei da
 Rádio (art. 39.º) asks for the broadcasts to be recorded and kept at least 30 days. It doesn't need the library or a
@@ -710,7 +712,7 @@ user: it can run on the studio computer or on any other.
 
 **What it records** (⚙ Settings → Source): an **input** of the computer — best, the desk's programme output into the
 sound card, so the microphones are in it — or the station's **stream** (a web address), which it opens again by
-itself if it drops. *Start Sintoniza Rec when I log in* makes it start recording on its own after a restart.
+itself if it drops. *Start Aertonn Rec when I log in* makes it start recording on its own after a restart.
 
 **The files** (Settings → Files): a folder with a folder a day inside it (`2026-10-21/RE_2026-10-21_10-00-00.mp3`),
 a new file every 5–60 minutes from a set minute (each new file starts before the old one stops: nothing is lost),
@@ -742,20 +744,20 @@ feed's web address: podcast apps need it for the episodes' links.
 
 ---
 
-## 5. Sintoniza Tempo
+## 5. Aertonn Tempo
 
 The studio clock, for a screen the presenter can see: hours and minutes large, the seconds under them and in a ring of
 60 lights lit round to the second, the hours as marks outside it, the station's name, the date and the time to the top
-of the hour. On a studio computer it goes by the station's time and name as Emi keeps them there (the time zone in Pro →
-Station settings → General; from its next start); on a computer without Emi, by the computer's clock. When Emi runs on
-the same computer, its red sign shows over the clock (**MIC LIVE**, **ON AIR · show**; out as soon as Emi closes).
+of the hour. On a studio computer it goes by the station's time and name as Broadcast keeps them there (the time zone in Pro →
+Station settings → General; from its next start); on a computer without Broadcast, by the computer's clock. When Broadcast runs on
+the same computer, its red sign shows over the clock (**MIC LIVE**, **ON AIR · show**; out as soon as Broadcast closes).
 Double-click or **F11**: full screen (**Esc** leaves it); it opens again on the screen it was on, full screen there if
 it was, never over the on-air program on another screen. Right-click: the ON AIR sign and the time to the top of the hour on
 or off, **Start with the computer**, Close. It needs neither the library nor a user.
 
 ---
 
-## 6. Sintoniza Online
+## 6. Aertonn Online
 
 The stream sender: it sends the station's sound to an Icecast or Shoutcast server and keeps it there, day and night.
 Use it when the stream should carry the desk's programme output (the microphones in it) rather than the playout's own
@@ -790,7 +792,7 @@ statistics), and what was sent.
 **Alerts** (Settings → Alerts): off the internet for more than a set time, on the backup server, no sound from the
 source, silence, and each one over, plus "still online" once a day if wanted; by Telegram, e-mail or a web address.
 
-**Security** (Settings → Security): *Go online by itself when it opens* and *Start Sintoniza Online when I log in*:
+**Security** (Settings → Security): *Go online by itself when it opens* and *Start Aertonn Online when I log in*:
 both together bring the station back on the internet after a power cut or a restart with nobody there. An optional
 **lock password** is asked for to stop streaming, change the settings or close (only its hash is kept); once given,
 it stays unlocked for a set number of minutes, or until **🔒 Lock**. Stopping and closing always ask first, and the
@@ -822,7 +824,7 @@ the songs of deleted folders are taken out; a drive or share that isn't connecte
   hour before → book the campaigns on the Clients tab.
 - **…change a song in tomorrow's 09:00?** Pro → Daily playlists → ▶ to tomorrow → 09:00 → select the song →
   Another song (or Remove and double-click one in the library).
-- **…put a folder of songs in Gold?** Sintoniza Import with that folder, *Into the category* Gold, no sub-categories.
+- **…put a folder of songs in Gold?** Aertonn Import with that folder, *Into the category* Gold, no sub-categories.
   Or in the on-air program: Folders tab → right-click the folder → Category → Gold.
 - **…give a presenter their own login?** Pro → Station → Users → New user → their name and a password → **Presenter**
   → Save user. They can work on air, record voice tracks in Pro and use the web remote, nothing else.
@@ -835,7 +837,7 @@ the songs of deleted folders are taken out; a drive or share that isn't connecte
 
 ## When something isn't right
 
-- **The playlist doesn't match Sintoniza Pro.** Press **Clear** in the on-air program: the playlist refills from
+- **The playlist doesn't match Aertonn Pro.** Press **Clear** in the on-air program: the playlist refills from
   the plan, from the item planned for that moment. If it runs ahead or behind, the line above the hour in Daily
   playlists says by how much; it catches up by the next hour.
 - **Only jingles and adverts play.** The songs' files have moved or been deleted: fix the categories' folders (Pro → Categories)

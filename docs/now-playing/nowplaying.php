@@ -1,6 +1,6 @@
 <?php
 /*
- * Now playing for the station's website: receives what Sintoniza Radio Broadcast system sends
+ * Now playing for the station's website: receives what Aertonn Broadcast sends
  * (Settings → Website) and keeps it in three files next to this page:
  *
  *   nowplaying.txt   one line: "Artist - Title" (the station name when nothing is on air)

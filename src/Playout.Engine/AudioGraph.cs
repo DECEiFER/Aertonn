@@ -49,7 +49,7 @@ sealed class AudioGraph
 
     readonly HashSet<int> _initialised = new();
     /// <summary>
-    /// How many graphs use each device. Several share a card in one program (Sintoniza Pro's listen bars, the cartwall
+    /// How many graphs use each device. Several share a card in one program (Aertonn Pro's listen bars, the cartwall
     /// editor, voice tracks): the card is opened by the first and let go by the last, not by whichever closes first.
     /// </summary>
     static readonly Dictionary<int, int> Users = new();

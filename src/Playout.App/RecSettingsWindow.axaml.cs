@@ -4,7 +4,7 @@ using Playout.Engine;
 
 namespace Playout.App;
 
-/// <summary>Sintoniza Rec's settings: where it records from, the files, listening, alerts. Closes with the new settings (null: cancelled).</summary>
+/// <summary>Aertonn Rec's settings: where it records from, the files, listening, alerts. Closes with the new settings (null: cancelled).</summary>
 public partial class RecSettingsWindow : Window
 {
     static readonly int[] Bitrates = [64, 96, 128, 160, 192, 256, 320];
@@ -94,7 +94,7 @@ public partial class RecSettingsWindow : Window
             _podcastShows[name] = box;
             PodcastShows.Children.Add(box);
         }
-        PodcastShowsNote.Text = shows.Count == 0 ? L.T("No shows here yet: the on-air program on this computer brings them from the schedule (Sintoniza Pro → Shows).") : "";
+        PodcastShowsNote.Text = shows.Count == 0 ? L.T("No shows here yet: the on-air program on this computer brings them from the schedule (Aertonn Pro → Shows).") : "";
         PodcastFolderButton.Click += async (_, _) => { if (await Pick(L.T("Folder for the podcast episodes")) is { } f) PodcastFolderBox.Text = f; };
         PodcastMakeButton.IsVisible = makeLatest != null;
         PodcastMakeButton.Click += async (_, _) =>
@@ -116,7 +116,7 @@ public partial class RecSettingsWindow : Window
             var s = FromUi();
             if (!s.Alerts.HasChannel) { TestAlertText.Text = L.T("Fill in Telegram, e-mail or a web address first."); return; }
             TestAlertText.Text = L.T("Sending…");
-            string problems = await AlertSender.SendAsync(s.Alerts, s.StationName.Length > 0 ? s.StationName : AppInfo.RecName, "test", true, L.T("test alert from Sintoniza Rec"));
+            string problems = await AlertSender.SendAsync(s.Alerts, s.StationName.Length > 0 ? s.StationName : AppInfo.RecName, "test", true, L.T("test alert from Aertonn Rec"));
             TestAlertText.Text = problems.Length == 0 ? L.T("Sent.") : problems;
         };
         CancelButton.Click += (_, _) => Close(null);

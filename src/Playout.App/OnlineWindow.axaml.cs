@@ -6,7 +6,7 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// Sintoniza Online: sends the station's sound (an input of this computer, or a stream it relays) to an Icecast or
+/// Aertonn Online: sends the station's sound (an input of this computer, or a stream it relays) to an Icecast or
 /// Shoutcast server and keeps it there: tried again every few seconds when it fails or drops, a backup server, silence
 /// or a fallback file while the source is quiet or stopped, alerts. Its level, listening live, what happened each day
 /// and today's figures. It goes online when it opens; a password can be asked for to stop it, change its settings or
@@ -62,7 +62,7 @@ public partial class OnlineWindow : Window
         {
             if (_closing || !_service.IsStreaming || e.IsProgrammatic) return;
             e.Cancel = true;
-            if (!await Unlocked(L.T("Close Sintoniza Online"))) return;
+            if (!await Unlocked(L.T("Close Aertonn Online"))) return;
             if (!await Dialogs.Confirm(this, L.T("Stop streaming?"), L.T("Closing takes the station off the internet. Close anyway?"), L.T("Stop and close"), enterConfirms: false)) return;
             _service.Note(L.T("Closed by hand"));
             _closing = true;

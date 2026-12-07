@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Sintoniza Online.app: the stream sender (SintonizaOnline, inside Sintoniza Emi.app); build.sh fills in @VERSION@. -->
+<!-- Aertonn Online.app: the stream sender (SintonizaOnline, inside Aertonn Broadcast.app); build.sh fills in @VERSION@. -->
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key>                 <string>Sintoniza Online</string>
-    <key>CFBundleDisplayName</key>          <string>Sintoniza Online</string>
+    <key>CFBundleName</key>                 <string>Aertonn Online</string>
+    <key>CFBundleDisplayName</key>          <string>Aertonn Online</string>
     <key>CFBundleIdentifier</key>           <string>net.cesararaujo.sintoniza.online</string>
     <key>CFBundleExecutable</key>           <string>sintoniza-online</string>
     <key>CFBundleIconFile</key>             <string>online</string>
@@ -13,7 +13,7 @@
     <key>CFBundleVersion</key>              <string>@VERSION@</string>
     <key>LSMinimumSystemVersion</key>       <string>12.0</string>
     <key>NSHighResolutionCapable</key>      <true/>
-    <key>NSMicrophoneUsageDescription</key> <string>Sintoniza Online streams the station from an input of this computer.</string>
+    <key>NSMicrophoneUsageDescription</key> <string>Aertonn Online streams the station from an input of this computer.</string>
     <key>NSHumanReadableCopyright</key>     <string>César Araújo — cesararaujo.net</string>
 </dict>
 </plist>

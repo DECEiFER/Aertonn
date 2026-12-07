@@ -1,7 +1,7 @@
 using Playout.Engine;
 namespace Playout.App;
 
-/// <summary>Sintoniza Pro → Shows: the shows in the week, live or automated, with their presenter, length and notes, and what is wrong with them.</summary>
+/// <summary>Aertonn Pro → Shows: the shows in the week, live or automated, with their presenter, length and notes, and what is wrong with them.</summary>
 public partial class ScheduleWindow
 {
     EntryCalendar? _showCalendar;

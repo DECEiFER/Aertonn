@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Sintoniza Pro.app: starts the main app as the schedule program; build.sh fills in @VERSION@. -->
+<!-- Aertonn Pro.app: starts the main app as the schedule program; build.sh fills in @VERSION@. -->
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key>                 <string>Sintoniza Pro</string>
-    <key>CFBundleDisplayName</key>          <string>Sintoniza Pro</string>
+    <key>CFBundleName</key>                 <string>Aertonn Pro</string>
+    <key>CFBundleDisplayName</key>          <string>Aertonn Pro</string>
     <key>CFBundleIdentifier</key>           <string>net.cesararaujo.sintoniza.schedule</string>
     <key>CFBundleExecutable</key>           <string>sintoniza-schedule</string>
     <key>CFBundleIconFile</key>             <string>schedule</string>

@@ -6,7 +6,7 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// Sintoniza Pro starting again on another station keeps who was logged in: the copy closing leaves a one-time code
+/// Aertonn Pro starting again on another station keeps who was logged in: the copy closing leaves a one-time code
 /// in this computer's settings folder (only its user can read it) and gives it to the new copy on its command line;
 /// the new copy takes it within a minute, once, and the file is gone. The code alone, or the file alone, logs no one in.
 /// </summary>

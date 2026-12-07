@@ -38,7 +38,7 @@
                 <StackPanel Spacing="14" Margin="0,12,0,0">
                     <Border Classes="computer" Background="#1A2233" CornerRadius="6" Padding="12,10">
                         <TextBlock TextWrapping="Wrap" Foreground="#AFC4F2" FontSize="13"
-                                   Text="Here: what belongs to this computer (sound cards, microphone, the library database, keys, the RDS encoder's connection). The station's settings — name and logo, crossfades, fill music, time signal, streaming, RDS texts, website, alerts, cartwalls, library folders and categories — are set in Sintoniza Pro, for every studio." />
+                                   Text="Here: what belongs to this computer (sound cards, microphone, the library database, keys, the RDS encoder's connection). The station's settings — name and logo, crossfades, fill music, time signal, streaming, RDS texts, website, alerts, cartwalls, library folders and categories — are set in Aertonn Pro, for every studio." />
                     </Border>
                     <StackPanel Classes="station">
                         <TextBlock Classes="label" Text="Station name" />
@@ -95,7 +95,7 @@
                                 <StackPanel x:Name="StationChoicePanel" IsVisible="False" Margin="0,12,0,0">
                                     <TextBlock Classes="label" Text="Station" />
                                     <ComboBox x:Name="StationBox" MinWidth="200"
-                                              ToolTip.Tip="The station this computer puts on air, when the library has several (Sintoniza Pro → Station → New station). Applies the next time the app starts." />
+                                              ToolTip.Tip="The station this computer puts on air, when the library has several (Aertonn Pro → Station → New station). Applies the next time the app starts." />
                                     <TextBlock x:Name="StationNote" Classes="note" MaxWidth="260" TextWrapping="Wrap" />
                                 </StackPanel>
                             </StackPanel>
@@ -146,7 +146,7 @@
                         <NumericUpDown x:Name="AudioBufferBox" Increment="5" FormatString="0"
                                        Width="160" HorizontalAlignment="Left" />
                         <TextBlock Classes="note" Margin="0,4,0,0"
-                                   Text="Defaults to 50 ms. Increase it if audio breaks up. Takes effect when Emi restarts." />
+                                   Text="Defaults to 50 ms. Increase it if audio breaks up. Takes effect when Broadcast restarts." />
                     </StackPanel>
                     <StackPanel Classes="computer">
                         <TextBlock Classes="label" Text="Outputs (one desk channel each)" />
@@ -383,7 +383,7 @@
                             <TextBlock Text="s" VerticalAlignment="Center" />
                         </WrapPanel>
                         <TextBlock Classes="note"
-                                   Text="With a MySQL / MariaDB library, every computer running Sintoniza Emi for the station is on air or standby: the first to start goes on air, the others wait silent (no playlist, time signal, stream or play history) and show which computer is on air. Take on air (or Play) on a standby computer puts it on air and the other one standby. Without this, a standby computer goes on air only when you press Take on air. A computer cut off from the network keeps playing: the one that took over plays too until it comes back." />
+                                   Text="With a MySQL / MariaDB library, every computer running Aertonn Broadcast for the station is on air or standby: the first to start goes on air, the others wait silent (no playlist, time signal, stream or play history) and show which computer is on air. Take on air (or Play) on a standby computer puts it on air and the other one standby. Without this, a standby computer goes on air only when you press Take on air. A computer cut off from the network keeps playing: the one that took over plays too until it comes back." />
                     </StackPanel>
 
                     <StackPanel Spacing="6" Classes="computer">
@@ -603,7 +603,7 @@
                             <TextBox x:Name="ListenersMountsBox" PlaceholderText="Empty: the mount point above" />
                         </StackPanel>
                     </Grid>
-                    <TextBlock Classes="note" Text="The computer on air reads the server's public statistics (no password needed), also when the stream comes from another encoder: give its address, e.g. http://stream.example.com:8000. Several mount points are added up: /live, /live.aac (* counts them all). The status bar shows the listeners now; Sintoniza Pro shows them hour by hour, beside what played." />
+                    <TextBlock Classes="note" Text="The computer on air reads the server's public statistics (no password needed), also when the stream comes from another encoder: give its address, e.g. http://stream.example.com:8000. Several mount points are added up: /live, /live.aac (* counts them all). The status bar shows the listeners now; Aertonn Pro shows them hour by hour, beside what played." />
                 </StackPanel>
             </TabItem>
             <!-- ───────── RDS ───────── -->
@@ -933,7 +933,7 @@
                             <SelectableTextBlock x:Name="RemoteAddressText" FontSize="15" FontWeight="SemiBold" />
                         </StackPanel>
                         <TextBlock Classes="note"
-                                   Text="It shows what is on air and next, and has Play, Pause, Next, Stop, AUTO, the cartwall, play now / remove and adding a song. An advert on air is only cut after a question, as on screen. The page asks for a Sintoniza user with the Web remote permission (Sintoniza Pro → Users); five wrong passwords lock it for a minute. It is plain HTTP: use it on the station's own network, or from outside only through the station's VPN — never open the port on the router." />
+                                   Text="It shows what is on air and next, and has Play, Pause, Next, Stop, AUTO, the cartwall, play now / remove and adding a song. An advert on air is only cut after a question, as on screen. The page asks for a Aertonn user with the Web remote permission (Aertonn Pro → Users); five wrong passwords lock it for a minute. It is plain HTTP: use it on the station's own network, or from outside only through the station's VPN — never open the port on the router." />
                     </StackPanel>
                 </StackPanel>
             </TabItem>
@@ -952,7 +952,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button x:Name="WebsiteButton" Content="cesararaujo.net" Classes="tool" />
                             <Button x:Name="SourceButton" Content="Source and releases on GitHub" Classes="tool" />
-                            <Button x:Name="SupportButton" Content="☕ Support Sintoniza" Classes="tool" ToolTip.Tip="Buy me a coffee: buymeacoffee.com/sintoniza" />
+                            <Button x:Name="SupportButton" Content="☕ Support upstream Sintoniza" Classes="tool" ToolTip.Tip="Buy me a coffee: buymeacoffee.com/sintoniza" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,6,0,0">
                             <Button x:Name="ManualButton" Content="User manual (PDF)" Classes="accent" />

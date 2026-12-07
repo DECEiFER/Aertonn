@@ -8,7 +8,7 @@ using Playout.Engine;
 namespace Playout.App;
 
 /// <summary>
-/// Sintoniza Pro → Listeners: a day's listener counts hour by hour (the average, the most and the fewest) and, for an
+/// Aertonn Pro → Listeners: a day's listener counts hour by hour (the average, the most and the fewest) and, for an
 /// hour, what played in it with the listeners when each item started.
 /// </summary>
 public partial class ListenersView : UserControl

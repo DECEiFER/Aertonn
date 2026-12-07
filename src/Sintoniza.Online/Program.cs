@@ -1,6 +1,6 @@
 namespace Sintoniza.Online;
 
-/// <summary>Sintoniza Online: sends the station's sound to the streaming server and keeps it there, as its own program.</summary>
+/// <summary>Aertonn Online: sends the station's sound to the streaming server and keeps it there, as its own program.</summary>
 static class Program
 {
     [STAThread]

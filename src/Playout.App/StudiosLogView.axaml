@@ -23,7 +23,7 @@
         </WrapPanel>
         <TextBlock DockPanel.Dock="Top" x:Name="StatusText" Classes="note" Margin="0,0,0,6" />
         <TextBlock DockPanel.Dock="Bottom" Classes="note" Margin="0,8,0,0"
-                   Text="Each computer on air sends its log here every 15 seconds (also what its watchdog, Sintoniza Rec and Pro write on it), and what it couldn't send while the database was away once it is back. Problems are in red: the sound stalling, the database or the stream lost, silence, restarts, alerts and errors. Kept 14 days; each computer also keeps its own log files (Settings → Safety → Open log folder)." />
+                   Text="Each computer on air sends its log here every 15 seconds (also what its watchdog, Aertonn Rec and Pro write on it), and what it couldn't send while the database was away once it is back. Problems are in red: the sound stalling, the database or the stream lost, silence, restarts, alerts and errors. Kept 14 days; each computer also keeps its own log files (Settings → Safety → Open log folder)." />
         <ListBox x:Name="LineList" Background="#13161C">
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="app:LogRow">

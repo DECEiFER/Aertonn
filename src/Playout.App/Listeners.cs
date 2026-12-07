@@ -9,7 +9,7 @@ using Playout.Engine;
 namespace Playout.App;
 
 /// <summary>
-/// Listener counts (the station's settings, Sintoniza Pro → Station settings → Streaming): the computer on air reads
+/// Listener counts (the station's settings, Aertonn Pro → Station settings → Streaming): the computer on air reads
 /// how many listen to the stream from the Icecast or Shoutcast server's public statistics every minute.
 /// </summary>
 public sealed class ListenerSettings
@@ -134,7 +134,7 @@ public static partial class ListenerStats
 
 /// <summary>
 /// Reads the listeners every minute (in the background) and keeps each count in the library (the listeners table),
-/// for Sintoniza Pro. Only the computer on air counts: the standby ones would count the same listeners again.
+/// for Aertonn Pro. Only the computer on air counts: the standby ones would count the same listeners again.
 /// </summary>
 public sealed class ListenerCounter : IDisposable
 {

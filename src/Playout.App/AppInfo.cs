@@ -1,17 +1,17 @@
 namespace Playout.App;
 
 /// <summary>
-/// The names shown to users. The on-air program is Sintoniza Emi (its executable SintonizaEmi); the packages, install
+/// The names shown to users. The on-air program is Aertonn Broadcast (its executable SintonizaEmi); the packages, install
 /// folders and settings folder keep the name RadioPlayout / radio-playout, so existing installs and settings carry on.
 /// </summary>
 public static class AppInfo
 {
-    /// <summary>The on-air program (from "emissão").</summary>
-    public const string Name = "Sintoniza Emi";
+    /// <summary>The on-air program.</summary>
+    public const string Name = "Aertonn Broadcast";
     /// <summary>Its window class on Linux (StartupWMClass in its .desktop file).</summary>
     public const string WmClass = "SintonizaEmi";
     /// <summary>The station's production program: its settings, library, categories, cartwalls, schedule and traffic.</summary>
-    public const string ScheduleName = "Sintoniza Pro";
+    public const string ScheduleName = "Aertonn Pro";
     /// <summary>Starts the app as the schedule program.</summary>
     public const string ScheduleArg = "--schedule";
     /// <summary>The program started again by itself (to work on another station): it waits for the closing copy's lock.</summary>
@@ -19,25 +19,25 @@ public static class AppInfo
     /// <summary>Its window class on Linux (StartupWMClass in its .desktop file).</summary>
     public const string ScheduleWmClass = "SintonizaPro";
     /// <summary>The import program: folders of audio into the library, in categories.</summary>
-    public const string ImportName = "Sintoniza Import";
+    public const string ImportName = "Aertonn Import";
     /// <summary>Starts the app as the import program.</summary>
     public const string ImportArg = "--import";
     /// <summary>Its window class on Linux (StartupWMClass in its .desktop file).</summary>
     public const string ImportWmClass = "SintonizaImport";
     /// <summary>The recorder: the station's sound kept as the law asks (its own program, SintonizaRec).</summary>
-    public const string RecName = "Sintoniza Rec";
+    public const string RecName = "Aertonn Rec";
     /// <summary>Starts the app as the recorder.</summary>
     public const string RecArg = "--rec";
     /// <summary>Its window class on Linux (StartupWMClass in its .desktop file).</summary>
     public const string RecWmClass = "SintonizaRec";
     /// <summary>The studio clock: hours, minutes, seconds and the date, for a screen in the studio (its own program, SintonizaTempo).</summary>
-    public const string TempoName = "Sintoniza Tempo";
+    public const string TempoName = "Aertonn Tempo";
     /// <summary>Starts the app as the studio clock.</summary>
     public const string TempoArg = "--tempo";
     /// <summary>Its window class on Linux (StartupWMClass in its .desktop file).</summary>
     public const string TempoWmClass = "SintonizaTempo";
     /// <summary>The stream sender: the station's sound to an Icecast or Shoutcast server, kept there (its own program, SintonizaOnline).</summary>
-    public const string OnlineName = "Sintoniza Online";
+    public const string OnlineName = "Aertonn Online";
     /// <summary>Starts the app as the stream sender.</summary>
     public const string OnlineArg = "--online";
     /// <summary>Its window class on Linux (StartupWMClass in its .desktop file).</summary>

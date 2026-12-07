@@ -1,7 +1,7 @@
 namespace Playout.App;
 
 /// <summary>
-/// The shows looked over (Sintoniza Pro's Shows page and Home, tomorrow's check): a show that starts again before it
+/// The shows looked over (Aertonn Pro's Shows page and Home, tomorrow's check): a show that starts again before it
 /// ends, two shows at the same time, a live show with no presenter, and how long the live ones keep the playout in
 /// ASSISTED.
 /// </summary>

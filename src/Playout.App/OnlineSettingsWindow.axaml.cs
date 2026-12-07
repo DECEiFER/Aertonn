@@ -5,7 +5,7 @@ using Playout.Library;
 
 namespace Playout.App;
 
-/// <summary>Sintoniza Online's settings: the source, the servers, reconnecting, listening, alerts, security. Closes with the new settings (null: cancelled).</summary>
+/// <summary>Aertonn Online's settings: the source, the servers, reconnecting, listening, alerts, security. Closes with the new settings (null: cancelled).</summary>
 public partial class OnlineSettingsWindow : Window
 {
     static readonly int[] Bitrates = [32, 48, 64, 96, 128, 160, 192, 256, 320];
@@ -96,7 +96,7 @@ public partial class OnlineSettingsWindow : Window
             var s = FromUi();
             if (!s.Alerts.HasChannel) { TestAlertText.Text = L.T("Fill in Telegram, e-mail or a web address first."); return; }
             TestAlertText.Text = L.T("Sending…");
-            string problems = await AlertSender.SendAsync(s.Alerts, s.StationName.Length > 0 ? s.StationName : AppInfo.OnlineName, "test", true, L.T("test alert from Sintoniza Online"));
+            string problems = await AlertSender.SendAsync(s.Alerts, s.StationName.Length > 0 ? s.StationName : AppInfo.OnlineName, "test", true, L.T("test alert from Aertonn Online"));
             TestAlertText.Text = problems.Length == 0 ? L.T("Sent.") : problems;
         };
 

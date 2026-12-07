@@ -10,7 +10,7 @@ namespace Playout.App;
 public enum DownloadSource { Link, Page, Ftp }
 
 /// <summary>
-/// A file fetched again and again (Sintoniza Pro → Station → Downloads), such as the news bulletin an agency puts on
+/// A file fetched again and again (Aertonn Pro → Station → Downloads), such as the news bulletin an agency puts on
 /// its website every hour: saved always under the same name, so the playlists and events that play it get the latest.
 /// </summary>
 public sealed class DownloadSettings

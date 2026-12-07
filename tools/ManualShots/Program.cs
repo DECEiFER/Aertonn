@@ -25,7 +25,12 @@ string T(string en, string inPortuguese) => pt ? inPortuguese : en;
 const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 var callouts = new Dictionary<string, Dictionary<string, double[]>>();
 
-AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
+AppBuilder.Configure<App>()
+    .UseSkia()
+    .WithInterFont()
+    .With(new Avalonia.Media.FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" })
+    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+    .SetupWithoutStarting();
 void Pump(int n = 10) { for (int i = 0; i < n; i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(40); } }
 bool WaitFor(Func<bool> ok, double seconds) { var until = DateTime.Now.AddSeconds(seconds); while (DateTime.Now < until) { if (ok()) return true; Pump(2); } return ok(); }
 void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -89,7 +94,7 @@ Audio(Path.Combine(newsDir, T("News 09h.mp3", "Noticiário 09h.mp3")), 120, T("N
 string horoscopeDir = Path.Combine(media, T("Horoscope", "Horóscopo"));
 string[] horoscopeDays = pt ? ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"] : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 foreach (var d in horoscopeDays) Audio(Path.Combine(horoscopeDir, $"{T("Horoscope", "Horóscopo")} {d}.mp3"), 90, $"{T("Horoscope", "Horóscopo")} {d}", "Rádio Exemplo", "2025", false);
-// New music not in the library yet, for Sintoniza Import
+// New music not in the library yet, for Aertonn Import
 string incoming = Path.Combine(media, T("New releases", "Novidades"));
 string[] genres = ["Pop", "Dance", T("Portuguese", "Portuguesa")];
 string[] newArtists = ["Marta Lume", "Echo Park Radio", "Duarte Vale", "Night Swim", "Inês Prado", "Coastline"];
@@ -330,7 +335,7 @@ Shot(main, "main-folders", "FoldersTab", "Library");
 main.FindControl<Avalonia.Controls.Primitives.ToggleButton>("CartwallTab")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 Pump(10);
 
-// Settings, tab by tab: this computer's (the on-air program) and the station's (Sintoniza Pro)
+// Settings, tab by tab: this computer's (the on-air program) and the station's (Aertonn Pro)
 string[] settingsTabs = ["station", "audio", "microphone", "timesignal", "takes", "safety", "library", "shortcuts", "streaming", "rds", "website", "alerts", "playlist", "screen", "gpio", "remote", "about"];
 void SettingsShots(SettingsWindow sw, string prefix)
 {
@@ -628,7 +633,7 @@ Pump(20);
 Shot(schedule, "users", "UserList", "AddButton", "NameBox", "PasswordBox", "EnabledBox", "AdminPresetButton", "PermissionPanel", "SaveUserButton");
 schedule.Close();
 
-// The log-in, as Sintoniza Pro opens
+// The log-in, as Aertonn Pro opens
 var login = new LoginWindow(db, AppInfo.ScheduleName, null, null, station.StationName) { Width = 420 };
 login.FindControl<LoginPanel>("Panel")!.FindControl<TextBox>("UserBox")!.Text = "ana";
 login.Show();
@@ -636,7 +641,7 @@ Pump(20);
 Shot(login, "login", "UserBox", "PasswordBox", "LoginButton");
 login.Close();
 
-// ───────────────────────── Sintoniza Import ─────────────────────────
+// ───────────────────────── Aertonn Import ─────────────────────────
 
 var import = new ImportWindow(db, null);
 import.Show();
@@ -650,7 +655,7 @@ Pump(20);
 Shot(import, "import", "FolderBox", "ChooseButton", "NameBox", "ParentBox", "KindBox", "LevelsBox", "AlsoInRadio", "PreviewButton", "PlanList", "ImportButton");
 import.Close();
 
-// ───────────────────────── Sintoniza Rec ─────────────────────────
+// ───────────────────────── Aertonn Rec ─────────────────────────
 
 // The recordings of this morning, an hour a file, in a folder of the demo station (never the user's Music folder).
 string recFolder = Path.Combine(work, T("Recordings", "Gravações"));
@@ -686,9 +691,9 @@ Shot(recSettings, "rec-alerts", "SilenceDbBox", "AliveBox", "TelegramTokenBox", 
 recSettings.Close();
 rec.Close();
 
-// ───────────────────────── Sintoniza Tempo ─────────────────────────
+// ───────────────────────── Aertonn Tempo ─────────────────────────
 
-// The studio clock at a moment with the mic open in the studio (the sign as Emi writes it).
+// The studio clock at a moment with the mic open in the studio (the sign as Broadcast writes it).
 StudioSign.Show("MIC LIVE");
 var tempo = new TempoWindow { Width = 820, Height = 900 };
 tempo.FindControl<StudioClock>("Clock")!.Fixed = DateTime.Today.AddHours(10).AddMinutes(41).AddSeconds(37);
@@ -698,7 +703,7 @@ Shot(tempo, "tempo", "StationText", "SignBox", "Clock", "DateText", "TopText");
 tempo.Close();
 StudioSign.Show(null);
 
-// ───────────────────────── Sintoniza Online ─────────────────────────
+// ───────────────────────── Aertonn Online ─────────────────────────
 
 // Streaming to a stand-in server on this computer (it takes the stream as Icecast does: never a real server), relaying
 // a song it also serves (so the meters move; nothing of this computer's is opened), with a morning's events.

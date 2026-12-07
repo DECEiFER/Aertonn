@@ -10,13 +10,13 @@ namespace Playout.App;
 /// <param name="Name">Its name in the Run key (the playout keeps its first one, so an existing setting carries on).</param>
 sealed class Autostart(string Name, string LinuxName, string MacLabel, string DisplayName, string Icon)
 {
-    /// <summary>The on-air program, Sintoniza Emi.</summary>
+    /// <summary>The on-air program, Aertonn Broadcast.</summary>
     public static readonly Autostart Playout = new("RadioPlayout", "radio-playout.desktop", "net.cesararaujo.radioplayout", AppInfo.Name, "radio-playout");
-    /// <summary>The recorder, Sintoniza Rec.</summary>
+    /// <summary>The recorder, Aertonn Rec.</summary>
     public static readonly Autostart Rec = new("SintonizaRec", "sintoniza-rec.desktop", "net.cesararaujo.sintonizarec", AppInfo.RecName, "radio-playout-rec");
-    /// <summary>The stream sender, Sintoniza Online.</summary>
+    /// <summary>The stream sender, Aertonn Online.</summary>
     public static readonly Autostart Online = new("SintonizaOnline", "sintoniza-online.desktop", "net.cesararaujo.sintonizaonline", AppInfo.OnlineName, "radio-playout-online");
-    /// <summary>The studio clock, Sintoniza Tempo.</summary>
+    /// <summary>The studio clock, Aertonn Tempo.</summary>
     public static readonly Autostart Tempo = new("SintonizaTempo", "sintoniza-tempo.desktop", "net.cesararaujo.sintonizatempo", AppInfo.TempoName, "radio-playout-tempo");
 
     /// <summary>The program to start; null when run through "dotnet" (built from source), where this isn't offered.</summary>

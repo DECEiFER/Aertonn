@@ -235,7 +235,7 @@ public partial class MainWindow : IRemoteHandler
         return new { ok = true };
     }
 
-    /// <summary>A Sintoniza user with the web remote permission.</summary>
+    /// <summary>A Aertonn user with the web remote permission.</summary>
     public Task<string?> LogIn(string user, string password) => Task.Run(() =>
         _library.Db is { } db && new UserStore(db).LogIn(user, password) is { } u && u.Can(Permission.Remote) && u.MayUse(CurrentStation.Id) ? u.Name : null);
 

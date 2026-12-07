@@ -139,7 +139,7 @@ public partial class MainWindow
 
     readonly Dictionary<string, Lamp> _lampInfo = new();
 
-    /// <summary>A lamp clicked: its settings on this computer, else what it says (station settings are in Sintoniza Pro).</summary>
+    /// <summary>A lamp clicked: its settings on this computer, else what it says (station settings are in Aertonn Pro).</summary>
     async void LampClicked(string id)
     {
         if (!_lampInfo.TryGetValue(id, out var lamp)) return;
@@ -157,7 +157,7 @@ public partial class MainWindow
                 L.F("The sound card has sent no sound for {0}: the stream goes on with {1}", Format.Duration(k.StreamStalled),
                     k.StreamOnFallback ? L.T("the fallback file") : L.T("silence"))));
         else Show(!_settings.UsesStreaming
-            ? new Lamp("stream", L.T("STREAM"), LampState.Off, L.T("Not set up"), L.T("No stream set up (Sintoniza Pro → Station settings → Streaming)"))
+            ? new Lamp("stream", L.T("STREAM"), LampState.Off, L.T("Not set up"), L.T("No stream set up (Aertonn Pro → Station settings → Streaming)"))
             : new Lamp("stream", L.T("STREAM"), st switch { StreamState.OnAir => LampState.Ok, StreamState.Connecting => LampState.Warn, StreamState.Failed => LampState.Bad, _ => LampState.Off },
                 st switch
                 {
@@ -184,17 +184,17 @@ public partial class MainWindow
 
         Show(_web == null
             ? new Lamp("website", L.T("WEBSITE"), LampState.Off, IsStandby ? L.T("Standby") : L.T("Off"),
-                IsStandby ? L.T("The computer on air sends now playing") : L.T("Now playing for the website is off (Sintoniza Pro → Station settings → Website)"))
+                IsStandby ? L.T("The computer on air sends now playing") : L.T("Now playing for the website is off (Aertonn Pro → Station settings → Website)"))
             : new Lamp("website", L.T("WEBSITE"), _web.Error == null ? LampState.Ok : LampState.Bad, _web.Error == null ? L.T("Sending") : L.T("Can't send"),
                 _web.Error == null ? L.T("Website: now playing sent") : L.F("Website: can't send now playing ({0})", _web.Error)));
 
         var rec = RecService.ReadStatus();
         Show(new Lamp("rec", "REC", rec == null ? LampState.Off : !rec.Recording ? LampState.Bad : rec.SilentSeconds >= 30 ? LampState.Warn : LampState.Ok,
             rec == null ? L.T("Not running") : !rec.Recording ? L.T("NOT recording") : rec.SilentSeconds >= 30 ? L.F("Silence {0:0} s", rec.SilentSeconds) : L.T("Recording"),
-            rec == null ? L.T("Sintoniza Rec isn't running on this computer")
-            : !rec.Recording ? L.T("Sintoniza Rec is open but NOT recording")
-            : rec.SilentSeconds >= 30 ? L.F("Sintoniza Rec is recording silence ({0:0} s)", rec.SilentSeconds)
-            : L.F("Sintoniza Rec is recording: {0}", System.IO.Path.GetFileName(rec.File ?? ""))));
+            rec == null ? L.T("Aertonn Rec isn't running on this computer")
+            : !rec.Recording ? L.T("Aertonn Rec is open but NOT recording")
+            : rec.SilentSeconds >= 30 ? L.F("Aertonn Rec is recording silence ({0:0} s)", rec.SilentSeconds)
+            : L.F("Aertonn Rec is recording: {0}", System.IO.Path.GetFileName(rec.File ?? ""))));
 
         Show(new Lamp("library", L.T("LIBRARY"), _library.Db != null ? LampState.Ok : _library.Error != null ? LampState.Bad : LampState.Off,
             _library.Db != null ? L.T("Open") : _library.Error != null ? L.T("Can't reach") : L.T("None"),
@@ -258,13 +258,13 @@ public partial class MainWindow
         if (_listeners is not { } counter)
             return new Lamp("listeners", L.T("LISTENERS"), LampState.Off, IsStandby ? L.T("Standby") : L.T("Off"),
                 IsStandby ? L.T("The computer on air counts the listeners")
-                    : L.T("Listeners aren't counted (Sintoniza Pro → Station settings → Streaming)"));
+                    : L.T("Listeners aren't counted (Aertonn Pro → Station settings → Streaming)"));
         // A count that is minutes old: the counting stopped (the log says why).
         if (counter.Count != null && StationTime.Now - counter.CountedAt > TimeSpan.FromMinutes(3))
             return new Lamp("listeners", L.T("LISTENERS"), LampState.Warn, "?", L.F("Listeners: not counted since {0:HH:mm}", counter.CountedAt));
         if (counter.Count is { } count)
             return new Lamp("listeners", L.T("LISTENERS"), LampState.Ok, count.ToString(System.Globalization.CultureInfo.CurrentCulture),
-                L.F("{0} listening to the stream at {1:HH:mm} ({2}); Sintoniza Pro shows them hour by hour", count, counter.CountedAt, counter.Where));
+                L.F("{0} listening to the stream at {1:HH:mm} ({2}); Aertonn Pro shows them hour by hour", count, counter.CountedAt, counter.Where));
         return counter.Error is { } error
             ? new Lamp("listeners", L.T("LISTENERS"), LampState.Warn, "?", L.F("Listeners: can't read them from {0} ({1})", counter.Where, error))
             : new Lamp("listeners", L.T("LISTENERS"), LampState.Off, "…", L.F("Listeners: asking {0}…", counter.Where));
@@ -307,7 +307,7 @@ public partial class MainWindow
             L.T("Every hour left today with an hour template has its daily playlist"));
         return new Lamp("plan", L.T("TODAY'S PLAYLIST"), c.Missing[0] <= now.AddHours(1) ? LampState.Bad : LampState.Warn,
             Plural(c.Missing.Count, "{0} hour missing", "{0} hours missing"),
-            L.F("No daily playlist yet for {0} (Sintoniza Pro → Daily playlists makes them)", string.Join(", ", c.Missing.Select(h => h.ToString("HH:mm")))));
+            L.F("No daily playlist yet for {0} (Aertonn Pro → Daily playlists makes them)", string.Join(", ", c.Missing.Select(h => h.ToString("HH:mm")))));
     }
 
     /// <summary>
@@ -325,7 +325,7 @@ public partial class MainWindow
             else if (current != null && LiveInput.Is(current.Path)) text = L.T("ON AIR · LIVE INPUT");
         }
         bool lit = text != null;
-        StudioSign.Show(text); // for the studio clock (Sintoniza Tempo) on this computer
+        StudioSign.Show(text); // for the studio clock (Aertonn Tempo) on this computer
         OnAirSign.IsVisible = lit && _settings.Screen.OnAirSign;
         if (lit) OnAirSignText.Text = text;
         _signLit = lit;

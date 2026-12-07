@@ -1031,6 +1031,24 @@ public sealed class PlayoutEngine : IDisposable
         Emit(L.F("{0} scheduled items jumped over stay in the playlist, after {1}", skipped.Count, target.Display));
     }
 
+    /// <summary>Move the named on-air file to a position from the start of the file, preserving Play or Pause.</summary>
+    public void Seek(Guid trackId, double position) => Post(() =>
+    {
+        if (_standby || _current is not { } deck || deck.Track.Id != trackId || !Playable(deck.Track) || !double.IsFinite(position)) return;
+        double end = Math.Min(deck.Track.End, deck.Length);
+        if (end <= deck.Track.Start) return;
+        double target = Math.Clamp(position, deck.Track.Start, Math.Max(deck.Track.Start, end - 0.01));
+
+        // Move only this source. Other decks, carts and the stream keep their own buffers.
+        if (!BassMix.ChannelSetPosition(deck.Handle, Bass.ChannelSeconds2Bytes(deck.Handle, target), PositionFlags.Bytes))
+        {
+            Emit(L.F("Cannot seek in {0}: {1}", deck.Track.Display, Bass.LastError));
+            return;
+        }
+        _silentSince = null;
+        RearmMix();
+    });
+
     public void TogglePause() => Post(() =>
     {
         if (_current == null) return;
@@ -1401,6 +1419,8 @@ public sealed class PlayoutEngine : IDisposable
     void OnCrossfadePoint(int handle)
     {
         if (_current is not { } deck || deck.Handle != handle || !Advancing) return;
+        // A seek backwards can overtake a mix callback already queued by the decoder.
+        if (!deck.Track.IsStream && BeforePosition(deck, deck.MixAt)) return;
         if (NextTrack() is { } next && next.Id != _connecting && !StopsAfterBreak(next)) StartTrack(next, deck.MixFade);
     }
 
@@ -1422,6 +1442,12 @@ public sealed class PlayoutEngine : IDisposable
         PlaylistUpdated();
     }
 
+    static bool BeforePosition(Deck deck, double seconds)
+    {
+        long position = BassMix.ChannelGetPosition(deck.Handle, PositionFlags.Bytes);
+        return position >= 0 && position < Bass.ChannelSeconds2Bytes(deck.Handle, seconds);
+    }
+
     /// <summary>A deck reached its Cue Out: cut it, and if it is still the one on air, move on (AUTO) or stop.</summary>
     void OnCueOut(int handle)
     {
@@ -1432,6 +1458,7 @@ public sealed class PlayoutEngine : IDisposable
             FadeOutAndFree(handle, CueOutFadeSeconds);
             return;
         }
+        if (_current is { } deck && !deck.Track.IsStream && BeforePosition(deck, Math.Min(deck.Track.End, deck.Length))) return;
         if (Advancing && NextTrack() is { } next)
         {
             if (next.Id == _connecting)

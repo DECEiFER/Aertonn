@@ -1,4 +1,4 @@
-// Sintoniza's checks before a release (scripts/check.sh): the on-air engine, the on-air program and Sintoniza Pro,
+// Sintoniza's checks before a release (scripts/check.sh): the on-air engine, the on-air program and Aertonn Pro,
 // headless and with no sound (the "no sound" device), on a library and audio files of their own. Each check says what
 // it looks at; the program ends with 1 if any failed. Run it with its own settings folder (XDG_CONFIG_HOME): it writes
 // settings there.
@@ -516,7 +516,7 @@ Console.WriteLine("Settings");
     AppSettings.Change(s => s.LastUser = "ana");
     var after = AppSettings.Load();
     Check(after.PlaylistItems.Count == 2 && after.OnAirIndex == 1 && after.LastUser == "ana",
-        "Sintoniza Pro saving its settings keeps the on-air program's playlist");
+        "Aertonn Pro saving its settings keeps the on-air program's playlist");
     after.PlaylistItems = [];
     after.OnAirIndex = -1;
     after.Save();
@@ -639,15 +639,45 @@ Console.WriteLine("The on-air program (a library of its own)");
         station.Cartwalls = carts.Cartwalls;
         station.Cartwalls[0].Carts[0].Path = songs[1];
         version = pro.Save(station, version, "Pro checks");
-        Check(WaitUi(() => Equals(ToolTip.GetTip(tile), songs[1]), 4), "a cart saved by Pro appears in Emi before its next recovery check");
+        Check(WaitUi(() => Equals(ToolTip.GetTip(tile), songs[1]), 4), "a cart saved by Pro appears in Broadcast before its next recovery check");
         station.Cartwalls[0].Carts[0].Path = null;
         pro.Save(station, version, "Pro checks");
-        Check(WaitUi(() => ToolTip.GetTip(tile) == null, 4), "a cart cleared by Pro disappears in Emi before its next recovery check");
+        Check(WaitUi(() => ToolTip.GetTip(tile) == null, 4), "a cart cleared by Pro disappears in Broadcast before its next recovery check");
     }
     engine.AddFiles([songs[0]]);
     Pump(10);
     engine.Play();
     Check(WaitUi(() => engine.State == PlayerState.Playing, 5), "it plays");
+    {
+        win.LogIn(new SintonizaUser { Name = "Waveform check", Permissions = [Permission.OnAir] });
+        engine.TogglePause();
+        WaitUi(() => engine.State == PlayerState.Paused, 2);
+        var waveform = win.FindControl<Playout.App.Controls.WaveformView>("WaveOverview")!;
+        var decoded = typeof(MainWindow).GetField("_remoteWave",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        bool ready = WaitUi(() => decoded.GetValue(win) != null, 3);
+        double initial = engine.GetStatus().Position;
+
+        void ClickWave(double fraction)
+        {
+            var point = waveform.TranslatePoint(new Point(waveform.Bounds.Width * fraction, waveform.Bounds.Height / 2), win)!.Value;
+            win.MouseDown(point, MouseButton.Left);
+            win.MouseUp(point, MouseButton.Left);
+        }
+
+        ClickWave(0.65);
+        Pump(2);
+        Check(ready && Math.Abs(engine.GetStatus().Position - initial) < 0.1, "one click on the waveform leaves playback in place");
+        ClickWave(0.65);
+        Check(WaitUi(() => engine.GetStatus() is { State: PlayerState.Paused, Position: > 2.45 and < 2.7 }, 2),
+            "double-clicking the overview seeks forward and keeps the track paused");
+        ClickWave(0.2);
+        ClickWave(0.2);
+        Check(WaitUi(() => engine.GetStatus() is { State: PlayerState.Paused, Position: > 0.65 and < 0.9 }, 2),
+            "double-clicking to the left seeks backwards");
+        engine.TogglePause();
+        win.FindControl<Button>("LogoutButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
     var editor = new CueEditorWindow(engine, songs[0], "check");
     _ = editor.ShowDialog(win);
     Pump(20);
@@ -1043,7 +1073,7 @@ Console.WriteLine("Hour templates' targets (at least, at most, in a row)");
     var tooMany = Make(new HourTarget { Kind = TargetKind.AtLeast, Count = 12, CategoryId = portugal, CategoryName = "Portugal" });
     Check(tooMany.Problems.Any(p => p.Contains("Portugal") && p.Contains("at least 12")), $"a target the library can't meet is said ({string.Join("; ", tooMany.Problems)})");
 
-    // The music report (Sintoniza Pro → Library → Music report): an hour made to its target, counted; what played most;
+    // The music report (Aertonn Pro → Library → Music report): an hour made to its target, counted; what played most;
     // the songs not played for a while.
     {
         // Yesterday at 10: an hour gone by, with five Portuguese songs in it (its target: at least 5).
@@ -1161,9 +1191,9 @@ Console.WriteLine("Tomorrow's daily playlists looked over (Pro's Home, the alert
     Check(PlanCheck.Day(db, data, tomorrow, options) is { AllGood: true } fine && fine.Lines("Tomorrow").Count == 0, "…all made and there: nothing to tell");
 }
 
-// ───────────────────────── Sintoniza Pro ─────────────────────────
+// ───────────────────────── Aertonn Pro ─────────────────────────
 
-Console.WriteLine("Sintoniza Pro");
+Console.WriteLine("Aertonn Pro");
 {
     var settings = AppSettings.Load();
     var db = LibraryDb.Open(settings.Library);
@@ -1738,7 +1768,7 @@ Console.WriteLine("Now playing for the website (templates, files, the delay, son
 
 // ───────────────────────── The website's Test buttons ─────────────────────────
 
-Console.WriteLine("Station settings → Website: Test buttons (the page, each text and the cover), also in Sintoniza Pro");
+Console.WriteLine("Station settings → Website: Test buttons (the page, each text and the cover), also in Aertonn Pro");
 {
     string logo = Path.Combine(work, "web-test", "station-logo.png");
     Directory.CreateDirectory(Path.GetDirectoryName(logo)!);
@@ -1877,7 +1907,7 @@ Console.WriteLine("RDS: RT+ over UECP (as an encoder reads the frames)");
 
 // ───────────────────────── Release notes ─────────────────────────
 
-Console.WriteLine("Sintoniza Tempo (the studio clock)");
+Console.WriteLine("Aertonn Tempo (the studio clock)");
 {
     var tempo = new TempoWindow { Width = 700, Height = 760 };
     var face = tempo.FindControl<StudioClock>("Clock")!;
@@ -1909,7 +1939,7 @@ Console.WriteLine("Sintoniza Tempo (the studio clock)");
     Pump(5);
 }
 
-Console.WriteLine("The studios' logs in Sintoniza Pro, and what is risky in a setup");
+Console.WriteLine("The studios' logs in Aertonn Pro, and what is risky in a setup");
 {
     var ldb = LibraryDb.Open(new LibrarySettings { File = Path.Combine(work, "studio-log.db") });
     Directory.CreateDirectory(AppLog.Folder);
@@ -1950,13 +1980,13 @@ Console.WriteLine("The studios' logs in Sintoniza Pro, and what is risky in a se
     int all = list.ItemCount;
     view.FindControl<CheckBox>("ProblemsBox")!.IsChecked = true;
     Pump(3);
-    Check(all >= 5 && list.ItemCount >= 2 && list.ItemCount < all, $"Sintoniza Pro → Station → Studios shows them, only the problems when asked ({list.ItemCount} of {all})");
+    Check(all >= 5 && list.ItemCount >= 2 && list.ItemCount < all, $"Aertonn Pro → Station → Studios shows them, only the problems when asked ({list.ItemCount} of {all})");
     host.Close();
     var setup = SetupCheck.Now();
     Check(setup.All(w => w.Short.Length > 0 && w.Text.Length > 0), $"what is risky in this computer's setup is looked at ({(setup.Count == 0 ? "nothing" : string.Join("; ", setup.Select(w => w.Short)))})");
 }
 
-Console.WriteLine("Shows as podcasts (Sintoniza Rec)");
+Console.WriteLine("Shows as podcasts (Aertonn Rec)");
 {
     string recFolder = Path.Combine(work, "rec-podcast"), podFolder = Path.Combine(work, "podcasts");
     if (Directory.Exists(podFolder)) Directory.Delete(podFolder, true);
@@ -2087,7 +2117,7 @@ Console.WriteLine("Listener counts (Icecast and Shoutcast statistics, every minu
         lock (asked) Check(asked.Count == 3 && asked[0].StartsWith("/statistics") && asked[1] == "/7.html" && asked[2] == "/status-json.xsl", $"…a Shoutcast stream on an Icecast server: Shoutcast's pages, then Icecast's ({string.Join(", ", asked)})");
     }
     var now = ListenersDb.Now(db, DateTime.Now);
-    Check(now is { Listeners: 17 } && ListenersDb.Read(db, DateTime.Today, DateTime.Today).Any(l => l.Listeners == 17), "…and keeps the count in the library, for Sintoniza Pro");
+    Check(now is { Listeners: 17 } && ListenersDb.Read(db, DateTime.Today, DateTime.Today).Any(l => l.Listeners == 17), "…and keeps the count in the library, for Aertonn Pro");
     Check(ListenersDb.Now(db, DateTime.Now, station + 1) == null, "…for its own station only");
     using (var down = new ListenerCounter(new ListenerSettings { Enabled = true, Server = $"http://127.0.0.1:{free}/nothing" }, "", 0, "/live", false, () => db))
         Check(Wait(() => down.Error != null, 10) && down.Count == null, $"a server that doesn't give statistics: an error, no count ({down.Error})");
@@ -2115,13 +2145,13 @@ Console.WriteLine("Listener counts (Icecast and Shoutcast statistics, every minu
         "the as-run report: the listeners beside each item (no column without counts)");
     Check(perHour.Rows.Count == 2 && perHour.Rows[0][1] == "08:00" && perHour.Rows[0][3] == "30", "the listeners report: one row per hour");
 
-    // Sintoniza Pro: the day's chart and what played in an hour.
+    // Aertonn Pro: the day's chart and what played in an hour.
     AsRunDb.Add(db, entries);
     var view = new ListenersView(db);
     var holder = new Window { Content = view, Width = 900, Height = 600 };
     holder.Show();
     view.DayBox.SelectedDate = day;
-    Check(WaitUi(() => view.Chart.Children.OfType<Panel>().Count(c => c.Children.Count > 0) == 2, 5), "Sintoniza Pro → Listeners: a bar for each hour counted");
+    Check(WaitUi(() => view.Chart.Children.OfType<Panel>().Count(c => c.Children.Count > 0) == 2, 5), "Aertonn Pro → Listeners: a bar for each hour counted");
     view.ShowHour(8);
     Check(view.PlayedList.ItemsSource is IEnumerable<object> rows && rows.Cast<string>().Any(r => r.Contains("24") && r.Contains("Check 1 - Tone 1")),
         "…and for an hour, what played with the listeners when it started");
@@ -2204,7 +2234,7 @@ Console.WriteLine("Stations");
     Check(allView.UserList.ItemCount == users.All().Count, "…the admin of every station sees everyone");
     allHolder.Close();
 
-    // The log-in of Sintoniza Pro: with several stations, which one is chosen there, for a user who may work on it.
+    // The log-in of Aertonn Pro: with several stations, which one is chosen there, for a user who may work on it.
     var proLogin = new LoginWindow(db, AppInfo.ScheduleName, null, null) { ChooseStation = true };
     proLogin.Show();
     var picker = proLogin.Panel.StationPicker;
@@ -2255,7 +2285,7 @@ Console.WriteLine("Stations");
     users.Delete(twoDj);
     users.Delete(both);
 
-    // Sintoniza Pro on another station than this computer's on-air program: each keeps its own when saving.
+    // Aertonn Pro on another station than this computer's on-air program: each keeps its own when saving.
     var emiCopy = AppSettings.Load(); // the on-air program's settings, read before Pro chose its station
     AppSettings.ForPro = true;
     AppSettings.Change(x => x.ProStation = second);
@@ -2263,7 +2293,7 @@ Console.WriteLine("Stations");
     emiCopy.LastUser = "on air " + Guid.NewGuid().ToString("N"); // the on-air program saves (as it does every few seconds)
     emiCopy.Save();
     var computer = AppSettings.Load();
-    Check(computer.ProStation == second && CurrentStation.Id == first, $"Sintoniza Pro's station stays when the on-air program saves; this computer's stays the on-air one's ({computer.ProStation}, {CurrentStation.Id})");
+    Check(computer.ProStation == second && CurrentStation.Id == first, $"Aertonn Pro's station stays when the on-air program saves; this computer's stays the on-air one's ({computer.ProStation}, {CurrentStation.Id})");
     Check(AppSettings.StationFile("as-run").EndsWith("as-run") && (CurrentStation.Id = second) == second && AppSettings.StationFile("as-run").EndsWith("as-run-" + second),
         "the as-run log and local copies are each station's own (as-run, as-run-2…)");
     CurrentStation.Id = first;
@@ -2272,7 +2302,7 @@ Console.WriteLine("Stations");
     CurrentStation.Id = first;
 }
 
-Console.WriteLine("Sintoniza Online (streams to a server and keeps it there)");
+Console.WriteLine("Aertonn Online (streams to a server and keeps it there)");
 {
     // A server that answers as Icecast does to a source: 200 with the right password, 401 with another; it counts what it gets.
     var main = new FakeIcecast("hackme");
@@ -2364,7 +2394,7 @@ Console.WriteLine("Sintoniza Online (streams to a server and keeps it there)");
     window.Show();
     Pump(5);
     Check(window.FindControl<TextBlock>("StateText")!.Text == "OFFLINE" && window.FindControl<Button>("LockButton")!.IsVisible,
-        "Sintoniza Online's window opens, offline, with its lock");
+        "Aertonn Online's window opens, offline, with its lock");
     var settingsWindow = new OnlineSettingsWindow(OnlineSettings.Load());
     settingsWindow.Show();
     Pump(3);
@@ -2391,7 +2421,7 @@ sealed class TestPins : IGpioPins
 }
 
 /// <summary>
-/// A stand-in for an Icecast server, for Sintoniza Online: a source with the right password gets 200 and is read (its
+/// A stand-in for an Icecast server, for Aertonn Online: a source with the right password gets 200 and is read (its
 /// bytes counted), with another one 401. Stop drops every source and stops answering, as a server that went away.
 /// </summary>
 sealed class FakeIcecast : IDisposable

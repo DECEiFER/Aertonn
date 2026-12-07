@@ -9,7 +9,7 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// Sintoniza Pro's frame (as professional radio software is laid out): a menu and a toolbar, the tools on the left
+/// Aertonn Pro's frame (as professional radio software is laid out): a menu and a toolbar, the tools on the left
 /// (with what is on air and the station under them), the tool chosen in the middle, and a status bar. It opens on a
 /// Home page: the clock, what is on air, today's plan, what needs attention, the library, the database and this computer.
 /// </summary>
@@ -230,8 +230,8 @@ public partial class ScheduleWindow
             if (f.station is { } read && (read.TimeZone ?? "").Trim() is var zone && zone != StationTime.Name && zone != _zoneTried)
             {
                 _zoneTried = zone;
-                AppLog.Write($"Sintoniza Pro: the station's time zone is now {(zone.Length > 0 ? zone : "each computer's own")}: from the next start");
-                SavedText.Text = L.F("The station's time zone is now {0}: Sintoniza Pro and the studios go by it when they start again",
+                AppLog.Write($"Aertonn Pro: the station's time zone is now {(zone.Length > 0 ? zone : "each computer's own")}: from the next start");
+                SavedText.Text = L.F("The station's time zone is now {0}: Aertonn Pro and the studios go by it when they start again",
                     zone.Length > 0 ? zone : L.T("each computer's own"));
             }
             _listening = f.listening;
@@ -730,7 +730,7 @@ public partial class ScheduleWindow
             : L.T("● Nothing on air");
         StatusStudios.Text = standby.Count > 0 ? onAir + " · " + L.F("standby: {0}", string.Join(", ", standby)) : onAir;
         ToolTip.SetTip(StatusStudios, string.Join("\n", list.Studios.Select(st =>
-            $"{st.Computer}: {(st.OnAir ? L.T("on air") : L.T("standby"))}, {Seen(list.Silent(st))}" + (st.Version.Length > 0 ? $", Sintoniza Emi {st.Version}" : "")
+            $"{st.Computer}: {(st.OnAir ? L.T("on air") : L.T("standby"))}, {Seen(list.Silent(st))}" + (st.Version.Length > 0 ? $", Aertonn Broadcast {st.Version}" : "")
             + string.Concat(st.Warnings.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(w => "\n   ⚠ " + w)))));
 
         static string Seen(TimeSpan ago) => ago < TimeSpan.FromSeconds(10) ? L.T("answering")

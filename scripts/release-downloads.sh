@@ -44,8 +44,8 @@ table=$(
     "Installer" "RadioPlayout-$version-win-x64-setup.exe" \
     ".zip (no installer)" "RadioPlayout-$version-win-x64.zip"
   section macOS \
-    "Apple Silicon (M1 and later)" "Sintoniza-$version-macos-arm64.dmg" \
-    "Intel" "Sintoniza-$version-macos-x64.dmg"
+    "Apple Silicon (M1 and later)" "Aertonn-$version-macos-arm64.dmg" \
+    "Intel" "Aertonn-$version-macos-x64.dmg"
   section Linux \
     ".deb (Debian, Ubuntu, Mint)" "radio-playout_$version-1_amd64.deb" \
     ".rpm (Fedora, openSUSE, RHEL)" "radio-playout-$version-1.x86_64.rpm" \

@@ -3,7 +3,7 @@ using Playout.Engine;
 
 namespace Playout.App;
 
-/// <summary>On air or standby: several computers running Sintoniza Emi for one station (see <see cref="StudioRole"/>).</summary>
+/// <summary>On air or standby: several computers running Aertonn Broadcast for one station (see <see cref="StudioRole"/>).</summary>
 public partial class MainWindow
 {
     StudioRole? _role;

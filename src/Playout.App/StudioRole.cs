@@ -3,7 +3,7 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// Several computers running Sintoniza Emi for one station (a shared MySQL / MariaDB library): one is on air, the others
+/// Several computers running Aertonn Broadcast for one station (a shared MySQL / MariaDB library): one is on air, the others
 /// are standby, ready and silent. Every couple of seconds this computer says it is running (the studios table) and
 /// reads which one is on air. The first to start goes on air; a standby goes on air when asked (Take on air) or by
 /// itself when the one on air hasn't answered for a while (Settings). A computer that finds another on air in its place

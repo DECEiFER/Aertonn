@@ -7,7 +7,7 @@ using Playout.Engine;
 namespace Playout.App;
 
 /// <summary>
-/// Listening in Sintoniza Pro: a file played on the Preview output (Settings → Audio), never on the on-air cards, with
+/// Listening in Aertonn Pro: a file played on the Preview output (Settings → Audio), never on the on-air cards, with
 /// play / pause, stop and a position to drag. The page says what is selected (<see cref="Selected"/>).
 /// </summary>
 public partial class ListenBar : UserControl

@@ -54,7 +54,7 @@
                     <TextBlock x:Name="MessageText" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="520" />
                 </StackPanel>
                 <TextBlock Classes="note"
-                           Text="Users are the station's: they log in to Sintoniza Pro and Sintoniza Import, to a playout's Settings and to the web remote, in every studio. Passwords are kept only as a secure hash. Change the first passwords (admin/admin, dj/dj)." />
+                           Text="Users are the station's: they log in to Aertonn Pro and Aertonn Import, to a playout's Settings and to the web remote, in every studio. Passwords are kept only as a secure hash. Change the first passwords (admin/admin, dj/dj)." />
             </StackPanel>
         </ScrollViewer>
     </Grid>

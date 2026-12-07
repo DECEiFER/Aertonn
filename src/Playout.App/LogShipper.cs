@@ -6,7 +6,7 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// Sends this computer's log to the library (Sintoniza Pro → Station → Studios), so what happened in a studio can be
+/// Sends this computer's log to the library (Aertonn Pro → Station → Studios), so what happened in a studio can be
 /// read from anywhere: every 15 s the new whole lines of the day's file (all that wrote there: the on-air program, its
 /// watchdog, Rec and Pro on this computer), the problems marked. Where it got to is kept, so lines written while the
 /// database was away are sent once it is back, and none twice. Runs on a timer of its own, never the screen's.

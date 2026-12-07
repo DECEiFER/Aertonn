@@ -7,7 +7,7 @@ using Playout.Engine;
 
 namespace Playout.App;
 
-/// <summary>Sintoniza Rec → Settings → Podcasts: the shows made into episodes from the recordings, and where they go.</summary>
+/// <summary>Aertonn Rec → Settings → Podcasts: the shows made into episodes from the recordings, and where they go.</summary>
 public sealed class PodcastSettings
 {
     public bool Enabled { get; set; }
@@ -44,7 +44,7 @@ public sealed class PodcastSettings
 public sealed record PodcastEpisode(string Show, DateTime Start, DateTime End, string File, long Bytes, double Seconds, bool Uploaded = false);
 
 /// <summary>
-/// Sintoniza Rec makes the shows into podcast episodes: once a show has ended and the recording file holding its end has
+/// Aertonn Rec makes the shows into podcast episodes: once a show has ended and the recording file holding its end has
 /// closed (its times one after the other are one show), its stretch of the recordings is saved as an MP3 in the podcast folder, the feed (podcast.xml) is
 /// written with the latest episodes, older ones are deleted, and both are sent where set (FTP or a folder). The shows
 /// are the schedule's as the on-air program on this computer last had it. What was made is remembered, so nothing is
@@ -319,7 +319,7 @@ sealed class PodcastMaker
     internal static string Feed(RecSettings rec, IReadOnlyList<PodcastEpisode> episodes)
     {
         var p = rec.Podcasts;
-        string title = p.Title.Trim().Length > 0 ? p.Title.Trim() : rec.StationName.Trim().Length > 0 ? rec.StationName.Trim() : "Sintoniza";
+        string title = p.Title.Trim().Length > 0 ? p.Title.Trim() : rec.StationName.Trim().Length > 0 ? rec.StationName.Trim() : "Aertonn";
         string address = p.Address.Trim();
         string Link(string file) => address.Length == 0 ? Uri.EscapeDataString(Path.GetFileName(file))
             : address.TrimEnd('/') + "/" + Uri.EscapeDataString(Path.GetFileName(file));

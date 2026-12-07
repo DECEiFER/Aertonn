@@ -7,7 +7,7 @@ using Playout.Engine;
 
 namespace Playout.App;
 
-/// <summary>Sintoniza Pro → Events: an event's series, a file for each weekday and for given dates.</summary>
+/// <summary>Aertonn Pro → Events: an event's series, a file for each weekday and for given dates.</summary>
 public partial class ScheduleWindow
 {
     ScheduledEvent? SelectedEvent => (EventList.SelectedItem as ScheduleRow)?.Item as ScheduledEvent;

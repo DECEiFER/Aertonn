@@ -9,7 +9,7 @@ namespace Playout.App;
 /// <summary>An item of a join: its file, what to call it and what it is (the crossfade depends on it).</summary>
 public sealed record SegueItem(string Path, string Title, TrackKind Kind);
 
-/// <summary>What the segue editor needs from the program that opens it (the playout, or Sintoniza Pro).</summary>
+/// <summary>What the segue editor needs from the program that opens it (the playout, or Aertonn Pro).</summary>
 public sealed class SegueHost
 {
     /// <summary>Opens a file on the Preview output, paused at the start (null: it can't be read).</summary>

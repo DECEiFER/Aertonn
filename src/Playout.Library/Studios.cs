@@ -2,7 +2,7 @@ using Dapper;
 
 namespace Playout.Library;
 
-/// <summary>A computer running Sintoniza Emi for a station: when it was last seen (UTC, the database's clock) and whether it is on air.</summary>
+/// <summary>A computer running Aertonn Broadcast for a station: when it was last seen (UTC, the database's clock) and whether it is on air.</summary>
 /// <param name="Streaming">It is streaming (or trying to): a standby computer going on air in its place streams too. Null:
 /// not known (it is starting, or an older version).</param>
 /// <param name="Warnings">What is risky in its setup ("on Wi-Fi", "on battery"…), a line each; empty when nothing is.</param>

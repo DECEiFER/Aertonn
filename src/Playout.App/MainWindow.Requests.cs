@@ -3,7 +3,7 @@ using Playout.Library;
 
 namespace Playout.App;
 
-/// <summary>A listener's request, taken by the staff (in Sintoniza Emi or the web remote), waiting for the presenter.</summary>
+/// <summary>A listener's request, taken by the staff (in Aertonn Broadcast or the web remote), waiting for the presenter.</summary>
 public sealed record SongRequest(Guid Id, string Path, string Title, string Artist, string Listener, string Message, string TakenBy, DateTime At)
 {
     public string Display => string.IsNullOrWhiteSpace(Artist) ? Title : $"{Artist} - {Title}";

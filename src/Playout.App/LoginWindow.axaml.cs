@@ -4,15 +4,15 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// Asks for a Sintoniza user (Sintoniza Pro and Sintoniza Import when they open, the playout's Settings, …). With a
+/// Asks for a Aertonn user (Aertonn Pro and Aertonn Import when they open, the playout's Settings, …). With a
 /// permission, only a user who has it gets in. The user it closes with (or null) is the answer.
 /// </summary>
 public partial class LoginWindow : Window
 {
-    /// <summary>Any station's user may log in (Sintoniza Import works on the shared library).</summary>
+    /// <summary>Any station's user may log in (Aertonn Import works on the shared library).</summary>
     public bool AnyStation { get => Panel.AnyStation; set => Panel.AnyStation = value; }
 
-    /// <summary>Sintoniza Pro: the station is chosen in the log-in too, when the library has several.</summary>
+    /// <summary>Aertonn Pro: the station is chosen in the log-in too, when the library has several.</summary>
     public bool ChooseStation { get => Panel.ChooseStation; set => Panel.ChooseStation = value; }
 
     /// <summary>The station chosen (this program's own when there was nothing to choose).</summary>

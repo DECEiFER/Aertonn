@@ -4,7 +4,7 @@ using Playout.Engine;
 namespace Playout.App;
 
 /// <summary>
-/// Sintoniza Online at work: streams with <see cref="OnlineStreamer"/>, keeps the day's events (a file a day, kept 90
+/// Aertonn Online at work: streams with <see cref="OnlineStreamer"/>, keeps the day's events (a file a day, kept 90
 /// days) and the day's figures (time online and off, connections lost, the longest time off, listeners), and sends
 /// alerts: off the air, on the backup server, silence, no sound from the source, "still online" once a day. Ticked once
 /// a second by the window (on its thread).
