@@ -814,7 +814,7 @@ public partial class MainWindow : Window, IShowsProblems
     void UpdateWaveforms(PlayerStatus st)
     {
         bool playing = st.State == PlayerState.Playing;
-        bool blend = _settings.Screen.BlendWaveforms && playing;
+        bool blend = _settings.Screen.BlendWaveforms && st.State != PlayerState.Stopped;
         var next = st.RepeatCurrent ? st.Current : NextItem();
         bool changed = st.PlaybackId != _wavePlaybackId;
         double? continuousPosition = null;
@@ -825,7 +825,7 @@ public partial class MainWindow : Window, IShowsProblems
             _remoteWave = null;
             // A scheduled handoff keeps the incoming waveform in the same position as its preview.
             WaveformView.UpcomingWave? handoff = null;
-            if (blend && _nextWave?.Id == st.Current?.Id && WaveMain.Upcoming is { } preview)
+            if (blend && playing && _nextWave?.Id == st.Current?.Id && WaveMain.Upcoming is { } preview)
             {
                 continuousPosition = WaveMain.HandoffPosition(preview);
                 if (continuousPosition != null) handoff = preview;
@@ -854,10 +854,7 @@ public partial class MainWindow : Window, IShowsProblems
             }
         }
 
-        if (!_settings.Screen.BlendWaveforms || st.State == PlayerState.Stopped)
-        {
-            WaveMain.ClearPrevious();
-        }
+        if (!blend) WaveMain.ClearPrevious();
 
         WaveMain.Upcoming = null;
         if (blend && _engine is { } engine && (st.RepeatCurrent || engine.AutoAdvance)

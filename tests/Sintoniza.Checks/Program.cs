@@ -928,16 +928,25 @@ Console.WriteLine("The on-air program (a library of its own)");
         var beforeMix = engine.GetStatus();
         Check(previewBeforeMix, $"the deck loads the upcoming waveform before crossing the Mix point " +
             $"(on air {beforeMix.Current?.Id == current.Id}, position {beforeMix.Position:0.00}, Mix {beforeMix.MixAt:0.00}, preview {wave.Upcoming != null})");
+        bool PausedPreviewShows(Waveform? expected)
+        {
+            var status = engine.GetStatus();
+            updateWaveforms.Invoke(win, [status]);
+            return status.State == PlayerState.Paused && wave.Upcoming?.Wave == expected;
+        }
+        engine.TogglePause();
+        Check(firstWave != null && WaitUi(() => PausedPreviewShows(firstWave), 5),
+            "pausing keeps the upcoming waveform visible");
         var first = rows.Items.OfType<PlaylistRow>().First(r => r.Track.Path == previewTracks[1]);
         var second = rows.Items.OfType<PlaylistRow>().First(r => r.Track.Path == previewTracks[2]);
         engine.Move([second.Id], 1);
-        Check(secondWave != null && WaitUi(() => wave.Upcoming?.Wave == secondWave, 5),
-            "moving a different song into the next slot updates the waveform preview");
+        Check(secondWave != null && WaitUi(() => PausedPreviewShows(secondWave), 5),
+            "moving a different song into the next slot while paused updates the waveform preview");
         engine.Remove(second.Id);
-        Check(firstWave != null && WaitUi(() => wave.Upcoming?.Wave == firstWave, 5),
-            "removing the next song shows its replacement");
+        Check(firstWave != null && WaitUi(() => PausedPreviewShows(firstWave), 5),
+            "removing the next song while paused shows its replacement");
         engine.Remove(first.Id);
-        Check(WaitUi(() => wave.Upcoming == null, 5), "the preview clears when nothing follows");
+        Check(WaitUi(() => PausedPreviewShows(null), 5), "the preview clears when nothing follows while paused");
         liveSettings.Screen.BlendWaveforms = false;
         engine.Stop();
         engine.Clear();
