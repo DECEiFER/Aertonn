@@ -19,6 +19,7 @@ engine for decoding, mixing and streaming.
 
 ## Features
 
+- **Window layout** remembers each main window's size and maximized state separately in Broadcast and Pro.
 - **On-air deck**: title and artist, the album cover (when the file has one), a scrolling waveform with a playhead, a full-track overview with the
   crossfade zone marked, elapsed/remaining time (turns red in the last 10 s), and the next item. Enable **Blend deck waveforms during track mixes** in Settings → Screen for an eased transition between overlapping tracks.
 - **Status lamps and the ON AIR sign**: in the status bar, a lamp for the studio, stream, listeners (with their number), RDS, website, Aertonn Rec,
@@ -61,6 +62,10 @@ engine for decoding, mixing and streaming.
   adds, renames, recolours, orders and deletes categories). Double-click or Enter adds a song to the playlist and
   shows it there. **Categories make a tree** (*Music › 80s › Rock*): choosing a category anywhere takes in the ones
   under it. **A song can be in several categories**: its own, and others it is also in (right-click → Also in).
+  The category picker in Library and the file import dialog has its own search. It sizes the open list to its
+  longest label within the screen and keeps that width while you scroll or search. Use the arrow keys and Enter
+  to choose a result. In Library, drop new files to open import choices, or select a category first to import
+  into it after confirmation. Adding a track to another category keeps its existing memberships.
   **Each category can have folders**: their songs (subfolders too) go in it, and so do new songs put there later;
   a folder added there is scanned by the library by itself.
   Right-click sets the category, tempo, voice and language of one or many songs. On the **Folders** tab, right-click

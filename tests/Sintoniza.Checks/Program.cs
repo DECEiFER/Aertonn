@@ -45,6 +45,57 @@ bool WaitUi(Func<bool> until, double seconds)
 }
 
 {
+    var picker = new Playout.App.Controls.CategoryPicker { Width = 170 };
+    var window = new Window { Width = 640, Height = 440, Content = picker };
+    var options = new[] { "All" }.Concat(Enumerable.Range(1, 150).Select(i => $"Category {i}"))
+        .Append("International › Canção and the longest category name in this library").ToArray();
+    picker.SetItems(options, options[0]);
+    window.Show();
+    Pump(4);
+    var toggle = picker.FindControl<ToggleButton>("PickerButton")!;
+    toggle.IsChecked = true;
+    toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    var popup = picker.FindControl<Avalonia.Controls.Primitives.Popup>("OptionsPopup")!;
+    var panel = picker.FindControl<Border>("OptionsPanel")!;
+    var search = picker.FindControl<TextBox>("CategorySearch")!;
+    Pump(4);
+    double width = panel.Width;
+    double renderedWidth = panel.Bounds.Width;
+    picker.DropList.ScrollIntoView(options.Length - 1);
+    Pump(4);
+    Check(popup.IsOpen && picker.DropList.ItemCount == options.Length && width > 320 && renderedWidth > 320 &&
+        panel.Width == width && panel.Bounds.Width == renderedWidth,
+        "the category popup measures the longest label before scrolling and keeps its width");
+    search.Text = "CANCAO";
+    Check(WaitUi(() => picker.DropList.ItemCount == 1, 2) && panel.Width == width,
+        "category search ignores case and accents and keeps the full-list width");
+    search.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+    Check(!popup.IsOpen && Equals(picker.SelectedItem, options[^1]), "Enter selects a matching category");
+    window.Close();
+}
+{
+    var path = Path.Combine(work, "reopen-size.json");
+    var window = new Window { Width = 720, Height = 480 };
+    WindowPlacement.Remember(window, path);
+    window.Show();
+    window.Width = 810;
+    window.Height = 520;
+    Pump(5);
+    window.WindowState = WindowState.Maximized;
+    Pump(5);
+    window.Close();
+
+    var reopened = new Window();
+    WindowPlacement.Remember(reopened, path);
+    bool normalSizeSaved = reopened.Width == 810 && reopened.Height == 520;
+    reopened.Show();
+    Pump(4);
+    Check(reopened.WindowState == WindowState.Maximized && normalSizeSaved,
+        "reopening restores the maximized state and preserves the previous normal window size");
+    reopened.Close();
+}
+
+{
     var views = Enum.GetValues<Playout.App.Controls.WaveformMode>().Select(mode =>
         new Playout.App.Controls.WaveformView { Mode = mode, Height = 72 }).ToArray();
     double pointsPerSecond = 50;
@@ -748,9 +799,9 @@ Console.WriteLine("The on-air program (a library of its own)");
             FileImportWindow? dialog = null;
             if (!WaitUi(() => (dialog = win.OwnedWindows.OfType<FileImportWindow>().FirstOrDefault())?
                 .FindControl<Button>("ImportButton")?.IsEnabled == true, 5) || dialog == null) return false;
-            var picker = dialog.FindControl<ComboBox>("CategoryBox")!;
-            bool noCategoryChosen = picker.SelectedIndex == 0;
-            picker.SelectedItem = picker.Items.Cast<object>().FirstOrDefault(x => x.ToString() == categoryName);
+            var picker = dialog.FindControl<Playout.App.Controls.CategoryPicker>("CategoryBox")!;
+            bool noCategoryChosen = Equals(picker.SelectedItem, picker.Items.First());
+            picker.SelectedItem = picker.Items.FirstOrDefault(x => x.ToString() == categoryName);
             dialog.FindControl<Button>("ImportButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             return noCategoryChosen;
         }

@@ -13,7 +13,7 @@ public partial class FileImportWindow : Window
         FilesLabel.Text = L.F("{0:N0} files to import", paths.Count);
         FilesList.ItemsSource = paths;
         CancelButton.Click += (_, _) => Close();
-        CategoryBox.SelectionChanged += (_, _) =>
+        CategoryBox.SelectionChanged += () =>
         {
             long? selected = (CategoryBox.SelectedItem as Choice)?.Id;
             ExtraCategories.IsEnabled = selected != null;
@@ -32,9 +32,8 @@ public partial class FileImportWindow : Window
                 var choices = CategoryTree.Flatten(categories).Select(x =>
                     new Choice(x.Category.Id, CategoryTree.PathOf(categories, x.Category.Id))).ToList();
                 var none = new Choice(null, L.T("No category"));
-                CategoryBox.ItemsSource = choices.Prepend(none).ToList();
                 ExtraCategories.ItemsSource = choices;
-                CategoryBox.SelectedItem = none;
+                CategoryBox.SetItems(choices.Prepend(none), none);
                 ImportButton.IsEnabled = true;
             }
             catch (Exception ex) { StatusText.Text = L.F("Library unavailable: {0}", ex.Message); }

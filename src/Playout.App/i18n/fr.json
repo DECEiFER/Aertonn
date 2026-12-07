@@ -2878,5 +2878,7 @@
  "The selected category no longer exists.": "La catégorie sélectionnée a été supprimée.",
  "Import “{0}” into “{1}”?": "Importer « {0} » dans « {1} » ?",
  "Import {0:N0} files into “{1}”?": "Importer {0:N0} fichiers dans « {1} » ?",
- "Import into category": "Importer dans la catégorie"
+ "Import into category": "Importer dans la catégorie",
+ "Search categories": "Rechercher des catégories",
+ "No matching categories": "Aucune catégorie correspondante"
 }

@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Playout.App.Controls"
         x:Class="Playout.App.FileImportWindow"
         Title="Import dropped files"
         Icon="/Assets/import.ico"
@@ -19,7 +20,7 @@
             </Border>
             <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,*">
                 <TextBlock Text="Category" Classes="caption" Margin="0,0,0,4" />
-                <ComboBox Grid.Row="1" x:Name="CategoryBox" HorizontalAlignment="Stretch" />
+                <c:CategoryPicker Grid.Row="1" x:Name="CategoryBox" HorizontalAlignment="Stretch" />
                 <TextBlock Grid.Row="2" Text="Also in" Classes="caption" Margin="0,12,0,4" />
                 <ListBox Grid.Row="3" x:Name="ExtraCategories" SelectionMode="Multiple,Toggle" />
             </Grid>

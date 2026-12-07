@@ -49,6 +49,7 @@ public partial class MainWindow : Window, IShowsProblems
     public MainWindow()
     {
         InitializeComponent();
+        WindowPlacement.Remember(this, Path.Combine(AppSettings.DataFolder, "broadcast-window.json"));
         Problems.Watch(this);
         Localization.Apply(this);
         Playlist.ItemsSource = _rows;

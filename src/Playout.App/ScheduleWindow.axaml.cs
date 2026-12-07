@@ -91,6 +91,7 @@ public partial class ScheduleWindow : Window, IShowsProblems
         _library = library;
         _settings = settings;
         InitializeComponent();
+        WindowPlacement.Remember(this, Path.Combine(AppSettings.DataFolder, "pro-window.json"));
         Problems.Watch(this);
         // One message at a time in the status bar: a new one takes the place of the last, whichever it was (an old
         // error never hides what a click just said).

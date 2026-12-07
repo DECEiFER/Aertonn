@@ -62,6 +62,8 @@ they are changed in Pro only.
 
 Double-click either waveform to jump to the point under the cursor, between Cue In and Cue Out. Enable **Blend deck waveforms during track mixes** in **Settings → Screen** to keep both waveforms moving through the handoff during overlapping playback. The standard view switches directly to the new waveform.
 
+Broadcast and Pro each remember their window size and whether they were maximized when closed.
+
 ### The screen
 
 - **Top left — the deck.** What is on air, with its waveform, **ELAPSED** / **REMAINING**, the **INTRO** countdown
@@ -148,6 +150,9 @@ on air; the plan isn't changed by that, and the as-run log has what really playe
 
 ### Library tab (Ctrl/Cmd+F)
 
+Open the category picker and type to filter its list. Use the arrow keys and Enter to choose a category. The
+list keeps its width while you scroll or search. The file import dialog uses the same primary category picker.
+
 Drop new files with no category selected to open import choices. Select a category before dropping files to
 import directly into it after confirmation. A track in another category can be added to the selected one without
 losing its existing memberships. A duplicate in the selected category shows a notification.
@@ -216,7 +221,7 @@ the database can be fixed.
 | Library | the database, automatic scans, **this computer's paths** (shared music under another path — see below) |
 | Shortcuts | keys for transport, MIC, stream and carts |
 | RDS | whether this computer sends to the RDS encoder, and how it reaches it |
-| Playlist | how much of the next hour the playlist shows |
+| Playlist | how much of the next hour to show and whether file drops offer to import new files |
 | Screen | the status lamps (a panel or small lights, which ones), big counters, the ON AIR sign, waveform blends |
 | GPIO | the desk's faders and lights, by a serial port, the network or MIDI: what each input does (fader start, Next, Stop, a cart) and what each output shows (on air, an advert, a live input, silence, the ON AIR sign for a studio lamp); an input can be the mic fader (MIC LIVE) — see below |
 | Remote | the web remote: on/off, port, its address (it logs in with the station's users) |

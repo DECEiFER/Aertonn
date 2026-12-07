@@ -41,7 +41,7 @@ public partial class TrackLibraryView : UserControl
             Query();
         });
         SearchBox.TextChanged += (_, _) => { _searchDelay.Stop(); _searchDelay.Start(); };
-        CategoryBox.SelectionChanged += (_, _) => Query();
+        CategoryBox.SelectionChanged += Query;
         EditCategoriesButton.Click += async (_, _) => await EditCategories();
         RefreshButton.Click += (_, _) => _service?.NotifyChanged(); // everything showing the library reads it again
 
@@ -99,7 +99,7 @@ public partial class TrackLibraryView : UserControl
         if (_service?.Db is not { } db)
         {
             ShowEmpty(_service?.Error ?? L.T("Opening the library…"));
-            CategoryBox.ItemsSource = null;
+            CategoryBox.SetItems([], null);
             StatusText.Text = "";
             return;
         }
@@ -112,14 +112,13 @@ public partial class TrackLibraryView : UserControl
             }
             var (categories, stats) = t.Result;
             _categories = categories;
-            var previous = (CategoryBox.SelectedItem as FilterItem)?.Name;
+            var previous = (CategoryBox.SelectedItem as FilterItem)?.Filter;
             var filters = new List<FilterItem> { new(L.T("All"), CategoryFilter.All) };
             // A category takes in the ones under it: shown indented beneath it.
             filters.AddRange(CategoryTree.Flatten(categories).Select(x => new FilterItem(new string(' ', 4 * x.Depth) + x.Category.Name, new CategoryFilter(x.Category.Id))));
             filters.Add(new FilterItem(L.T("No category"), new CategoryFilter(Uncategorised: true)));
             filters.Add(new FilterItem(L.T("Missing files"), new CategoryFilter(MissingFiles: true)));
-            CategoryBox.ItemsSource = filters;
-            CategoryBox.SelectedItem = filters.FirstOrDefault(f => f.Name == previous) ?? filters[0];
+            CategoryBox.SetItems(filters, filters.FirstOrDefault(f => f.Filter == previous) ?? filters[0]);
             StatusText.Text = stats.Tracks == 0 ? "" :
                 L.F("{0:N0} songs · {1:N0} h", stats.Tracks, stats.Hours) +
                 (stats.Uncategorised > 0 ? L.F(" · {0:N0} without category", stats.Uncategorised) : "") +

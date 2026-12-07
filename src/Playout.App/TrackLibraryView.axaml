@@ -1,13 +1,14 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="using:Playout.App"
+             xmlns:c="using:Playout.App.Controls"
              x:Class="Playout.App.TrackLibraryView"
              DragDrop.AllowDrop="True">
 
     <Grid RowDefinitions="Auto,Auto,*,Auto">
         <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
             <TextBox x:Name="SearchBox" PlaceholderText="Search all songs: artist, title, album…" FontSize="13" />
-            <ComboBox Grid.Column="1" x:Name="CategoryBox" Width="170" FontSize="12" MinHeight="0" Margin="6,0,0,0" VerticalAlignment="Stretch" />
+            <c:CategoryPicker Grid.Column="1" x:Name="CategoryBox" Width="170" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Stretch" />
             <Button Grid.Column="2" x:Name="EditCategoriesButton" Content="✎" Classes="tool" FontSize="12" Padding="7,3" Margin="4,0,0,0"
                     ToolTip.Tip="Edit categories: add, rename, colour, order, delete" />
             <Button Grid.Column="3" x:Name="RefreshButton" Content="⟳" Classes="tool" FontSize="12" Padding="7,3" Margin="4,0,0,0"

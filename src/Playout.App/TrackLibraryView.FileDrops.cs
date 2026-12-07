@@ -13,7 +13,7 @@ public partial class TrackLibraryView
         AddHandler(DragDrop.DragOverEvent, FileDragOver);
         AddHandler(DragDrop.DropEvent, FileDrop);
         // Items in the open picker can be hosted in a separate popup.
-        CategoryBox.ContainerPrepared += (_, e) =>
+        CategoryBox.DropList.ContainerPrepared += (_, e) =>
         {
             DragDrop.SetAllowDrop(e.Container, true);
             e.Container.RemoveHandler(DragDrop.DragOverEvent, FileDragOver);
@@ -34,8 +34,8 @@ public partial class TrackLibraryView
         var paths = DroppedFiles.Paths(e.DataTransfer);
         if (paths.Length == 0) return;
         e.Handled = true;
-        var target = (sender as ComboBoxItem)?.DataContext as FilterItem ?? CategoryBox.SelectedItem as FilterItem;
-        if (sender is ComboBoxItem) CategoryBox.IsDropDownOpen = false;
+        var target = (sender as ListBoxItem)?.DataContext as FilterItem ?? CategoryBox.SelectedItem as FilterItem;
+        if (sender is ListBoxItem) CategoryBox.Close();
         DropIntoLibrary(paths, target?.Filter.Id).Report();
     }
 
