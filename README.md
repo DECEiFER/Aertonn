@@ -25,17 +25,20 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
   executables, installers, and manuals use the Aertonn names.
 - **Audio and startup.** The playback buffer is configurable in **Settings → Audio**, with a 50 ms default.
   This eliminates the much-perceived and unnecessary buffer-induced delay in WASAPI.
+  The option to resume playback in Auto at startup is on by default.
 - **Deck and playlist.** Double-click the on-air waveform to seek. The optional waveform blend previews the
-  next file ahead of the Mix point and updates as the playlist changes. **INTRO (S)** shows each track's intro cue.
+  next file and its cue points, and updates as the playlist changes. The deck scrolls through the handoff.
+  **INTRO (S)** shows each track's intro cue. **Repeat** loops the track on air with a crossfade.
+  The last track or the track before a playlist pause plays through to Cue Out.
 - **DJ modes.** Auto advances and counts plays toward rotation. Assisted works the same as Auto but doesn't automatically
   load up rotations into the playlist. Manual is fully self-operated and does not advance the playlist automatically.
 - **File drops.** Enable the playlist import option to cue familiar files at the drop point and get import choices
   for new ones. Drop files into Library to choose or confirm categories. A file can belong to several categories.
 - **Cartwall.** Tiles show waveforms and trim leading and trailing silence. Drop files onto tiles in Broadcast.
   Cartwall edits push both ways between the apps, with polling as a fallback for shared libraries.
-- **Workstation preferences.** Search categories in a dropdown that keeps its width as you scroll. Broadcast
-  and Production remember window size and maximized state. Each app can remember a default account and optionally
-  sign in as that account at startup.
+- **Workstation preferences.** Search categories by name or parent path in a dropdown that keeps its width as you scroll. Broadcast
+  and Production remember window size and maximized state. In Production, **File → Broadcast sign-in preferences…**
+  sets Broadcast's default DJ and optional automatic sign-in. Production itself requires a qualified user login.
 - **Data and backups.** Aertonn migrates local data into the **Aertonn** app data folder. The default database
   backup destination is its **backups** subfolder.
 
