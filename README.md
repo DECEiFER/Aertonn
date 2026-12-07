@@ -420,7 +420,7 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
 - Remembers the playlist, carts and settings between runs.
 - **Never off air** (Settings → Safety):
   - **Silence detection**: if nothing is heard for a set time (default 15 s under -45 dB) while an item plays, AUTO
-    skips to the next item and a red SILENCE warning shows. After three silent items in a row it stops skipping
+    and ASSISTED skip to the next queued item and a red SILENCE warning shows. After three silent items in a row it stops skipping
     and only warns, because the fault is then the sound card or the output rather than the files.
   - **Fill music**: when the playlist runs out in AUTO, songs are added from chosen library categories (not the
     same song within 3 hours or the same artist within an hour, the longest-rested first, using every studio's

@@ -325,7 +325,7 @@
                             <TextBlock Text="seconds" VerticalAlignment="Center" />
                         </StackPanel>
                         <TextBlock Classes="note" Margin="28,0,0,0"
-                                   Text="A red SILENCE warning shows after 5 s of dead air while an item plays. When the time is up, AUTO skips to the next item; ASSISTED and MANUAL only warn. Carts count as sound; an open mic pauses the check." />
+                                   Text="A red SILENCE warning shows after 5 s of dead air while an item plays. After the configured time, AUTO and ASSISTED skip to the next queued item. MANUAL only warns. Carts count as sound. An open mic pauses the check." />
                     </StackPanel>
 
                     <StackPanel Spacing="6" Classes="station">

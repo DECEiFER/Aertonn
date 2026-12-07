@@ -117,7 +117,7 @@
                         <!-- Dead air: the output has been silent for a while although an item is playing -->
                         <Border Grid.Column="2" x:Name="SilenceBadge" Classes="badge cue" Background="{StaticResource OnAir}"
                                 HorizontalAlignment="Center" IsVisible="False"
-                                ToolTip.Tip="Nothing is being heard although an item is playing. AUTO skips to the next item (Settings → Safety).">
+                                ToolTip.Tip="Nothing is being heard although an item is playing. AUTO and ASSISTED skip to the next queued item (Settings → Safety).">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="SILENCE" />
                                 <TextBlock x:Name="SilenceTime" Classes="digits" />
