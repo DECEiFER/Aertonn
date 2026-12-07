@@ -45,7 +45,7 @@ public sealed class WaveformLoader
             if (_cache.Remove(path)) _order.Remove(path);
     }
 
-    static Waveform? Build(string path)
+    internal static Waveform? Build(string path)
     {
         int h = Bass.CreateStream(SharedPaths.ToLocal(path), 0, 0, BassFlags.Decode | BassFlags.Float);
         if (h == 0) return null;

@@ -298,7 +298,7 @@ public partial class MainWindow : Window, IShowsProblems
             DropIntoPlaylist(paths, insertAt, before, after).Report();
         });
 
-        Library.AddRequested += (paths, asNext) => AddPaths(paths, asNext ? NextInsertIndex() : -1, reveal: true);
+        Library.AddRequested += (paths, asNext) => AddPaths(paths, asNext ? NextInsertIndex() : -1, reveal: true, analyze: true);
         Tracks.AddRequested += (paths, asNext) => AddPaths(paths, asNext ? NextInsertIndex() : -1, reveal: true);
         Tracks.EditCuesRequested += async path => await EditCues(path, Path.GetFileNameWithoutExtension(path));
         Tracks.EditTagsRequested += async paths => await EditTags(paths);
@@ -967,10 +967,16 @@ public partial class MainWindow : Window, IShowsProblems
         double Tail(Track t, Track? next) => t.End - MixOf(t, next);
         var nextUp = startFrom >= 0 ? items[startFrom] : null;
         double lastTail = st.Current is { } cur ? Tail(cur, nextUp) : 0;
+        var clock = StationTime.Now;
+        bool hasEstimate = !st.RepeatCurrent && st.Current?.IsOpenEnded != true;
+        double? untilNext = hasEstimate && st.State != PlayerState.Playing && startFrom >= 0
+            ? st.Current is { } reference ? Math.Max(0, MixOf(reference, nextUp) - st.Position) : 0
+            : null;
+        static string Relative(double seconds) => "+" + Format.Duration(Math.Ceiling(Math.Max(0, seconds)));
 
         // A stream that plays until Stop has no end, so nothing after it has a start time.
         DateTime? at = st.State == PlayerState.Playing && current >= 0 && st.Current is { IsOpenEnded: false }
-            ? StationTime.Now.AddSeconds(Math.Max(0, MixOf(st.Current, nextUp) - st.Position))
+            ? clock.AddSeconds(Math.Max(0, MixOf(st.Current, nextUp) - st.Position))
             : null;
 
         var order = new List<PlaylistRow>(items.Count + _upcoming.Count);
@@ -986,6 +992,7 @@ public partial class MainWindow : Window, IShowsProblems
             if (!PlayedRow(i) || !_rowsById.TryGetValue(items[i].Id, out var row)) continue;
             row.HourMark = "";
             row.IsOverHour = false;
+            row.Eta = "";
             var played = items[i].PlayedAt!.Value;
             var local = StationTime.FromUtc(played);
             row.StartTime = local.Date == StationTime.Today ? local.ToString("HH:mm:ss") : local.ToString("ddd HH:mm");
@@ -994,11 +1001,11 @@ public partial class MainWindow : Window, IShowsProblems
             if (pastHour is { } ph && h > ph) row.HourMark = h.Date == StationTime.Today ? h.ToString("HH:mm") : h.ToString("HH:mm  ddd");
             if (pastHour == null || h > pastHour) pastHour = h;
         }
-        var clock = StationTime.Now;
         var lastHour = pastHour ?? new DateTime(clock.Year, clock.Month, clock.Day, clock.Hour, 0, 0);
         void Show(PlaylistRow row, DateTime t)
         {
             row.StartTime = t.ToString("HH:mm:ss");
+            row.Eta = hasEstimate ? Relative((t - clock).TotalSeconds) : "";
             row.StartAt = t;
             row.IsOverHour = PlanPlayer.OverHour(row, t);
             // The first ad break still to come (shown ahead, or already in the playlist), for the countdown.
@@ -1066,6 +1073,7 @@ public partial class MainWindow : Window, IShowsProblems
                     row.CutBy = ahead;
                     row.IsOverHour = true;
                     row.StartTime = "—";
+                    row.Eta = "";
                 }
                 lastTail = Tail(items[i], i + 1 < items.Count ? items[i + 1] : null);
                 at = items[i].IsOpenEnded ? null : t.AddSeconds(items[i].PlayLength - lastTail);
@@ -1075,6 +1083,10 @@ public partial class MainWindow : Window, IShowsProblems
                 row.StartTime = "";
                 row.IsOverHour = false;
                 row.StartAt = i == current && items[i].PlayedAt is { } on ? StationTime.FromUtc(on) : null;
+                row.Eta = i >= startFrom && untilNext is { } offset ? Relative(offset) : "";
+                if (i >= startFrom && untilNext is { } remaining)
+                    untilNext = items[i].IsOpenEnded ? null
+                        : remaining + items[i].PlayLength - Tail(items[i], i + 1 < items.Count ? items[i + 1] : null);
             }
             order.Add(row);
         }
@@ -1557,7 +1569,11 @@ public partial class MainWindow : Window, IShowsProblems
             FileTypeFilter = [new FilePickerFileType(L.T("Audio")) { Patterns = AudioFiles.Patterns }, FilePickerFileTypes.All],
         });
         var paths = files.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
-        if (paths.Count > 0) _engine?.AddFiles(paths);
+        if (paths.Count > 0 && _engine is { } engine)
+        {
+            engine.AddFiles(paths);
+            engine.AnalyzeImportedFiles(paths);
+        }
     }
 
     async Task OpenPlaylist()
@@ -1595,7 +1611,7 @@ public partial class MainWindow : Window, IShowsProblems
                 entries.Add(new PlaylistEntry { Path = Path.IsPathRooted(line) ? line : Path.GetFullPath(Path.Combine(baseDir, line)) });
             info = null;
         }
-        AddEntries(entries);
+        AddEntries(entries, analyze: true);
     }
 
     /// <summary>
@@ -1672,10 +1688,11 @@ public partial class MainWindow : Window, IShowsProblems
     static bool Playable(PlaylistEntry e) => e.IsStream || Takes.IsTake(e.Path) || SharedPaths.FileExists(e.Path);
 
     /// <summary>Adds saved or loaded playlist items in order: files that still exist, and streams.</summary>
-    void AddEntries(IEnumerable<PlaylistEntry> entries)
+    void AddEntries(IEnumerable<PlaylistEntry> entries, bool analyze = false)
     {
         if (_engine is not { } engine) return;
         var files = new List<string>();
+        var analyzePaths = new List<string>();
         foreach (var e in entries)
         {
             if (e.Event != null)
@@ -1690,6 +1707,7 @@ public partial class MainWindow : Window, IShowsProblems
                 if (!Playable(e)) continue;
                 Flush();
                 engine.AddItems([e.ToScheduled()]);
+                if (analyze && !e.IsStream && !Takes.IsTake(e.Path)) analyzePaths.Add(e.Path);
                 continue;
             }
             if (!e.IsStream && !Takes.IsTake(e.Path))
@@ -1702,12 +1720,14 @@ public partial class MainWindow : Window, IShowsProblems
             else engine.AddStream(e.Path, e.StreamName!, e.StreamSeconds);
         }
         Flush();
+        if (analyzePaths.Count > 0) engine.AnalyzeImportedFiles(analyzePaths);
 
         // The engine runs commands in order, so batching the files between streams keeps the order.
         void Flush()
         {
             if (files.Count == 0) return;
             engine.AddFiles(files.ToList());
+            if (analyze) analyzePaths.AddRange(files);
             files.Clear();
         }
     }
@@ -1761,7 +1781,7 @@ public partial class MainWindow : Window, IShowsProblems
     /// From the library (double-click, Enter, menu): select the new items and scroll to them, as at the end of a long
     /// playlist they would otherwise go unseen; and say so when a file isn't there.
     /// </param>
-    void AddPaths(IReadOnlyList<string> paths, int insertAt, bool reveal = false)
+    void AddPaths(IReadOnlyList<string> paths, int insertAt, bool reveal = false, bool analyze = false)
     {
         if (_engine is not { } engine) return;
         Task.Run(() =>
@@ -1775,6 +1795,7 @@ public partial class MainWindow : Window, IShowsProblems
             // Posted before the engine's own change, which comes after this on the UI thread.
             if (reveal) Dispatcher.UIThread.Post(() => _reveal = (files.ToHashSet(), _rowsById.Keys.ToHashSet(), DateTime.UtcNow));
             engine.AddFiles(files, insertAt);
+            if (analyze) engine.AnalyzeImportedFiles(files);
         });
     }
 

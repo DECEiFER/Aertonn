@@ -28,8 +28,8 @@ public sealed record AudioRouting(OutputRoute Music, OutputRoute Carts, OutputRo
 ///                       └─ split ─┴► Program (sum) ─► encoder (stream)
 ///   preview ► PreviewBus ───────► device mixer (card C, channels p..p+1)   (pre-listen; not in Program)
 /// </code>
-/// Buses and Program are decode mixers that live for the whole session; only the device mixers are rebuilt when
-/// the routing changes. Program is attached (silently, all-zero matrix) to the first deck's mixer, so that card's
+/// Buses and device mixers stay connected across solo and Deck mode changes. Program is attached silently to a
+/// device mixer, so that card's
 /// clock drives the stream. If the buses are on different cards their clocks can drift apart slightly over many
 /// hours; the split buffer absorbs it, but for long-running setups on two cards a desk return input is the more
 /// robust stream source.
@@ -37,10 +37,10 @@ public sealed record AudioRouting(OutputRoute Music, OutputRoute Carts, OutputRo
 sealed class AudioGraph
 {
     public const int SampleRate = 44100;
+    public const int SoloOutput = DeckOutputs.Count;
     const int SplitBufferMs = 4000;
 
     const BassFlags BusFlags = BassFlags.Decode | BassFlags.Float | BassFlags.MixerNonStop | BassFlags.MixerPositionEx;
-    public int MusicBus => MusicBusFor(0);
     public int CartBus { get; }
     public int Program { get; }
     public int PreviewBus { get; }
@@ -50,15 +50,16 @@ sealed class AudioGraph
         public readonly int Bus = bus, Output = output, Program = program;
         public volatile DeviceOutput? Device;
     }
-    sealed record DeviceOutput(int Mixer, int Channels);
-    readonly MusicChannel?[] _music = new MusicChannel?[DeckOutputs.Count];
+    sealed record DeviceOutput(int Mixer, int Channels, int FirstChannel);
+    readonly MusicChannel?[] _music = new MusicChannel?[DeckOutputs.Count + 1];
     readonly int _cartOut, _cartProg;
     readonly int? _forcedDevice;
 
-    // device number -> (mixer handle, channel count). Rebuilt by Apply.
+    // One stable mixer per physical device, shared by every route on that device.
     readonly Dictionary<int, (int Mixer, int Channels)> _outputs = new();
-    volatile int _cartDeviceMixer, _previewDeviceMixer;
-    volatile int _cartDeviceChannels = 2, _previewDeviceChannels = 2;
+    volatile DeviceOutput? _cartDevice, _previewDevice;
+    DeviceOutput? _programClock;
+    volatile int _primaryOutput = SoloOutput;
     volatile bool _previewOnAir;
 
     readonly HashSet<int> _initialised = new();
@@ -79,7 +80,6 @@ sealed class AudioGraph
         CartBus = Check(BassMix.CreateMixerStream(SampleRate, 2, BusFlags), "cart bus");
         Program = Check(BassMix.CreateMixerStream(SampleRate, 2, BassFlags.Decode | BassFlags.Float | BassFlags.MixerNonStop), "program mixer");
         PreviewBus = Check(BassMix.CreateMixerStream(SampleRate, 2, BusFlags), "preview bus");
-        _music[0] = CreateMusicChannel();
 
         _cartOut = Check(BassMix.CreateSplitStream(CartBus, BassFlags.Decode, null), "cart split");
         _cartProg = Check(BassMix.CreateSplitStream(CartBus, BassFlags.Decode, null), "cart program split");
@@ -93,64 +93,49 @@ sealed class AudioGraph
         int bus = Check(BassMix.CreateMixerStream(SampleRate, 2, BusFlags), "music bus");
         int output = Check(BassMix.CreateSplitStream(bus, BassFlags.Decode, null), "music split");
         int program = Check(BassMix.CreateSplitStream(bus, BassFlags.Decode, null), "music program split");
+        var duck = Bass.ChannelGetAttribute(_cartOut, ChannelAttribute.Volume);
+        Bass.ChannelSetAttribute(output, ChannelAttribute.Volume, duck);
+        Bass.ChannelSetAttribute(program, ChannelAttribute.Volume, duck);
         Check(BassMix.MixerAddChannel(Program, program, BassFlags.Default) ? program : 0, "music program input");
         return new(bus, output, program);
     }
 
     public int MusicBusFor(int index) => _music[index]!.Bus;
+    public int PrimaryOutput => _primaryOutput;
 
-    /// <summary>(Re)builds the device side of the graph. Safe to call while playing; there is a short gap on the outputs.</summary>
+    /// <summary>Updates the configured routes while leaving the other mode's sources and device mixers connected.</summary>
     public void Apply(AudioRouting routing)
     {
-        int cartDevice = Resolve(routing.Carts.Device);
-        int previewDevice = Resolve(routing.Preview.Device);
-        EnsureInit(cartDevice);
-        EnsureInit(previewDevice);
-        for (int i = 0; i < _music.Length; i++)
+        var cart = ResolveOutput(routing.Carts);
+        var preview = ResolveOutput(routing.Preview);
+        var outputs = routing.Decks is { } decks
+            ? new[] { ResolveOutput(decks.A), ResolveOutput(decks.B), ResolveOutput(decks.C) }
+            : new[] { ResolveOutput(routing.Music) };
+        int primary = routing.Decks == null ? SoloOutput : 0;
+        var oldPrimary = _music[primary]?.Device;
+        for (int i = 0; i < outputs.Length; i++)
         {
-            if (i > 0 && routing.Decks == null && _music[i] == null) break;
-            EnsureInit(Resolve((routing.Decks?[i] ?? routing.Music).Device));
+            var music = _music[primary + i] ??= CreateMusicChannel();
+            Route(music.Output, music.Device, outputs[i]);
+            music.Device = outputs[i];
         }
-        if (routing.Decks != null)
-            for (int i = 1; i < _music.Length; i++)
-                _music[i] ??= CreateMusicChannel();
+        Route(_cartOut, _cartDevice, cart);
+        Route(PreviewBus, _previewDevice, preview);
 
-        foreach (var music in _music)
-            if (music != null) BassMix.MixerRemoveChannel(music.Output);
-        BassMix.MixerRemoveChannel(_cartOut);
-        BassMix.MixerRemoveChannel(Program);
-        BassMix.MixerRemoveChannel(PreviewBus);
-        foreach (var (mixer, _) in _outputs.Values)
-            Bass.StreamFree(mixer);
-        _outputs.Clear();
-
-        var (cartMixer, cartChannels) = OutputFor(cartDevice);
-        var (previewMixer, previewChannels) = OutputFor(previewDevice);
-
-        bool previewOnAir = SamePair(previewDevice, routing.Preview, cartDevice, routing.Carts, cartChannels);
-        for (int i = 0; i < _music.Length && _music[i] is { } music; i++)
+        // Keep the stream clock through a mode switch. Move it only if its device is explicitly rerouted.
+        if (_programClock == null || (primary == _primaryOutput && oldPrimary is { } previous &&
+            previous.Mixer == _programClock.Mixer && previous.Mixer != outputs[0].Mixer))
         {
-            // Existing playback on B or C can finish when the operator switches back to solo.
-            var route = routing.Decks?[i] ?? routing.Music;
-            int device = Resolve(route.Device);
-            var (mixer, channels) = OutputFor(device);
-            Attach(mixer, channels, music.Output, route.FirstChannel);
-            music.Device = new(mixer, channels);
-            previewOnAir |= SamePair(previewDevice, routing.Preview, device, route, channels);
+            if (_programClock != null) BassMix.MixerRemoveChannel(Program);
+            BassMix.MixerAddChannel(outputs[0].Mixer, Program, BassFlags.MixerChanMatrix);
+            BassMix.ChannelSetMatrix(Program, new float[outputs[0].Channels, 2]);
+            _programClock = outputs[0];
         }
-        Attach(cartMixer, cartChannels, _cartOut, routing.Carts.FirstChannel);
-        Attach(previewMixer, previewChannels, PreviewBus, routing.Preview.FirstChannel);
 
-        // Program rides along on the music card's mixer with an all-zero matrix: pulled in real time, never heard.
-        var clock = _music[0]!.Device!;
-        BassMix.MixerAddChannel(clock.Mixer, Program, BassFlags.MixerChanMatrix);
-        BassMix.ChannelSetMatrix(Program, new float[clock.Channels, 2]);
-
-        _cartDeviceMixer = cartMixer;
-        _cartDeviceChannels = cartChannels;
-        _previewDeviceMixer = previewMixer;
-        _previewDeviceChannels = previewChannels;
-        _previewOnAir = previewOnAir;
+        _primaryOutput = primary;
+        _cartDevice = cart;
+        _previewDevice = preview;
+        _previewOnAir = preview == cart || outputs.Contains(preview);
     }
 
     /// <summary>
@@ -160,11 +145,10 @@ sealed class AudioGraph
     public void ApplyPreviewOnly(AudioRouting routing)
     {
         int previewDevice = Resolve(routing.Preview.Device);
-        var (previewMixer, previewChannels) = OutputFor(previewDevice);
-        Attach(previewMixer, previewChannels, PreviewBus, routing.Preview.FirstChannel);
-        _previewDeviceMixer = previewMixer;
-        _previewDeviceChannels = previewChannels;
-        bool OnAir(OutputRoute route) => SamePair(previewDevice, routing.Preview, Resolve(route.Device), route, previewChannels);
+        var preview = ResolveOutput(routing.Preview);
+        Route(PreviewBus, _previewDevice, preview);
+        _previewDevice = preview;
+        bool OnAir(OutputRoute route) => SamePair(previewDevice, routing.Preview, Resolve(route.Device), route, preview.Channels);
         _previewOnAir = OnAir(routing.Carts) || (routing.Decks is { } decks
             ? OnAir(decks.A) || OnAir(decks.B) || OnAir(decks.C)
             : OnAir(routing.Music));
@@ -174,16 +158,15 @@ sealed class AudioGraph
         deviceA == deviceB && Math.Clamp(a.FirstChannel & ~1, 0, channels - 2) == Math.Clamp(b.FirstChannel & ~1, 0, channels - 2);
 
     /// <summary>True when Preview comes out of the same card and pair as Music or Cartwall, i.e. it would be heard on air.</summary>
-    public bool PreviewOnAir => _previewOnAir;
+    public bool PreviewOnAir => _previewOnAir || (_previewDevice is { } preview && _music.Any(music =>
+        music != null && music.Device == preview && BassMix.MixerGetChannels(music.Bus) is { Length: > 0 }));
 
     /// <summary>Bytes (in bus format) still queued on the music card, for latency-corrected positions.</summary>
-    public int MusicDelay => MusicDelayFor(0);
-
     public int MusicDelayFor(int index) => _music[index]?.Device is { } device ? Delay(device.Mixer, device.Channels) : 0;
 
-    public int CartDelay => Delay(_cartDeviceMixer, _cartDeviceChannels);
+    public int CartDelay => _cartDevice is { } cart ? Delay(cart.Mixer, cart.Channels) : 0;
 
-    public int PreviewDelay => Delay(_previewDeviceMixer, _previewDeviceChannels);
+    public int PreviewDelay => _previewDevice is { } preview ? Delay(preview.Mixer, preview.Channels) : 0;
 
     /// <summary>Peak levels of what is going out (music and carts combined, after ducking).</summary>
     public (float Left, float Right) Levels()
@@ -197,7 +180,7 @@ sealed class AudioGraph
             left += levels[0];
             right += levels[1];
         }
-        float duck = (float)Bass.ChannelGetAttribute(_music[0]!.Output, ChannelAttribute.Volume);
+        float duck = (float)Bass.ChannelGetAttribute(_cartOut, ChannelAttribute.Volume);
         return (Math.Min(1f, left * duck), Math.Min(1f, right * duck));
     }
 
@@ -300,15 +283,25 @@ sealed class AudioGraph
         return _outputs[device] = (mixer, channels);
     }
 
-    static void Attach(int deviceMixer, int deviceChannels, int split, int firstChannel)
+    DeviceOutput ResolveOutput(OutputRoute route)
     {
-        int first = Math.Clamp(firstChannel & ~1, 0, deviceChannels - 2);
-        var matrix = new float[deviceChannels, 2];
-        matrix[first, 0] = 1;
-        matrix[first + 1, 1] = 1;
-        // ChanBuffer keeps recent data so levels can be measured on the source.
-        BassMix.MixerAddChannel(deviceMixer, split, BassFlags.MixerChanMatrix | BassFlags.MixerChanBuffer);
-        BassMix.ChannelSetMatrix(split, matrix);
+        var (mixer, channels) = OutputFor(Resolve(route.Device));
+        return new(mixer, channels, Math.Clamp(route.FirstChannel & ~1, 0, channels - 2));
+    }
+
+    static void Route(int source, DeviceOutput? previous, DeviceOutput next)
+    {
+        if (previous == next) return;
+        if (previous?.Mixer != next.Mixer)
+        {
+            if (previous != null) BassMix.MixerRemoveChannel(source);
+            // ChanBuffer keeps recent data so levels can be measured on the source.
+            BassMix.MixerAddChannel(next.Mixer, source, BassFlags.MixerChanMatrix | BassFlags.MixerChanBuffer);
+        }
+        var matrix = new float[next.Channels, 2];
+        matrix[next.FirstChannel, 0] = 1;
+        matrix[next.FirstChannel + 1, 1] = 1;
+        BassMix.ChannelSetMatrix(source, matrix);
     }
 
     static int Delay(int deviceMixer, int deviceChannels)

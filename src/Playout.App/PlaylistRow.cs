@@ -171,6 +171,8 @@ public sealed class PlaylistRow : INotifyPropertyChanged
 
     string _startTime = "";
     public string StartTime { get => _startTime; set => Set(ref _startTime, value); }
+    string _eta = "";
+    public string Eta { get => _eta; set => Set(ref _eta, value); }
     /// <summary>When it started or will start (local); null when not known (the player stopped).</summary>
     public DateTime? StartAt { get; set; }
 

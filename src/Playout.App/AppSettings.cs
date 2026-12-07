@@ -391,13 +391,15 @@ public sealed class PlaylistEntry
     /// <summary>The presenter's note from the daily playlists.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Note { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? AssignedDeck { get; set; }
 
     [JsonIgnore]
     public bool IsStream => StreamName != null;
 
     /// <summary>Restored as it was (the engine's type, when it went on air), not opened as a plain file.</summary>
     [JsonIgnore]
-    public bool HasDetails => PlayedAt != null || Kind != null || Tag != null || Note != null;
+    public bool HasDetails => PlayedAt != null || Kind != null || Tag != null || Note != null || AssignedDeck != null;
 
     public static PlaylistEntry From(Track t)
     {
@@ -408,6 +410,7 @@ public sealed class PlaylistEntry
         e.Overlap = t.Overlap;
         e.FollowsPrevious = t.FollowsPrevious;
         e.Note = t.Note;
+        e.AssignedDeck = t.AssignedDeck;
         // A jingle from a smart playlist's jingle category stays a jingle wherever the file is.
         if (t.Kind is not (TrackKind.Music or TrackKind.Stream)) e.Kind = t.Kind;
         if (t.Event != null)
@@ -423,7 +426,8 @@ public sealed class PlaylistEntry
     }
 
     /// <summary>A scheduled item, as the engine takes it back.</summary>
-    public ScheduledItem ToScheduled() => new(Path, Kind, StreamName, StreamSeconds, Advertiser, Lock, StartBy, Backtime, PlayedAt, InBreak, Tag, Overlap, FollowsPrevious, Note);
+    public ScheduledItem ToScheduled() => new(Path, Kind, StreamName, StreamSeconds, Advertiser, Lock, StartBy, Backtime, PlayedAt,
+        InBreak, Tag, Overlap, FollowsPrevious, Note, AssignedDeck);
 }
 
 /// <summary>A named set of <see cref="AppSettings.CartCount"/> carts.</summary>

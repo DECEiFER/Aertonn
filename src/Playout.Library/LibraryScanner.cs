@@ -18,8 +18,8 @@ public sealed record ScanResult(int Added, int Updated, int Moved, int Removed, 
     IReadOnlyList<string> SkippedFolders, TimeSpan Elapsed, bool Cancelled);
 
 /// <summary>
-/// Brings the library up to date with music folders. Only new or changed files (size or date) are opened, and only
-/// their headers and tags are read, so a rescan of a large library is quick. Used by the app and by radio-import.
+/// Brings the library up to date with music folders. New or changed files get a metadata read and cue analysis when
+/// they have no valid cues. Used by the app and by radio-import.
 /// </summary>
 public static class LibraryScanner
 {
@@ -142,6 +142,11 @@ public static class LibraryScanner
                     }
                 }
                 tx.Commit();
+                foreach (var r in results)
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    AnalyzeImportedCues(db, r.File);
+                }
                 read += chunk.Length;
                 progress?.Report(new ScanProgress(seen.Count, toRead.Count, read));
             }
@@ -234,7 +239,23 @@ public static class LibraryScanner
         foreach (long category in alsoIn.Where(id => id != categoryId).Distinct())
             db.AddToCategory(c, tx, ids, category);
         tx.Commit();
+        foreach (var file in files) AnalyzeImportedCues(db, file.File);
         return imported;
+    }
+
+    static void AnalyzeImportedCues(LibraryDb db, FileInfoRow file)
+    {
+        if (!db.GetCues(file.Path, includeAuto: true).IsEmpty) return;
+        CuePoints? cues;
+        try
+        {
+            cues = AudioProbe.AnalyzeCuePoints(file.Disk, file.Size);
+            var source = new FileInfo(file.Disk);
+            if (!source.Exists || source.Length != file.Size || Modified(source) != file.Modified) return;
+        }
+        catch (IOException) { return; }
+        catch (UnauthorizedAccessException) { return; }
+        if (cues != null) db.SetCues(file.Path, cues);
     }
 
     static IEnumerable<FileInfoRow> Files(string folder)

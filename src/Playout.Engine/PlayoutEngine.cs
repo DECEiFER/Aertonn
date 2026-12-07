@@ -61,6 +61,7 @@ public sealed class PlayoutEngine : IDisposable
     Task? _autoCueLoad;                  // its waveform being read (may still hang after its minute)
     readonly WaveformLoader _autoCueWaves = new();
     readonly HashSet<string> _autoCueFailed = new(); // files whose sound couldn't be read: not tried again
+    readonly Queue<string> _importCueFiles = new();
 
     // Engine-thread state.
     readonly List<Track> _playlist = new();
@@ -184,7 +185,10 @@ public sealed class PlayoutEngine : IDisposable
     /// <param name="Started">When it went on air (UTC).</param>
     /// <param name="GainDb">Loudness levelling applied to it.</param>
     sealed record Deck(int Handle, Track Track, double Length, int MixSync, int CueOutSync, double? MixFade, DateTime Started = default, double GainDb = 0,
-        double MixAt = 0, DeckOverlap? Overlap = null, bool Repeat = false, long PlaybackId = 0, int OutputDeck = 0);
+        double MixAt = 0, DeckOverlap? Overlap = null, bool Repeat = false, long PlaybackId = 0, int OutputDeck = AudioGraph.SoloOutput)
+    {
+        public int DisplayDeck => OutputDeck == AudioGraph.SoloOutput ? 0 : OutputDeck;
+    }
     long _playbackId;
 
     public event Action<PlaylistSnapshot>? PlaylistChanged;
@@ -235,12 +239,12 @@ public sealed class PlayoutEngine : IDisposable
     /// <summary>How many output channels a sound card has (2 for plain stereo cards).</summary>
     public int GetOutputChannelCount(string device) => _graph.ChannelCount(device);
 
-    /// <summary>Re-route the buses. Applies immediately; outputs drop out for a moment.</summary>
+    /// <summary>Applies routing. Solo and Deck mode changes keep already playing tracks on their outputs.</summary>
     public void ApplyRouting(AudioRouting routing) => Post(() =>
     {
         _graph.Apply(routing);
         _deckMode = routing.Decks != null;
-        _nextDeck = _current is { } deck ? (deck.OutputDeck + 1) % DeckOutputs.Count : 0;
+        _nextDeck = _current is { } deck ? (deck.DisplayDeck + 1) % DeckOutputs.Count : 0;
         Emit(L.T("Audio outputs updated"));
     });
 
@@ -571,17 +575,40 @@ public sealed class PlayoutEngine : IDisposable
     /// <summary>How many coming items auto cue looks ahead to.</summary>
     const int AutoCueAhead = 10;
 
+    public void AnalyzeImportedFiles(IEnumerable<string> paths)
+    {
+        var files = paths.ToList();
+        Post(() =>
+        {
+            RequestAutoCues(files);
+            AutoCueNext();
+        });
+    }
+
+    void RequestAutoCues(IEnumerable<string> paths)
+    {
+        foreach (var path in paths)
+            _importCueFiles.Enqueue(SharedPaths.ToLibrary(path));
+    }
+
     /// <summary>The next coming song with no cue points at all looked at (its waveform, off this thread), if auto cue is on and nothing is being looked at.</summary>
     void AutoCueNext()
     {
         // Only the computer on air (a standby one has the same from the library); and not while a load that ran out
         // of time (a share that doesn't answer) still hangs.
-        if (!_autoCue || _standby || _autoCueing != null || _autoCueLoad is { IsCompleted: false }) return;
+        if (_standby || _autoCueing != null || _autoCueLoad is { IsCompleted: false }) return;
+        bool NeedsCues(string path) => _cues.GetAny(path) == null && !_autoCueFailed.Contains(path);
+        string? imported = null;
+        while (_importCueFiles.TryDequeue(out var file))
+        {
+            if (!NeedsCues(file)) continue;
+            imported = file;
+            break;
+        }
         // The ones after the item on air (that one has started from where it was).
-        var song = _playlist.Skip(_cursorIndex + 1).Take(AutoCueAhead)
-            .FirstOrDefault(t => t.Kind == TrackKind.Music && !t.IsTake && !IsUrl(t.Path) && _cues.GetAny(t.Path) == null && !_autoCueFailed.Contains(t.Path));
-        if (song == null) return;
-        string path = song.Path;
+        string? path = imported ?? (_autoCue ? _playlist.Skip(_cursorIndex + 1).Take(AutoCueAhead)
+            .FirstOrDefault(t => t.Kind == TrackKind.Music && !t.IsTake && !IsUrl(t.Path) && NeedsCues(t.Path))?.Path : null);
+        if (path == null) return;
         _autoCueing = path;
         // A loader of its own: the screen's waveforms (the item on air, the next) stay in theirs.
         var wave = _autoCueWaves.LoadAsync(path);
@@ -597,7 +624,8 @@ public sealed class PlayoutEngine : IDisposable
             {
                 // Only if it still has none: set by hand (here or in another studio) meanwhile, those stay.
                 var cues = CueDetector.Auto(got.Wave!, got.Size);
-                if (_autoCue && _cues.SetIfNone(path, cues)) ApplyCues(path, cues);
+                if ((imported != null || _autoCue) && _cues.SetIfNone(path, cues))
+                    ApplyCues(path, _cues.Get(path) ?? CuePoints.None);
             }
             else _autoCueFailed.Add(path);
             PlaylistUpdated(); // and the next one
@@ -757,6 +785,7 @@ public sealed class PlayoutEngine : IDisposable
                     Kind = item.Kind ?? track.Kind, Event = label, Advertiser = item.Advertiser,
                     Lock = item.Lock, StartBy = item.StartBy, Backtime = item.Backtime, PlayedAt = item.PlayedAt, InBreak = item.InBreak,
                     Tag = item.Tag, Overlap = Math.Max(0, item.Overlap), FollowsPrevious = item.FollowsPrevious, Note = item.Note,
+                    AssignedDeck = item.AssignedDeck is >= 0 and < DeckOutputs.Count ? item.AssignedDeck : null,
                 });
         }
         return tracks;
@@ -860,6 +889,63 @@ public sealed class PlayoutEngine : IDisposable
             int left = after is { } l ? _playlist.FindIndex(t => t.Id == l) : -1;
             Insert(tracks, right >= 0 ? right : left >= 0 ? left + 1 : insertAt);
         });
+    }
+
+    public void QueueDeckFiles(int deck, IReadOnlyList<string> paths) => Post(() =>
+    {
+        if (!_deckMode || (uint)deck >= DeckOutputs.Count) return;
+        var tracks = paths.Select(path => SafeProbe(path)).OfType<Track>().Select(t => t with { AssignedDeck = deck }).ToList();
+        if (tracks.Count == 0) return;
+        RequestAutoCues(tracks.Select(t => t.Path));
+        Insert(tracks, DeckQueueIndex());
+    });
+
+    public void QueueDeckRows(int deck, IReadOnlyList<Guid> ids) => Post(() =>
+    {
+        if (!_deckMode || (uint)deck >= DeckOutputs.Count) return;
+        var selected = ids.ToHashSet();
+        var block = new List<Track>();
+        var move = new HashSet<Guid>();
+        for (int i = 0; i < _playlist.Count; i++)
+        {
+            var track = _playlist[i];
+            if (!selected.Contains(track.Id) || track.IsPause || _current?.Track.Id == track.Id) continue;
+            if (_played.Contains(track.Id))
+            {
+                // A replay of a historical row does not inherit the original event, lock, or time on air.
+                block.Add(new Track(track.Id, track.Path, track.Artist, track.Title, track.Duration, track.Kind, track.Cues)
+                    { AssignedDeck = deck });
+                move.Add(track.Id);
+            }
+            else if (track.Lock != ItemLock.Locked && !track.FollowsPrevious)
+            {
+                int end = i + 1;
+                while (end < _playlist.Count && _playlist[end].FollowsPrevious) end++;
+                if (_playlist.GetRange(i + 1, end - i - 1).Any(t => t.Lock == ItemLock.Locked || _played.Contains(t.Id))) continue;
+                block.Add(track with { AssignedDeck = deck });
+                move.Add(track.Id);
+                while (i + 1 < end)
+                {
+                    var following = _playlist[++i];
+                    block.Add(following);
+                    move.Add(following.Id);
+                }
+            }
+        }
+        if (block.Count == 0) return;
+        _cursorIndex -= _playlist.Take(_cursorIndex + 1).Count(t => move.Contains(t.Id));
+        _playlist.RemoveAll(t => move.Contains(t.Id));
+        _played.ExceptWith(move);
+        Insert(block, DeckQueueIndex());
+    });
+
+    int DeckQueueIndex()
+    {
+        int at = _cursorIndex + 1;
+        var active = _current?.Track;
+        while (at < _playlist.Count && (_playlist[at].AssignedDeck != null || _playlist[at].FollowsPrevious ||
+            (active is { InBreak: true } && _playlist[at].InBreak && active.Event == _playlist[at].Event))) at++;
+        return at;
     }
 
     /// <summary>
@@ -1183,7 +1269,7 @@ public sealed class PlayoutEngine : IDisposable
     public PlayoutDeckStatus? GetDeckStatus(int index)
     {
         var current = _current;
-        bool isCurrent = current?.OutputDeck == index;
+        bool isCurrent = current?.DisplayDeck == index;
         var deck = isCurrent ? current : Volatile.Read(ref _outgoingDecks[index]);
         return deck == null ? null : new(deck.Track, isCurrent ? State : PlayerState.Playing, DeckPosition(deck),
             deck.Length, deck.MixSync != 0 ? deck.MixAt : null, deck.PlaybackId, isCurrent);
@@ -1215,11 +1301,13 @@ public sealed class PlayoutEngine : IDisposable
     public string Diagnose()
     {
         var deck = _current;
+        int output = deck?.OutputDeck ?? _graph.PrimaryOutput;
+        int delay = _graph.MusicDelayFor(output);
         string current = deck == null ? "none" :
             $"{Path.GetFileName(deck.Track.Path)} handle {deck.Handle} active {Bass.ChannelIsActive(deck.Handle)} " +
-            $"paused in mixer {(BassMix.ChannelFlags(deck.Handle, 0, 0) & BassFlags.MixerChanPause) != 0}, bus position {Bass.ChannelGetPosition(_graph.MusicBus)}, " +
-            $"pos {BassMix.ChannelGetPosition(deck.Handle, PositionFlags.Bytes)} / delayed {BassMix.ChannelGetPosition(deck.Handle, PositionFlags.Bytes, _graph.MusicDelay)} ({Bass.LastError})";
-        return $"state {State}, current {current}, card queue {_graph.MusicDelay} bytes, playing out {_playingOut.Count}, fading {_fading.Count}, " +
+            $"paused in mixer {(BassMix.ChannelFlags(deck.Handle, 0, 0) & BassFlags.MixerChanPause) != 0}, bus position {Bass.ChannelGetPosition(_graph.MusicBusFor(output))}, " +
+            $"pos {BassMix.ChannelGetPosition(deck.Handle, PositionFlags.Bytes)} / delayed {BassMix.ChannelGetPosition(deck.Handle, PositionFlags.Bytes, delay)} ({Bass.LastError})";
+        return $"state {State}, current {current}, card queue {delay} bytes, playing out {_playingOut.Count}, fading {_fading.Count}, " +
                $"connecting {_connecting?.ToString() ?? "no"}, auto {AutoAdvance}";
     }
 
@@ -1580,7 +1668,7 @@ public sealed class PlayoutEngine : IDisposable
             _playlist.RemoveAt(at);
             _playlist.InsertRange(at, parts);
             if (at <= _cursorIndex) _cursorIndex += parts.Count - 1;
-            track = parts[0];
+            track = parts[0] with { AssignedDeck = track.AssignedDeck };
         }
 
         if (Veto?.Invoke(track.Path) is { } vetoed)
@@ -1714,7 +1802,8 @@ public sealed class PlayoutEngine : IDisposable
 
     bool Begin(Track track, int handle, double length, double? outgoingFade, bool repeat = false)
     {
-        int outputDeck = _deckMode ? (repeat ? _current!.OutputDeck : _nextDeck) : 0;
+        int outputDeck = repeat ? _current!.OutputDeck
+            : _deckMode ? track.AssignedDeck ?? _nextDeck : AudioGraph.SoloOutput;
         // Mixer syncs can only be set on a channel that is already a mixer source,
         // so add it paused, attach the syncs, then let it go. Before the item on air is let go: if the mixer
         // won't take it, what is on air plays on and this one is passed over.
@@ -1782,7 +1871,7 @@ public sealed class PlayoutEngine : IDisposable
         }
         _played.Add(track.Id);
         _cursorIndex = _playlist.FindIndex(t => t.Id == track.Id);
-        if (_cursorIndex >= 0) _playlist[_cursorIndex] = _playlist[_cursorIndex] with { PlayedAt = DateTime.UtcNow }; // for the playlist's times
+        if (_cursorIndex >= 0) _playlist[_cursorIndex] = _playlist[_cursorIndex] with { PlayedAt = DateTime.UtcNow, AssignedDeck = null };
 
         if (_encoder is var enc and not 0 && !track.IsPause) BassEnc.CastSetTitle(enc, track.Display, null); // a pause's notes are for the presenter
         Emit(L.F("On air: {0}", track.Display));
@@ -1797,7 +1886,7 @@ public sealed class PlayoutEngine : IDisposable
     {
         var old = _current;
         if (old != null && old.Handle != deck?.Handle && !old.Track.IsPause && (_playingOut.Contains(old.Handle) || _fading.Contains(old.Handle)))
-            Volatile.Write(ref _outgoingDecks[old.OutputDeck], old);
+            Volatile.Write(ref _outgoingDecks[old.DisplayDeck], old);
         _current = deck;
         if (old != null && old.Track.Id != deck?.Track.Id) OffAir?.Invoke(old.Track, old.Started, DateTime.UtcNow);
     }
@@ -2528,7 +2617,8 @@ public sealed class PlayoutEngine : IDisposable
             : L.F("Time signal for {0:HH:mm}", hour));
         if (_timeSignal.Mode != TimeSignalMode.Stop) return;
 
-        double musicLatency = Bass.ChannelBytes2Seconds(_graph.MusicBus, _graph.MusicDelay);
+        int musicOutput = _current?.OutputDeck ?? _graph.PrimaryOutput;
+        double musicLatency = Bass.ChannelBytes2Seconds(_graph.MusicBusFor(musicOutput), _graph.MusicDelayFor(musicOutput));
         double signalStart = untilHour - hourAt; // when it is heard
         After(signalStart - SignalFadeSeconds - musicLatency, TakeOffAirForSignal);
         After(signalStart + length - musicLatency, ResumeAfterSignal);

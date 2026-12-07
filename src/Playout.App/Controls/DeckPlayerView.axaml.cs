@@ -8,9 +8,11 @@ public partial class DeckPlayerView : UserControl
 {
     static readonly IBrush ActiveBorder = new SolidColorBrush(Color.Parse("#E5484D"));
     static readonly IBrush InactiveBorder = new SolidColorBrush(Color.Parse("#343A46"));
+    static readonly IBrush DropBorder = new SolidColorBrush(Color.Parse("#7FB2FF"));
 
     long _playbackId;
     bool _isCurrent;
+    bool _dropTarget;
     Track? _track;
 
     public DeckPlayerView()
@@ -29,7 +31,15 @@ public partial class DeckPlayerView : UserControl
         if (_isCurrent && _track is { } track) SeekRequested?.Invoke(track.Id, position);
     }
 
-    internal void ShowTrack(PlayoutDeckStatus? status, Track? queued, PlayoutEngine? engine)
+    internal void HighlightDrop(bool highlight)
+    {
+        _dropTarget = highlight;
+        UpdateBorder();
+    }
+
+    void UpdateBorder() => Frame.BorderBrush = _dropTarget ? DropBorder : _isCurrent ? ActiveBorder : InactiveBorder;
+
+    internal void ShowTrack(PlayoutDeckStatus? status, Track? queued, PlayoutEngine? engine, bool next = false)
     {
         var track = status?.Track ?? queued;
         long id = status?.PlaybackId ?? 0;
@@ -48,10 +58,10 @@ public partial class DeckPlayerView : UserControl
             { State: PlayerState.Paused } => L.T("PAUSED"),
             { IsCurrent: true } => L.T("ON AIR"),
             not null => L.T("PLAYING OUT"),
-            _ when queued != null => L.T("NEXT"),
+            _ when queued != null => next ? L.T("NEXT") : L.T("QUEUED"),
             _ => "",
         };
-        Frame.BorderBrush = _isCurrent ? ActiveBorder : InactiveBorder;
+        UpdateBorder();
         TrackTitle.Text = track?.Title ?? L.T("Empty deck");
         TrackArtist.Text = string.IsNullOrWhiteSpace(track?.Artist) ? " " : track.Artist;
 

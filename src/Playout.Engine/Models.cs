@@ -46,6 +46,9 @@ public sealed record Track(Guid Id, string Path, string Artist, string Title, do
 {
     public string Display => string.IsNullOrWhiteSpace(Artist) ? Title : $"{Artist} - {Title}";
 
+    /// <summary>A deck explicitly assigned by a drop. Cleared when the track goes on air.</summary>
+    public int? AssignedDeck { get; init; }
+
     /// <summary>The scheduled event or ad break that put this item in the playlist (e.g. "Ad break 10:30"); null for the rest.</summary>
     public string? Event { get; init; }
 
@@ -148,7 +151,7 @@ public sealed record Track(Guid Id, string Path, string Artist, string Title, do
 /// <param name="FollowsPrevious">See <see cref="Track.FollowsPrevious"/>.</param>
 public sealed record ScheduledItem(string Path, TrackKind? Kind = null, string? StreamName = null, double StreamSeconds = 0, string? Advertiser = null,
     ItemLock Lock = ItemLock.Free, DateTime? StartBy = null, bool Backtime = false, DateTime? PlayedAt = null, bool InBreak = false, string? Tag = null,
-    double Overlap = 0, bool FollowsPrevious = false, string? Note = null);
+    double Overlap = 0, bool FollowsPrevious = false, string? Note = null, int? AssignedDeck = null);
 
 /// <summary>What the operator may do with a playlist item put there by the schedule.</summary>
 public enum ItemLock

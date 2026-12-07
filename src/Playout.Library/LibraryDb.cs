@@ -880,7 +880,9 @@ public sealed partial class LibraryDb
     public static bool UseAutoCues { get; set; }
 
     /// <summary>A file's cue points in the library (empty if none, or not in the library).</summary>
-    public CuePoints GetCues(string path)
+    public CuePoints GetCues(string path) => GetCues(path, UseAutoCues);
+
+    internal CuePoints GetCues(string path, bool includeAuto)
     {
         using var c = Connect();
         if (TrackIdByPath(c, path) is not { } id) return new CuePoints();
@@ -888,7 +890,7 @@ public sealed partial class LibraryDb
             "SELECT cue_in, intro, outro, mix, cue_out, cues_auto, cues_auto_size, file_size FROM tracks WHERE id = @id", new { id });
         var cues = new CuePoints(r.CueIn, r.Intro, r.Outro, r.Mix, r.CueOut, r.Auto != 0, r.Auto != 0 ? r.Size : null);
         // Auto cue's: only for a station with it on, and only the file's own (not made for another of the same name).
-        if (cues.Auto && (!UseAutoCues || cues.MadeForAnother(r.FileSize))) return new CuePoints();
+        if (cues.Auto && (!includeAuto || cues.MadeForAnother(r.FileSize))) return new CuePoints();
         return cues;
     }
 

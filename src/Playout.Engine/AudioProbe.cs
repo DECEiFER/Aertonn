@@ -22,6 +22,19 @@ public static class AudioProbe
         }
     });
 
+    /// <summary>Decodes a file for auto-cue analysis without requiring a playout engine. Call off the UI thread.</summary>
+    public static CuePoints? AnalyzeCuePoints(string path, long fileSize)
+    {
+        if (!Ready.Value) return null;
+        var wave = WaveformLoader.Build(path);
+        if (wave == null && Bass.LastError == Errors.Init)
+        {
+            Bass.Init(0);
+            wave = WaveformLoader.Build(path);
+        }
+        return wave is { Peak.Length: > 0 } ? CueDetector.Auto(wave, fileSize) : null;
+    }
+
     /// <summary>Length in seconds, or null when BASS isn't available or can't open the file.</summary>
     public static double? Duration(string path)
     {

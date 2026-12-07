@@ -36,12 +36,19 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
 - **Three-deck mode.** Enable **Settings → Audio → Use Decks A, B and C** to rotate playlist tracks across three
   decks. Set a device and stereo pair for each deck. Each has its own waveform and cue markers, and uses the same
   segue settings as the solo player. The stream still carries all decks and the cartwall.
+  Drop a library track or playlist row on a deck to queue it ahead of ordinary tracks. Playlist rows move with
+  their deck assignments. Auto and Assisted play deck drops at the next segue in load order.
+  Switching between solo and Deck mode keeps the current track on its existing output through the transition.
 - **Playlist controls.** Click **CUE** to edit that track's cue points. Double-clicking the on-air row leaves playback
   running. **Settings → Playlist** can keep played rows when you clear the queue. The setting is off by default.
+  The **ETA** column shows each upcoming item's estimated time until it starts, with the next item at `+00:00`
+  when stopped.
 - **DJ modes.** Auto advances and counts plays toward rotation. Assisted works the same as Auto but doesn't automatically
   load up rotations into the playlist. Manual is fully self-operated and does not advance the playlist automatically.
-- **File drops.** Enable the playlist import option to cue familiar files at the drop point and get import choices
-  for new ones. Drop files into Library to choose or confirm categories. A file can belong to several categories.
+- **File drops and auto cue.** Drop files onto the playlist at the target position. Enable the category prompt if you
+  want to choose categories and import options for new files. Imports and files loaded from playlists are analyzed
+  for cues automatically. The station's **Auto cue** setting controls whether generated cues are used on air.
+  Drop files into Library to choose or confirm categories. A file can belong to several categories.
 - **Cartwall.** Tiles show waveforms and trim leading and trailing silence. Drop files onto tiles in Broadcast.
   Cartwall edits push both ways between the apps, with polling as a fallback for shared libraries.
 - **Workstation preferences.** Search categories by name or parent path in a dropdown that keeps its width as you scroll. Broadcast

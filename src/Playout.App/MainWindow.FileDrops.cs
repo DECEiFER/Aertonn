@@ -11,7 +11,7 @@ public partial class MainWindow
         var db = _library.Db;
         if (!_settings.ImportPlaylistDrops || db == null)
         {
-            AddPaths(paths, index);
+            AddPaths(paths, index, analyze: true);
             return;
         }
         var files = await Task.Run(() => DroppedFiles.Expand(paths));
@@ -32,7 +32,12 @@ public partial class MainWindow
         var ready = new HashSet<string>(known.Keys, known.Comparer);
         if (imported != null) ready.UnionWith(imported);
         // Keep the drop's order even when some files needed an import first.
-        if (ready.Count > 0) engine.AddFiles(files.Where(ready.Contains), index, before, after);
+        if (ready.Count > 0)
+        {
+            var queued = files.Where(ready.Contains).ToArray();
+            engine.AddFiles(queued, index, before, after);
+            engine.AnalyzeImportedFiles(queued);
+        }
     }
 
     async Task<bool> AuthorizeDropImport(Window owner, LibraryDb db)

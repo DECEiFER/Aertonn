@@ -85,6 +85,7 @@ sealed class LibraryService
     /// <summary>This program changed the library: everything showing it reads it again (and the next check knows it was this).</summary>
     public void NotifyChanged()
     {
+        SyncCues();
         Changed?.Invoke();
         if (Db is { } db) { _readingStamp = false; ReadStamp(db, notify: false); }
     }

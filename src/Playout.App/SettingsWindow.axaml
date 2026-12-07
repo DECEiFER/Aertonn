@@ -137,9 +137,9 @@
                                    Text="Into or out of a jingle, promo, advert or programme. 0 (the default) = no fade: the song ends and the jingle starts clean, and the jingle plays to its end." />
                     </StackPanel>
                     <StackPanel Classes="station">
-                        <CheckBox x:Name="AutoCueBox" Content="Auto cue: songs with no cue points get them from their sound" FontWeight="SemiBold" />
+                        <CheckBox x:Name="AutoCueBox" Content="Auto cue: use generated cue points on air" FontWeight="SemiBold" />
                         <TextBlock Classes="note" Margin="0,4,0,0"
-                                   Text="The computer on air looks at the songs coming up that have none: Cue In past the silence at the start, Cue Out before the silence at the end, and Mix where a fade-out has gone quiet (the next song starts there; on a hard ending the crossfade above, from the new Cue Out). Kept in the library for every studio, and the daily playlists made after count them; another file under the same name (a news bulletin fetched again) has them made again. Cue points set by hand always stay, and editing auto cue's makes them yours. Off: auto cue's are left out. To keep a song as it is, type 0:00 as its Cue In in the cue editor." />
+                                   Text="Imports and files opened from playlists are analyzed automatically. With Auto cue on, upcoming songs without cues are also analyzed, and playout uses generated Cue In, Mix and Cue Out. Cue points set by hand take precedence. To keep a song as it is, type 0:00 as its Cue In in the cue editor." />
                     </StackPanel>
                     <StackPanel Classes="computer">
                         <TextBlock Classes="label" Text="Playback buffer (ms)" />
@@ -183,7 +183,7 @@
                             <Button Grid.Row="2" Grid.Column="5" x:Name="PreviewTestButton" Content="Test" ToolTip.Tip="1 second 1 kHz tone on this output" />
                         </Grid>
                         <TextBlock Classes="note" Margin="0,6,0,0"
-                                   Text="Deck mode rotates playlist tracks through A, B and C using the same cue points and segues. Use Test to identify the sound card and stereo pair for each desk fader. Changes apply when you save. The stream carries all decks and the cartwall. Use an off-air output for Preview." />
+                                   Text="Deck mode rotates playlist tracks through A, B and C using the same cue points and segues. Use Test to identify each desk fader. When you switch modes, the on-air track finishes on its current output. The stream carries all decks and the cartwall. Use an off-air output for Preview." />
                     </StackPanel>
                     <StackPanel Spacing="8" Classes="station">
                         <CheckBox x:Name="LoudnessBox" Content="Level everything to the same loudness" FontWeight="SemiBold" />
@@ -888,7 +888,7 @@
                             </StackPanel>
                             <TextBlock Classes="note" Margin="0,4,0,0"
                                        Text="With it off, everything still to play. Either way, what played before the hour before isn't shown (it's in Reports)." />
-                            <CheckBox x:Name="ImportPlaylistDropsBox" Margin="0,8,0,0" Content="Offer to import unknown files dropped on the playlist" />
+                            <CheckBox x:Name="ImportPlaylistDropsBox" Margin="0,8,0,0" Content="Ask for categories and import options for new files dropped on the playlist" />
                             <CheckBox x:Name="KeepPlayedOnClearBox" Margin="0,8,0,0" Content="Keep played items when clearing the playlist" />
                         </StackPanel>
                         <StackPanel Classes="station">

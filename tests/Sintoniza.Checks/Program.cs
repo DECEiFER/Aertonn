@@ -169,6 +169,22 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     Check(Wait(() => engine.GetDeckStatus(0) is { IsCurrent: true, MixAt: 1.5, Track.Cues.Intro: 0.75 }, 3),
         "Deck A uses the first song's Intro and Mix cues");
     var first = engine.GetStatus();
+    var graph = typeof(PlayoutEngine).GetField("_graph", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(engine)!;
+    int program = (int)graph.GetType().GetProperty("Program")!.GetValue(graph)!;
+    int primary() => (int)graph.GetType().GetProperty("PrimaryOutput")!.GetValue(graph)!;
+    var busFor = graph.GetType().GetMethod("MusicBusFor")!;
+    int busA = (int)busFor.Invoke(graph, [0])!;
+    int clock = ManagedBass.Mix.BassMix.ChannelGetMixer(program);
+    var sources = ManagedBass.Mix.BassMix.MixerGetChannels(busA)!;
+    engine.ApplyRouting(AudioRouting.Default);
+    bool soloContinues = Wait(() => primary() == DeckOutputs.Count, 3) && engine.GetStatus().PlaybackId == first.PlaybackId
+        && ManagedBass.Mix.BassMix.ChannelGetMixer(program) == clock
+        && ManagedBass.Mix.BassMix.MixerGetChannels(busA)!.SequenceEqual(sources);
+    engine.ApplyRouting(routing);
+    Check(soloContinues && Wait(() => primary() == 0, 3) && engine.GetStatus().PlaybackId == first.PlaybackId
+        && ManagedBass.Mix.BassMix.ChannelGetMixer(program) == clock
+        && ManagedBass.Mix.BassMix.MixerGetChannels(busA)!.SequenceEqual(sources),
+        "live solo and Deck mode changes preserve the playing source and device mixer in both directions");
     engine.Play(first.Current?.Id, restartCurrent: false);
     engine.TogglePause();
     Check(Wait(() => engine.GetDeckStatus(0) is { IsCurrent: true, State: PlayerState.Paused } paused && paused.PlaybackId == first.PlaybackId, 3),
@@ -189,6 +205,26 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     engine.Clear();
     Check(Wait(() => Volatile.Read(ref snapshot) is { Items.Count: 0, Played.Count: 0 }, 3),
         "clearing with the default behavior removes the history from the playlist");
+
+    engine.Mode = AutomationMode.Assisted;
+    engine.AddFiles([songs[0], songs[1], songs[2]]);
+    Check(Wait(() => Volatile.Read(ref snapshot)?.Items.Count == 3, 3), "playlist files are ready to load into decks");
+    var beforeDrop = Volatile.Read(ref snapshot)!;
+    Guid moved = beforeDrop.Items[2].Id;
+    string loaded = Audio.SilentEdges(Path.Combine(work, "deck-drop.wav"));
+    engine.QueueDeckRows(2, [moved]);
+    engine.QueueDeckFiles(1, [loaded]);
+    Check(Wait(() => Volatile.Read(ref snapshot) is { Items.Count: 4 } queued &&
+        queued.Items[0] is { AssignedDeck: 2 } c && c.Id == moved && queued.Items[1] is { AssignedDeck: 1 } b && b.Path == loaded &&
+        queued.Items[2].Id == beforeDrop.Items[0].Id && queued.Items[3].Id == beforeDrop.Items[1].Id, 3),
+        "dropping a playlist row and a library file puts both ahead of the normal queue in load order");
+    Check(PlaylistEntry.From(Volatile.Read(ref snapshot)!.Items[0]).ToScheduled().AssignedDeck == 2,
+        "a queued row retains its deck assignment in the saved playlist");
+    engine.Play();
+    Check(Wait(() => engine.GetDeckStatus(2) is { IsCurrent: true } c && c.Track.Id == moved, 3),
+        "the playlist drop plays on its assigned deck even when automatic rotation would choose another");
+    Check(Wait(() => engine.GetDeckStatus(1) is { IsCurrent: true } b && b.Track.Path == loaded, 6),
+        "Assisted segues into the library drop on its assigned deck before resuming the ordinary playlist");
 }
 {
     using var engine = NewEngine();
@@ -226,6 +262,13 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     Check(db.AddToCategory([id], target) == 1 && db.AddToCategory([id], target) == 0 &&
         db.FindFiles([path])[path] is { } updated && updated.CategoryId == main && updated.AlsoIn.ToHashSet().SetEquals([extra, target]),
         "adding an existing drop to another category keeps both original memberships without duplication");
+    var silent = Audio.SilentEdges(Path.Combine(work, "import-cues.wav"), seconds: 26);
+    var importedPath = LibraryScanner.ImportFiles(db, [silent], main, []).Single();
+    Check(db.CueChanges(null).Any(c => c.Path == importedPath && c.Cues is { Auto: true, CueIn: > 0.9 and < 1.1, CueOut: > 23.9 and < 24.1 }),
+        "import analyzes leading and trailing silence even while use of automatic cues is off");
+    db.SetCues(importedPath, new CuePoints(CueIn: 0.3));
+    LibraryScanner.ImportFiles(db, [silent], main, []);
+    Check(db.GetCues(importedPath) == new CuePoints(CueIn: 0.3), "reimporting preserves manually edited cue points");
     var now = DateTime.UtcNow;
     db.RecordPlay(path, "Artist", "Uncounted playback", now, "playlist", countsForRotation: false);
     Check(db.LastPlayFile()?.Path == path && db.PlaysSince(now.AddMinutes(-1)).Count == 1 &&
@@ -953,6 +996,13 @@ Console.WriteLine("The on-air program (a library of its own)");
         engine.AddFiles(previewTracks);
         WaitUi(() => rows.Items.OfType<PlaylistRow>().Any(r => r.Track.Path == longTrack), 5);
         var current = rows.Items.OfType<PlaylistRow>().First(r => r.Track.Path == longTrack);
+        var estimateStarts = typeof(MainWindow).GetMethod("UpdateStartTimes",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        Check(WaitUi(() =>
+        {
+            estimateStarts.Invoke(win, [engine.GetStatus()]);
+            return rows.Items.OfType<PlaylistRow>().Take(3).Select(r => r.Eta).SequenceEqual(["+00:00", "+00:19", "+00:38"]);
+        }, 3), "while stopped the ETA starts from the next row and subtracts each configured crossfade");
         liveSettings.Screen.BlendWaveforms = true;
         engine.Play(current.Id);
         var firstWave = engine.LoadWaveformAsync(previewTracks[1]).GetAwaiter().GetResult();
@@ -1008,6 +1058,16 @@ Console.WriteLine("The on-air program (a library of its own)");
         applyScreen.Invoke(win, null);
         liveSettings.Screen.BlendWaveforms = false;
         engine.Stop();
+        engine.Clear();
+        WaitUi(() => rows.ItemCount == 0, 5);
+
+        string external = Audio.SilentEdges(Path.Combine(work, "file-from-playlist.wav"), seconds: 26);
+        var db = LibraryDb.Open(settings.Library);
+        var addEntries = typeof(MainWindow).GetMethod("AddEntries",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        addEntries.Invoke(win, [new[] { new PlaylistEntry { Path = external } }, true]);
+        Check(WaitUi(() => db.CueChanges(null).Any(c => c.Path == SharedPaths.ToLibrary(external) && c.Cues is { Auto: true, CueIn: > 0.9 and < 1.1 }), 5),
+            "loading a playlist analyzes a file that was absent from the library");
         engine.Clear();
         WaitUi(() => rows.ItemCount == 0, 5);
     }
@@ -3010,9 +3070,9 @@ static class Audio
         }).ToArray();
     }
 
-    public static string SilentEdges(string file)
+    public static string SilentEdges(string file, double seconds = 4)
     {
-        Write(file, 550, 4, 44100, 2, silenceStart: 1, silenceEnd: 2);
+        Write(file, 550, seconds, 44100, 2, silenceStart: 1, silenceEnd: 2);
         return file;
     }
 
