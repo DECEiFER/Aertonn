@@ -61,7 +61,7 @@ public partial class App : Application
             }
             desktop.MainWindow = !locked ? SingleInstance.AlreadyRunning(name)
                 : schedule ? WithLogin(desktop, settings, AppInfo.ScheduleName, null, (db, user) => ScheduleProgram(settings, playlists, db, user),
-                    error => ScheduleOffline(settings, error))
+                    error => new LoginWindow(null, AppInfo.ScheduleName, null, L.F("Library unavailable: {0}", error), settings.StationName))
                 : import ? WithLogin(desktop, settings, AppInfo.ImportName, Permission.Library, (db, user) => new ImportWindow(db, null),
                     error => new ImportWindow(null, error))
                 : rec ? RecProgram()
@@ -192,16 +192,17 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            return ScheduleOffline(settings, DbErrors.Explain(ex, settings.Library));
+            return ScheduleOffline(settings, DbErrors.Explain(ex, settings.Library), user);
         }
     }
 
     /// <summary>Without the database: the playout's last copy of the schedule, to look at.</summary>
-    static ScheduleWindow ScheduleOffline(AppSettings settings, string error)
+    static ScheduleWindow ScheduleOffline(AppSettings settings, string error, SintonizaUser user)
     {
         AppLog.Write($"Schedule program: database unavailable: {error}");
         return new ScheduleWindow(ScheduleSource.LoadLocal(), settings.Library.Folders.FirstOrDefault() ?? settings.MusicFolder, null, 0,
-            L.F("The database can't be reached ({0}). This is the playout's last copy; it can't be saved until the database is back.", error));
+            L.F("The database can't be reached ({0}). This is the playout's last copy; it can't be saved until the database is back.", error),
+            user: user);
     }
 
     /// <summary>
