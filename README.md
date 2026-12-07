@@ -1,9 +1,12 @@
 # Aertonn
 
+Aertonn combines the Irish words *aer* (air) and *tonn* (wave). The name evokes the airwaves that carry a radio broadcast.
+
 Aertonn is a fork of [Sintoniza Radio Automation Software](https://github.com/BrixSat/Sintoniza-Radio-automation-software) by César Araújo and contributors.
 
-Aertonn Broadcast (on air), Aertonn Pro (production), Aertonn Rec (the broadcast recorder), Aertonn Tempo (the
-studio clock), Aertonn Online (the stream sender) and Aertonn Import.
+The suite includes **Aertonn Broadcast** for on-air playout, **Aertonn Pro** for production, **Aertonn Rec** for
+recording, **Aertonn Tempo** for the studio clock, **Aertonn Online** for stream sending, and **Aertonn Import**
+for adding audio to the library.
 A broadcast radio automation / playout app for **Linux, macOS and Windows**, with the same look on all three.
 It is built in C# with [Avalonia](https://avaloniaui.net/) and uses the [BASS](https://www.un4seen.com/) audio
 engine for decoding, mixing and streaming.
