@@ -24,10 +24,11 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
 - **Aertonn Broadcast** is the on-air app. **Aertonn Production** is the station and library app. The suite's
   executables, installers, and manuals use the Aertonn names.
 - **Audio and startup.** The playback buffer is configurable in **Settings → Audio**, with a 50 ms default.
-  The option to resume playback in Auto at startup is on by default.
+  This eliminates the much-perceived and unnecessary buffer-induced delay in WASAPI.
 - **Deck and playlist.** Double-click the on-air waveform to seek. The optional waveform blend previews the
   next file ahead of the Mix point and updates as the playlist changes. **INTRO (S)** shows each track's intro cue.
-- **DJ modes.** Auto advances and counts plays toward rotation. Assisted works the same as Auto but doesn't automatically load up rotations into the playlist. Manual is fully self-operated and does not advance the playlist automatically.
+- **DJ modes.** Auto advances and counts plays toward rotation. Assisted works the same as Auto but doesn't automatically
+  load up rotations into the playlist. Manual is fully self-operated and does not advance the playlist automatically.
 - **File drops.** Enable the playlist import option to cue familiar files at the drop point and get import choices
   for new ones. Drop files into Library to choose or confirm categories. A file can belong to several categories.
 - **Cartwall.** Tiles show waveforms and trim leading and trailing silence. Drop files onto tiles in Broadcast.
