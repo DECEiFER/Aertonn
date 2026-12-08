@@ -54,7 +54,7 @@ static class VocalIntro
             if (start > 0 && !Bass.ChannelSetPosition(source, Bass.ChannelSeconds2Bytes(source, start))) return null;
             mixer = BassMix.CreateMixerStream(SampleRate, 1, BassFlags.Decode | BassFlags.Float);
             if (mixer == 0 || !BassMix.MixerAddChannel(mixer, source, BassFlags.MixerChanDownMix)) return null;
-            return Analyze(mixer, model, start, end);
+            return Analyze(mixer, source, model, start, end);
         }
         catch (OnnxRuntimeException)
         {
@@ -67,7 +67,7 @@ static class VocalIntro
         }
     }
 
-    static double? Analyze(int mixer, InferenceSession model, double start, double end)
+    static double? Analyze(int mixer, int source, InferenceSession model, double start, double end)
     {
         var samples = new float[WindowSamples + PickupShiftSamples];
         NamedOnnxValue[] Input(int shift) =>
@@ -121,15 +121,37 @@ static class VocalIntro
                 long confirmed = first;
                 foreach (long pickup in pickups)
                     if (pickup < first && first - pickup <= PickupLookbackSamples) first = pickup;
-                // Both estimates leave some lead before the centre of the window. An isolated pickup has less
-                // surrounding vocal audio, so use a full hop into its overlapping window.
+                if (first == 0) return start;
+                // Keep the placement of isolated pickups. For a sustained phrase, resolve the onset between the
+                // coarse scan windows without having to process the whole track at the finer interval.
+                double? refined = first == confirmed ? RefineOnset(mixer, source, model, start, length, first) : null;
                 double lead = first < confirmed ? HopSamples : HopSamples / 2.0;
-                double position = Math.Round(start + (first == 0 ? 0 : (first + lead) / SampleRate), 2);
+                double position = Math.Round(refined ?? start + (first + lead) / SampleRate, 2);
                 return position < end ? Math.Max(start, position) : null;
             }
             if (buffered < samples.Length) break;
             buffered -= HopSamples;
             Array.Copy(samples, HopSamples, samples, 0, buffered);
+        }
+        return null;
+    }
+
+    static double? RefineOnset(int mixer, int source, InferenceSession model, double start, long length, long first)
+    {
+        long from = Math.Max(0, first - HopSamples);
+        double at = start + (double)from / SampleRate;
+        if (!BassMix.ChannelSetPosition(source, Bass.ChannelSeconds2Bytes(source, at), PositionFlags.Bytes | PositionFlags.MixerReset))
+            return null;
+
+        var samples = new float[WindowSamples + 2 * HopSamples];
+        int read = ReadSamples(mixer, samples, 0, (int)Math.Min(samples.Length, length - from));
+        bool previousWasClear = false;
+        for (int offset = 0; offset + WindowSamples <= read; offset += PickupShiftSamples)
+        {
+            var input = new DenseTensor<float>(samples.AsMemory(offset, WindowSamples), [1, WindowSamples, 1]);
+            bool clear = Score(model, [NamedOnnxValue.CreateFromTensor("audio", input)]) >= ClearVoice;
+            if (clear && previousWasClear) return at + (double)(offset - PickupShiftSamples) / SampleRate;
+            previousWasClear = clear;
         }
         return null;
     }
