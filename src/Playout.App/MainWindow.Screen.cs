@@ -12,6 +12,13 @@ namespace Playout.App;
 /// <summary>What the on-air screen shows besides the deck (this computer's: Settings → Screen).</summary>
 public sealed class ScreenSettings
 {
+    internal const int DefaultWaveformWindowSeconds = 12;
+    internal const int MinWaveformWindowSeconds = 6;
+    internal const int MaxWaveformWindowSeconds = 60;
+
+    internal static int ClampWaveformWindow(double seconds) =>
+        (int)Math.Clamp(Math.Round(seconds), MinWaveformWindowSeconds, MaxWaveformWindowSeconds);
+
     /// <summary>The status lamps as a panel under the deck, each with its state; off (as it was): small lights in the status bar.</summary>
     public bool LampsAsPanel { get; set; }
     /// <summary>Lamps not shown (their ids: <see cref="MainWindow.LampIds"/>).</summary>
@@ -20,6 +27,8 @@ public sealed class ScreenSettings
     public bool BigCounters { get; set; }
     public bool BlendWaveforms { get; set; }
     public bool ReduceWaveformMotion { get; set; }
+    public int SoloWaveformWindowSeconds { get; set; } = DefaultWaveformWindowSeconds;
+    public int DeckWaveformWindowSeconds { get; set; } = DefaultWaveformWindowSeconds;
     /// <summary>A red ON AIR / MIC LIVE sign while the mic is open or a live show or input is on air.</summary>
     public bool OnAirSign { get; set; } = true;
 }
@@ -58,6 +67,9 @@ public partial class MainWindow
         ApplyDeckView();
         bool reduced = s.ReduceWaveformMotion;
         WaveMain.Mode = reduced ? Controls.WaveformMode.Overview : Controls.WaveformMode.Scrolling;
+        ToolTip.SetTip(WaveMain, reduced ? L.T("Double-click to seek within the track on air") : L.T("Scroll to zoom. Double-click to seek within the track on air."));
+        SetSoloWaveformWindow(s.SoloWaveformWindowSeconds);
+        SetDeckWaveformWindow(s.DeckWaveformWindowSeconds);
         WaveMain.AnimatePlayhead = WaveOverview.AnimatePlayhead = !reduced;
         WaveOverview.IsVisible = !reduced;
         SoloWaveforms.RowDefinitions[0].Height = new GridLength(reduced ? 104 : 78);
@@ -89,6 +101,18 @@ public partial class MainWindow
         TopOfHourText.FontSize = big ? 34 : 17;
         UpdateLights();
         UpdateOnAirSign();
+    }
+
+    void SetSoloWaveformWindow(double seconds)
+    {
+        int window = _settings.Screen.SoloWaveformWindowSeconds = ScreenSettings.ClampWaveformWindow(seconds);
+        WaveMain.WindowSeconds = window;
+    }
+
+    void SetDeckWaveformWindow(double seconds)
+    {
+        int window = _settings.Screen.DeckWaveformWindowSeconds = ScreenSettings.ClampWaveformWindow(seconds);
+        foreach (var deck in _deckPlayers) deck.WaveformWindowSeconds = window;
     }
 
     /// <summary>Draws a lamp: a tile with its state in the panel, or a small light in the status bar.</summary>

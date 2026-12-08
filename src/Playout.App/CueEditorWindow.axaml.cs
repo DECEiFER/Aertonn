@@ -37,6 +37,8 @@ public partial class CueEditorWindow : Window
     readonly double?[] _values = new double?[Rows.Length];
     readonly TextBox[] _boxes = new TextBox[Rows.Length];
     readonly DispatcherTimer? _timer;
+    bool _formattingTimes;
+    bool _saving;
     Waveform? _wave;
     double? _pausedPosition;
     double PlayheadPosition => _pausedPosition ?? _preview?.Position ?? 0;
@@ -132,8 +134,10 @@ public partial class CueEditorWindow : Window
         CancelButton.Click += (_, _) => Close();
         SaveButton.Click += async (_, _) =>
         {
+            if (_saving) return;
             CommitFocusedBox();
             if (Validate() != null) return;
+            _saving = true;
             SaveButton.IsEnabled = false;
             try
             {
@@ -143,8 +147,9 @@ public partial class CueEditorWindow : Window
             }
             catch (Exception ex)
             {
+                _saving = false;
                 ErrorText.Text = ex.Message;
-                SaveButton.IsEnabled = true;
+                SaveButton.IsEnabled = Validate() == null;
             }
         };
 
@@ -192,6 +197,10 @@ public partial class CueEditorWindow : Window
 
             var box = new TextBox { PlaceholderText = L.T("not set"), VerticalAlignment = VerticalAlignment.Center };
             box.Classes.Add("time");
+            box.TextChanging += (_, _) =>
+            {
+                if (!_formattingTimes && ApplyTypedTime(index)) RefreshMarkers();
+            };
             box.LostFocus += (_, _) => Commit(index);
             box.KeyDown += (_, e) =>
             {
@@ -250,10 +259,18 @@ public partial class CueEditorWindow : Window
     /// <summary>Takes a typed time; an empty box clears the marker, anything unreadable puts the old value back.</summary>
     void Commit(int index)
     {
-        var text = _boxes[index].Text;
-        if (string.IsNullOrWhiteSpace(text)) _values[index] = null;
-        else if (Format.ParseCueTime(text) is { } t) _values[index] = Math.Round(t, 2);
+        if (string.IsNullOrWhiteSpace(_boxes[index].Text)) _values[index] = null;
+        else ApplyTypedTime(index);
         Refresh(force: true);
+    }
+
+    bool ApplyTypedTime(int index)
+    {
+        if (Format.ParseCueTime(_boxes[index].Text) is not { } seconds || !double.IsFinite(seconds)) return false;
+        var value = Math.Round(seconds, 2);
+        if (_values[index] == value) return false;
+        _values[index] = value;
+        return true;
     }
 
     void CommitFocusedBox()
@@ -265,10 +282,19 @@ public partial class CueEditorWindow : Window
     /// <summary>Redraws the markers, shows the times and checks the order.</summary>
     void Refresh(bool force = false)
     {
-        for (int i = 0; i < Rows.Length; i++)
-            if (force || !_boxes[i].IsFocused)
-                _boxes[i].Text = _values[i] is { } v ? Format.CueTime(v, hundredths: true) : "";
+        _formattingTimes = true;
+        try
+        {
+            for (int i = 0; i < Rows.Length; i++)
+                if (force || !_boxes[i].IsFocused)
+                    _boxes[i].Text = _values[i] is { } v ? Format.CueTime(v, hundredths: true) : "";
+        }
+        finally { _formattingTimes = false; }
+        RefreshMarkers();
+    }
 
+    void RefreshMarkers()
+    {
         var preview = new Track(Guid.Empty, _path, "", "", _length, Cues: Current());
         var markers = CueMarkers.For(preview, _host.Crossfade(preview.Kind, preview.Kind));
         WaveZoom.SetMarkers(markers);
@@ -276,7 +302,7 @@ public partial class CueEditorWindow : Window
 
         var error = Validate();
         ErrorText.Text = error ?? "";
-        SaveButton.IsEnabled = error == null && _preview != null;
+        SaveButton.IsEnabled = error == null && !_saving;
     }
 
     string? Validate()

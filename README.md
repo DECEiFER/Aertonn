@@ -31,8 +31,9 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
   The option to resume playback in Auto at startup is on by default.
 - **Deck and playlist.** Double-click the on-air waveform to seek. The optional waveform blend previews the
   next file and its cue points, and updates as the playlist changes. The deck scrolls through the handoff.
-  **Settings → Screen → Reduce waveform motion** fixes the waveform in place and moves the playhead in solo
-  and Deck modes.
+  Zoom the scrolling waveform with the mouse wheel or set separate Solo and Deck zoom levels in **Settings → Screen**.
+  Zooming out shows more seconds and slows the movement on screen. **Reduce waveform motion** fixes the waveform
+  in place and moves the playhead in both modes.
   **INTRO (S)** shows each track's intro cue. **Repeat** loops the track on air with a crossfade.
   The last track or the track before a playlist pause plays through to Cue Out.
 - **Three-deck mode.** Enable **Settings → Audio → Use Decks A, B and C** to rotate playlist tracks across three
@@ -47,8 +48,8 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
   when stopped. The main **Play** button follows the queue from the top on a fresh playlist. Planned hour dividers
   remain visible while stopped or paused. Broadcast asks for confirmation before you close its window.
 - **Library preview and cue editing.** Select a library track and click **PFL** to audition it on a separate Preview
-  output configured in **Settings → Audio**. Drag a cue line to move it. The cue editor can zoom to a half-second
-  view and move the playhead in 10 ms increments.
+  output configured in **Settings → Audio**. Drag a cue line to move it, or type a cue time to update the waveform
+  as you go. The cue editor can zoom to a half-second view and move the playhead in 10 ms increments.
 - **DJ modes.** Auto advances and counts plays toward rotation. Assisted works the same as Auto but doesn't automatically
   load up rotations into the playlist. Manual is fully self-operated and does not advance the playlist automatically.
 - **File drops and auto cue.** Drop files onto the playlist at the target position. Enable the category prompt if you

@@ -127,6 +127,8 @@ public sealed class WaveformView : Control
     /// <summary>The position the user asked to seek to, in seconds from the start of the file.</summary>
     public event Action<double>? SeekRequested;
 
+    internal event Action<double>? ZoomRequested;
+
     public void SetMarkers(CueMarkers? markers)
     {
         if (_markers == markers) return;
@@ -505,8 +507,13 @@ public sealed class WaveformView : Control
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
-        if (!Interactive || Mode != WaveformMode.Scrolling) return;
-        if (_cueDrag == null) WindowSeconds *= e.Delta.Y > 0 ? 0.8 : 1.25;
+        if (Mode != WaveformMode.Scrolling || (!Interactive && ZoomRequested == null) || e.Delta.Y == 0) return;
+        if (_cueDrag == null)
+        {
+            double seconds = WindowSeconds * (e.Delta.Y > 0 ? 0.8 : 1.25);
+            if (ZoomRequested is { } zoom) zoom(seconds);
+            else WindowSeconds = seconds;
+        }
         e.Handled = true;
     }
 

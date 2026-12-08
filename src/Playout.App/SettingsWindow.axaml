@@ -917,6 +917,13 @@
                     <StackPanel Spacing="14" Margin="0,12,16,0">
                         <CheckBox x:Name="BlendWaveformsBox" Content="Blend deck waveforms during track mixes" />
                         <CheckBox x:Name="ReduceWaveformMotionBox" Content="Reduce waveform motion (fixed waveform with a moving playhead)" />
+                        <Grid x:Name="WaveformZoomPanel" ColumnDefinitions="Auto,110" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="6"
+                              ToolTip.Tip="Show more seconds to slow the waveform's movement.">
+                            <Label Target="{Binding #SoloWaveformWindowBox}" Content="Solo waveform window (seconds)" VerticalAlignment="Center" />
+                            <NumericUpDown x:Name="SoloWaveformWindowBox" Grid.Column="1" Increment="1" FormatString="0" />
+                            <Label Grid.Row="1" Target="{Binding #DeckWaveformWindowBox}" Content="Deck waveform window (seconds)" VerticalAlignment="Center" />
+                            <NumericUpDown x:Name="DeckWaveformWindowBox" Grid.Row="1" Grid.Column="1" Increment="1" FormatString="0" />
+                        </Grid>
                         <CheckBox x:Name="StatusPanelBox" Content="Status lamps as a panel under the deck, each with what it is doing (off: small lights in the status bar, as usual)" />
                         <StackPanel>
                             <TextBlock Classes="label" Text="Lamps shown" />

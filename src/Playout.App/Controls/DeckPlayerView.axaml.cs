@@ -24,9 +24,18 @@ public partial class DeckPlayerView : UserControl
 
     internal void SetLabel(string label) => DeckLabel.Text = label;
 
+    internal double WaveformWindowSeconds { set => ScrollingWave.WindowSeconds = value; }
+
+    internal event Action<double>? ZoomRequested
+    {
+        add => ScrollingWave.ZoomRequested += value;
+        remove => ScrollingWave.ZoomRequested -= value;
+    }
+
     internal void SetReducedMotion(bool reduced)
     {
         ScrollingWave.Mode = reduced ? WaveformMode.Overview : WaveformMode.Scrolling;
+        ToolTip.SetTip(ScrollingWave, reduced ? null : L.T("Scroll to zoom the deck waveforms."));
         ScrollingWave.AnimatePlayhead = OverviewWave.AnimatePlayhead = !reduced;
         OverviewWave.IsVisible = !reduced;
         DeckLayout.RowDefinitions[3].Height = new GridLength(reduced ? 94 : 74);

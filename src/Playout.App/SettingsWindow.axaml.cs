@@ -313,7 +313,8 @@ public partial class SettingsWindow : PageWindow
         {
             DeckOutputPanel.IsVisible = DeckModeBox.IsChecked == true;
             SoloOutputPanel.IsVisible = !DeckOutputPanel.IsVisible;
-            BlendWaveformsBox.IsEnabled = !DeckOutputPanel.IsVisible && ReduceWaveformMotionBox.IsChecked != true;
+            WaveformZoomPanel.IsEnabled = ReduceWaveformMotionBox.IsChecked != true;
+            BlendWaveformsBox.IsEnabled = !DeckOutputPanel.IsVisible && WaveformZoomPanel.IsEnabled;
         }
         DeckModeBox.IsCheckedChanged += (_, _) => ShowDeckOutputs();
         ReduceWaveformMotionBox.IsCheckedChanged += (_, _) => ShowDeckOutputs();
@@ -1112,6 +1113,13 @@ public partial class SettingsWindow : PageWindow
         OnAirSignBox.IsChecked = screen.OnAirSign;
         BlendWaveformsBox.IsChecked = screen.BlendWaveforms;
         ReduceWaveformMotionBox.IsChecked = screen.ReduceWaveformMotion;
+        foreach (var box in new[] { SoloWaveformWindowBox, DeckWaveformWindowBox })
+        {
+            box.Minimum = ScreenSettings.MinWaveformWindowSeconds;
+            box.Maximum = ScreenSettings.MaxWaveformWindowSeconds;
+        }
+        SoloWaveformWindowBox.Value = ScreenSettings.ClampWaveformWindow(screen.SoloWaveformWindowSeconds);
+        DeckWaveformWindowBox.Value = ScreenSettings.ClampWaveformWindow(screen.DeckWaveformWindowSeconds);
         foreach (var (id, name) in MainWindow.LampIds)
         {
             var box = new CheckBox { Content = name, IsChecked = !screen.HiddenLamps.Contains(id) };
@@ -1127,6 +1135,8 @@ public partial class SettingsWindow : PageWindow
         OnAirSign = OnAirSignBox.IsChecked == true,
         BlendWaveforms = BlendWaveformsBox.IsChecked == true,
         ReduceWaveformMotion = ReduceWaveformMotionBox.IsChecked == true,
+        SoloWaveformWindowSeconds = ScreenSettings.ClampWaveformWindow((double)(SoloWaveformWindowBox.Value ?? ScreenSettings.DefaultWaveformWindowSeconds)),
+        DeckWaveformWindowSeconds = ScreenSettings.ClampWaveformWindow((double)(DeckWaveformWindowBox.Value ?? ScreenSettings.DefaultWaveformWindowSeconds)),
         HiddenLamps = _lampBoxes.Where(b => b.Value.IsChecked != true).Select(b => b.Key).ToList(),
     };
 

@@ -205,6 +205,7 @@ public partial class MainWindow : Window, IShowsProblems
         MicButton.Click += (_, _) => ToggleMic();
         WaveMain.SeekRequested += position => SeekOnAir(position).Report();
         WaveOverview.SeekRequested += position => SeekOnAir(position).Report();
+        WaveMain.ZoomRequested += SetSoloWaveformWindow;
         WireDeckPlayers();
 
         AutoSwitch.Click += (_, _) => SetAutomationMode(NextMode(_settings.Mode));

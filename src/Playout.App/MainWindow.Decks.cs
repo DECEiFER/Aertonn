@@ -19,6 +19,7 @@ public partial class MainWindow
             int index = i;
             player.SetLabel(L.F("DECK {0}", (char)('A' + i)));
             player.SeekRequested += (id, position) => SeekOnAir(position, id).Report();
+            player.ZoomRequested += SetDeckWaveformWindow;
             player.AddHandler(DragDrop.DragOverEvent, (_, e) =>
             {
                 bool rows = e.DataTransfer.Contains(RowDragFormat);

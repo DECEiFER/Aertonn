@@ -1063,10 +1063,13 @@ Console.WriteLine("The on-air program (a library of its own)");
             && wave.Upcoming == null && !wave.HasPreviousWave,
             "reduced motion gives the solo player a fixed track overview and discards the merged waveform");
         liveSettings.DeckMode = true;
+        liveSettings.Screen.DeckWaveformWindowSeconds = 24;
         engine.ApplyRouting(liveSettings.Routing);
         applyScreen.Invoke(win, null);
         var deckA = win.FindControl<Playout.App.Controls.DeckPlayerView>("DeckA")!;
         var deckWave = deckA.FindControl<Playout.App.Controls.WaveformView>("ScrollingWave")!;
+        Check(deckWave.WindowSeconds == 24 && wave.WindowSeconds == 12,
+            "Deck and Solo use separate scrolling waveform windows");
         Check(deckWave.Mode == Playout.App.Controls.WaveformMode.Overview && !deckWave.AnimatePlayhead,
             "reduced motion also gives Deck mode a fixed waveform");
         Check(WaitUi(() =>
@@ -1207,6 +1210,14 @@ Console.WriteLine("The on-air program (a library of its own)");
         bool ready = WaitUi(() => decoded.GetValue(win) != null, 3);
         double initial = engine.GetStatus().Position;
 
+        var scrolling = win.FindControl<Playout.App.Controls.WaveformView>("WaveMain")!;
+        var wavePoint = scrolling.TranslatePoint(new Point(scrolling.Bounds.Width / 2, scrolling.Bounds.Height / 2), win)!.Value;
+        win.MouseWheel(wavePoint, new Vector(0, -1), RawInputModifiers.None);
+        Check(scrolling.WindowSeconds == 15 && Math.Abs(engine.GetStatus().Position - initial) < 0.1,
+            "scrolling down zooms out on the Solo waveform without moving playback");
+        win.MouseWheel(wavePoint, new Vector(0, 1), RawInputModifiers.None);
+        Check(scrolling.WindowSeconds == 12, "scrolling up zooms back in");
+
         void ClickWave(double fraction)
         {
             var point = waveform.TranslatePoint(new Point(waveform.Bounds.Width * fraction, waveform.Bounds.Height / 2), win)!.Value;
@@ -1239,10 +1250,20 @@ Console.WriteLine("The on-air program (a library of its own)");
     editor.FindControl<StackPanel>("MarkerRows")!.Children.OfType<Grid>().First().Children.OfType<Button>().First()
         .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     Check(zoomedWave.WindowSeconds == 10 && box.Text == "0:00.01", "the cue editor captures a 10 ms nudge at the playhead");
-    box.Text = "0:01.0";
-    box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-    Pump(5);
     var overview = editor.FindControl<Playout.App.Controls.WaveformView>("WaveFull")!;
+    var markers = typeof(Playout.App.Controls.WaveformView).GetField("_markers",
+        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+    double? ShownCueIn(Playout.App.Controls.WaveformView waveform) =>
+        (markers.GetValue(waveform) as Playout.App.Controls.CueMarkers?)?.CueIn;
+    box.Focus();
+    box.Text = "0:01.0";
+    Check(box.IsFocused && box.Text == "0:01.0" && ShownCueIn(zoomedWave) == 1 && ShownCueIn(overview) == 1,
+        "typing a valid cue moves both markers before the field loses focus or reformats");
+    box.Text = "0:";
+    Check(box.IsFocused && box.Text == "0:" && ShownCueIn(zoomedWave) == 1 && ShownCueIn(overview) == 1,
+        "an incomplete cue timestamp leaves the last previewed position in place");
+    box.Text = "0:01.0";
+    Pump(5);
     double trackLength = AudioProbe.Duration(songs[0])!.Value;
     var cueStart = overview.TranslatePoint(new Point(overview.Bounds.Width / trackLength, overview.Bounds.Height - 8), editor)!.Value;
     var cueEnd = new Point(cueStart.X + overview.Bounds.Width * 0.2 / trackLength, cueStart.Y);
