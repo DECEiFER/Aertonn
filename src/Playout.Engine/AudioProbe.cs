@@ -44,15 +44,7 @@ public static class AudioProbe
     /// <summary>Length in seconds, or null when BASS isn't available or can't open the file.</summary>
     public static double? Duration(string path)
     {
-        if (!Ready.Value) return null;
-        path = SharedPaths.ToLocal(path);
-        int h = Bass.CreateStream(path, 0, 0, BassFlags.Decode | BassFlags.Float);
-        if (h == 0 && Bass.LastError == Errors.Init)
-        {
-            // Something in this program let go of BASS (an engine or a preview closed): open the "no sound" device again.
-            Bass.Init(0);
-            h = Bass.CreateStream(path, 0, 0, BassFlags.Decode | BassFlags.Float);
-        }
+        int h = OpenFile(path);
         if (h == 0) return null;
         try
         {
@@ -63,5 +55,46 @@ public static class AudioProbe
         {
             Bass.StreamFree(h);
         }
+    }
+
+    /// <summary>Storage format and average encoded kilobits per second. Reads the file header off the UI thread.</summary>
+    public static (string Format, int Kbps)? EncodedBitrate(string path)
+    {
+        string format = Path.GetExtension(path).TrimStart('.').ToUpperInvariant();
+        // The codec header knows the MPEG frame bitrate and VBR average. The decoder's byte-rate estimate can
+        // include framing or tags, which visibly inflates the displayed rate for a short clip.
+        int encoded = Tags.ReadBitrate(path);
+        if (encoded > 0) return (format, encoded);
+
+        int h = OpenFile(path);
+        if (h == 0) return null;
+        try
+        {
+            format = Bass.ChannelGetInfo(h).ChannelType switch
+            {
+                ChannelType.MP3 => "MP3", ChannelType.MP2 => "MP2", ChannelType.MP1 => "MP1",
+                ChannelType.FLAC or ChannelType.FLAC_OGG => "FLAC", ChannelType.OPUS => "Opus",
+                ChannelType.AAC => "AAC", ChannelType.ALAC => "ALAC", ChannelType.OGG => "Vorbis",
+                ChannelType.AIFF => "AIFF", ChannelType.Wave or ChannelType.WavePCM or ChannelType.WaveFloat => "WAV",
+                _ => format,
+            };
+            return Bass.ChannelGetAttribute(h, ChannelAttribute.Bitrate, out float rate) && float.IsFinite(rate) && rate >= 1
+                ? (format, (int)Math.Round(rate)) : null;
+        }
+        finally { Bass.StreamFree(h); }
+    }
+
+    static int OpenFile(string path)
+    {
+        if (!Ready.Value) return 0;
+        path = SharedPaths.ToLocal(path);
+        int h = Bass.CreateStream(path, 0, 0, BassFlags.Decode | BassFlags.Float);
+        if (h == 0 && Bass.LastError == Errors.Init)
+        {
+            // Something in this program let go of BASS (an engine or a preview closed): open the "no sound" device again.
+            Bass.Init(0);
+            h = Bass.CreateStream(path, 0, 0, BassFlags.Decode | BassFlags.Float);
+        }
+        return h;
     }
 }

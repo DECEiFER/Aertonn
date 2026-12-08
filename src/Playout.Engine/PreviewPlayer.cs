@@ -49,12 +49,25 @@ public sealed class PreviewPlayer : IDisposable
         if (_handle != 0) BassMix.ChannelAddFlag(_handle, BassFlags.MixerChanPause);
     }
 
+    /// <summary>Seeks and starts playback at this point, even when restarting a preview that ran to the end.</summary>
+    public bool PlayFrom(double seconds)
+    {
+        if (_handle == 0 || !double.IsFinite(seconds) || seconds < 0 || seconds >= Length || !SetPosition(seconds)) return false;
+        BassMix.ChannelRemoveFlag(_handle, BassFlags.MixerChanPause);
+        return true;
+    }
+
     public void Seek(double seconds)
     {
         if (_handle == 0) return;
         seconds = Math.Clamp(seconds, 0, Math.Max(0, Length - 0.01));
-        BassMix.ChannelSetPosition(_handle, Bass.ChannelSeconds2Bytes(_handle, seconds), PositionFlags.Bytes | PositionFlags.MixerReset);
+        // Moving a decoder off EOF makes it active again. Keep it paused until Play is pressed.
+        if (Bass.ChannelIsActive(_handle) == PlaybackState.Stopped) Pause();
+        SetPosition(seconds);
     }
+
+    bool SetPosition(double seconds) =>
+        BassMix.ChannelSetPosition(_handle, Bass.ChannelSeconds2Bytes(_handle, seconds), PositionFlags.Bytes | PositionFlags.MixerReset);
 
     readonly List<int> _syncs = new();
     // Kept alive while BASS may call them.

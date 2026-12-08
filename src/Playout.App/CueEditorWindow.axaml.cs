@@ -27,9 +27,6 @@ public partial class CueEditorWindow : Window
         (Marker.CueOut, L.T("Cue Out"), "#E7E9EE", L.T("Playback stops here. Cuts silence or a long fade at the end.")),
     ];
 
-    /// <summary>The ▶ button next to a marker starts this far before it, so you hear the lead-in.</summary>
-    const double PreRoll = 3;
-
     readonly SegueHost _host = null!;
     readonly string _path = "";
     readonly PreviewPlayer? _preview;
@@ -94,6 +91,7 @@ public partial class CueEditorWindow : Window
             };
         }
         PlayButton.Click += (_, _) => TogglePlay();
+        RewindButton.Click += (_, _) => Seek(0);
         Back5Button.Click += (_, _) => Nudge(-5);
         Back1Button.Click += (_, _) => Nudge(-1);
         BackFineButton.Click += (_, _) => Nudge(-0.01);
@@ -220,12 +218,21 @@ public partial class CueEditorWindow : Window
             };
             Add(grid, 4, set);
 
-            var play = SmallButton("▶", Rows[i].Marker == Marker.CueIn ? L.T("Play from here") : L.F("Play from {0:0} s before", PreRoll));
+            var play = SmallButton("▶", L.T("Play from here"));
             play.Click += (_, _) =>
             {
+                Commit(index);
                 if (_preview == null || _values[index] is not { } at) return;
-                Seek(Rows[index].Marker == Marker.CueIn ? at : at - PreRoll);
-                PlayPreview();
+                if (at >= _length)
+                {
+                    _preview.Pause();
+                    Seek(_length);
+                }
+                else if (_preview.PlayFrom(at))
+                {
+                    _pausedPosition = null;
+                    ShowSeek(at);
+                }
             };
             Add(grid, 6, play);
 
@@ -336,8 +343,10 @@ public partial class CueEditorWindow : Window
 
     void PlayPreview()
     {
+        bool atEnd = _pausedPosition >= _length;
         _pausedPosition = null;
-        _preview?.Play();
+        if (atEnd) _preview?.PlayFrom(0);
+        else _preview?.Play();
     }
 
     void Seek(double seconds)
@@ -346,6 +355,11 @@ public partial class CueEditorWindow : Window
         seconds = Math.Clamp(seconds, 0, _length);
         _pausedPosition = _preview.IsPlaying ? null : seconds;
         _preview.Seek(seconds);
+        ShowSeek(seconds);
+    }
+
+    void ShowSeek(double seconds)
+    {
         // Show the jump at once; the device buffer takes a moment to catch up.
         WaveZoom.UpdatePosition(seconds, false);
         WaveFull.UpdatePosition(seconds, false);

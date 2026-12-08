@@ -155,6 +155,18 @@ bool WaitUi(Func<bool> until, double seconds)
         "waveform blending reuses the visible position at the cue and retains the previous file");
     view.UpdatePosition(12, playing: true);
     Check(!view.HasPreviousWave, "the previous waveform is released after it scrolls past the edge");
+
+    view.Mode = Playout.App.Controls.WaveformMode.Overview;
+    view.SetTrack(new Waveform(Enumerable.Repeat(1f, 600).ToArray(),
+        Enumerable.Repeat(0.2f, 300).Concat(Enumerable.Repeat(0.75f, 300)).ToArray(), 50), 12);
+    view.SetMarkers(null);
+    view.UpdatePosition(0, playing: false, trackChanged: true);
+    using (var context = bitmap.CreateDrawingContext()) view.Render(context);
+    using var rendered = pixels.Lock();
+    bitmap.CopyPixels(rendered);
+    int Pixel(int x, int y) => System.Runtime.InteropServices.Marshal.ReadInt32(rendered.Address, y * rendered.RowBytes + x * 4);
+    Check(Pixel(60, 2) == Pixel(300, 2) && Pixel(60, 2) != Pixel(60, 20) && Pixel(60, 20) != Pixel(300, 20),
+        "overview leaves headroom and shows changes in average energy even when every peak is full-scale");
 }
 
 // ───────────────────────── The on-air engine ─────────────────────────
@@ -1271,12 +1283,29 @@ Console.WriteLine("The on-air program (a library of its own)");
     editor.MouseMove(cueEnd, RawInputModifiers.LeftMouseButton);
     editor.MouseUp(cueEnd, MouseButton.Left);
     Check(box.Text == "0:01.20", "dragging the Cue In line updates the exact time without seeking");
+    var cueOutRow = editor.FindControl<StackPanel>("MarkerRows")!.Children.OfType<Grid>().Last();
+    var outButtons = cueOutRow.Children.OfType<Button>().ToArray();
+    cueOutRow.Children.OfType<TextBox>().Single().Text = "0:03.65";
+    var previewPlayer = (PreviewPlayer)typeof(CueEditorWindow).GetField("_preview",
+        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(editor)!;
+    outButtons[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Check(WaitUi(() => previewPlayer.IsPlaying && previewPlayer.Position >= 3.64, 1),
+        "the row play button auditions from Cue Out itself");
+    Check(WaitUi(() => !previewPlayer.IsPlaying, 2), "cue audition plays through the end of the file");
+    editor.FindControl<Button>("RewindButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Pump(3);
+    Check(!previewPlayer.IsPlaying && previewPlayer.Position < 0.02, "rewind returns to zero and stays paused after EOF");
+    editor.FindControl<Button>("PlayButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Check(WaitUi(() => previewPlayer.IsPlaying && previewPlayer.Position < 1, 1), "Play replays from the beginning after rewinding");
+    outButtons[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     editor.FindControl<Button>("SaveButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     Pump(20);
     Check(editor.Saved && engine.GetCues(songs[0]).CueIn is { } cueIn && Math.Abs(cueIn - 1.2) < 0.01,
         "Edit cue points saves the dragged position");
     {
         var list = win.FindControl<ListBox>("Playlist")!;
+        Check(WaitUi(() => list.ContainerFromIndex(0)?.GetVisualDescendants().OfType<Playout.App.Controls.BitrateText>()
+            .Any(c => c.Text == "WAV 1411 kbps") == true, 5), "the playlist displays an existing file's format and encoded bitrate");
         Button? cue = null;
         bool found = WaitUi(() =>
         {
@@ -1298,6 +1327,8 @@ Console.WriteLine("The on-air program (a library of its own)");
         var tracks = win.FindControl<TrackLibraryView>("Tracks")!;
         var trackList = tracks.GetLogicalDescendants().OfType<ListBox>().First(l => l.Name == "TrackList");
         WaitUi(() => trackList.ItemCount > 0, 20);
+        Check(WaitUi(() => trackList.GetVisualDescendants().OfType<Playout.App.Controls.BitrateText>()
+            .Any(c => c.Text == "WAV 1411 kbps"), 5), "the library displays encoded bitrate for existing files without a rescan");
         trackList.SelectedIndex = 0;
         Pump(5);
         var listen = win.FindControl<ListenBar>("LibraryListenBar")!;

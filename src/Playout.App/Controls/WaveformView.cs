@@ -39,6 +39,8 @@ public sealed class WaveformView : Control
     static readonly IBrush PlayedRms = new ImmutableSolidColorBrush(Color.Parse("#B9464B"));
     static readonly IBrush OverviewRest = new ImmutableSolidColorBrush(Color.Parse("#4A5263"));
     static readonly IBrush OverviewPlayed = new ImmutableSolidColorBrush(Color.Parse("#E5484D"));
+    static readonly IBrush OverviewRestPeak = new ImmutableSolidColorBrush(Color.Parse("#4A5263"), 0.4);
+    static readonly IBrush OverviewPlayedPeak = new ImmutableSolidColorBrush(Color.Parse("#E5484D"), 0.4);
     static readonly IBrush MixZone = new ImmutableSolidColorBrush(Color.Parse("#F5A524"), 0.16);
     static readonly IBrush MixLine = new ImmutableSolidColorBrush(Color.Parse("#F5A524"));
     static readonly IBrush Playhead = new ImmutableSolidColorBrush(Colors.White);
@@ -63,7 +65,9 @@ public sealed class WaveformView : Control
 
     // Overview column cache (rebuilt when the width or waveform changes).
     OverviewColumns? _columns;
-    sealed record OverviewColumns(double Width, float[] Values);
+    sealed record OverviewColumns(double Width, (float Peak, float Rms)[] Values);
+
+    static double DisplayAmplitude(double mid) => Math.Max(0, mid - 1) * 0.84;
 
     sealed record PreviousWave(Waveform Wave, double Duration, CueMarkers? Markers, double MixAt, double IncomingStart);
     PreviousWave? _previous;
@@ -304,7 +308,7 @@ public sealed class WaveformView : Control
         double origin, double pxPerSec, double pos)
     {
         const double step = 3, bar = 2;
-        double amp = mid - 3;
+        double amp = DisplayAmplitude(mid);
         // Align bars to absolute time so they don't shimmer as the view moves.
         double secPerStep = step / pxPerSec;
         double firstT = Math.Max(Math.Floor((start - origin / pxPerSec) / secPerStep) * secPerStep, start - secPerStep);
@@ -329,9 +333,9 @@ public sealed class WaveformView : Control
         int cols = Math.Max(1, (int)(b.Width / step));
         if (columns == null || Math.Abs(columns.Width - b.Width) > 0.5)
         {
-            float[] values = new float[cols];
+            var values = new (float Peak, float Rms)[cols];
             for (int c = 0; c < cols; c++)
-                values[c] = Range(wave, duration * c / cols, duration * (c + 1) / cols).Peak;
+                values[c] = Range(wave, duration * c / cols, duration * (c + 1) / cols);
             columns = new(b.Width, values);
         }
 
@@ -340,12 +344,15 @@ public sealed class WaveformView : Control
         double X(double t) => t / duration * b.Width;
         DrawZones(ctx, b, X, markers);
 
-        double amp = mid - 1;
+        double amp = DisplayAmplitude(mid);
         for (int c = 0; c < columns.Values.Length; c++)
         {
             double x = c * step;
-            double h = Math.Max(0.5, columns.Values[c] * amp);
-            ctx.FillRectangle(x + bar <= playX ? OverviewPlayed : OverviewRest, new Rect(x, mid - h, bar, h * 2));
+            var (peak, rms) = columns.Values[c];
+            double outer = Math.Max(0.5, peak * amp), inner = Math.Max(0.5, rms * amp);
+            bool played = x + bar <= playX;
+            ctx.FillRectangle(played ? OverviewPlayedPeak : OverviewRestPeak, new Rect(x, mid - outer, bar, outer * 2));
+            ctx.FillRectangle(played ? OverviewPlayed : OverviewRest, new Rect(x, mid - inner, bar, inner * 2));
         }
 
         DrawLines(ctx, b, X, markers, duration, labels: b.Height >= 40);
@@ -530,13 +537,14 @@ public sealed class WaveformView : Control
     {
         int i0 = Math.Clamp((int)(t0 * w.PointsPerSecond), 0, w.Peak.Length - 1);
         int i1 = Math.Clamp((int)Math.Ceiling(t1 * w.PointsPerSecond), i0 + 1, w.Peak.Length);
-        float peak = 0, rms = 0;
+        float peak = 0;
+        double sumSquares = 0;
         for (int i = i0; i < i1; i++)
         {
             if (w.Peak[i] > peak) peak = w.Peak[i];
-            if (w.Rms[i] > rms) rms = w.Rms[i];
+            sumSquares += w.Rms[i] * w.Rms[i];
         }
-        return (peak, rms);
+        return (peak, (float)Math.Sqrt(sumSquares / (i1 - i0)));
     }
 
     static readonly Typeface LabelFace = new(FontFamily.Default, FontStyle.Normal, FontWeight.Bold);

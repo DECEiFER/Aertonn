@@ -33,7 +33,8 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
   next file and its cue points, and updates as the playlist changes. The deck scrolls through the handoff.
   Zoom the scrolling waveform with the mouse wheel or set separate Solo and Deck zoom levels in **Settings → Screen**.
   Zooming out shows more seconds and slows the movement on screen. **Reduce waveform motion** fixes the waveform
-  in place and moves the playhead in both modes.
+  in place and moves the playhead in both modes. The waveform shows average energy with a faint peak outline and
+  leaves space above and below loud sections.
   **INTRO (S)** shows each track's intro cue. **Repeat** loops the track on air with a crossfade.
   The last track or the track before a playlist pause plays through to Cue Out.
 - **Three-deck mode.** Enable **Settings → Audio → Use Decks A, B and C** to rotate playlist tracks across three
@@ -49,7 +50,9 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
   remain visible while stopped or paused. Broadcast asks for confirmation before you close its window.
 - **Library preview and cue editing.** Select a library track and click **PFL** to audition it on a separate Preview
   output configured in **Settings → Audio**. Drag a cue line to move it, or type a cue time to update the waveform
-  as you go. The cue editor can zoom to a half-second view and move the playhead in 10 ms increments.
+  as you go. The cue editor can zoom to a half-second view and move the playhead in 10 ms increments. Its rewind
+  button jumps to the start of the file, and each cue's play button auditions from that cue's exact time.
+  The Library and Playlist show the file format and encoded bitrate, for example **MP3 320 kbps**.
 - **DJ modes.** Auto advances and counts plays toward rotation. Assisted works the same as Auto but doesn't automatically
   load up rotations into the playlist. Manual is fully self-operated and does not advance the playlist automatically.
 - **File drops and auto cue.** Drop files onto the playlist at the target position. Enable the category prompt if you

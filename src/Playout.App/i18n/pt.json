@@ -601,6 +601,8 @@
  "Play": "Tocar",
  "Play / pause (Space)": "Tocar / pausa (Espaço)",
  "Play from here": "Tocar a partir daqui",
+ "Return to the beginning": "Voltar ao início",
+ "BITRATE": "DÉBITO",
  "Play from {0:0} s before": "Tocar a partir de {0:0} s antes",
  "Play history not saved: {0}": "Histórico de emissão não guardado: {0}",
  "Playback buffer (ms)": "Buffer de reprodução (ms)",

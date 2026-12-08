@@ -10,6 +10,7 @@
     <Window.Resources>
         <StreamGeometry x:Key="IconPlay">M0,0 L11,7 L0,14 Z</StreamGeometry>
         <StreamGeometry x:Key="IconPause">M0,0 H4 V14 H0 Z M7,0 H11 V14 H7 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconRewind">M0,0 H2 V14 H0 Z M3,7 L13,0 V14 Z</StreamGeometry>
     </Window.Resources>
 
     <Window.Styles>
@@ -69,6 +70,10 @@
                     <Button x:Name="Back5Button" Classes="small" Content="−5 s" />
                     <Button x:Name="Back1Button" Classes="small" Content="−1 s" />
                     <Button x:Name="BackFineButton" Classes="small" Content="−0.01 s" ToolTip.Tip="Back 0.01 seconds (Ctrl+Left)" />
+                    <Button x:Name="RewindButton" Classes="small" ToolTip.Tip="Return to the beginning"
+                            AutomationProperties.Name="Return to the beginning">
+                        <PathIcon Width="13" Height="13" Data="{StaticResource IconRewind}" />
+                    </Button>
                     <Button x:Name="PlayButton" Classes="small" Width="56" ToolTip.Tip="Play / pause (Space)">
                         <PathIcon x:Name="PlayIcon" Width="13" Height="13" Data="{StaticResource IconPlay}" />
                     </Button>

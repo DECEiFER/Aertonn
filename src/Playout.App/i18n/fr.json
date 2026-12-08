@@ -601,6 +601,8 @@
  "Play": "Diffuser",
  "Play / pause (Space)": "Lecture / pause (Espace)",
  "Play from here": "Lire à partir d'ici",
+ "Return to the beginning": "Revenir au début",
+ "BITRATE": "DÉBIT",
  "Play from {0:0} s before": "Lire à partir de {0:0} s avant",
  "Play history not saved: {0}": "Historique de diffusion non enregistré : {0}",
  "Playback buffer (ms)": "Tampon de lecture (ms)",

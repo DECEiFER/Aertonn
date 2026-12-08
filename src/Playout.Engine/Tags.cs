@@ -16,6 +16,16 @@ public sealed record TrackDetails(string Album = "", string Composer = "", strin
 /// <summary>Reads and writes tags and the cover picture of audio files (TagLib#).</summary>
 public static class Tags
 {
+    internal static int ReadBitrate(string path)
+    {
+        try
+        {
+            using var file = Open(path);
+            return file?.Properties?.AudioBitrate ?? 0;
+        }
+        catch { return 0; }
+    }
+
     /// <summary>The file's tags, or null if its format has no tags we can read.</summary>
     public static TrackTags? Read(string path)
     {

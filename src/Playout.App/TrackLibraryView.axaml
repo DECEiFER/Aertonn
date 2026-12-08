@@ -16,12 +16,13 @@
             <TextBlock Grid.Column="4" x:Name="CountText" Classes="muted" FontSize="11" Margin="8,0,2,0" VerticalAlignment="Center" />
         </Grid>
 
-        <Grid Grid.Row="1" ColumnDefinitions="3*,2*,44,96,62" Margin="8,10,8,4">
+        <Grid Grid.Row="1" ColumnDefinitions="3*,2*,44,96,62,105" Margin="8,10,8,4">
             <TextBlock Classes="caption" Text="TITLE" />
             <TextBlock Grid.Column="1" Classes="caption" Text="ARTIST" Margin="8,0,0,0" />
             <TextBlock Grid.Column="2" Classes="caption" Text="YEAR" HorizontalAlignment="Right" />
             <TextBlock Grid.Column="3" Classes="caption" Text="CATEGORY" Margin="10,0,0,0" />
             <TextBlock Grid.Column="4" Classes="caption" Text="LENGTH" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="5" Classes="caption" Text="BITRATE" HorizontalAlignment="Right" />
         </Grid>
 
         <ListBox Grid.Row="2" x:Name="TrackList" SelectionMode="Multiple" Background="Transparent">
@@ -37,7 +38,7 @@
             </ListBox.Styles>
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="app:LibraryRow">
-                    <Grid ColumnDefinitions="3*,2*,44,96,62" ToolTip.Tip="{Binding Tip}">
+                    <Grid ColumnDefinitions="3*,2*,44,96,62,105" ToolTip.Tip="{Binding Tip}">
                         <TextBlock Text="{Binding ShownTitle}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Artist}" FontSize="13" TextTrimming="CharacterEllipsis"
                                    Margin="8,0,0,0" VerticalAlignment="Center" />
@@ -49,6 +50,8 @@
                         </Border>
                         <TextBlock Grid.Column="4" Classes="digits" Text="{Binding Length}" FontSize="12" HorizontalAlignment="Right"
                                    VerticalAlignment="Center" />
+                        <c:BitrateText Grid.Column="5" Classes="muted digits" AudioPath="{Binding Path}" FontSize="11"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
                 </DataTemplate>
             </ListBox.ItemTemplate>
