@@ -916,7 +916,7 @@
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Spacing="14" Margin="0,12,16,0">
                         <StackPanel Spacing="6">
-                            <Grid ColumnDefinitions="Auto,180,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="6">
+                            <Grid ColumnDefinitions="Auto,220,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="6">
                                 <Label Target="{Binding #ClockTimeFormatBox}" Content="Time format" VerticalAlignment="Center" />
                                 <ComboBox Grid.Column="1" x:Name="ClockTimeFormatBox" HorizontalAlignment="Stretch">
                                     <ComboBoxItem Content="System" />
@@ -927,12 +927,13 @@
                                 <TextBox Grid.Column="2" x:Name="CustomClockTimeBox" PlaceholderText="{x:Static app:ClockFormats.DefaultTimePattern}" AutomationProperties.Name="Custom time format" />
                                 <Label Grid.Row="1" Target="{Binding #ClockDateFormatBox}" Content="Date format" VerticalAlignment="Center" />
                                 <ComboBox Grid.Row="1" Grid.Column="1" x:Name="ClockDateFormatBox" HorizontalAlignment="Stretch">
-                                    <ComboBoxItem Content="System" />
-                                    <ComboBoxItem Content="Day/Month/Year" />
-                                    <ComboBoxItem Content="Month/Day/Year" />
-                                    <ComboBoxItem Content="ISO (Year-Month-Day)" />
-                                    <ComboBoxItem Content="Long date" />
-                                    <ComboBoxItem Content="Custom" />
+                                    <ComboBoxItem Content="System (long date)" Tag="{x:Static app:ClockDateFormat.System}" />
+                                    <ComboBoxItem Content="System (short date)" Tag="{x:Static app:ClockDateFormat.SystemShort}" />
+                                    <ComboBoxItem Content="Day/Month/Year" Tag="{x:Static app:ClockDateFormat.DayFirst}" />
+                                    <ComboBoxItem Content="Month/Day/Year" Tag="{x:Static app:ClockDateFormat.MonthFirst}" />
+                                    <ComboBoxItem Content="ISO (Year-Month-Day)" Tag="{x:Static app:ClockDateFormat.Iso}" />
+                                    <ComboBoxItem Content="Long date" Tag="{x:Static app:ClockDateFormat.Long}" />
+                                    <ComboBoxItem Content="Custom" Tag="{x:Static app:ClockDateFormat.Custom}" />
                                 </ComboBox>
                                 <TextBox Grid.Row="1" Grid.Column="2" x:Name="CustomClockDateBox" PlaceholderText="{x:Static app:ClockFormats.DefaultDatePattern}" AutomationProperties.Name="Custom date format" />
                             </Grid>

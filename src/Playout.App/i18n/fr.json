@@ -2930,6 +2930,8 @@
  "Time format": "Format de l’heure",
  "Date format": "Format de la date",
  "System": "Système",
+ "System (long date)": "Système (date longue)",
+ "System (short date)": "Système (date courte)",
  "12-hour": "12 heures",
  "24-hour": "24 heures",
  "Custom": "Personnalisé",

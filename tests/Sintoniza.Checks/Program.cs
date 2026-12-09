@@ -883,6 +883,9 @@ Console.WriteLine("Translations");
     Check(formats.Time(sample) == sample.ToString("T", Localization.SystemCulture)
         && formats.Date(sample) == sample.ToString("D", Localization.SystemCulture),
         "System clock formats use the computer's regional preferences with a different interface language");
+    formats.DateFormat = ClockDateFormat.SystemShort;
+    Check(formats.Date(sample) == sample.ToString("d", Localization.SystemCulture),
+        "System (short date) uses the computer's short date pattern");
     formats.TimeFormat = ClockTimeFormat.TwelveHour;
     formats.DateFormat = ClockDateFormat.Iso;
     Check(formats.Time(sample).StartsWith("5" + Localization.SystemCulture.DateTimeFormat.TimeSeparator + "07") &&
@@ -972,21 +975,38 @@ Console.WriteLine("The on-air program (a library of its own)");
         var screenSettings = new SettingsWindow(settings, null);
         screenSettings.Show();
         var formatPicker = screenSettings.FindControl<ComboBox>("ClockTimeFormatBox")!;
+        var datePicker = screenSettings.FindControl<ComboBox>("ClockDateFormatBox")!;
         var customTime = screenSettings.FindControl<TextBox>("CustomClockTimeBox")!;
         var preview = screenSettings.FindControl<TextBlock>("ClockFormatPreview")!;
         var save = screenSettings.FindControl<Button>("SaveButton")!;
+        void SelectDateFormat(ClockDateFormat format) =>
+            datePicker.SelectedItem = datePicker.Items.OfType<ComboBoxItem>().Single(item => Equals(item.Tag, format));
+        bool PreviewsDate(ClockDateFormat format, string pattern, IFormatProvider culture)
+        {
+            SelectDateFormat(format);
+            return preview.Text?.EndsWith(" · " + StationTime.Now.ToString(pattern, culture)) == true;
+        }
+        var system = Localization.SystemCulture;
+        Check(PreviewsDate(ClockDateFormat.SystemShort, "d", system)
+            && PreviewsDate(ClockDateFormat.DayFirst, "dd'/'MM'/'yyyy", system)
+            && PreviewsDate(ClockDateFormat.MonthFirst, "MM'/'dd'/'yyyy", system)
+            && PreviewsDate(ClockDateFormat.Iso, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+            && PreviewsDate(ClockDateFormat.Long, "dddd, d MMMM yyyy", system)
+            && PreviewsDate(ClockDateFormat.System, "D", system),
+            "Screen settings updates the preview when switching between short and long date presets");
         formatPicker.SelectedIndex = (int)ClockTimeFormat.Custom;
         customTime.Text = "%";
         save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Check(screenSettings.IsVisible && preview.Text == "Enter a valid custom time format.",
             "Screen settings rejects a malformed custom pattern");
         customTime.Text = clockPattern;
-        screenSettings.FindControl<ComboBox>("ClockDateFormatBox")!.SelectedIndex = (int)ClockDateFormat.Custom;
+        SelectDateFormat(ClockDateFormat.Custom);
         screenSettings.FindControl<TextBox>("CustomClockDateBox")!.Text = datePattern;
         Check(WaitUi(() => preview.Text?.Contains("Studio ") == true && preview.Text.Contains(StationTime.Now.ToString(datePattern, Localization.SystemCulture)), 2),
             "Screen settings previews custom date and time formats as they are edited");
         save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Check(!screenSettings.IsVisible && AppSettings.Load().Screen.ClockFormats.CustomTime == clockPattern,
+        Check(!screenSettings.IsVisible && AppSettings.Load().Screen.ClockFormats is
+            { DateFormat: ClockDateFormat.Custom, CustomTime: clockPattern, CustomDate: datePattern },
             "Screen settings saves the custom formats for Broadcast");
         string heartbeat = Path.Combine(Path.GetTempPath(), $"RadioPlayout-{Environment.ProcessId}.alive");
         Watchdog.StartHeartbeat();

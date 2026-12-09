@@ -1115,7 +1115,8 @@ public partial class SettingsWindow : PageWindow
     {
         var formats = screen.ClockFormats;
         ClockTimeFormatBox.SelectedIndex = Enum.IsDefined(formats.TimeFormat) ? (int)formats.TimeFormat : 0;
-        ClockDateFormatBox.SelectedIndex = Enum.IsDefined(formats.DateFormat) ? (int)formats.DateFormat : 0;
+        var dates = ClockDateFormatBox.Items.OfType<ComboBoxItem>();
+        ClockDateFormatBox.SelectedItem = dates.FirstOrDefault(item => Equals(item.Tag, formats.DateFormat)) ?? dates.First();
         CustomClockTimeBox.Text = formats.CustomTime;
         CustomClockDateBox.Text = formats.CustomDate;
         ClockTimeFormatBox.SelectionChanged += (_, _) => UpdateClockFormatPreview();
@@ -1159,7 +1160,7 @@ public partial class SettingsWindow : PageWindow
     ClockFormats ClockFormatsFromUi() => new()
     {
         TimeFormat = (ClockTimeFormat)ClockTimeFormatBox.SelectedIndex,
-        DateFormat = (ClockDateFormat)ClockDateFormatBox.SelectedIndex,
+        DateFormat = (ClockDateFormatBox.SelectedItem as ComboBoxItem)?.Tag is ClockDateFormat date ? date : ClockDateFormat.System,
         CustomTime = CustomClockTimeBox.Text ?? "",
         CustomDate = CustomClockDateBox.Text ?? "",
     };

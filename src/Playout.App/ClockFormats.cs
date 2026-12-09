@@ -3,7 +3,8 @@ using System.Globalization;
 namespace Playout.App;
 
 public enum ClockTimeFormat { System, TwelveHour, TwentyFourHour, Custom }
-public enum ClockDateFormat { System, DayFirst, MonthFirst, Iso, Long, Custom }
+// The numeric values are stored in workstation settings.
+public enum ClockDateFormat { System, DayFirst, MonthFirst, Iso, Long, Custom, SystemShort }
 
 public sealed class ClockFormats
 {
@@ -37,6 +38,7 @@ public sealed class ClockFormats
 
     public string Date(DateTime value) => DateFormat switch
     {
+        ClockDateFormat.SystemShort => value.ToString("d", Localization.SystemCulture),
         ClockDateFormat.DayFirst => value.ToString("dd'/'MM'/'yyyy", Localization.SystemCulture),
         ClockDateFormat.MonthFirst => value.ToString("MM'/'dd'/'yyyy", Localization.SystemCulture),
         ClockDateFormat.Iso => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
