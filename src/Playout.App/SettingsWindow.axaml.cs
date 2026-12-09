@@ -1115,14 +1115,16 @@ public partial class SettingsWindow : PageWindow
     {
         var formats = screen.ClockFormats;
         ClockTimeFormatBox.SelectedIndex = Enum.IsDefined(formats.TimeFormat) ? (int)formats.TimeFormat : 0;
-        var dates = ClockDateFormatBox.Items.OfType<ComboBoxItem>();
-        ClockDateFormatBox.SelectedItem = dates.FirstOrDefault(item => Equals(item.Tag, formats.DateFormat)) ?? dates.First();
+        SelectDateFormat(LongDateFormatBox, formats.LongDateFormat);
+        SelectDateFormat(ShortDateFormatBox, formats.ShortDateFormat);
+        ClockDateStyleBox.SelectedIndex = formats.UseShortDateOnClock ? 1 : 0;
         CustomClockTimeBox.Text = formats.CustomTime;
-        CustomClockDateBox.Text = formats.CustomDate;
-        ClockTimeFormatBox.SelectionChanged += (_, _) => UpdateClockFormatPreview();
-        ClockDateFormatBox.SelectionChanged += (_, _) => UpdateClockFormatPreview();
-        CustomClockTimeBox.TextChanged += (_, _) => UpdateClockFormatPreview();
-        CustomClockDateBox.TextChanged += (_, _) => UpdateClockFormatPreview();
+        CustomLongDateBox.Text = formats.CustomLongDate;
+        CustomShortDateBox.Text = formats.CustomShortDate;
+        foreach (var box in new[] { ClockTimeFormatBox, LongDateFormatBox, ShortDateFormatBox, ClockDateStyleBox })
+            box.SelectionChanged += (_, _) => UpdateClockFormatPreview();
+        foreach (var box in new[] { CustomClockTimeBox, CustomLongDateBox, CustomShortDateBox })
+            box.TextChanged += (_, _) => UpdateClockFormatPreview();
         UpdateClockFormatPreview();
         StatusPanelBox.IsChecked = screen.LampsAsPanel;
         BigCountersBox.IsChecked = screen.BigCounters;
@@ -1157,33 +1159,43 @@ public partial class SettingsWindow : PageWindow
         HiddenLamps = _lampBoxes.Where(b => b.Value.IsChecked != true).Select(b => b.Key).ToList(),
     };
 
+    static void SelectDateFormat(ComboBox box, ClockDateFormat format)
+    {
+        var dates = box.Items.OfType<ComboBoxItem>();
+        box.SelectedItem = dates.FirstOrDefault(item => Equals(item.Tag, format)) ?? dates.First();
+    }
+
+    static ClockDateFormat DateFormatFrom(ComboBox box) =>
+        (box.SelectedItem as ComboBoxItem)?.Tag is ClockDateFormat format ? format : ClockDateFormat.System;
+
     ClockFormats ClockFormatsFromUi() => new()
     {
         TimeFormat = (ClockTimeFormat)ClockTimeFormatBox.SelectedIndex,
-        DateFormat = (ClockDateFormatBox.SelectedItem as ComboBoxItem)?.Tag is ClockDateFormat date ? date : ClockDateFormat.System,
         CustomTime = CustomClockTimeBox.Text ?? "",
-        CustomDate = CustomClockDateBox.Text ?? "",
+        LongDateFormat = DateFormatFrom(LongDateFormatBox),
+        ShortDateFormat = DateFormatFrom(ShortDateFormatBox),
+        CustomLongDate = CustomLongDateBox.Text ?? "",
+        CustomShortDate = CustomShortDateBox.Text ?? "",
+        UseShortDateOnClock = ClockDateStyleBox.SelectedIndex == 1,
     };
 
     bool UpdateClockFormatPreview()
     {
         var formats = ClockFormatsFromUi();
         bool customTime = CustomClockTimeBox.IsVisible = formats.TimeFormat == ClockTimeFormat.Custom;
-        bool customDate = CustomClockDateBox.IsVisible = formats.DateFormat == ClockDateFormat.Custom;
-        ClockFormatHelp.IsVisible = customTime || customDate;
+        bool customLong = CustomLongDateBox.IsVisible = formats.LongDateFormat == ClockDateFormat.Custom;
+        bool customShort = CustomShortDateBox.IsVisible = formats.ShortDateFormat == ClockDateFormat.Custom;
+        ClockFormatHelp.IsVisible = customTime || customLong || customShort;
         var sample = StationTime.Now;
-        if (customTime && !ClockFormats.TryCustom(sample, formats.CustomTime, out _))
-        {
-            ClockFormatPreview.Text = L.T("Enter a valid custom time format.");
-            return false;
-        }
-        if (customDate && !ClockFormats.TryCustom(sample, formats.CustomDate, out _))
-        {
-            ClockFormatPreview.Text = L.T("Enter a valid custom date format.");
-            return false;
-        }
-        ClockFormatPreview.Text = L.F("Preview · {0} · {1}", formats.Time(sample), formats.Date(sample));
-        return true;
+        bool validTime = !customTime || ClockFormats.TryCustom(sample, formats.CustomTime, out _);
+        bool validLong = !customLong || ClockFormats.TryCustom(sample, formats.CustomLongDate, out _);
+        bool validShort = !customShort || ClockFormats.TryCustom(sample, formats.CustomShortDate, out _);
+        ClockTimePreview.Text = validTime ? formats.Time(sample) : L.T("Enter a valid custom time format.");
+        LongDatePreview.Text = validLong ? formats.LongDate(sample) : L.T("Enter a valid custom date format.");
+        ShortDatePreview.Text = validShort ? formats.ShortDate(sample) : L.T("Enter a valid custom date format.");
+        bool validClock = formats.UseShortDateOnClock ? validShort : validLong;
+        ClockDatePreview.Text = validClock ? formats.DateForClock(sample) : "";
+        return validTime && validLong && validShort;
     }
 
     /// <summary>The time zones to choose from: IANA name ("" = each computer's own) and what is shown.</summary>

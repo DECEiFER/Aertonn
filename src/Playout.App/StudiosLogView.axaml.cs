@@ -26,10 +26,11 @@ public partial class StudiosLogView : UserControl
     // Parameterless constructor for the XAML previewer.
     public StudiosLogView() => InitializeComponent();
 
-    public StudiosLogView(LibraryDb db, string? computer = null)
+    public StudiosLogView(LibraryDb db, string? computer = null, ClockFormats? formats = null)
     {
         InitializeComponent();
         Localization.Apply(this);
+        Controls.ShortDatePickerConverter.Apply(formats ?? new(), DayBox);
         _db = db;
         DayBox.SelectedDate = StationTime.Today;
         DayBox.SelectedDateChanged += async (_, _) => await Reload();

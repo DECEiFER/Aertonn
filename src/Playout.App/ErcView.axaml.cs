@@ -16,6 +16,7 @@ public partial class ErcView : UserControl
 {
     readonly LibraryDb? _db;
     readonly string _who = "";
+    readonly ClockFormats _clockFormats = new();
     List<ErcCountry> _countries = Erc.DefaultCountries();
     string _alias = "";
     List<(ErcPlay Play, ErcSong? Song)> _played = new();
@@ -32,10 +33,12 @@ public partial class ErcView : UserControl
     public ErcView() => InitializeComponent();
 
     /// <param name="who">Who saves the station's details (user@computer).</param>
-    public ErcView(LibraryDb db, string who)
+    public ErcView(LibraryDb db, string who, ClockFormats? formats = null)
     {
         InitializeComponent();
         Localization.Apply(this);
+        _clockFormats = formats ?? new();
+        Controls.ShortDatePickerConverter.Apply(_clockFormats, FromBox, ToBox);
         _db = db;
         _who = who;
         SetMonth(-1);
@@ -102,7 +105,7 @@ public partial class ErcView : UserControl
             ShowMissing(played.Concat(planned));
             StatusText.Text = played.Count == 0
                 ? L.T("No songs went on air in this period.")
-                : L.F("{0} songs on air from {1:d} to {2:d}.", played.Count, from, to)
+                : L.F("{0} songs on air from {1} to {2}.", played.Count, _clockFormats.ShortDate(from), _clockFormats.ShortDate(to))
                   + (planned.Count > 0 ? " " + L.F("{0} more in the daily playlists to the end of the period.", planned.Count) : "");
         }
         catch (Exception ex)

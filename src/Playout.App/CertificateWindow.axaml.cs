@@ -64,6 +64,7 @@ public partial class CertificateWindow : Window
         _client = client;
         _db = db;
         _settings = settings;
+        Controls.ShortDatePickerConverter.Apply(settings?.Screen.ClockFormats ?? new(), FromBox, ToBox);
         _station = station;
         ClientText.Text = client.Name;
         Title = L.F("Broadcast certificate · {0}", client.Name);

@@ -14,6 +14,7 @@ public partial class MusicReportView : UserControl
 
     readonly LibraryDb? _db;
     readonly Func<ScheduleData>? _data;
+    readonly ClockFormats _clockFormats = new();
     List<LibraryCategory> _categories = new();
     int _loadVersion, _lookVersion, _playsVersion;
     bool _shown;
@@ -22,10 +23,12 @@ public partial class MusicReportView : UserControl
     public MusicReportView() => InitializeComponent();
 
     /// <param name="data">The schedule as edited (its templates' targets).</param>
-    public MusicReportView(LibraryDb db, Func<ScheduleData> data)
+    public MusicReportView(LibraryDb db, Func<ScheduleData> data, ClockFormats? formats = null)
     {
         InitializeComponent();
         Localization.Apply(this);
+        _clockFormats = formats ?? new();
+        Controls.ShortDatePickerConverter.Apply(_clockFormats, PlaysFromBox, PlaysToBox);
         _db = db;
         _data = data;
         PeriodBox.ItemsSource = Periods.Select(d => L.F("The last {0} days", d)).ToList();
@@ -64,7 +67,7 @@ public partial class MusicReportView : UserControl
             CategoriesList.ItemsSource = report.Categories;
             TargetsList.ItemsSource = report.Targets;
             NoTargetsText.IsVisible = report.Targets.Count == 0;
-            StatusText.Text = L.F("{0:dd/MM/yyyy} to {1:dd/MM/yyyy}: {2} songs played", from, to, report.Plays);
+            StatusText.Text = L.F("{0} to {1}: {2} songs played", _clockFormats.ShortDate(from), _clockFormats.ShortDate(to), report.Plays);
             if (_categories.Count == 0)
             {
                 var tree = CategoryTree.Flatten(categories);
@@ -99,8 +102,9 @@ public partial class MusicReportView : UserControl
             var (songs, plays, lines) = await Task.Run(() => MusicReport.SongPlays(db, search, from, to));
             if (version != _playsVersion) return;
             SongPlaysList.ItemsSource = lines;
-            SongPlaysText.Text = songs == 0 ? L.F("Nothing matching “{0}” went on air from {1:dd/MM/yyyy} to {2:dd/MM/yyyy}.", search, from, to)
-                : L.F("{0:dd/MM/yyyy} to {1:dd/MM/yyyy}: {2} plays of {3} songs, the most played first.", from, to, plays, songs)
+            string start = _clockFormats.ShortDate(from), end = _clockFormats.ShortDate(to);
+            SongPlaysText.Text = songs == 0 ? L.F("Nothing matching “{0}” went on air from {1} to {2}.", search, start, end)
+                : L.F("{0} to {1}: {2} plays of {3} songs, the most played first.", start, end, plays, songs)
                   + (lines.Count < songs + plays ? " " + L.F("Only the first {0} lines are shown: search with more words or fewer days.", lines.Count) : "");
         }
         catch (Exception ex) { if (version == _playsVersion) SongPlaysText.Text = L.F("Can't read them: {0}", ex.Message); }

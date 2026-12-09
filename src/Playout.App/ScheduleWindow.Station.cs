@@ -42,11 +42,11 @@ public partial class ScheduleWindow
             else if (tab == StationSettingsTab) await ShowStationSettings(new StationStore(db));
             else if (tab == CartwallsTab) await ShowCartwalls(new StationStore(db));
             else if (tab == UsersTab && tab.Content == null) tab.Content = new UsersView(new UserStore(db), _user);
-            else if (tab == ErcTab && tab.Content == null) tab.Content = new ErcView(db, Who);
-            else if (tab == ListenersTab && tab.Content == null) tab.Content = new ListenersView(db);
-            else if (tab == StudiosTab && tab.Content == null) tab.Content = new StudiosLogView(db);
+            else if (tab == ErcTab && tab.Content == null) tab.Content = new ErcView(db, Who, _clockFormats);
+            else if (tab == ListenersTab && tab.Content == null) tab.Content = new ListenersView(db, _clockFormats);
+            else if (tab == StudiosTab && tab.Content == null) tab.Content = new StudiosLogView(db, formats: _clockFormats);
             else if (tab == DownloadsTab && tab.Content == null) tab.Content = new DownloadsView(new StationStore(db), Who, () => StationSettings.From(_settings ?? AppSettings.Load()));
-            else if (tab == MusicReportTab && tab.Content == null) tab.Content = new MusicReportView(db, () => _data);
+            else if (tab == MusicReportTab && tab.Content == null) tab.Content = new MusicReportView(db, () => _data, _clockFormats);
         };
         ListenForCartwalls(db);
         Closed += (_, _) => { foreach (var page in _pages.Values) page.Discard(); };

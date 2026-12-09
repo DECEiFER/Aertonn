@@ -66,6 +66,7 @@ public partial class MainWindow
     {
         var s = _settings.Screen;
         UpdateClock(StationTime.Now, force: true);
+        _reports?.ApplyDateFormats(s.ClockFormats);
         ApplyDeckView();
         bool reduced = s.ReduceWaveformMotion;
         WaveMain.Mode = reduced ? Controls.WaveformMode.Overview : Controls.WaveformMode.Scrolling;

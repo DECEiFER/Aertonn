@@ -32,10 +32,11 @@ public partial class BillingWindow : Window
 
     public BillingWindow() : this(new ScheduleData(), null, "") { }
 
-    public BillingWindow(ScheduleData data, LibraryDb? db, string station)
+    public BillingWindow(ScheduleData data, LibraryDb? db, string station, ClockFormats? formats = null)
     {
         InitializeComponent();
         Localization.Apply(this);
+        Controls.ShortDatePickerConverter.Apply(formats ?? new(), FromBox, ToBox);
         _data = data;
         _db = db;
         _station = station;

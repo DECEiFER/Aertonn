@@ -13,6 +13,7 @@ namespace Playout.App;
 public partial class TempoWindow : Window
 {
     readonly TempoSettings _settings = TempoSettings.Load();
+    readonly ClockFormats _clockFormats;
     readonly DispatcherTimer _timer;
 
     public TempoWindow()
@@ -22,6 +23,7 @@ public partial class TempoWindow : Window
         Localization.Apply(Menu); // not in the window's tree until it opens
         Title = AppInfo.TempoName;
         var app = AppSettings.Load();
+        _clockFormats = app.Screen.ClockFormats;
         StationText.Text = app.StationName;
         AutostartItem.IsVisible = Autostart.Tempo.IsSupported;
         ShowTicks();
@@ -110,7 +112,7 @@ public partial class TempoWindow : Window
     void Refresh()
     {
         var now = Clock.Time;
-        DateText.Text = now.ToString("dddd, d MMMM yyyy") + MainWindow.ZoneSuffix;
+        DateText.Text = _clockFormats.LongDate(now) + MainWindow.ZoneSuffix;
         var toTop = TimeSpan.FromHours(1) - new TimeSpan(0, now.Minute, now.Second);
         TopText.Text = L.F("Top of the hour in {0}", toTop.ToString(@"mm\:ss"));
         TopText.IsVisible = _settings.ShowTopOfHour;

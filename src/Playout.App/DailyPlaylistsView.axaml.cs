@@ -75,6 +75,7 @@ public partial class DailyPlaylistsView : UserControl
         _library = library;
         _scheduleStore = scheduleStore;
         _settings = settings;
+        Controls.ShortDatePickerConverter.Apply(settings.Screen.ClockFormats, DayBox);
         _schedule = schedule;
         if (library != null)
         {
@@ -625,7 +626,7 @@ public partial class DailyPlaylistsView : UserControl
             _hours = hours;
             _lengths = lengths;
             _categories = categories;
-            DayText.Text = day == StationTime.Today ? L.T("today") : day == StationTime.Today.AddDays(1) ? L.T("tomorrow") : "";
+            DayText.Text = day == StationTime.Today ? L.T("today") : day == StationTime.Today.AddDays(1) ? L.T("tomorrow") : day.ToString("dddd");
             var rows = Enumerable.Range(0, 24).Select(h => new PlanHourRow(day.AddHours(h), _hours.GetValueOrDefault(day.AddHours(h)),
                 _schedule.TemplateAt(day.AddHours(h)), _lengths.GetValueOrDefault(day.AddHours(h)))).ToList();
             HourList.ItemsSource = rows;

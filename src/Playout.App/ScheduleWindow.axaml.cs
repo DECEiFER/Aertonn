@@ -81,6 +81,7 @@ public partial class ScheduleWindow : Window, IShowsProblems
     /// <param name="version">The version <paramref name="data"/> was read at: a save over a newer one asks first.</param>
     readonly LibraryService? _library;
     readonly AppSettings? _settings;
+    readonly ClockFormats _clockFormats;
     DailyPlaylistsView? _daily;
 
     /// <param name="library">The music library (the daily playlists' library panel); null: that tab isn't offered.</param>
@@ -90,6 +91,7 @@ public partial class ScheduleWindow : Window, IShowsProblems
         _user = user;
         _library = library;
         _settings = settings;
+        _clockFormats = settings?.Screen.ClockFormats ?? new();
         InitializeComponent();
         WindowPlacement.Remember(this, Path.Combine(AppSettings.DataFolder, "pro-window.json"));
         Problems.Watch(this);
@@ -98,6 +100,7 @@ public partial class ScheduleWindow : Window, IShowsProblems
         SavedText.PropertyChanged += (_, e) => { if (e.Property == TextBlock.TextProperty && !string.IsNullOrEmpty(SavedText.Text)) ErrorText.Text = _offline ?? ""; };
         ErrorText.PropertyChanged += (_, e) => { if (e.Property == TextBlock.TextProperty && !string.IsNullOrEmpty(ErrorText.Text)) SavedText.Text = ""; };
         Localization.Apply(this);
+        Controls.ShortDatePickerConverter.Apply(_clockFormats, EventSeriesDateBox, SpotFromBox, SpotToBox);
         _data = data;
         _data.Normalize();
         _browseFolder = browseFolder;
@@ -880,7 +883,7 @@ public partial class ScheduleWindow : Window, IShowsProblems
         BillingButton.Click += async (_, _) =>
         {
             string station = _station?.StationName is { Length: > 0 } n ? n : _settings?.StationName ?? "";
-            await new BillingWindow(_data.Clone(), _library?.Db, station).ShowDialog(this);
+            await new BillingWindow(_data.Clone(), _library?.Db, station, _clockFormats).ShowDialog(this);
         };
         AddClientButton.Click += (_, _) =>
         {

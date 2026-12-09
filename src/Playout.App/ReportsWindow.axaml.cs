@@ -25,10 +25,11 @@ public partial class ReportsWindow : Window
     /// <summary>The library database the as-run log is read from (with this computer's files for what it lacks).</summary>
     internal Func<LibraryDb?> Database { get; init; } = () => null;
 
-    public ReportsWindow(string folder, string station)
+    public ReportsWindow(string folder, string station, ClockFormats? formats = null)
     {
         InitializeComponent();
         Localization.Apply(this);
+        ApplyDateFormats(formats ?? new());
         _folder = folder;
         _station = station;
         // This month so far.
@@ -46,6 +47,9 @@ public partial class ReportsWindow : Window
     }
 
     ReportKind Kind => (ReportKind)Math.Max(0, KindBox.SelectedIndex);
+
+    internal void ApplyDateFormats(ClockFormats formats) =>
+        Controls.ShortDatePickerConverter.Apply(formats, FromBox, ToBox);
 
     /// <summary>Reads the as-run log for the chosen days (in the background: a year of it is a lot of lines).</summary>
     async Task Reload()

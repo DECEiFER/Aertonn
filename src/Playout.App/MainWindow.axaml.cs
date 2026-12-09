@@ -655,7 +655,7 @@ public partial class MainWindow : Window, IShowsProblems
         if (!force && second == _displayedClockSecond) return;
         _displayedClockSecond = second;
         Clock.Text = _settings.Screen.ClockFormats.Time(now);
-        DateText.Text = _settings.Screen.ClockFormats.Date(now) + ZoneSuffix;
+        DateText.Text = _settings.Screen.ClockFormats.DateForClock(now) + ZoneSuffix;
     }
 
     void Tick()
@@ -2586,7 +2586,8 @@ public partial class MainWindow : Window, IShowsProblems
     void OpenReports()
     {
         if (_reports != null) { Front(_reports); return; }
-        _reports = new ReportsWindow(AsRunLog.DefaultFolder, _settings.StationName) { Database = () => _library.Db };
+        _reports = new ReportsWindow(AsRunLog.DefaultFolder, _settings.StationName, _settings.Screen.ClockFormats)
+            { Database = () => _library.Db };
         _reports.Closed += (_, _) => _reports = null;
         _reports.Show(this);
     }

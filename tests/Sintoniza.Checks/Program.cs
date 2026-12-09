@@ -881,22 +881,32 @@ Console.WriteLine("Translations");
     var sample = new DateTime(2026, 12, 9, 17, 7, 3);
     var formats = new ClockFormats();
     Check(formats.Time(sample) == sample.ToString("T", Localization.SystemCulture)
-        && formats.Date(sample) == sample.ToString("D", Localization.SystemCulture),
+        && formats.LongDate(sample) == sample.ToString("D", Localization.SystemCulture)
+        && formats.ShortDate(sample) == sample.ToString("d", Localization.SystemCulture)
+        && formats.DateForClock(sample) == formats.LongDate(sample),
         "System clock formats use the computer's regional preferences with a different interface language");
-    formats.DateFormat = ClockDateFormat.SystemShort;
-    Check(formats.Date(sample) == sample.ToString("d", Localization.SystemCulture),
-        "System (short date) uses the computer's short date pattern");
     formats.TimeFormat = ClockTimeFormat.TwelveHour;
-    formats.DateFormat = ClockDateFormat.Iso;
+    formats.ShortDateFormat = ClockDateFormat.Iso;
     Check(formats.Time(sample).StartsWith("5" + Localization.SystemCulture.DateTimeFormat.TimeSeparator + "07") &&
-        formats.Date(sample) == "2026-12-09", "12-hour and ISO date formats can be selected independently");
+        formats.ShortDate(sample) == "2026-12-09", "12-hour and ISO date formats can be selected independently");
     formats.TimeFormat = ClockTimeFormat.Custom;
     formats.CustomTime = "HH'.'mm";
-    formats.DateFormat = ClockDateFormat.Custom;
-    formats.CustomDate = "MM'_'dd";
-    Check(formats.Time(sample) == "17.07" && formats.Date(sample) == "12_09", "custom patterns format dates and times");
+    formats.LongDateFormat = ClockDateFormat.Custom;
+    formats.CustomLongDate = "MM'_'dd";
+    Check(formats.Time(sample) == "17.07" && formats.DateForClock(sample) == "12_09" && formats.ShortDate(sample) == "2026-12-09",
+        "a custom long date leaves the short date preference independent");
     formats.CustomTime = "%";
     Check(formats.Time(sample) == sample.ToString("T", Localization.SystemCulture), "an invalid saved custom pattern falls back to System");
+    ClockFormats Migrate(string json)
+    {
+        var old = System.Text.Json.JsonSerializer.Deserialize<ClockFormats>(json)!;
+        old.MigrateDateFormats();
+        return old;
+    }
+    Check(Migrate("""{"DateFormat":6}""").DateForClock(sample) == sample.ToString("d", Localization.SystemCulture)
+        && Migrate("""{"DateFormat":3}""").DateForClock(sample) == "2026-12-09"
+        && Migrate("""{"DateFormat":5,"CustomDate":"MM'_'dd"}""").DateForClock(sample) == "12_09",
+        "the old system-short, ISO and custom selections keep their Broadcast clock appearances after upgrade");
     File.WriteAllText(Path.Combine(folder, "pt-BR.json"), "{ \"Edit pause\": \"Editar a pausa\" }");
     Localization.Rescan();
     Localization.Load("pt-BR");
@@ -906,6 +916,31 @@ Console.WriteLine("Translations");
     File.Delete(Path.Combine(folder, "pt.json"));
     Localization.Rescan();
     Localization.Load("en");
+}
+
+Console.WriteLine("Date pickers");
+{
+    var picker = new CalendarDatePicker();
+    var window = new Window { Content = picker };
+    var formats = new ClockFormats { ShortDateFormat = ClockDateFormat.DayFirst };
+    Playout.App.Controls.ShortDatePickerConverter.Apply(formats, picker);
+    picker.SelectedDate = new DateTime(2026, 12, 9);
+    window.Show();
+    Check(WaitUi(() => picker.Text == "09/12/2026", 2), "date pickers display the configured short date");
+    picker.Text = "04/05/2026";
+    Check(picker.SelectedDate == new DateTime(2026, 5, 4), "typed numeric dates use the chosen day/month order");
+    picker.Text = "4/6/26";
+    Check(picker.SelectedDate == new DateTime(2026, 6, 4), "abbreviated numeric dates also use the chosen day/month order");
+    Playout.App.Controls.ShortDatePickerConverter.Apply(new ClockFormats
+    {
+        ShortDateFormat = ClockDateFormat.Custom,
+        CustomShortDate = "yyyy'.'MM'.'dd",
+    }, picker);
+    Check(picker.Text == "2026.06.04" && picker.SelectedDate == new DateTime(2026, 6, 4),
+        "changing the short format refreshes an open picker with its selected date intact");
+    picker.Text = "2026.07.16";
+    Check(picker.SelectedDate == new DateTime(2026, 7, 16), "the picker accepts typed custom dates");
+    window.Close();
 }
 
 // ───────────────────────── The on-air program ─────────────────────────
@@ -972,41 +1007,55 @@ Console.WriteLine("The on-air program (a library of its own)");
         settings.Library = new LibrarySettings { File = Path.Combine(location, "library.db") };
         const string clockPattern = "'Studio' HH:mm:ss";
         const string datePattern = "yyyy'/'MM'/'dd";
+        const string shortPattern = "yyyy'.'MM'.'dd";
         var screenSettings = new SettingsWindow(settings, null);
         screenSettings.Show();
         var formatPicker = screenSettings.FindControl<ComboBox>("ClockTimeFormatBox")!;
-        var datePicker = screenSettings.FindControl<ComboBox>("ClockDateFormatBox")!;
+        var longPicker = screenSettings.FindControl<ComboBox>("LongDateFormatBox")!;
+        var shortPicker = screenSettings.FindControl<ComboBox>("ShortDateFormatBox")!;
+        var clockStyle = screenSettings.FindControl<ComboBox>("ClockDateStyleBox")!;
         var customTime = screenSettings.FindControl<TextBox>("CustomClockTimeBox")!;
-        var preview = screenSettings.FindControl<TextBlock>("ClockFormatPreview")!;
+        var timePreview = screenSettings.FindControl<TextBlock>("ClockTimePreview")!;
+        var longPreview = screenSettings.FindControl<TextBlock>("LongDatePreview")!;
+        var shortPreview = screenSettings.FindControl<TextBlock>("ShortDatePreview")!;
+        var clockPreview = screenSettings.FindControl<TextBlock>("ClockDatePreview")!;
         var save = screenSettings.FindControl<Button>("SaveButton")!;
-        void SelectDateFormat(ClockDateFormat format) =>
+        void SelectDateFormat(ComboBox datePicker, ClockDateFormat format) =>
             datePicker.SelectedItem = datePicker.Items.OfType<ComboBoxItem>().Single(item => Equals(item.Tag, format));
-        bool PreviewsDate(ClockDateFormat format, string pattern, IFormatProvider culture)
+        bool PreviewsDate(ComboBox picker, TextBlock preview, ClockDateFormat format, string pattern, IFormatProvider culture)
         {
-            SelectDateFormat(format);
-            return preview.Text?.EndsWith(" · " + StationTime.Now.ToString(pattern, culture)) == true;
+            SelectDateFormat(picker, format);
+            return preview.Text == StationTime.Now.ToString(pattern, culture);
         }
         var system = Localization.SystemCulture;
-        Check(PreviewsDate(ClockDateFormat.SystemShort, "d", system)
-            && PreviewsDate(ClockDateFormat.DayFirst, "dd'/'MM'/'yyyy", system)
-            && PreviewsDate(ClockDateFormat.MonthFirst, "MM'/'dd'/'yyyy", system)
-            && PreviewsDate(ClockDateFormat.Iso, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
-            && PreviewsDate(ClockDateFormat.Long, "dddd, d MMMM yyyy", system)
-            && PreviewsDate(ClockDateFormat.System, "D", system),
+        Check(PreviewsDate(longPicker, longPreview, ClockDateFormat.System, "D", system)
+            && PreviewsDate(shortPicker, shortPreview, ClockDateFormat.System, "d", system)
+            && PreviewsDate(shortPicker, shortPreview, ClockDateFormat.DayFirst, "dd'/'MM'/'yyyy", system)
+            && PreviewsDate(shortPicker, shortPreview, ClockDateFormat.MonthFirst, "MM'/'dd'/'yyyy", system)
+            && PreviewsDate(shortPicker, shortPreview, ClockDateFormat.Iso, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+            && PreviewsDate(longPicker, longPreview, ClockDateFormat.Long, "dddd, d MMMM yyyy", system)
+            && PreviewsDate(longPicker, longPreview, ClockDateFormat.LongMonthFirst, "dddd, MMMM d, yyyy", system),
             "Screen settings updates the preview when switching between short and long date presets");
         formatPicker.SelectedIndex = (int)ClockTimeFormat.Custom;
         customTime.Text = "%";
         save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Check(screenSettings.IsVisible && preview.Text == "Enter a valid custom time format.",
+        Check(screenSettings.IsVisible && timePreview.Text == "Enter a valid custom time format.",
             "Screen settings rejects a malformed custom pattern");
         customTime.Text = clockPattern;
-        SelectDateFormat(ClockDateFormat.Custom);
-        screenSettings.FindControl<TextBox>("CustomClockDateBox")!.Text = datePattern;
-        Check(WaitUi(() => preview.Text?.Contains("Studio ") == true && preview.Text.Contains(StationTime.Now.ToString(datePattern, Localization.SystemCulture)), 2),
-            "Screen settings previews custom date and time formats as they are edited");
+        SelectDateFormat(longPicker, ClockDateFormat.Custom);
+        SelectDateFormat(shortPicker, ClockDateFormat.Custom);
+        screenSettings.FindControl<TextBox>("CustomLongDateBox")!.Text = datePattern;
+        screenSettings.FindControl<TextBox>("CustomShortDateBox")!.Text = shortPattern;
+        clockStyle.SelectedIndex = 1;
+        Check(WaitUi(() => timePreview.Text?.StartsWith("Studio ") == true
+            && longPreview.Text == StationTime.Now.ToString(datePattern, system)
+            && shortPreview.Text == StationTime.Now.ToString(shortPattern, system)
+            && clockPreview.Text == shortPreview.Text, 2),
+            "Screen settings previews independent custom dates and the chosen Broadcast clock style");
         save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Check(!screenSettings.IsVisible && AppSettings.Load().Screen.ClockFormats is
-            { DateFormat: ClockDateFormat.Custom, CustomTime: clockPattern, CustomDate: datePattern },
+            { LongDateFormat: ClockDateFormat.Custom, ShortDateFormat: ClockDateFormat.Custom, CustomTime: clockPattern,
+                CustomLongDate: datePattern, CustomShortDate: shortPattern, UseShortDateOnClock: true },
             "Screen settings saves the custom formats for Broadcast");
         string heartbeat = Path.Combine(Path.GetTempPath(), $"RadioPlayout-{Environment.ProcessId}.alive");
         Watchdog.StartHeartbeat();
@@ -1020,7 +1069,7 @@ Console.WriteLine("The on-air program (a library of its own)");
         Check(WaitUi(() => File.GetLastWriteTimeUtc(heartbeat) > before, 7),
             "an audio startup failure keeps the watchdog heartbeat alive");
         Check(noAudio.FindControl<TextBlock>("Clock")!.Text?.StartsWith("Studio ") == true &&
-            noAudio.FindControl<TextBlock>("DateText")!.Text?.StartsWith(StationTime.Now.ToString(datePattern, Localization.SystemCulture)) == true,
+            noAudio.FindControl<TextBlock>("DateText")!.Text?.StartsWith(StationTime.Now.ToString(shortPattern, system)) == true,
             "Broadcast loads and shows the saved clock and date formats even without audio");
 
         var library = noAudio.FindControl<TrackLibraryView>("Tracks")!;
@@ -1963,6 +2012,12 @@ Console.WriteLine("Tomorrow's daily playlists looked over (Pro's Home, the alert
 Console.WriteLine("Aertonn Production");
 {
     var settings = AppSettings.Load();
+    settings.Screen.ClockFormats = new ClockFormats
+    {
+        LongDateFormat = ClockDateFormat.LongMonthFirst,
+        ShortDateFormat = ClockDateFormat.Iso,
+        UseShortDateOnClock = true,
+    };
     var db = LibraryDb.Open(settings.Library);
     LibraryScanner.Scan(db, [media]);
     var store = new ScheduleStore(db);
@@ -1972,6 +2027,12 @@ Console.WriteLine("Aertonn Production");
     var win = new ScheduleWindow(data, "", store, version, null, library, settings) { Width = 1440, Height = 880 };
     win.Show();
     Pump(60);
+    Check(win.FindControl<TextBlock>("HomeDate")!.Text?.StartsWith(settings.Screen.ClockFormats.LongDate(StationTime.Now)) == true
+        && win.FindControl<TextBlock>("StatusClock")!.Text?.StartsWith(settings.Screen.ClockFormats.ShortDate(StationTime.Now)) == true,
+        "Production uses the long date at its main clock and the short date in its status bar");
+    var seriesDate = win.FindControl<CalendarDatePicker>("EventSeriesDateBox")!;
+    Check(seriesDate.TextConverter?.Convert(new DateTime(2026, 12, 9), typeof(string), null, Localization.SystemCulture) as string == "2026-12-09",
+        "Production scheduling uses the workstation's short date preference");
     win.FindControl<Button>("NavSongs")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     var songsView = win.FindControl<TrackLibraryView>("SongsView")!;
     var list = songsView.GetLogicalDescendants().OfType<ListBox>().First(l => l.Name == "TrackList");
