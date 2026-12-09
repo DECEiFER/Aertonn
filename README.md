@@ -454,7 +454,9 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
     them (with a backup copy). After a crash, power cut or restart the app carries on with the item after the one
     that was on air, and turns streaming back on.
   - **Watchdog**: the app runs under a small supervisor process that starts it again if it crashes or its audio
-    engine stops responding. Run with `--no-watchdog` to turn it off for one run.
+    engine stops responding. If the audio device fails to open at startup, Broadcast stays open and offers
+    **Audio settings** so you can select a working output and reopen it. Run with `--no-watchdog` to turn off
+    the supervisor for one run.
   - **Start at login** (Windows, Linux, macOS). For an unattended studio computer, also turn on automatic login
     and turn off sleep.
   - **Stream reconnect**: a lost or refused connection to the streaming server is retried (5 s, 10 s, … up to every

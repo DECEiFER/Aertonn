@@ -217,10 +217,14 @@ public sealed class PlayoutEngine : IDisposable
         Bass.Configure(Configuration.PlaybackBufferLength, buffer);
         _cues = cues;
         _loudnessStore = loudness ?? new LoudnessStore(Path.Combine(Path.GetTempPath(), "radio-playout-loudness.txt"));
-        _loudnessWorker = new LoudnessWorker(_loudnessStore);
-
         _graph = new AudioGraph(forceDevice);
-        _graph.Apply(routing);
+        try { _graph.Apply(routing); }
+        catch
+        {
+            _graph.Free(keepNoSound: true);
+            throw;
+        }
+        _loudnessWorker = new LoudnessWorker(_loudnessStore);
         _deckMode = routing.Decks != null;
         _mic = new Microphone(_graph, After, Emit);
 

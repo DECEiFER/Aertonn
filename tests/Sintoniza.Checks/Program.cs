@@ -946,6 +946,20 @@ Console.WriteLine("The on-air program (a library of its own)");
     settings.WasStandby = true; // even so: a library of its own is never standby
     settings.Mode = AutomationMode.Auto;
     settings.Save();
+    {
+        string heartbeat = Path.Combine(Path.GetTempPath(), $"RadioPlayout-{Environment.ProcessId}.alive");
+        Watchdog.StartHeartbeat();
+        var noAudio = new MainWindow(int.MaxValue);
+        noAudio.Show();
+        Check(noAudio.FindControl<Border>("AudioUnavailableBanner")!.IsVisible
+            && noAudio.FindControl<TextBlock>("AudioUnavailableText")!.Text?.Contains("Cannot open audio device") == true
+            && noAudio.FindControl<Button>("AudioRecoverySettingsButton")!.IsVisible,
+            "a failed audio startup keeps Broadcast open with a persistent error and Audio settings");
+        DateTime before = File.GetLastWriteTimeUtc(heartbeat);
+        Check(WaitUi(() => File.GetLastWriteTimeUtc(heartbeat) > before, 7),
+            "an audio startup failure keeps the watchdog heartbeat alive");
+        noAudio.Close();
+    }
     // A live show on air now: it started 10 minutes ago, for an hour.
     var showStart = DateTime.Now.AddMinutes(-10);
     showStart = showStart.AddTicks(-(showStart.Ticks % TimeSpan.TicksPerSecond));

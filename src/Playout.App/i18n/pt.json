@@ -602,6 +602,8 @@
  "Play / pause (Space)": "Tocar / pausa (Espaço)",
  "Play from here": "Tocar a partir daqui",
  "Return to the beginning": "Voltar ao início",
+ "Audio settings": "Definições de áudio",
+ "Choose a working output in Audio settings, then close and reopen Broadcast.": "Escolha uma saída que funcione nas definições de áudio, depois feche e volte a abrir o Broadcast.",
  "BITRATE": "DÉBITO",
  "Play from {0:0} s before": "Tocar a partir de {0:0} s antes",
  "Play history not saved: {0}": "Histórico de emissão não guardado: {0}",

@@ -66,6 +66,18 @@
     <Panel>
     <DockPanel x:Name="Studio" Margin="12">
 
+        <Border DockPanel.Dock="Top" x:Name="AudioUnavailableBanner" IsVisible="False" Background="#321B21"
+                BorderBrush="{StaticResource OnAir}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="3">
+                    <TextBlock x:Name="AudioUnavailableText" FontWeight="Bold" TextWrapping="Wrap" />
+                    <TextBlock Text="Choose a working output in Audio settings, then close and reopen Broadcast."
+                               TextWrapping="Wrap" />
+                </StackPanel>
+                <Button Grid.Column="1" x:Name="AudioRecoverySettingsButton" Content="Audio settings" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+
         <!-- ═════════ Standby: another computer is on air (shared database) ═════════ -->
         <Border DockPanel.Dock="Top" x:Name="StandbyBanner" IsVisible="False" Background="#3A2A08" BorderBrush="#F5A524"
                 BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,12">

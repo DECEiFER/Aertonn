@@ -47,7 +47,9 @@ public partial class MainWindow : Window, IShowsProblems
     readonly HashSet<Key> _keysDown = new(); // shortcut keys held down: auto-repeat must not toggle Pause or a cart over and over
     bool _micOn;
 
-    public MainWindow()
+    public MainWindow() : this(ForcedDeviceFromArgs()) { }
+
+    internal MainWindow(int? forcedDevice)
     {
         InitializeComponent();
         WindowPlacement.Remember(this, Path.Combine(AppSettings.DataFolder, "broadcast-window.json"));
@@ -58,7 +60,7 @@ public partial class MainWindow : Window, IShowsProblems
         try
         {
             var cues = new CueStore(Path.Combine(AppSettings.DataFolder, "cues.json"));
-            _engine = new PlayoutEngine(_settings.Routing, cues, ForcedDeviceFromArgs(),
+            _engine = new PlayoutEngine(_settings.Routing, cues, forcedDevice,
                 new LoudnessStore(Path.Combine(AppSettings.DataFolder, "loudness.txt")), _settings.AudioBufferMs);
             _engine.Log += msg =>
             {
@@ -80,10 +82,9 @@ public partial class MainWindow : Window, IShowsProblems
         }
         catch (Exception ex)
         {
-            LastLog.Text = L.F("Audio engine failed to start: {0}", ex.Message);
-            LastLog.Foreground = (IBrush)this.FindResource("OnAir")!;
-            AppLog.Write(LastLog.Text);
-            Watchdog.EngineFailed(); // under the watchdog: started again in a moment
+            AudioUnavailableBanner.IsVisible = true;
+            AudioUnavailableText.Text = L.F("Audio engine failed to start: {0}", ex.Message);
+            AppLog.Write(AudioUnavailableText.Text);
         }
 
         _library.Message += message =>
@@ -194,6 +195,7 @@ public partial class MainWindow : Window, IShowsProblems
 
     void WireEvents()
     {
+        AudioRecoverySettingsButton.Click += async (_, _) => await OpenSettings("Audio");
         PlayButton.Click += (_, _) => PlayPressed();
         PauseButton.Click += async (_, _) => await PausePressed();
         NextButton.Click += async (_, _) => await NextPressed();
@@ -408,6 +410,7 @@ public partial class MainWindow : Window, IShowsProblems
         };
         Closed += (_, _) =>
         {
+            Watchdog.Watch(null);
             _engine?.Dispose();
             // After the settings are saved and the sound card is free, so the new version starts cleanly.
             if (_restartAfterClose)
@@ -422,6 +425,7 @@ public partial class MainWindow : Window, IShowsProblems
     /// <summary>Play resumes or starts from the queue's playback position.</summary>
     void PlayPressed()
     {
+        if (_engine == null) return;
         if (IsStandby)
         {
             AskTakeOnAir().Report();
