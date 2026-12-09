@@ -999,6 +999,11 @@ public partial class SettingsWindow : PageWindow
 
     void Save()
     {
+        if (_scope == SettingsScope.Computer && !UpdateClockFormatPreview())
+        {
+            ScreenTab.IsSelected = true;
+            return;
+        }
         _settings.CheckForUpdates = AutoUpdateBox.IsChecked == true;
         _settings.StationName = StationNameBox.Text?.Trim() ?? "";
         if (TimeZoneBox.SelectedIndex >= 0 && TimeZoneBox.SelectedIndex < _zones.Count) _settings.TimeZone = _zones[TimeZoneBox.SelectedIndex].Id;
@@ -1108,6 +1113,16 @@ public partial class SettingsWindow : PageWindow
 
     void LoadScreen(ScreenSettings screen)
     {
+        var formats = screen.ClockFormats;
+        ClockTimeFormatBox.SelectedIndex = Enum.IsDefined(formats.TimeFormat) ? (int)formats.TimeFormat : 0;
+        ClockDateFormatBox.SelectedIndex = Enum.IsDefined(formats.DateFormat) ? (int)formats.DateFormat : 0;
+        CustomClockTimeBox.Text = formats.CustomTime;
+        CustomClockDateBox.Text = formats.CustomDate;
+        ClockTimeFormatBox.SelectionChanged += (_, _) => UpdateClockFormatPreview();
+        ClockDateFormatBox.SelectionChanged += (_, _) => UpdateClockFormatPreview();
+        CustomClockTimeBox.TextChanged += (_, _) => UpdateClockFormatPreview();
+        CustomClockDateBox.TextChanged += (_, _) => UpdateClockFormatPreview();
+        UpdateClockFormatPreview();
         StatusPanelBox.IsChecked = screen.LampsAsPanel;
         BigCountersBox.IsChecked = screen.BigCounters;
         OnAirSignBox.IsChecked = screen.OnAirSign;
@@ -1130,6 +1145,7 @@ public partial class SettingsWindow : PageWindow
 
     ScreenSettings ScreenFromUi() => new()
     {
+        ClockFormats = ClockFormatsFromUi(),
         LampsAsPanel = StatusPanelBox.IsChecked == true,
         BigCounters = BigCountersBox.IsChecked == true,
         OnAirSign = OnAirSignBox.IsChecked == true,
@@ -1139,6 +1155,35 @@ public partial class SettingsWindow : PageWindow
         DeckWaveformWindowSeconds = ScreenSettings.ClampWaveformWindow((double)(DeckWaveformWindowBox.Value ?? ScreenSettings.DefaultWaveformWindowSeconds)),
         HiddenLamps = _lampBoxes.Where(b => b.Value.IsChecked != true).Select(b => b.Key).ToList(),
     };
+
+    ClockFormats ClockFormatsFromUi() => new()
+    {
+        TimeFormat = (ClockTimeFormat)ClockTimeFormatBox.SelectedIndex,
+        DateFormat = (ClockDateFormat)ClockDateFormatBox.SelectedIndex,
+        CustomTime = CustomClockTimeBox.Text ?? "",
+        CustomDate = CustomClockDateBox.Text ?? "",
+    };
+
+    bool UpdateClockFormatPreview()
+    {
+        var formats = ClockFormatsFromUi();
+        bool customTime = CustomClockTimeBox.IsVisible = formats.TimeFormat == ClockTimeFormat.Custom;
+        bool customDate = CustomClockDateBox.IsVisible = formats.DateFormat == ClockDateFormat.Custom;
+        ClockFormatHelp.IsVisible = customTime || customDate;
+        var sample = StationTime.Now;
+        if (customTime && !ClockFormats.TryCustom(sample, formats.CustomTime, out _))
+        {
+            ClockFormatPreview.Text = L.T("Enter a valid custom time format.");
+            return false;
+        }
+        if (customDate && !ClockFormats.TryCustom(sample, formats.CustomDate, out _))
+        {
+            ClockFormatPreview.Text = L.T("Enter a valid custom date format.");
+            return false;
+        }
+        ClockFormatPreview.Text = L.F("Preview · {0} · {1}", formats.Time(sample), formats.Date(sample));
+        return true;
+    }
 
     /// <summary>The time zones to choose from: IANA name ("" = each computer's own) and what is shown.</summary>
     List<(string Id, string Name)> _zones = new();

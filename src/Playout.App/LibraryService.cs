@@ -32,6 +32,7 @@ sealed class LibraryService
     /// <summary>The open library, or null (not set up yet, opening, or it failed: see <see cref="Error"/>).</summary>
     public LibraryDb? Db { get; private set; }
     public string? Error { get; private set; }
+    public bool CanRetryOpen => Db == null && Error != null;
     public bool IsScanning => _scan != null;
 
     /// <summary>Raised on the UI thread when the library was (re)opened, or its contents changed (scan, edits).</summary>
@@ -45,6 +46,9 @@ sealed class LibraryService
         _timer = new DispatcherTimer(TimeSpan.FromSeconds(5), DispatcherPriority.Background, (_, _) => Tick());
         _timer.Start();
     }
+
+    public Task RetryOpenAsync() =>
+        CanRetryOpen && _settings is { } settings ? OpenAsync(settings) : Task.CompletedTask;
 
     public async Task OpenAsync(LibrarySettings settings)
     {
@@ -126,10 +130,9 @@ sealed class LibraryService
 
     void Tick()
     {
-        if (Db == null && _settings != null && DateTime.UtcNow >= _nextOpen)
+        if (CanRetryOpen && DateTime.UtcNow >= _nextOpen)
         {
-            _nextOpen = DateTime.MaxValue; // set again if it fails
-            _ = OpenAsync(_settings);
+            _ = RetryOpenAsync();
             return;
         }
         if (Db == null) return;

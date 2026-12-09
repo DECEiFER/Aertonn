@@ -139,7 +139,13 @@ public partial class MainWindow
     /// <summary>The users are in the library: log-in waits for it; if it can't be reached, the program opens.</summary>
     void LibraryForLogin()
     {
-        if (!_locked) return;
+        if (!_locked)
+        {
+            if (_user == null)
+                ToolTip.SetTip(LogoutButton, _library.Db != null ? L.T("Log in to work on air.")
+                    : L.T("Nobody is logged in: the library couldn't be reached"));
+            return;
+        }
         if (_library.Db is { } db)
         {
             LockLogin.Db = db;

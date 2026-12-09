@@ -17,6 +17,10 @@ namespace Playout.App;
 /// </summary>
 static class Localization
 {
+    // Capture the OS regional preferences before Load can change the thread culture.
+    static Localization() => SystemCulture = CultureInfo.CurrentCulture;
+    internal static CultureInfo SystemCulture { get; }
+
     /// <summary>
     /// Where translation files are looked for, besides the built-in ones: next to the program (for every user of the
     /// computer) and in the settings folder. A file named after a language (de.json, es.json, pt-BR.json) adds it;

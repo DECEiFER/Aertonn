@@ -295,6 +295,7 @@ public sealed class AppSettings
         Listeners ??= new();
         Screen ??= new();
         Screen.HiddenLamps ??= new();
+        Screen.ClockFormats ??= new();
         Loudness ??= new();
         Library ??= new();
         Library.Folders ??= new();

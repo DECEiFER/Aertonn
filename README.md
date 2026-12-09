@@ -53,6 +53,11 @@ Aertonn forked from the upstream commit immediately after version 1.2.32. [View 
   as you go. The cue editor can zoom to a half-second view and move the playhead in 10 ms increments. Its rewind
   button jumps to the start of the file, and each cue's play button auditions from that cue's exact time.
   The Library and Playlist show the file format and encoded bitrate, for example **MP3 320 kbps**.
+- **Library connection retry.** If the database is unavailable at startup, click **Retry connection** in the Library
+  once it is back. Broadcast also keeps retrying automatically.
+- **Date and time display.** In Broadcast, use **Settings → Screen** to choose separate time and date formats.
+  Both default to your computer's regional formats. Choose 12-hour or 24-hour time, a date preset, or enter a
+  custom .NET format such as `h:mm:ss tt` or `d MMM yyyy`.
 - **DJ modes.** Auto advances and counts plays toward rotation. Assisted works the same as Auto but doesn't automatically
   load up rotations into the playlist. Manual is fully self-operated and does not advance the playlist automatically.
 - **File drops and auto cue.** Drop files onto the playlist at the target position. Enable the category prompt if you

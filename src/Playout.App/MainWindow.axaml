@@ -274,8 +274,11 @@
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                             <TextBlock x:Name="StationNameText" Classes="caption" HorizontalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" />
-                            <TextBlock x:Name="Clock" Classes="digits" Text="00:00:00" FontSize="50" FontWeight="Light" HorizontalAlignment="Center" />
-                            <TextBlock x:Name="DateText" Classes="muted" HorizontalAlignment="Center" Margin="0,-4,0,0" />
+                            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center">
+                                <TextBlock x:Name="Clock" Classes="digits" Text="00:00:00" FontSize="50" FontWeight="Light" />
+                            </Viewbox>
+                            <TextBlock x:Name="DateText" Classes="muted" HorizontalAlignment="Center" Margin="0,-4,0,0"
+                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding #DateText.Text}" />
                         </StackPanel>
                     </Grid>
 
@@ -286,7 +289,7 @@
                         </StackPanel>
                         <StackPanel Grid.Column="1" Classes="info">
                             <TextBlock Classes="caption" Text="PLAYLIST ENDS" />
-                            <TextBlock x:Name="PlaylistEndsText" Classes="digits value" Text="—" />
+                            <TextBlock x:Name="PlaylistEndsText" Classes="digits value" Text="—" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                         <StackPanel Grid.Row="2" Classes="info">
                             <TextBlock Classes="caption" Text="PLAYED TODAY" />
@@ -389,7 +392,7 @@
                         </WrapPanel>
                     </Grid>
 
-                    <Grid DockPanel.Dock="Top" ColumnDefinitions="10,36,28,*,70,72,70,78,105" Margin="8,0,8,4">
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="10,36,28,*,104,72,70,78,105" Margin="8,0,8,4">
                         <TextBlock Grid.Column="1" Classes="caption" Text="#" />
                         <TextBlock Grid.Column="3" Classes="caption" Text="TITLE" />
                         <TextBlock Grid.Column="4" Classes="caption" Text="START" HorizontalAlignment="Right" />
@@ -412,7 +415,7 @@
                                         </Border>
                                         <Border Grid.Column="1" Classes="hour-line" />
                                     </Grid>
-                                    <Grid ColumnDefinitions="10,36,28,*,70,72,70,78,105" Classes="playlist-row"
+                                    <Grid ColumnDefinitions="10,36,28,*,104,72,70,78,105" Classes="playlist-row"
                                           Classes.playing="{Binding IsPlaying}"
                                           Classes.next="{Binding IsNext}"
                                           Classes.played="{Binding IsPlayed}"
@@ -472,7 +475,7 @@
                                                        IsVisible="{Binding HasArtist}" />
                                         </StackPanel>
                                         <TextBlock Grid.Column="4" Classes="muted digits" Classes.timed="{Binding IsTimed}" Text="{Binding StartTime}"
-                                                   HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="{Binding TimedTip}" />
+                                                   HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding TimedTip}" />
                                         <TextBlock Grid.Column="5" Classes="muted digits" Text="{Binding Eta}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="6" Classes="digits" Text="{Binding Length}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="7" Classes="muted digits" Text="{Binding Intro}" HorizontalAlignment="Right" VerticalAlignment="Center" />

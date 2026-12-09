@@ -45,6 +45,10 @@ public partial class TrackLibraryView : UserControl
         CategoryBox.SelectionChanged += Query;
         EditCategoriesButton.Click += async (_, _) => await EditCategories();
         RefreshButton.Click += (_, _) => _service?.NotifyChanged(); // everything showing the library reads it again
+        RetryLibraryButton.Click += async (_, _) =>
+        {
+            if (_service is { } service) await service.RetryOpenAsync();
+        };
 
         TrackList.DoubleTapped += (_, e) =>
         {
@@ -98,8 +102,10 @@ public partial class TrackLibraryView : UserControl
     /// <summary>The library opened, or its contents changed: reload the categories and the list.</summary>
     void Reload()
     {
+        RetryLibraryButton.IsVisible = _service?.CanRetryOpen == true;
         if (_service?.Db is not { } db)
         {
+            ++_queryVersion;
             ShowEmpty(_service?.Error ?? L.T("Opening the library…"));
             CategoryBox.SetItems([], null);
             StatusText.Text = "";
@@ -107,6 +113,7 @@ public partial class TrackLibraryView : UserControl
         }
         Task.Run(() => (db.Categories(), db.Stats())).ContinueWith(t => Dispatcher.UIThread.Post(() =>
         {
+            if (_service?.Db != db) return;
             if (!t.IsCompletedSuccessfully)
             {
                 ShowEmpty(L.F("Library unavailable: {0}", t.Exception?.InnerException?.Message));

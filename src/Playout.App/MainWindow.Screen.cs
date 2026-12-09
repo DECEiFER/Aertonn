@@ -27,6 +27,7 @@ public sealed class ScreenSettings
     public bool BigCounters { get; set; }
     public bool BlendWaveforms { get; set; }
     public bool ReduceWaveformMotion { get; set; }
+    public ClockFormats ClockFormats { get; set; } = new();
     public int SoloWaveformWindowSeconds { get; set; } = DefaultWaveformWindowSeconds;
     public int DeckWaveformWindowSeconds { get; set; } = DefaultWaveformWindowSeconds;
     /// <summary>A red ON AIR / MIC LIVE sign while the mic is open or a live show or input is on air.</summary>
@@ -64,6 +65,7 @@ public partial class MainWindow
     void ApplyScreen()
     {
         var s = _settings.Screen;
+        UpdateClock(StationTime.Now, force: true);
         ApplyDeckView();
         bool reduced = s.ReduceWaveformMotion;
         WaveMain.Mode = reduced ? Controls.WaveformMode.Overview : Controls.WaveformMode.Scrolling;

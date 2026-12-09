@@ -878,6 +878,22 @@ Console.WriteLine("Translations");
     Check(L.T("Add pause") == "Pause hinzufügen" && L.T("Remove") == "Remove", "…its texts are used; one left empty stays in English");
     Localization.Load("pt");
     Check(L.T("Add pause") == "Pôr pausa" && L.T("Edit pause") == "Editar pausa", "a file for a built-in language corrects its texts, the rest stay built in");
+    var sample = new DateTime(2026, 12, 9, 17, 7, 3);
+    var formats = new ClockFormats();
+    Check(formats.Time(sample) == sample.ToString("T", Localization.SystemCulture)
+        && formats.Date(sample) == sample.ToString("D", Localization.SystemCulture),
+        "System clock formats use the computer's regional preferences with a different interface language");
+    formats.TimeFormat = ClockTimeFormat.TwelveHour;
+    formats.DateFormat = ClockDateFormat.Iso;
+    Check(formats.Time(sample).StartsWith("5" + Localization.SystemCulture.DateTimeFormat.TimeSeparator + "07") &&
+        formats.Date(sample) == "2026-12-09", "12-hour and ISO date formats can be selected independently");
+    formats.TimeFormat = ClockTimeFormat.Custom;
+    formats.CustomTime = "HH'.'mm";
+    formats.DateFormat = ClockDateFormat.Custom;
+    formats.CustomDate = "MM'_'dd";
+    Check(formats.Time(sample) == "17.07" && formats.Date(sample) == "12_09", "custom patterns format dates and times");
+    formats.CustomTime = "%";
+    Check(formats.Time(sample) == sample.ToString("T", Localization.SystemCulture), "an invalid saved custom pattern falls back to System");
     File.WriteAllText(Path.Combine(folder, "pt-BR.json"), "{ \"Edit pause\": \"Editar a pausa\" }");
     Localization.Rescan();
     Localization.Load("pt-BR");
@@ -947,6 +963,31 @@ Console.WriteLine("The on-air program (a library of its own)");
     settings.Mode = AutomationMode.Auto;
     settings.Save();
     {
+        var onlineLibrary = settings.Library;
+        var location = Path.Combine(work, "retry-library");
+        File.WriteAllText(location, "The database folder is unavailable at startup.");
+        settings.Library = new LibrarySettings { File = Path.Combine(location, "library.db") };
+        const string clockPattern = "'Studio' HH:mm:ss";
+        const string datePattern = "yyyy'/'MM'/'dd";
+        var screenSettings = new SettingsWindow(settings, null);
+        screenSettings.Show();
+        var formatPicker = screenSettings.FindControl<ComboBox>("ClockTimeFormatBox")!;
+        var customTime = screenSettings.FindControl<TextBox>("CustomClockTimeBox")!;
+        var preview = screenSettings.FindControl<TextBlock>("ClockFormatPreview")!;
+        var save = screenSettings.FindControl<Button>("SaveButton")!;
+        formatPicker.SelectedIndex = (int)ClockTimeFormat.Custom;
+        customTime.Text = "%";
+        save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(screenSettings.IsVisible && preview.Text == "Enter a valid custom time format.",
+            "Screen settings rejects a malformed custom pattern");
+        customTime.Text = clockPattern;
+        screenSettings.FindControl<ComboBox>("ClockDateFormatBox")!.SelectedIndex = (int)ClockDateFormat.Custom;
+        screenSettings.FindControl<TextBox>("CustomClockDateBox")!.Text = datePattern;
+        Check(WaitUi(() => preview.Text?.Contains("Studio ") == true && preview.Text.Contains(StationTime.Now.ToString(datePattern, Localization.SystemCulture)), 2),
+            "Screen settings previews custom date and time formats as they are edited");
+        save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(!screenSettings.IsVisible && AppSettings.Load().Screen.ClockFormats.CustomTime == clockPattern,
+            "Screen settings saves the custom formats for Broadcast");
         string heartbeat = Path.Combine(Path.GetTempPath(), $"RadioPlayout-{Environment.ProcessId}.alive");
         Watchdog.StartHeartbeat();
         var noAudio = new MainWindow(int.MaxValue);
@@ -958,7 +999,29 @@ Console.WriteLine("The on-air program (a library of its own)");
         DateTime before = File.GetLastWriteTimeUtc(heartbeat);
         Check(WaitUi(() => File.GetLastWriteTimeUtc(heartbeat) > before, 7),
             "an audio startup failure keeps the watchdog heartbeat alive");
+        Check(noAudio.FindControl<TextBlock>("Clock")!.Text?.StartsWith("Studio ") == true &&
+            noAudio.FindControl<TextBlock>("DateText")!.Text?.StartsWith(StationTime.Now.ToString(datePattern, Localization.SystemCulture)) == true,
+            "Broadcast loads and shows the saved clock and date formats even without audio");
+
+        var library = noAudio.FindControl<TrackLibraryView>("Tracks")!;
+        noAudio.FindControl<ToggleButton>("LibraryTab")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var retry = library.FindControl<Button>("RetryLibraryButton")!;
+        var empty = library.FindControl<TextBlock>("EmptyText")!;
+        Check(WaitUi(() => retry.IsVisible && empty.Text?.Contains("Library unavailable") == true, 5),
+            "Broadcast offers Retry connection after the library fails to open");
+        retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(!retry.IsVisible && WaitUi(() => retry.IsVisible && empty.Text?.Contains("Library unavailable") == true, 5),
+            "a failed manual retry shows the error and lets the operator retry again");
+        File.Delete(location);
+        var recoveredDb = LibraryDb.Open(settings.Library);
+        LibraryScanner.Scan(recoveredDb, [media]);
+        retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(WaitUi(() => library.FindControl<ListBox>("TrackList")!.ItemCount > 0 && !retry.IsVisible && !empty.IsVisible, 5),
+            "one click loads the recovered library and removes the error without restarting Broadcast");
         noAudio.Close();
+        settings.Library = onlineLibrary;
+        settings.Screen.ClockFormats = new();
+        settings.Save();
     }
     // A live show on air now: it started 10 minutes ago, for an hour.
     var showStart = DateTime.Now.AddMinutes(-10);

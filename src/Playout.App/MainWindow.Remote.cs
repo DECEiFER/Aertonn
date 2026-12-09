@@ -77,7 +77,7 @@ public partial class MainWindow : IRemoteHandler
         {
             station = _settings.StationName,
             logo = LogoImage.Source != null,
-            clock = StationTime.Now.ToString("HH:mm:ss"),
+            clock = Clock.Text,
             date = DateText.Text,
             topOfHour = TopOfHourText.Text,
             playlistEnds = PlaylistEndsText.Text,
@@ -97,7 +97,7 @@ public partial class MainWindow : IRemoteHandler
             cue = CueBadge.IsVisible ? new { label = CueLabel.Text, time = CueTime.Text } : null,
             silenceTime = SilenceBadge.IsVisible ? SilenceTime.Text : null,
             breakIn = BreakBadge.IsVisible ? new { time = BreakTime.Text, how = BreakHowText.Text } : null,
-            nextBreak = _nextBreak is { } b ? new { at = b.At.ToString("HH:mm:ss"), name = b.Name } : null,
+            nextBreak = _nextBreak is { } b ? new { at = _settings.Screen.ClockFormats.Time(b.At), name = b.Name } : null,
             stream = !_settings.UsesStreaming ? "none" : st.Stream switch { StreamState.OnAir => "on", StreamState.Failed => "error", StreamState.Connecting => "connecting", _ => "off" },
             streamText = StreamText.Text,
             silence = st.Silence >= 5,
@@ -108,7 +108,7 @@ public partial class MainWindow : IRemoteHandler
             carts,
             lastLog = LastLog.Text,
             show = ShowNow,
-            requests = _requests.Select(r => new { id = r.Id.ToString(), song = r.Display, dedication = r.Dedication, by = r.TakenBy, at = r.At.ToString("HH:mm") }).ToList(),
+            requests = _requests.Select(r => new { id = r.Id.ToString(), song = r.Display, dedication = r.Dedication, by = r.TakenBy, at = _settings.Screen.ClockFormats.Time(r.At, seconds: false) }).ToList(),
             currency = PlaylistRow.Currency,
             words = new { scheduled = Strings.Scheduled, wontPlay = Strings.WontPlay, cue = Strings.Cue },
             rowColors = PlaylistLook.Kinds.ToDictionary(k => k.Key, k => Css(

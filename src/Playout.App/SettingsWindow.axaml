@@ -912,9 +912,33 @@
             </TabItem>
 
             <!-- ───────── The on-air screen (this computer's) ───────── -->
-            <TabItem Header="Screen" Classes="computer">
+            <TabItem x:Name="ScreenTab" Header="Screen" Classes="computer">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Spacing="14" Margin="0,12,16,0">
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="Auto,180,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="6">
+                                <Label Target="{Binding #ClockTimeFormatBox}" Content="Time format" VerticalAlignment="Center" />
+                                <ComboBox Grid.Column="1" x:Name="ClockTimeFormatBox" HorizontalAlignment="Stretch">
+                                    <ComboBoxItem Content="System" />
+                                    <ComboBoxItem Content="12-hour" />
+                                    <ComboBoxItem Content="24-hour" />
+                                    <ComboBoxItem Content="Custom" />
+                                </ComboBox>
+                                <TextBox Grid.Column="2" x:Name="CustomClockTimeBox" PlaceholderText="{x:Static app:ClockFormats.DefaultTimePattern}" AutomationProperties.Name="Custom time format" />
+                                <Label Grid.Row="1" Target="{Binding #ClockDateFormatBox}" Content="Date format" VerticalAlignment="Center" />
+                                <ComboBox Grid.Row="1" Grid.Column="1" x:Name="ClockDateFormatBox" HorizontalAlignment="Stretch">
+                                    <ComboBoxItem Content="System" />
+                                    <ComboBoxItem Content="Day/Month/Year" />
+                                    <ComboBoxItem Content="Month/Day/Year" />
+                                    <ComboBoxItem Content="ISO (Year-Month-Day)" />
+                                    <ComboBoxItem Content="Long date" />
+                                    <ComboBoxItem Content="Custom" />
+                                </ComboBox>
+                                <TextBox Grid.Row="1" Grid.Column="2" x:Name="CustomClockDateBox" PlaceholderText="{x:Static app:ClockFormats.DefaultDatePattern}" AutomationProperties.Name="Custom date format" />
+                            </Grid>
+                            <TextBlock x:Name="ClockFormatHelp" Classes="note" Text="Custom formats use .NET patterns such as h:mm:ss tt or d MMM yyyy." IsVisible="False" />
+                            <TextBlock x:Name="ClockFormatPreview" Classes="note" />
+                        </StackPanel>
                         <CheckBox x:Name="BlendWaveformsBox" Content="Blend deck waveforms during track mixes" />
                         <CheckBox x:Name="ReduceWaveformMotionBox" Content="Reduce waveform motion (fixed waveform with a moving playhead)" />
                         <Grid x:Name="WaveformZoomPanel" ColumnDefinitions="Auto,110" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="6"

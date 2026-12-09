@@ -647,11 +647,22 @@ public partial class MainWindow : Window, IShowsProblems
 
     // ───────────────────────── Polling: clock, meters, deck ─────────────────────────
 
+    long _displayedClockSecond = -1;
+
+    void UpdateClock(DateTime now, bool force = false)
+    {
+        long second = now.Ticks / TimeSpan.TicksPerSecond;
+        if (!force && second == _displayedClockSecond) return;
+        _displayedClockSecond = second;
+        Clock.Text = _settings.Screen.ClockFormats.Time(now);
+        DateText.Text = _settings.Screen.ClockFormats.Date(now) + ZoneSuffix;
+    }
+
     void Tick()
     {
         Volatile.Write(ref _lastTick, Environment.TickCount64);
         var now = StationTime.Now;
-        Clock.Text = now.ToString("HH:mm:ss");
+        UpdateClock(now);
 
         if (_engine == null) return;
         PlayerStatus st;
@@ -736,7 +747,6 @@ public partial class MainWindow : Window, IShowsProblems
         // Once a second is plenty for the date, ETA column and station info.
         if (_slowTick-- > 0) return;
         _slowTick = 30;
-        Part("date", () => DateText.Text = now.ToString("dddd, d MMMM yyyy") + ZoneSuffix);
         Part("upcoming", () => ReadUpcoming(now));
         Part("as-run", () => _asRun.Sync()); // every ten minutes: what the database missed
         Part("start times", () => UpdateStartTimes(st));
@@ -1004,12 +1014,14 @@ public partial class MainWindow : Window, IShowsProblems
             row.Eta = "";
             var played = items[i].PlayedAt!.Value;
             var local = StationTime.FromUtc(played);
-            row.StartTime = local.Date == StationTime.Today ? local.ToString("HH:mm:ss") : local.ToString("ddd HH:mm");
+            row.StartTime = local.Date == StationTime.Today
+                ? _settings.Screen.ClockFormats.Time(local)
+                : local.ToString("ddd") + " " + _settings.Screen.ClockFormats.Time(local, seconds: false);
             row.StartAt = local;
         }
         void Show(PlaylistRow row, DateTime t)
         {
-            row.StartTime = t.ToString("HH:mm:ss");
+            row.StartTime = _settings.Screen.ClockFormats.Time(t);
             row.Eta = hasEstimate ? Relative((t - clock).TotalSeconds) : "";
             row.StartAt = t;
             row.IsOverHour = PlanPlayer.OverHour(row, t);
@@ -1112,8 +1124,8 @@ public partial class MainWindow : Window, IShowsProblems
     (DateTime At, string Name)? _nextFixed;
 
     /// <summary>How a break already in the playlist starts (from its first item).</summary>
-    static string BreakHow(Track first) => first.StartBy is { } by
-        ? first.Backtime ? L.T("ends on time") : L.F("can wait until {0:HH:mm:ss}", StationTime.FromUtc(by))
+    string BreakHow(Track first) => first.StartBy is { } by
+        ? first.Backtime ? L.T("ends on time") : L.F("can wait until {0}", _settings.Screen.ClockFormats.Time(StationTime.FromUtc(by)))
         : L.T("after the song");
 
     /// <summary>
@@ -1131,8 +1143,8 @@ public partial class MainWindow : Window, IShowsProblems
             BreakTime.Text = (wait > TimeSpan.Zero ? wait : TimeSpan.Zero).ToString(@"mm\:ss");
             BreakHowText.Text = "· " + (_engine?.State == PlayerState.Paused ? L.T("PLAYER PAUSED: IT PLAYS ANYWAY") : L.T("PLAYER STOPPED: IT PLAYS ANYWAY"));
             BreakBadge.Classes.Set("soon", true);
-            ToolTip.SetTip(BreakBadge, L.F("{0}: due while the player is stopped; it goes on air at {1:HH:mm:ss} and the player stops again after it. Play starts it now, and the playlist goes on after it.",
-                due.What, StationTime.FromUtc(due.At)));
+            ToolTip.SetTip(BreakBadge, L.F("{0}: due while the player is stopped; it goes on air at {1} and the player stops again after it. Play starts it now, and the playlist goes on after it.",
+                due.What, _settings.Screen.ClockFormats.Time(StationTime.FromUtc(due.At))));
             return;
         }
         var left = _nextBreak is { } b ? b.At - now : TimeSpan.MaxValue;
@@ -1143,7 +1155,7 @@ public partial class MainWindow : Window, IShowsProblems
         BreakTime.Text = left.TotalHours >= 1 ? left.ToString(@"h\:mm\:ss") : left.ToString(@"mm\:ss");
         BreakHowText.Text = _nextBreak!.Value.How.Length > 0 ? "· " + _nextBreak.Value.How.ToUpperInvariant() : "";
         BreakBadge.Classes.Set("soon", left <= TimeSpan.FromMinutes(1));
-        ToolTip.SetTip(BreakBadge, L.F("{0}: starts about {1:HH:mm:ss}", _nextBreak.Value.Name, _nextBreak.Value.At));
+        ToolTip.SetTip(BreakBadge, L.F("{0}: starts about {1}", _nextBreak.Value.Name, _settings.Screen.ClockFormats.Time(_nextBreak.Value.At)));
     }
 
     // ───────────────────────── Following the item on air ─────────────────────────
@@ -1279,13 +1291,14 @@ public partial class MainWindow : Window, IShowsProblems
         if (_follow) ScrollToPlaying();
     }
 
-    static string FormatHourMark(PlaylistRow row, DateTime today, ref DateTime? lastHour)
+    string FormatHourMark(PlaylistRow row, DateTime today, ref DateTime? lastHour)
     {
         // A daily playlist belongs to its planned hour even when the player is paused and start estimates are blank.
         var start = PlanPlayer.ReadTag(row.Track.Tag)?.Hour ?? (row.CutBy == null ? row.StartAt : null);
         if (start is not { } at || (lastHour is { } last && at.Date == last.Date && at.Hour == last.Hour)) return "";
         lastHour = at;
-        return at.Date == today ? at.ToString("HH':00'") : at.ToString("HH':00'  ddd");
+        string hour = _settings.Screen.ClockFormats.Time(at.Date.AddHours(at.Hour), seconds: false);
+        return at.Date == today ? hour : hour + "  " + at.ToString("ddd");
     }
 
     /// <summary>Puts the playlist's rows in this order, moving as few as it can (keeps the scroll position and selection).</summary>
@@ -1413,7 +1426,7 @@ public partial class MainWindow : Window, IShowsProblems
         int toTop = 3600 - (now.Minute * 60 + now.Second);
         TopOfHourText.Text = $"-{toTop / 60:00}:{toTop % 60:00}";
 
-        PlaylistEndsText.Text = _playlistEnds?.ToString("HH:mm:ss") ?? "—";
+        PlaylistEndsText.Text = _playlistEnds is { } ends ? _settings.Screen.ClockFormats.Time(ends) : "—";
 
         if (_playedDay != now.Date) { _playedDay = now.Date; _playedToday = 0; }
         PlayedTodayText.Text = _playedToday.ToString();
@@ -1428,7 +1441,7 @@ public partial class MainWindow : Window, IShowsProblems
         NextEventPanel.IsVisible = next != null;
         if (next is { } n)
         {
-            NextEventText.Text = L.F("{0:HH:mm:ss}  {1}", n.At, n.Name) + (n.At.Date != now.Date ? L.T(" (tomorrow)") : "");
+            NextEventText.Text = L.F("{0}  {1}", _settings.Screen.ClockFormats.Time(n.At), n.Name) + (n.At.Date != now.Date ? L.T(" (tomorrow)") : "");
             var left = n.At - now;
             NextEventCountdown.Text = left.TotalHours >= 1 ? "-" + left.ToString(@"h\:mm\:ss") : "-" + left.ToString(@"mm\:ss");
             // Amber in the last minute, red in the last ten seconds.

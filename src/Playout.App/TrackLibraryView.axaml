@@ -57,8 +57,10 @@
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <TextBlock Grid.Row="2" x:Name="EmptyText" Classes="muted" FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
-                   VerticalAlignment="Center" Margin="12" IsVisible="False" />
+        <StackPanel Grid.Row="2" VerticalAlignment="Center" Margin="12" Spacing="8">
+            <TextBlock x:Name="EmptyText" Classes="muted" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" IsVisible="False" />
+            <Button x:Name="RetryLibraryButton" Content="Retry connection" HorizontalAlignment="Center" IsVisible="False" />
+        </StackPanel>
 
         <TextBlock Grid.Row="3" x:Name="StatusText" Classes="muted" FontSize="11" Margin="2,6,0,0" TextTrimming="CharacterEllipsis" />
     </Grid>
