@@ -65,6 +65,8 @@ public sealed class PlaylistRow : INotifyPropertyChanged
     public bool HasArtist => !string.IsNullOrWhiteSpace(Artist);
     IBrush? _onAirBackground;
     public IBrush? OnAirBackground { get => _onAirBackground; internal set => Set(ref _onAirBackground, value); }
+    IBrush? _playlistBackground;
+    public IBrush? PlaylistBackground { get => _playlistBackground; internal set => Set(ref _playlistBackground, value); }
     bool _artistFirst, _boldArtist;
     int _artistSize = 12;
     bool ArtistOnTop => _artistFirst && !IsPreview && !IsTimed && !IsCommercial && !Track.IsStream &&

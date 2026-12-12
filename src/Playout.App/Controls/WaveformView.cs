@@ -54,7 +54,7 @@ public sealed class WaveformView : Control
     static readonly IBrush Intro3Zone = new ImmutableSolidColorBrush(Color.Parse("#E8DA75"), 0.14);
     static readonly IBrush Intro3Line = new ImmutableSolidColorBrush(Color.Parse("#E8DA75"));
     internal static IBrush IntroBrush(int number) => number switch { 2 => Intro2Line, 3 => Intro3Line, _ => IntroLine };
-    internal static string IntroLabel(int number) => number switch { 2 => L.T("INTRO 2"), 3 => L.T("INTRO 3"), _ => L.T("INTRO") };
+    internal static string IntroLabel(int number) => number switch { 2 => L.T("Intro 2"), 3 => L.T("Intro 3"), _ => L.T("Intro 1") };
     static readonly IBrush OutroLine = new ImmutableSolidColorBrush(Color.Parse("#B392F0"));
     static readonly IBrush CueLine = new ImmutableSolidColorBrush(Color.Parse("#E7E9EE"));
     static readonly IBrush Trimmed = new ImmutableSolidColorBrush(Color.Parse("#0B0D11"), 0.72);
@@ -87,6 +87,7 @@ public sealed class WaveformView : Control
         public double CueOut => Markers.CueOut;
     }
     internal UpcomingWave? Upcoming { get; set; }
+    internal IReadOnlyList<UpcomingWave> LaterUpcoming { get; set; } = [];
 
     const double PreviewOpacity = 0.5;
 
@@ -165,7 +166,7 @@ public sealed class WaveformView : Control
         else if (_aligningHandoff && !trackChanged && playing && _playing && Math.Abs(error) <= 0.6)
         {
             // Correct for the audio device's reported position without moving the waveform backwards.
-            next = predicted + Math.Clamp(error * 0.15, -elapsed / 3, elapsed / 3);
+            next = predicted + Math.Clamp(error * 0.15, -elapsed * 0.08, elapsed * 0.08);
             _aligningHandoff = Math.Abs(reported - next) > 0.02;
         }
         else
@@ -247,10 +248,11 @@ public sealed class WaveformView : Control
             if (Upcoming is { } upcoming)
             {
                 RenderUpcoming(ctx, b, mid, upcoming, currentPos);
-                // The Mix marker belongs to the on-air track and sits above the upcoming preview.
-                if (_markers is { } markers)
-                    DrawMix(ctx, b, markers, HeadX(b.Width) + (markers.Mix - currentPos) * b.Width / WindowSeconds, labels: true);
             }
+            foreach (var later in LaterUpcoming) RenderUpcoming(ctx, b, mid, later, currentPos);
+            // The Mix marker belongs to the on-air track and sits above the upcoming preview.
+            if (Upcoming != null && _markers is { } markers)
+                DrawMix(ctx, b, markers, HeadX(b.Width) + (markers.Mix - currentPos) * b.Width / WindowSeconds, labels: true);
         }
         else if (hasWave)
             RenderOverview(ctx, b, mid, _wave!, _duration, pos, _markers, ref _columns);

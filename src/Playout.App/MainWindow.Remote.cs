@@ -54,6 +54,7 @@ public partial class MainWindow : IRemoteHandler
             artist = r.Artist,
             length = r.Length,
             kind = r.IsStream ? "stream" : r.Track.Kind.ToString().ToLowerInvariant(),
+            background = Css((r.IsPlaying ? PlaylistLook.OnAirBrush(r.Track.Kind) : PlaylistLook.RowBrush(r.Track.Kind, r.IsAdBreak)).Color),
             playing = r.IsPlaying,
             next = r.IsNext,
             preview = r.IsPreview,

@@ -7,7 +7,7 @@ namespace Playout.Engine;
 public static class TrackClassifier
 {
     public static bool IsFileType(TrackKind kind) =>
-        kind is TrackKind.Music or TrackKind.Jingle or TrackKind.Commercial or TrackKind.Programme or TrackKind.Voice;
+        kind is not (TrackKind.Stream or TrackKind.Pause) && Enum.IsDefined(kind);
 
     static readonly string[] JingleWords = ["jingle", "jingles", "ids", "id", "sweeper", "sweepers", "stinger", "stingers", "vinheta", "vinhetas", "idents"];
     static readonly string[] CommercialWords = ["ads", "adverts", "advertising", "spot", "spots", "commercial", "commercials", "comercial", "comerciais", "publicidade", "pub"];

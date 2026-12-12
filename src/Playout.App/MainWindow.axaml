@@ -200,7 +200,7 @@
                                 <TextBlock x:Name="Elapsed" Classes="digits" Text="00:00" FontSize="30" FontWeight="SemiBold" />
                             </StackPanel>
                             <StackPanel x:Name="IntroInfo" Classes="cue-time" IsVisible="False">
-                                <TextBlock x:Name="IntroCueLabel" Classes="caption" Text="INTRO" Foreground="#3ECF8E" />
+                                <TextBlock x:Name="IntroCueLabel" Classes="caption" Text="Intro 1" Foreground="#3ECF8E" />
                                 <TextBlock x:Name="IntroTime" Classes="digits" />
                             </StackPanel>
                         </StackPanel>
@@ -401,7 +401,7 @@
                         <TextBlock Grid.Column="5" Classes="caption" Text="ETA" HorizontalAlignment="Right"
                                    ToolTip.Tip="Time until this item starts if playback continues through the queue. When stopped, the next item starts at +00:00." />
                         <TextBlock Grid.Column="6" Classes="caption" Text="LENGTH" HorizontalAlignment="Right" />
-                        <TextBlock Grid.Column="7" Classes="caption" Text="INTRO (S)" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Column="7" Classes="caption" Text="INTRO 1 (S)" HorizontalAlignment="Right" />
                         <TextBlock Grid.Column="8" Classes="caption" Text="BITRATE" HorizontalAlignment="Right" />
                     </Grid>
 
@@ -430,12 +430,7 @@
                                           Classes.over="{Binding IsOverHour}"
                                           Classes.preview="{Binding IsPreview}"
                                           Classes.empty="{Binding IsEmptyBreak}">
-                                        <Border Grid.ColumnSpan="9" Classes="music-bg" IsVisible="{Binding IsMusic}" />
-                                        <Border Grid.ColumnSpan="9" Classes="break-bg" IsVisible="{Binding IsAdBreak}" />
-                                        <Border Grid.ColumnSpan="9" Classes="jingle-bg" IsVisible="{Binding IsJingleRow}" />
-                                        <Border Grid.ColumnSpan="9" Classes="programme-bg" IsVisible="{Binding IsProgramme}" />
-                                        <Border Grid.ColumnSpan="9" Classes="stream-bg" IsVisible="{Binding IsStreamRow}" />
-                                        <Border Grid.ColumnSpan="9" Classes="programme-bg" IsVisible="{Binding IsPause}" />
+                                        <Border Grid.ColumnSpan="9" Classes="music-bg" Background="{Binding PlaylistBackground}" />
                                         <Border Grid.ColumnSpan="9" Classes="row-bg" Background="{Binding OnAirBackground}" IsVisible="{Binding IsPlaying}" />
                                         <c:ProgressFill Grid.ColumnSpan="9" Classes="row-progress" Value="{Binding Progress}"
                                                         IsVisible="{Binding IsPlaying}" />

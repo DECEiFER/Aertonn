@@ -112,7 +112,8 @@ other categories it is in (and those above them).
 
 ### `tracks`
 
-One row per audio file.
+One row per audio file. From schema 37, fresh installs and upgrades use the same column order
+in SQLite and MySQL. The track type follows the duration, and Intro 2 and Intro 3 sit beside Intro 1.
 
 | Column | Type | |
 | --- | --- | --- |
@@ -123,6 +124,7 @@ One row per audio file.
 | `year` | integer, null | |
 | `isrc` | text, null | for royalty reports |
 | `duration` | real | seconds |
+| `track_type` | integer, null | explicit type override; null uses folder classification |
 | `category_id` | integer, null | → `categories.id`: the song's own category; null = not categorised yet. It can be in others too (`track_categories`) |
 | `tempo` | integer, null | 1 (slow) … 5 (fast) |
 | `energy` | integer, null | 1 (calm) … 5 (lively) |
@@ -150,8 +152,26 @@ points must set `cues_updated_at` to the server's current UTC time in the same f
 (`DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%dT%H:%i:%sZ')` in MySQL, `strftime('%Y-%m-%dT%H:%M:%SZ', 'now')` in
 SQLite), or the studios won't see the change until they restart.
 
-The nullable `track_type` column overrides folder classification. Supported values are Music (0), Jingle (1),
-Commercial (2), Programme (4), and Voice track (5). A null value uses the folder-based type.
+The nullable `track_type` column overrides folder classification. A null value uses the folder-based type.
+Map the source program's codes to these Aertonn values when migrating an existing library.
+
+| Value | Type | Value | Type |
+|---:|---|---:|---|
+| 0 | Music | 14 | Weather |
+| 1 | Jingle | 15 | Traffic |
+| 2 | Commercial | 16 | Package |
+| 4 | Programme | 17 | Sound |
+| 5 | Voice track | 18 | Trailer |
+| 7 | Sweeper | 19 | Promo |
+| 8 | Other | 20 | Sponsor |
+| 9 | Variable-duration file | 21 | Drop |
+| 10 | Podcast | 22 | Station ID |
+| 11 | Request | 23 | Bed |
+| 12 | News | 24 | Instrumental |
+| 13 | Teaser | 25 | Show |
+| | | 26 | Comedy |
+
+Stream (3) and Pause (6) are reserved for playlist entries.
 
 ### `excluded_tracks`
 

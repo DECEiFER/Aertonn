@@ -870,7 +870,7 @@ public partial class MainWindow : Window, IShowsProblems
         }
     }
 
-    (Guid Id, string Path, Task<Waveform?> Loading)? _nextWave;
+    Guid? _upcomingWaveTrackId;
 
     void UpdateWaveforms(PlayerStatus st)
     {
@@ -887,10 +887,15 @@ public partial class MainWindow : Window, IShowsProblems
             _remoteWave = null;
             // A scheduled handoff keeps the incoming waveform in the same position as its preview.
             WaveformView.UpcomingWave? handoff = null;
-            if (blend && playing && _nextWave?.Id == st.Current?.Id && WaveMain.Upcoming is { } preview)
+            if (blend && playing && _upcomingWaveTrackId == st.Current?.Id && WaveMain.Upcoming is { } preview)
             {
-                continuousPosition = WaveMain.HandoffPosition(preview);
-                if (continuousPosition != null) handoff = preview;
+                if (WaveMain.HandoffPosition(preview) is { } aligned)
+                {
+                    handoff = preview;
+                    double actual = Math.Max(st.Position, preview.CueIn);
+                    // Finish the handoff near the new decoder position so a large offset doesn't make it crawl.
+                    continuousPosition = Math.Clamp(aligned, actual - 0.1, actual + 0.1);
+                }
             }
             if (solo)
             {
@@ -933,26 +938,14 @@ public partial class MainWindow : Window, IShowsProblems
 
         if (!blend) WaveMain.ClearPrevious();
 
-        WaveMain.Upcoming = null;
+        ClearUpcomingWaves();
         if (blend && _engine is { } engine && (st.RepeatCurrent || engine.AutoAdvance)
             && st.Current is { IsStream: false } onAir && next is { IsStream: false, IsTake: false }
             && (st.RepeatCurrent || next.Id != onAir.Id))
         {
             double mixAt = st.MixAt ?? Math.Min(st.Length, onAir.End);
-            if (_nextWave is not { } queued || queued.Id != next.Id || queued.Path != next.Path)
-                _nextWave = (next.Id, next.Path, engine.LoadWaveformAsync(next.Path));
-            var loading = _nextWave.Value.Loading;
-            if (loading.IsCompletedSuccessfully && loading.Result is { Peak.Length: > 0 } wave && mixAt >= st.Position - 0.6)
-            {
-                double outPoint = Math.Min(next.End, wave.Duration);
-                if (outPoint > next.Start)
-                {
-                    var upcomingCues = CueMarkers.For(next, 0) with { CueOut = outPoint };
-                    WaveMain.Upcoming = new(wave, upcomingCues, mixAt);
-                }
-            }
+            if (mixAt >= st.Position - 0.6) ShowUpcomingWaves(engine, st, next, mixAt);
         }
-        else _nextWave = null;
 
         var markers = st.Current is { } t ? CueMarkers.For(t, 0) with
         {
@@ -963,6 +956,46 @@ public partial class MainWindow : Window, IShowsProblems
         double position = blend && st.Current is { } current ? Math.Max(st.Position, current.Start) : st.Position;
         WaveMain.UpdatePosition(position, playing, changed, continuousPosition);
         WaveOverview.UpdatePosition(st.Position, playing, changed);
+    }
+
+    void ClearUpcomingWaves()
+    {
+        WaveMain.Upcoming = null;
+        WaveMain.LaterUpcoming = [];
+        _upcomingWaveTrackId = null;
+    }
+
+    void ShowUpcomingWaves(PlayoutEngine engine, PlayerStatus status, Track first, double startsAt)
+    {
+        var items = _snapshot?.Items;
+        int index = _rowsById.TryGetValue(first.Id, out var row) ? row.Number - 1 : -1;
+        bool haveQueue = !status.RepeatCurrent && items != null && (uint)index < (uint)items.Count && items[index].Id == first.Id;
+        var track = first;
+        List<WaveformView.UpcomingWave>? later = null;
+        double horizon = status.Position + WaveMain.WindowSeconds * 0.75 + 3;
+        for (int count = 0; count < 5; count++)
+        {
+            var following = haveQueue && items is not null && ++index < items.Count ? items[index] : null;
+            var loading = engine.LoadWaveformAsync(track.Path);
+            var wave = loading.IsCompletedSuccessfully ? loading.Result : null;
+            double end = wave == null ? track.End : Math.Min(track.End, wave.Duration);
+            double mix = engine.PlannedMixPoint(track, following, end);
+            if (wave is { Peak.Length: > 0 } && end > track.Start)
+            {
+                var cues = CueMarkers.For(track, 0) with { CueOut = end, Mix = mix, MixIsMarker = mix < end && track.Cues?.Mix != null };
+                var upcoming = new WaveformView.UpcomingWave(wave, cues, startsAt);
+                if (count == 0)
+                {
+                    WaveMain.Upcoming = upcoming;
+                    _upcomingWaveTrackId = track.Id;
+                }
+                else (later ??= []).Add(upcoming);
+            }
+            startsAt += Math.Max(0, mix - track.Start);
+            if (startsAt > horizon || following is not { IsStream: false, IsTake: false }) break;
+            track = following;
+        }
+        if (later != null) WaveMain.LaterUpcoming = later;
     }
 
     /// <summary>Talk-over countdown: time left in the intro, then (from the Outro marker) time left until Cue Out.</summary>
@@ -1340,6 +1373,7 @@ public partial class MainWindow : Window, IShowsProblems
         {
             row.HourMark = FormatHourMark(row, today, ref lastHour);
             row.ApplyTextLayout(_settings.Screen);
+            row.PlaylistBackground = PlaylistLook.RowBrush(row.Track.Kind, row.IsAdBreak);
             if (row.IsPlaying) row.OnAirBackground = PlaylistLook.OnAirBrush(row.Track.Kind);
         }
         if (!visible.SequenceEqual(_rows))

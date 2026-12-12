@@ -287,7 +287,7 @@ public partial class TrackLibraryView : UserControl
         if (CanEditCategories && rows.Count > 0)
         {
             var typeMenu = new MenuItem { Header = L.T("Type") + many };
-            foreach (var type in new[] { TrackKind.Music, TrackKind.Jingle, TrackKind.Commercial, TrackKind.Programme, TrackKind.Voice })
+            foreach (var type in Enum.GetValues<TrackKind>().Where(TrackClassifier.IsFileType).OrderBy(type => type == TrackKind.Music ? "" : LibraryRow.TypeName(type)))
                 typeMenu.Items.Add(Item(Mark(LibraryRow.TypeName(type), rows.All(r => r.Track.TypeOverride == type)),
                     () => Edit(db => db.SetTrackType(ids, type))));
             typeMenu.Items.Add(new Separator());
@@ -483,6 +483,28 @@ public sealed class LibraryRow(LibraryTrack track, IReadOnlyList<LibraryCategory
         TrackKind.Commercial => L.T("Commercial"),
         TrackKind.Programme => L.T("Programme"),
         TrackKind.Voice => L.T("Voice track"),
+        TrackKind.Stream => L.T("Stream"),
+        TrackKind.Pause => L.T("Pause"),
+        TrackKind.Sweeper => L.T("Sweeper"),
+        TrackKind.Other => L.T("Other"),
+        TrackKind.VariableDuration => L.T("Variable-duration file"),
+        TrackKind.Podcast => L.T("Podcast"),
+        TrackKind.Request => L.T("Request"),
+        TrackKind.News => L.T("News"),
+        TrackKind.Teaser => L.T("Teaser"),
+        TrackKind.Weather => L.T("Weather"),
+        TrackKind.Traffic => L.T("Traffic"),
+        TrackKind.Package => L.T("Package"),
+        TrackKind.Sound => L.T("Sound"),
+        TrackKind.Trailer => L.T("Trailer"),
+        TrackKind.Promo => L.T("Promo"),
+        TrackKind.Sponsor => L.T("Sponsor"),
+        TrackKind.Drop => L.T("Drop"),
+        TrackKind.StationId => L.T("Station ID"),
+        TrackKind.Bed => L.T("Bed"),
+        TrackKind.Instrumental => L.T("Instrumental"),
+        TrackKind.Show => L.T("Show"),
+        TrackKind.Comedy => L.T("Comedy"),
         _ => L.T("Music"),
     };
     readonly LibraryCategory? _category = track.CategoryId is not { } own ? null

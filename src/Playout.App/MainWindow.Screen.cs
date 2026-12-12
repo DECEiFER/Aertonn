@@ -98,8 +98,7 @@ public partial class MainWindow
         if (reduced)
         {
             WaveMain.ClearPrevious();
-            WaveMain.Upcoming = null;
-            _nextWave = null;
+            ClearUpcomingWaves();
         }
         // Keep the waveform and its playhead in the same place when the artwork appears or disappears mid-mix.
         DeckWithCover.ColumnDefinitions[0].Width = s.BlendWaveforms && !reduced

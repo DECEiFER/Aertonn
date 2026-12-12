@@ -355,6 +355,10 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     var generator = new PlaylistGenerator(db, new ScheduleData(), new PlaylistGenerator.Options(0, 0, TimeSpan.Zero, TimeSpan.Zero));
     Check(generator.Another(line, line, StationTime.Now.AddHours(1), [])?.Kind == TrackKind.Jingle,
         "a file's explicit type takes precedence over its category when picking it for a new plan");
+    db.SetTrackType([restoredId], TrackKind.News);
+    Check((int)TrackKind.Music == 0 && (int)TrackKind.Voice == 5 && (int)TrackKind.News == 12 &&
+        db.TrackTypes().GetValueOrDefault(path) == TrackKind.News && db.GetByPath(path)?.FileType == TrackKind.News,
+        "expanded types round-trip through the database without renumbering existing migration codes");
     db.SetTrackType([restoredId], null);
     Check(db.GetByPath(path)?.FileType == TrackClassifier.Classify(path) && !db.TrackTypes().ContainsKey(path),
         "clearing a type restores the original folder classification");
@@ -1311,6 +1315,18 @@ Console.WriteLine("The on-air program (a library of its own)");
             "pausing keeps the upcoming waveform visible");
         var first = rows.Items.OfType<PlaylistRow>().First(r => r.Track.Path == previewTracks[1]);
         var second = rows.Items.OfType<PlaylistRow>().First(r => r.Track.Path == previewTracks[2]);
+        double otherFade = engine.OtherCrossfadeSeconds;
+        engine.OtherCrossfadeSeconds = 0;
+        engine.SetFileTypes(new Dictionary<string, TrackKind> { [previewTracks[1]] = TrackKind.Jingle });
+        engine.SetCues(previewTracks[1], new CuePoints(CueOut: 1));
+        engine.Seek(current.Id, 21.5);
+        Check(WaitUi(() => PausedPreviewShows(firstWave) && wave.Upcoming is { } jingle &&
+            wave.LaterUpcoming.Any(w => w.Wave == secondWave && Math.Abs(w.MixAt - jingle.MixAt - 1) < 0.1), 5),
+            "waveform shows the song after a short jingle before the jingle starts");
+        engine.SetCues(previewTracks[1], CuePoints.None);
+        engine.SetFileTypes(new Dictionary<string, TrackKind>());
+        engine.OtherCrossfadeSeconds = otherFade;
+        engine.Seek(current.Id, 1);
         engine.Move([second.Id], 1);
         Check(secondWave != null && WaitUi(() => PausedPreviewShows(secondWave), 5),
             "moving a different song into the next slot while paused updates the waveform preview");

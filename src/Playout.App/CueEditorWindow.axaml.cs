@@ -22,12 +22,12 @@ public partial class CueEditorWindow : Window
     static readonly (Marker Marker, string Name, string Color, string Help)[] Rows =
     [
         (Marker.CueIn, L.T("Cue In"), "#E7E9EE", L.T("Playback starts here. Skips silence or a count-in at the start.")),
-        (Marker.Intro, L.T("Intro"), "#3ECF8E", L.T("End of the intro (where the vocals start). Talk-over countdown on air.")),
+        (Marker.Intro, WaveformView.IntroLabel(1), "#3ECF8E", L.T("End of the intro (where the vocals start). Talk-over countdown on air.")),
         (Marker.Outro, L.T("Outro"), "#B392F0", L.T("Start of the ending. Countdown to the end from here, to talk over the close.")),
         (Marker.Mix, L.T("Mix"), "#F5A524", L.T("The next item starts here and this one plays on to Cue Out. Empty = normal crossfade.")),
         (Marker.CueOut, L.T("Cue Out"), "#E7E9EE", L.T("Playback stops here. Cuts silence or a long fade at the end.")),
-        (Marker.Intro2, L.T("INTRO 2"), "#64C7F5", L.T("Optional end of another talk-over section.")),
-        (Marker.Intro3, L.T("INTRO 3"), "#E8DA75", L.T("Optional end of another talk-over section.")),
+        (Marker.Intro2, WaveformView.IntroLabel(2), "#64C7F5", L.T("Optional end of another talk-over section.")),
+        (Marker.Intro3, WaveformView.IntroLabel(3), "#E8DA75", L.T("Optional end of another talk-over section.")),
     ];
 
     readonly SegueHost _host = null!;

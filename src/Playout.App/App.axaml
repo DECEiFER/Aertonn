@@ -373,7 +373,7 @@
             <Setter Property="MinHeight" Value="40" />
         </Style>
         <Style Selector="c|ProgressFill.row-progress">
-            <Setter Property="Fill" Value="#3A1E22" />
+            <Setter Property="Fill" Value="#803A1E22" />
             <Setter Property="Margin" Value="-8,-5" />
         </Style>
         <Style Selector="Grid.playing Border.row-marker">

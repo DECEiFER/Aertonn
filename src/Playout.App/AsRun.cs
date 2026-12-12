@@ -145,7 +145,9 @@ sealed class AsRunLog
         TrackKind.Programme => "Programme",
         TrackKind.Voice => "Voice track",
         TrackKind.Pause => "Pause",
-        _ => "Music",
+        TrackKind.VariableDuration => "Variable-duration file",
+        TrackKind.StationId => "Station ID",
+        _ => kind.ToString(),
     };
 
     /// <summary>

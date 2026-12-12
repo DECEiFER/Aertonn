@@ -285,6 +285,7 @@ public partial class SettingsWindow : PageWindow
             AdBreak = settings.PlaylistColors?.AdBreak, Jingle = settings.PlaylistColors?.Jingle, Programme = settings.PlaylistColors?.Programme,
             Stream = settings.PlaylistColors?.Stream, Music = settings.PlaylistColors?.Music, OnAir = settings.PlaylistColors?.OnAir,
             OnAirByType = settings.PlaylistColors?.OnAirByType is { } colors ? new(colors) : new(),
+            ByType = settings.PlaylistColors?.ByType is { } rowColors ? new(rowColors) : new(),
         };
         BuildColourRows();
         NextMinutesBox.Value = Math.Clamp(settings.PlaylistNextMinutes, 0, 60);
@@ -802,29 +803,35 @@ public partial class SettingsWindow : PageWindow
     {
         ColourRows.Children.Clear();
         OnAirColourRows.Children.Clear();
-        var refreshOnAir = new List<Action>();
+        Action? refreshNormal = null, refreshOnAir = null;
         foreach (var kind in PlaylistLook.Kinds)
             AddRow(ColourRows, L.T(kind.Label), () => kind.Get(_colors), () => kind.Default, value =>
             {
                 kind.Set(_colors, value);
-                if (kind.Key == "OnAirRowBg")
-                    foreach (var refresh in refreshOnAir) refresh();
+                refreshNormal?.Invoke();
+                refreshOnAir?.Invoke();
             });
 
-        foreach (var type in Enum.GetValues<TrackKind>())
+        var types = Enum.GetValues<TrackKind>().OrderBy(LibraryRow.TypeName).ToArray();
+        ColourTypeBox.ItemsSource = types.Select(LibraryRow.TypeName).ToArray();
+        ColourTypeBox.SelectionChanged += (_, _) => ShowType();
+        ColourTypeBox.SelectedIndex = 0;
+
+        void ShowType()
         {
-            string label = type switch
-            {
-                TrackKind.Stream => L.T("Stream"),
-                TrackKind.Pause => L.T("Pause"),
-                _ => LibraryRow.TypeName(type),
-            };
-            refreshOnAir.Add(AddRow(OnAirColourRows, label, () => _colors.OnAirByType.GetValueOrDefault(type),
-                () => _colors.OnAir ?? PlaylistLook.DefaultOnAir, value =>
-                {
-                    if (value == null) _colors.OnAirByType.Remove(type);
-                    else _colors.OnAirByType[type] = value;
-                }));
+            OnAirColourRows.Children.Clear();
+            if ((uint)ColourTypeBox.SelectedIndex >= (uint)types.Length) return;
+            var type = types[ColourTypeBox.SelectedIndex];
+            refreshNormal = AddRow(OnAirColourRows, L.T("Playlist background"), () => _colors.ByType.GetValueOrDefault(type),
+                () => PlaylistLook.DefaultRow(_colors, type), value => SetTypeColor(_colors.ByType, type, value));
+            refreshOnAir = AddRow(OnAirColourRows, L.T("On-air background"), () => _colors.OnAirByType.GetValueOrDefault(type),
+                () => _colors.OnAir ?? PlaylistLook.DefaultOnAir, value => SetTypeColor(_colors.OnAirByType, type, value));
+        }
+
+        static void SetTypeColor(Dictionary<TrackKind, string> colors, TrackKind type, string? value)
+        {
+            if (value == null) colors.Remove(type);
+            else colors[type] = value;
         }
 
         Action AddRow(Panel host, string labelText, Func<string?> get, Func<string> fallback, Action<string?> set)

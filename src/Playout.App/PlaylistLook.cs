@@ -13,6 +13,7 @@ public sealed class PlaylistColors
     public string? Stream { get; set; }
     public string? Music { get; set; }
     public string? OnAir { get; set; }
+    public Dictionary<TrackKind, string> ByType { get; set; } = new();
     public Dictionary<TrackKind, string> OnAirByType { get; set; } = new();
 }
 
@@ -21,6 +22,11 @@ public static class PlaylistLook
 {
     public const string DefaultOnAir = "#211619";
     static IReadOnlyDictionary<TrackKind, ISolidColorBrush> _onAir = new Dictionary<TrackKind, ISolidColorBrush>();
+    static IReadOnlyDictionary<(TrackKind Kind, bool InBreak), ISolidColorBrush> _rows =
+        new Dictionary<(TrackKind, bool), ISolidColorBrush>();
+    static readonly ISolidColorBrush TransparentRow = new SolidColorBrush(Colors.Transparent);
+    public static ISolidColorBrush RowBrush(TrackKind kind, bool inBreak) =>
+        _rows.TryGetValue((kind, inBreak), out var brush) ? brush : TransparentRow;
     public static ISolidColorBrush OnAirBrush(TrackKind kind) =>
         _onAir.TryGetValue(kind, out var brush) ? brush : new SolidColorBrush(Color.Parse(DefaultOnAir));
 
@@ -40,9 +46,29 @@ public static class PlaylistLook
         Color fallback = Parse(colors.OnAir) ?? Color.Parse(DefaultOnAir);
         _onAir = Enum.GetValues<TrackKind>().ToDictionary(kind => kind,
             kind => (ISolidColorBrush)new SolidColorBrush(Parse(colors.OnAirByType?.GetValueOrDefault(kind)) ?? fallback));
+        _rows = Enum.GetValues<TrackKind>()
+            .SelectMany(kind => new[] { (Kind: kind, InBreak: false), (Kind: kind, InBreak: true) })
+            .ToDictionary(key => key, key => (ISolidColorBrush)new SolidColorBrush(
+                Parse(colors.ByType?.GetValueOrDefault(key.Kind)) ?? Color.Parse(DefaultRow(colors, key.Kind, key.InBreak))));
         if (Application.Current is not { } app) return;
-        foreach (var (_, key, fallback, get, _) in Kinds)
-            app.Resources[key] = new SolidColorBrush(Parse(get(colors)) ?? Color.Parse(fallback));
+        foreach (var (_, key, defaultColor, get, _) in Kinds)
+            app.Resources[key] = new SolidColorBrush(Parse(get(colors)) ?? Color.Parse(defaultColor));
+    }
+
+    internal static string DefaultRow(PlaylistColors colors, TrackKind kind, bool inBreak = false)
+    {
+        int group = inBreak ? 0 : kind switch
+        {
+            TrackKind.Commercial => 0,
+            TrackKind.Jingle or TrackKind.Sweeper or TrackKind.Teaser or TrackKind.Trailer or TrackKind.Promo
+                or TrackKind.Drop or TrackKind.StationId => 1,
+            TrackKind.Stream => 3,
+            TrackKind.Music or TrackKind.Instrumental or TrackKind.Request => 4,
+            _ => 2,
+        };
+        var fallback = Kinds[group];
+        string? value = fallback.Get(colors);
+        return Parse(value) != null ? value! : fallback.Default;
     }
 
     /// <summary>"#RGB", "#RRGGBB" or "#AARRGGBB"; null if it isn't one.</summary>

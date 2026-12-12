@@ -398,7 +398,7 @@ async function refresh() {
   const c = s.rowColors;
   $("rows").innerHTML = (s.next || []).map(i => `${i.hourMark ? `<div class="hour"><span>${esc(i.hourMark)}</span><i></i></div>` : ""}
     <div class="row${i.playing ? " playing" : ""}${i.next ? " next" : ""}${i.preview ? " preview" : ""}${i.overHour ? " over" : ""}${openRow && openRow === i.id ? " open" : ""}"
-         data-id="${esc(i.id || "")}" style="background:${rowBg(i, c, s.onAirColors)}">
+         data-id="${esc(i.id || "")}" style="background:${esc(i.background || rowBg(i, c, s.onAirColors))}">
       ${i.playing ? `<div class="progress" id="rowProgress"></div>` : ""}
       <span class="marker"></span>
       <span class="muted digits">${esc(i.number)}</span>

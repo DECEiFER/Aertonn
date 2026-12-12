@@ -66,8 +66,7 @@ public partial class MainWindow
             foreach (var row in _rowsById.Values) row.Deck = decks ? row.Track.AssignedDeck : null;
             if (decks)
             {
-                _nextWave = null;
-                WaveMain.Upcoming = null;
+                ClearUpcomingWaves();
                 WaveMain.ClearPrevious();
                 WaveMain.SetTrack(null, 0);
                 WaveOverview.SetTrack(null, 0);
