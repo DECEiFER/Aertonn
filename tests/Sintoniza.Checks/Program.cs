@@ -1008,6 +1008,9 @@ Console.WriteLine("The on-air program (a library of its own)");
         const string clockPattern = "'Studio' HH:mm:ss";
         const string datePattern = "yyyy'/'MM'/'dd";
         const string shortPattern = "yyyy'.'MM'.'dd";
+        var savedRoute = settings.MusicOutput;
+        var disconnectedRoute = new OutputRoute("Disconnected test audio device", 4);
+        settings.MusicOutput = disconnectedRoute;
         var screenSettings = new SettingsWindow(settings, null);
         screenSettings.Show();
         var formatPicker = screenSettings.FindControl<ComboBox>("ClockTimeFormatBox")!;
@@ -1057,6 +1060,10 @@ Console.WriteLine("The on-air program (a library of its own)");
             { LongDateFormat: ClockDateFormat.Custom, ShortDateFormat: ClockDateFormat.Custom, CustomTime: clockPattern,
                 CustomLongDate: datePattern, CustomShortDate: shortPattern, UseShortDateOnClock: true },
             "Screen settings saves the custom formats for Broadcast");
+        Check(AppSettings.Load().MusicOutput == disconnectedRoute,
+            "saving unrelated settings keeps the configured device and channel pair when the device is unavailable");
+        settings.MusicOutput = savedRoute;
+        settings.Save();
         string heartbeat = Path.Combine(Path.GetTempPath(), $"RadioPlayout-{Environment.ProcessId}.alive");
         Watchdog.StartHeartbeat();
         var noAudio = new MainWindow(int.MaxValue);

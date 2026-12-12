@@ -209,7 +209,15 @@ sealed class AudioGraph
     }
 
     /// <summary>Number of output channels a device offers (initialises it if needed). At least 2.</summary>
-    public int ChannelCount(string device) => ChannelCount(Resolve(device));
+    public int ChannelCount(string device)
+    {
+        // Settings probes on a worker that can outlive the window. Don't reopen a card after Free.
+        lock (_initLock)
+        {
+            ObjectDisposedException.ThrowIf(_initialised.Count == 0, this);
+            return ChannelCount(Resolve(device));
+        }
+    }
 
     public int Resolve(string device)
     {

@@ -21,8 +21,6 @@ public enum SettingsScope { Computer, Station }
 /// </summary>
 public partial class SettingsWindow : PageWindow
 {
-    static readonly string DefaultDevice = L.T("System default");
-
     readonly AppSettings _settings;
     readonly SettingsScope _scope;
     /// <summary>Station scope: saves the settings as the station's; returns why not, or null.</summary>
@@ -114,9 +112,6 @@ public partial class SettingsWindow : PageWindow
         StationTypeBox.SelectedIndex = settings.StationType == StationType.Web ? 1 : 0;
         StationTypeBox.SelectionChanged += (_, _) => ShowMicPanel();
         var mic = settings.Mic ?? new();
-        var inputs = PlayoutEngine.GetInputDevices().Prepend(DefaultDevice).ToList();
-        MicDeviceBox.ItemsSource = inputs;
-        MicDeviceBox.SelectedItem = inputs.Contains(mic.Device) ? mic.Device : DefaultDevice;
         MicGainBox.Value = (decimal)mic.GainDb;
         DuckBox.Value = (decimal)mic.DuckDb;
         MicToggleRadio.IsChecked = settings.MicToggle;
@@ -136,7 +131,7 @@ public partial class SettingsWindow : PageWindow
         _takesFolder = settings.Takes?.Folder ?? "";
         LatitudeBox.Text = settings.Takes?.Latitude?.ToString(CultureInfo.InvariantCulture) ?? "";
         LongitudeBox.Text = settings.Takes?.Longitude?.ToString(CultureInfo.InvariantCulture) ?? "";
-        ShowTakesFolder();
+        if (_scope == SettingsScope.Station) ShowTakesFolder();
         ChooseTakesFolderButton.Click += async (_, _) =>
         {
             var folders = await Storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = L.T("Folder with the takes") });
@@ -154,7 +149,7 @@ public partial class SettingsWindow : PageWindow
         };
         _hourFolder = signal.HourFolder ?? "";
         HourAtBox.SelectedIndex = (int)signal.HourAt;
-        ShowHourFolder();
+        if (_scope == SettingsScope.Station) ShowHourFolder();
         ChooseHourFolderButton.Click += async (_, _) =>
         {
             var folders = await Storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = L.T("Folder with the hour announcements") });
@@ -301,13 +296,7 @@ public partial class SettingsWindow : PageWindow
         AudioBufferBox.Minimum = PlayoutEngine.MinAudioBufferMs;
         AudioBufferBox.Maximum = PlayoutEngine.MaxAudioBufferMs;
         AudioBufferBox.Value = settings.AudioBufferMs;
-        var devices = PlayoutEngine.GetOutputDevices().Prepend(DefaultDevice).ToList();
-        var music = settings.MusicOutput ?? new();
-        var decks = settings.DeckOutputRoutes ?? new(music, music, music);
-        SetupOutput(MusicDeviceBox, MusicChannelBox, MusicTestButton, devices, music);
-        SetupOutput(DeckADeviceBox, DeckAChannelBox, DeckATestButton, devices, decks.A);
-        SetupOutput(DeckBDeviceBox, DeckBChannelBox, DeckBTestButton, devices, decks.B);
-        SetupOutput(DeckCDeviceBox, DeckCChannelBox, DeckCTestButton, devices, decks.C);
+        SetupAudioDevices(settings, mic);
         DeckModeBox.IsChecked = settings.DeckMode;
         void ShowDeckOutputs()
         {
@@ -319,8 +308,6 @@ public partial class SettingsWindow : PageWindow
         DeckModeBox.IsCheckedChanged += (_, _) => ShowDeckOutputs();
         ReduceWaveformMotionBox.IsCheckedChanged += (_, _) => ShowDeckOutputs();
         ShowDeckOutputs();
-        SetupOutput(CartDeviceBox, CartChannelBox, CartTestButton, devices, settings.CartOutput ?? new());
-        SetupOutput(PreviewDeviceBox, PreviewChannelBox, PreviewTestButton, devices, settings.PreviewOutput ?? new());
 
         ServerTypeBox.SelectedIndex = settings.Shoutcast ? 1 : 0;
         HostBox.Text = settings.StreamHost;
@@ -369,40 +356,6 @@ public partial class SettingsWindow : PageWindow
         SaveButton.Click += (_, _) => Save();
         ApplyScope();
     }
-
-    // ───────────────────────── Outputs ─────────────────────────
-
-    void SetupOutput(ComboBox deviceBox, ComboBox channelBox, Button test, List<string> devices, OutputRoute route)
-    {
-        deviceBox.ItemsSource = devices;
-        deviceBox.SelectedItem = devices.Contains(route.Device) ? route.Device : DefaultDevice;
-        FillChannels(deviceBox, channelBox, route.FirstChannel);
-        deviceBox.SelectionChanged += (_, _) => FillChannels(deviceBox, channelBox, 0);
-        test.Click += (_, _) =>
-        {
-            try { _engine?.PlayTestTone(RouteFrom(deviceBox, channelBox)); }
-            catch (Exception ex) { ToolTip.SetTip(test, ex.Message); }
-        };
-        test.IsEnabled = _engine != null;
-    }
-
-    /// <summary>Lists the stereo pairs the selected card offers: "Out 1–2", "Out 3–4", …</summary>
-    void FillChannels(ComboBox deviceBox, ComboBox channelBox, int firstChannel)
-    {
-        int channels = 2;
-        try { channels = _engine?.GetOutputChannelCount(DeviceName(deviceBox)) ?? 2; }
-        catch { /* card unavailable: offer the first pair only */ }
-        var pairs = Enumerable.Range(0, Math.Max(1, channels / 2)).Select(p => L.F("Out {0}–{1}", p * 2 + 1, p * 2 + 2)).ToList();
-        channelBox.ItemsSource = pairs;
-        channelBox.SelectedIndex = Math.Clamp(firstChannel / 2, 0, pairs.Count - 1);
-        channelBox.IsEnabled = pairs.Count > 1;
-    }
-
-    static string DeviceName(ComboBox deviceBox) =>
-        deviceBox.SelectedItem as string is { } d && d != DefaultDevice ? d : "";
-
-    static OutputRoute RouteFrom(ComboBox deviceBox, ComboBox channelBox) =>
-        new(DeviceName(deviceBox), Math.Max(0, channelBox.SelectedIndex) * 2);
 
     // ───────────────────────── Updates ─────────────────────────
 
