@@ -1,4 +1,11 @@
 {
+ "Playlist columns": "Colunas da lista de reprodução",
+ "Columns": "Colunas",
+ "Length": "Duração",
+ "Bitrate": "Taxa de bits",
+ "Show artist above title": "Mostrar o artista acima do título",
+ "Bold artist name": "Nome do artista a negrito",
+ "Artist font size": "Tamanho do nome do artista",
  "ETA": "Início previsto",
  "Time until this item starts if playback continues through the queue. When stopped, the next item starts at +00:00.": "Tempo até ao início deste elemento se a reprodução continuar pela ordem da lista. Com a reprodução parada, o próximo elemento começa a +00:00.",
  "Auto cue: use generated cue points on air": "Marcação automática: usar no ar os pontos de marcação gerados",

@@ -1,4 +1,11 @@
 {
+ "Playlist columns": "Colonnes de la liste de lecture",
+ "Columns": "Colonnes",
+ "Length": "Durée",
+ "Bitrate": "Débit",
+ "Show artist above title": "Afficher l’artiste au-dessus du titre",
+ "Bold artist name": "Nom de l’artiste en gras",
+ "Artist font size": "Taille du nom de l’artiste",
  "ETA": "Départ prévu",
  "Time until this item starts if playback continues through the queue. When stopped, the next item starts at +00:00.": "Temps restant avant le début de cet élément si la lecture se poursuit dans l’ordre de la liste. À l’arrêt, le prochain élément commence à +00:00.",
  "Auto cue: use generated cue points on air": "Repères automatiques : utiliser les points de repère générés à l’antenne",

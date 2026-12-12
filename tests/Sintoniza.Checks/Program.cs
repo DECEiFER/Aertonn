@@ -273,6 +273,10 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     row.Number = 12;
     row.Deck = 1;
     Check(row.NumberText == "12 B", "a track's deck appears beside its playlist number");
+    row.Track = row.Track with { Artist = "Test artist" };
+    row.ApplyTextLayout(new ScreenSettings { PlaylistArtistFirst = true, PlaylistArtistFontSize = 19, PlaylistBoldArtist = true });
+    Check(row.PrimaryText == "Test artist" && row.SecondaryText == "Intro check" && row.PrimaryFontSize == 19 &&
+        row.PrimaryFontWeight == Avalonia.Media.FontWeight.Bold, "the playlist can swap and enlarge the artist line");
 }
 {
     var db = LibraryDb.Open(new LibrarySettings { File = Path.Combine(work, "file-drops.db") });
@@ -1283,6 +1287,11 @@ Console.WriteLine("The on-air program (a library of its own)");
         Check(WaitUi(() => PausedPreviewShows(null), 5), "the preview clears when nothing follows while paused");
         var applyScreen = typeof(MainWindow).GetMethod("ApplyScreen",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        liveSettings.Screen.HidePlaylistBitrate = true;
+        applyScreen.Invoke(win, null);
+        Check(win.FindControl<Grid>("PlaylistHeader")!.ColumnDefinitions[8].Width.Value == 0,
+            "hiding bitrate collapses its playlist header column");
+        liveSettings.Screen.HidePlaylistBitrate = false;
         liveSettings.Screen.ReduceWaveformMotion = true;
         applyScreen.Invoke(win, null);
         Check(wave.Mode == Playout.App.Controls.WaveformMode.Overview && !wave.AnimatePlayhead

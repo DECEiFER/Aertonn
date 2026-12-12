@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using Avalonia.Media;
 using Playout.Engine;
 
 namespace Playout.App;
@@ -27,6 +28,7 @@ public sealed class PlaylistRow : INotifyPropertyChanged
                     PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
                 ButtonsChanged();
             }
+            TextLayoutChanged();
         }
     }
 
@@ -57,6 +59,32 @@ public sealed class PlaylistRow : INotifyPropertyChanged
         }
     }
     public bool HasArtist => !string.IsNullOrWhiteSpace(Artist);
+    bool _artistFirst, _boldArtist;
+    int _artistSize = 12;
+    bool ArtistOnTop => _artistFirst && !IsPreview && !IsTimed && !IsCommercial && !Track.IsStream &&
+        !string.IsNullOrWhiteSpace(Track.Artist);
+    public string PrimaryText => ArtistOnTop ? Track.Artist : Title;
+    public string SecondaryText => ArtistOnTop ? Title : Artist;
+    public bool HasSecondaryText => !string.IsNullOrWhiteSpace(SecondaryText);
+    public double PrimaryFontSize => ArtistOnTop ? _artistSize : 14;
+    public double SecondaryFontSize => ArtistOnTop ? 14 : _artistSize;
+    public FontWeight PrimaryFontWeight => ArtistOnTop && _boldArtist ? FontWeight.Bold : IsPlaying ? FontWeight.SemiBold : FontWeight.Normal;
+    public FontWeight SecondaryFontWeight => !ArtistOnTop && _boldArtist ? FontWeight.Bold : FontWeight.Normal;
+
+    internal void ApplyTextLayout(ScreenSettings settings)
+    {
+        int size = Math.Clamp(settings.PlaylistArtistFontSize, 10, 22);
+        if (_artistFirst == settings.PlaylistArtistFirst && _boldArtist == settings.PlaylistBoldArtist && _artistSize == size) return;
+        (_artistFirst, _boldArtist, _artistSize) = (settings.PlaylistArtistFirst, settings.PlaylistBoldArtist, size);
+        TextLayoutChanged();
+    }
+
+    void TextLayoutChanged()
+    {
+        foreach (var name in new[] { nameof(PrimaryText), nameof(SecondaryText), nameof(HasSecondaryText),
+            nameof(PrimaryFontSize), nameof(SecondaryFontSize), nameof(PrimaryFontWeight), nameof(SecondaryFontWeight) })
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
     /// <summary>On-air length, Cue In to Cue Out; ∞ for a stream that plays until Stop or Next.</summary>
     public string Length => Track.IsOpenEnded ? "∞" : Format.Duration(Track.PlayLength);
     public string Intro => Track.Cues?.Intro?.ToString("0.#") ?? "";
@@ -147,6 +175,7 @@ public sealed class PlaylistRow : INotifyPropertyChanged
         {
             if (_isPlaying == value) return;
             Set(ref _isPlaying, value);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PrimaryFontWeight)));
             ButtonsChanged();
         }
     }

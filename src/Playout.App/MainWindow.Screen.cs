@@ -4,6 +4,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Playout.Engine;
 using Playout.Library;
 
@@ -31,6 +32,14 @@ public sealed class ScreenSettings
     public ClockFormats ClockFormats { get; set; } = new();
     public int SoloWaveformWindowSeconds { get; set; } = DefaultSoloWaveformWindowSeconds;
     public int DeckWaveformWindowSeconds { get; set; } = DefaultDeckWaveformWindowSeconds;
+    public bool PlaylistArtistFirst { get; set; }
+    public int PlaylistArtistFontSize { get; set; } = 12;
+    public bool PlaylistBoldArtist { get; set; }
+    public bool HidePlaylistStart { get; set; }
+    public bool HidePlaylistEta { get; set; }
+    public bool HidePlaylistLength { get; set; }
+    public bool HidePlaylistIntro { get; set; }
+    public bool HidePlaylistBitrate { get; set; }
     /// <summary>A red ON AIR / MIC LIVE sign while the mic is open or a live show or input is on air.</summary>
     public bool OnAirSign { get; set; } = true;
 }
@@ -68,6 +77,10 @@ public partial class MainWindow
         var s = _settings.Screen;
         UpdateClock(StationTime.Now, force: true);
         _reports?.ApplyDateFormats(s.ClockFormats);
+        ApplyPlaylistColumns(PlaylistHeader);
+        foreach (var grid in Playlist.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("playlist-row")))
+            ApplyPlaylistColumns(grid);
+        ShowRows(_order);
         ApplyDeckView();
         bool reduced = s.ReduceWaveformMotion;
         WaveMain.Mode = reduced ? Controls.WaveformMode.Overview : Controls.WaveformMode.Scrolling;
@@ -105,6 +118,28 @@ public partial class MainWindow
         TopOfHourText.FontSize = big ? 34 : 17;
         UpdateLights();
         UpdateOnAirSign();
+    }
+
+    void PlaylistRowLayout_Loaded(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Grid grid) ApplyPlaylistColumns(grid);
+    }
+
+    void ApplyPlaylistColumns(Grid grid)
+    {
+        var s = _settings.Screen;
+        (int Width, bool Hidden)[] columns =
+        [
+            (104, s.HidePlaylistStart), (72, s.HidePlaylistEta), (70, s.HidePlaylistLength),
+            (78, s.HidePlaylistIntro), (105, s.HidePlaylistBitrate),
+        ];
+        for (int i = 0; i < columns.Length; i++)
+            grid.ColumnDefinitions[i + 4].Width = new GridLength(columns[i].Hidden ? 0 : columns[i].Width);
+        foreach (var child in grid.Children)
+        {
+            int column = Grid.GetColumn(child) - 4;
+            if (column >= 0 && column < columns.Length) child.IsVisible = !columns[column].Hidden;
+        }
     }
 
     void SetSoloWaveformWindow(double seconds)

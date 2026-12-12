@@ -1292,7 +1292,10 @@ public partial class MainWindow : Window, IShowsProblems
         DateTime? lastHour = null;
         var today = StationTime.Today;
         foreach (var row in visible)
+        {
             row.HourMark = FormatHourMark(row, today, ref lastHour);
+            row.ApplyTextLayout(_settings.Screen);
+        }
         if (!visible.SequenceEqual(_rows))
         {
             // Rows coming and going move the list: not the operator.

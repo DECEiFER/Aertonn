@@ -362,9 +362,9 @@
             <Setter Property="Opacity" Value="0.45" />
         </Style>
 
-        <!-- Every row is as tall as a title with an artist under it, the one on air too (it has a progress fill behind it) -->
+        <!-- Keep compact rows aligned while allowing enlarged artist text to grow. -->
         <Style Selector="Grid.playlist-row">
-            <Setter Property="Height" Value="40" />
+            <Setter Property="MinHeight" Value="40" />
         </Style>
         <Style Selector="c|ProgressFill.row-progress">
             <Setter Property="Fill" Value="#3A1E22" />

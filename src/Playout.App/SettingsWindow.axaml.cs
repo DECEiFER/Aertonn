@@ -1102,6 +1102,14 @@ public partial class SettingsWindow : PageWindow
         }
         SoloWaveformWindowBox.Value = ScreenSettings.ClampWaveformWindow(screen.SoloWaveformWindowSeconds);
         DeckWaveformWindowBox.Value = ScreenSettings.ClampWaveformWindow(screen.DeckWaveformWindowSeconds);
+        PlaylistArtistFirstBox.IsChecked = screen.PlaylistArtistFirst;
+        PlaylistArtistBoldBox.IsChecked = screen.PlaylistBoldArtist;
+        PlaylistArtistSizeBox.Value = Math.Clamp(screen.PlaylistArtistFontSize, 10, 22);
+        PlaylistStartBox.IsChecked = !screen.HidePlaylistStart;
+        PlaylistEtaBox.IsChecked = !screen.HidePlaylistEta;
+        PlaylistLengthBox.IsChecked = !screen.HidePlaylistLength;
+        PlaylistIntroBox.IsChecked = !screen.HidePlaylistIntro;
+        PlaylistBitrateBox.IsChecked = !screen.HidePlaylistBitrate;
         foreach (var (id, name) in MainWindow.LampIds)
         {
             var box = new CheckBox { Content = name, IsChecked = !screen.HiddenLamps.Contains(id) };
@@ -1120,6 +1128,14 @@ public partial class SettingsWindow : PageWindow
         ReduceWaveformMotion = ReduceWaveformMotionBox.IsChecked == true,
         SoloWaveformWindowSeconds = ScreenSettings.ClampWaveformWindow((double)(SoloWaveformWindowBox.Value ?? ScreenSettings.DefaultSoloWaveformWindowSeconds)),
         DeckWaveformWindowSeconds = ScreenSettings.ClampWaveformWindow((double)(DeckWaveformWindowBox.Value ?? ScreenSettings.DefaultDeckWaveformWindowSeconds)),
+        PlaylistArtistFirst = PlaylistArtistFirstBox.IsChecked == true,
+        PlaylistBoldArtist = PlaylistArtistBoldBox.IsChecked == true,
+        PlaylistArtistFontSize = (int)(PlaylistArtistSizeBox.Value ?? 12),
+        HidePlaylistStart = PlaylistStartBox.IsChecked != true,
+        HidePlaylistEta = PlaylistEtaBox.IsChecked != true,
+        HidePlaylistLength = PlaylistLengthBox.IsChecked != true,
+        HidePlaylistIntro = PlaylistIntroBox.IsChecked != true,
+        HidePlaylistBitrate = PlaylistBitrateBox.IsChecked != true,
         HiddenLamps = _lampBoxes.Where(b => b.Value.IsChecked != true).Select(b => b.Key).ToList(),
     };
 

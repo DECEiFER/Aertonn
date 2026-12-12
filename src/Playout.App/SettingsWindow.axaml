@@ -899,6 +899,20 @@
                             </WrapPanel>
                             <CheckBox x:Name="ImportPlaylistDropsBox" Margin="0,8,0,0" Content="Ask for categories and import options for new files dropped on the playlist" />
                             <CheckBox x:Name="KeepPlayedOnClearBox" Margin="0,8,0,0" Content="Keep played items when clearing the playlist" />
+                            <TextBlock Classes="label" Margin="0,12,0,0" Text="Playlist columns" />
+                            <WrapPanel ItemSpacing="14" LineSpacing="6">
+                                <CheckBox x:Name="PlaylistStartBox" Content="Start" />
+                                <CheckBox x:Name="PlaylistEtaBox" Content="ETA" />
+                                <CheckBox x:Name="PlaylistLengthBox" Content="Length" />
+                                <CheckBox x:Name="PlaylistIntroBox" Content="Intro" />
+                                <CheckBox x:Name="PlaylistBitrateBox" Content="Bitrate" />
+                            </WrapPanel>
+                            <CheckBox x:Name="PlaylistArtistFirstBox" Content="Show artist above title" />
+                            <CheckBox x:Name="PlaylistArtistBoldBox" Content="Bold artist name" />
+                            <WrapPanel ItemSpacing="8" LineSpacing="6">
+                                <Label Target="{Binding #PlaylistArtistSizeBox}" Content="Artist font size" VerticalAlignment="Center" />
+                                <NumericUpDown x:Name="PlaylistArtistSizeBox" Minimum="10" Maximum="22" Increment="1" FormatString="0" Width="100" />
+                            </WrapPanel>
                         </StackPanel>
                         <StackPanel Classes="station">
                             <TextBlock Classes="label" Text="Daily playlists" />

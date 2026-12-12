@@ -3,8 +3,10 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Playout.Engine;
 using Playout.Library;
+using System.Text.Json;
 
 namespace Playout.App;
 
@@ -21,6 +23,9 @@ public partial class TrackLibraryView : UserControl
     IReadOnlyList<LibraryCategory> _categories = [];
     readonly DispatcherTimer _searchDelay;
     int _queryVersion;
+    sealed record LibraryColumns(bool Year = true, bool Category = true, bool Length = true, bool Bitrate = true);
+    LibraryColumns _columns = new();
+    static string ColumnsFile => Path.Combine(AppSettings.DataFolder, "library-columns.json");
 
     /// <summary>Paths to add; <c>asNext</c> means "play after the current item".</summary>
     public event Action<IReadOnlyList<string>, bool>? AddRequested;
@@ -37,6 +42,8 @@ public partial class TrackLibraryView : UserControl
     {
         InitializeComponent();
         Localization.Apply(this);
+        Loaded += (_, _) => ReadColumns();
+        LibraryColumnsButton.Click += (_, _) => ShowColumnChoices();
         _searchDelay = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) =>
         {
             _searchDelay!.Stop();
@@ -76,6 +83,64 @@ public partial class TrackLibraryView : UserControl
         DragHelper.Attach(TrackList, Selected,
             rows => DragHelper.Paths(rows.Select(r => r.Path)));
         WireFileDrops();
+    }
+
+    void ReadColumns()
+    {
+        _columns = SafeFile.Read(ColumnsFile, json => JsonSerializer.Deserialize<LibraryColumns>(json)) ?? new();
+        RefreshColumns();
+    }
+
+    void ShowColumnChoices()
+    {
+        ReadColumns();
+        var choices = new StackPanel { Spacing = 4 };
+        Add(L.T("Year"), _columns.Year, value => _columns with { Year = value });
+        Add(L.T("Category"), _columns.Category, value => _columns with { Category = value });
+        Add(L.T("Length"), _columns.Length, value => _columns with { Length = value });
+        Add(L.T("Bitrate"), _columns.Bitrate, value => _columns with { Bitrate = value });
+        var flyout = new Flyout { Content = choices };
+        flyout.ShowAt(LibraryColumnsButton);
+
+        void Add(string name, bool shown, Func<bool, LibraryColumns> change)
+        {
+            var box = new CheckBox { Content = name, IsChecked = shown };
+            box.IsCheckedChanged += (_, _) =>
+            {
+                _columns = change(box.IsChecked == true);
+                try { SafeFile.WriteAllText(ColumnsFile, JsonSerializer.Serialize(_columns)); }
+                catch (Exception ex) { StatusText.Text = L.F("Not saved: {0}", ex.Message); }
+                RefreshColumns();
+            };
+            choices.Children.Add(box);
+        }
+    }
+
+    void RefreshColumns()
+    {
+        ApplyColumns(LibraryColumnHeader);
+        foreach (var grid in TrackList.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("library-column-row")))
+            ApplyColumns(grid);
+    }
+
+    void LibraryColumnRow_Loaded(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Grid grid) ApplyColumns(grid);
+    }
+
+    void ApplyColumns(Grid grid)
+    {
+        (int Width, bool Shown)[] columns =
+        [
+            (44, _columns.Year), (96, _columns.Category), (62, _columns.Length), (105, _columns.Bitrate),
+        ];
+        for (int i = 0; i < columns.Length; i++)
+            grid.ColumnDefinitions[i + 2].Width = new GridLength(columns[i].Shown ? columns[i].Width : 0);
+        foreach (var child in grid.Children)
+        {
+            int column = Grid.GetColumn(child) - 2;
+            if (column >= 0 && column < columns.Length) child.IsVisible = columns[column].Shown;
+        }
     }
 
     internal void Attach(LibraryService service)

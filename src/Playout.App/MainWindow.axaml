@@ -392,7 +392,7 @@
                         </WrapPanel>
                     </Grid>
 
-                    <Grid DockPanel.Dock="Top" ColumnDefinitions="10,48,28,*,104,72,70,78,105" Margin="8,0,8,4">
+                    <Grid x:Name="PlaylistHeader" DockPanel.Dock="Top" ColumnDefinitions="10,48,28,*,104,72,70,78,105" Margin="8,0,8,4">
                         <TextBlock Grid.Column="1" Classes="caption" Text="#" />
                         <TextBlock Grid.Column="3" Classes="caption" Text="TITLE" />
                         <TextBlock Grid.Column="4" Classes="caption" Text="START" HorizontalAlignment="Right" />
@@ -416,7 +416,7 @@
                                         <Border Grid.Column="1" Classes="hour-line" />
                                         <TextBlock Grid.Column="2" Classes="caption" Text="TOP OF HOUR" Margin="8,0,0,0" VerticalAlignment="Center" />
                                     </Grid>
-                                    <Grid ColumnDefinitions="10,48,28,*,104,72,70,78,105" Classes="playlist-row"
+                                    <Grid ColumnDefinitions="10,48,28,*,104,72,70,78,105" Classes="playlist-row" Loaded="PlaylistRowLayout_Loaded"
                                           Classes.playing="{Binding IsPlaying}"
                                           Classes.next="{Binding IsNext}"
                                           Classes.played="{Binding IsPlayed}"
@@ -470,10 +470,12 @@
                                                         ToolTip.Tip="{Binding EventTip}">
                                                     <TextBlock Text="{Binding EventTag}" />
                                                 </Border>
-                                                <TextBlock Classes="title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Classes="title" Text="{Binding PrimaryText}" FontSize="{Binding PrimaryFontSize}"
+                                                           FontWeight="{Binding PrimaryFontWeight}" TextTrimming="CharacterEllipsis" />
                                             </DockPanel>
-                                            <TextBlock Classes="muted" Text="{Binding Artist}" FontSize="12" TextTrimming="CharacterEllipsis"
-                                                       IsVisible="{Binding HasArtist}" />
+                                            <TextBlock Classes="muted" Text="{Binding SecondaryText}" FontSize="{Binding SecondaryFontSize}"
+                                                       FontWeight="{Binding SecondaryFontWeight}" TextTrimming="CharacterEllipsis"
+                                                       IsVisible="{Binding HasSecondaryText}" />
                                         </StackPanel>
                                         <TextBlock Grid.Column="4" Classes="muted digits" Classes.timed="{Binding IsTimed}" Text="{Binding StartTime}"
                                                    HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding TimedTip}" />
