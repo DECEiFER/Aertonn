@@ -2245,8 +2245,21 @@ public sealed class PlayoutEngine : IDisposable
     void TrimPlayed()
     {
         if (_playedRetention is < 0) return;
-        int end = _cursorIndex + (_playedRetention != null && _current == null && _connecting == null ? 1 : 0);
-        int extra = end - (_playedRetention ?? KeepPlayed);
+        if (_playedRetention is { } limit)
+        {
+            if (_cursorIndex < limit) return;
+            var history = _playlist.Take(_cursorIndex + 1)
+                .Where(t => _played.Contains(t.Id) && t.Id != _current?.Track.Id && t.Id != _connecting)
+                .Select(t => t.Id).ToList();
+            int remove = history.Count - limit;
+            if (remove <= 0) return;
+            var discarded = history.Take(remove).ToHashSet();
+            _playlist.RemoveAll(t => discarded.Contains(t.Id));
+            _played.ExceptWith(discarded);
+            _cursorIndex -= remove;
+            return;
+        }
+        int extra = _cursorIndex - KeepPlayed;
         if (extra <= 0) return;
         var gone = _playlist.Take(extra).ToList();
         // Above the cursor: played, or jumped over (they won't play now; the schedule's own were moved after the
