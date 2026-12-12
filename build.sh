@@ -106,7 +106,7 @@ installer() { # $1 = publish dir, $2 = setup.exe path
 linux_tree() { # $1 = publish dir, $2 = root to fill
   local pkg=radio-playout root=$2
   mkdir -p "$root/opt/$pkg" "$root/usr/bin" "$root/usr/share/applications" \
-    "$root/usr/share/icons/hicolor/256x256/apps" "$root/usr/share/icons/hicolor/scalable/apps"
+    "$root/usr/share/icons/hicolor/512x512/apps"
   cp -r "$1"/. "$root/opt/$pkg/"
   ln -s "/opt/$pkg/$EXE" "$root/usr/bin/aertonn-broadcast"
   ln -s "/opt/$pkg/AertonnProduction" "$root/usr/bin/aertonn-production"
@@ -142,13 +142,7 @@ SH
     "$root/usr/share/applications/"
   cp "$ROOT/packaging/linux/$pkg.png" "$ROOT/packaging/linux/$pkg-schedule.png" "$ROOT/packaging/linux/$pkg-import.png" \
     "$ROOT/packaging/linux/$pkg-rec.png" "$ROOT/packaging/linux/$pkg-tempo.png" "$ROOT/packaging/linux/$pkg-online.png" \
-    "$root/usr/share/icons/hicolor/256x256/apps/"
-  cp "$ROOT/packaging/icon.svg" "$root/usr/share/icons/hicolor/scalable/apps/$pkg.svg"
-  cp "$ROOT/packaging/icon-schedule.svg" "$root/usr/share/icons/hicolor/scalable/apps/$pkg-schedule.svg"
-  cp "$ROOT/packaging/icon-import.svg" "$root/usr/share/icons/hicolor/scalable/apps/$pkg-import.svg"
-  cp "$ROOT/packaging/icon-rec.svg" "$root/usr/share/icons/hicolor/scalable/apps/$pkg-rec.svg"
-  cp "$ROOT/packaging/icon-tempo.svg" "$root/usr/share/icons/hicolor/scalable/apps/$pkg-tempo.svg"
-  cp "$ROOT/packaging/icon-online.svg" "$root/usr/share/icons/hicolor/scalable/apps/$pkg-online.svg"
+    "$root/usr/share/icons/hicolor/512x512/apps/"
 
   find "$root" -type d -exec chmod 755 {} +
   find "$root" -type f -exec chmod 644 {} +
@@ -257,18 +251,12 @@ cp -a "$stage"/. %{buildroot}/
 /usr/share/applications/$pkg-rec.desktop
 /usr/share/applications/$pkg-tempo.desktop
 /usr/share/applications/$pkg-online.desktop
-/usr/share/icons/hicolor/256x256/apps/$pkg.png
-/usr/share/icons/hicolor/256x256/apps/$pkg-schedule.png
-/usr/share/icons/hicolor/256x256/apps/$pkg-import.png
-/usr/share/icons/hicolor/256x256/apps/$pkg-rec.png
-/usr/share/icons/hicolor/256x256/apps/$pkg-tempo.png
-/usr/share/icons/hicolor/256x256/apps/$pkg-online.png
-/usr/share/icons/hicolor/scalable/apps/$pkg.svg
-/usr/share/icons/hicolor/scalable/apps/$pkg-schedule.svg
-/usr/share/icons/hicolor/scalable/apps/$pkg-import.svg
-/usr/share/icons/hicolor/scalable/apps/$pkg-rec.svg
-/usr/share/icons/hicolor/scalable/apps/$pkg-tempo.svg
-/usr/share/icons/hicolor/scalable/apps/$pkg-online.svg
+/usr/share/icons/hicolor/512x512/apps/$pkg.png
+/usr/share/icons/hicolor/512x512/apps/$pkg-schedule.png
+/usr/share/icons/hicolor/512x512/apps/$pkg-import.png
+/usr/share/icons/hicolor/512x512/apps/$pkg-rec.png
+/usr/share/icons/hicolor/512x512/apps/$pkg-tempo.png
+/usr/share/icons/hicolor/512x512/apps/$pkg-online.png
 SPEC
 
   rpmbuild -bb --quiet --define "_topdir $top" "$top/SPECS/$pkg.spec" >/dev/null
