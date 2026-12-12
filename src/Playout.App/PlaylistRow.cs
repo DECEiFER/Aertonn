@@ -29,10 +29,14 @@ public sealed class PlaylistRow : INotifyPropertyChanged
                 ButtonsChanged();
             }
             TextLayoutChanged();
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PlaylistMarker)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasPlaylistMarker)));
         }
     }
 
     public Guid Id => Track.Id;
+    public string? PlaylistMarker => Track.PlaylistMarker;
+    public bool HasPlaylistMarker => !string.IsNullOrWhiteSpace(PlaylistMarker);
 
     /// <summary>
     /// A scheduled event or break shown ahead, where it will play: not in the engine's playlist yet (it is put there

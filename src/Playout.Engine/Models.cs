@@ -107,6 +107,8 @@ public sealed record Track(Guid Id, string Path, string Artist, string Title, do
 
     /// <summary>A note for the presenter (from the daily playlists), shown on air before and while it plays; the engine only carries it.</summary>
     public string? Note { get; init; }
+    /// <summary>A visual reminder shown before this item in the Broadcast playlist.</summary>
+    public string? PlaylistMarker { get; init; }
 
     /// <summary>Not a file: a stream, or a pause (silence) that plays like one.</summary>
     public bool IsStream => Kind is TrackKind.Stream or TrackKind.Pause;
@@ -163,7 +165,8 @@ public sealed record Track(Guid Id, string Path, string Artist, string Title, do
 /// <param name="FollowsPrevious">See <see cref="Track.FollowsPrevious"/>.</param>
 public sealed record ScheduledItem(string Path, TrackKind? Kind = null, string? StreamName = null, double StreamSeconds = 0, string? Advertiser = null,
     ItemLock Lock = ItemLock.Free, DateTime? StartBy = null, bool Backtime = false, DateTime? PlayedAt = null, bool InBreak = false, string? Tag = null,
-    double Overlap = 0, bool FollowsPrevious = false, string? Note = null, int? AssignedDeck = null, bool UsesLibraryType = false);
+    double Overlap = 0, bool FollowsPrevious = false, string? Note = null, int? AssignedDeck = null, bool UsesLibraryType = false,
+    string? PlaylistMarker = null);
 
 /// <summary>What the operator may do with a playlist item put there by the schedule.</summary>
 public enum ItemLock

@@ -833,6 +833,7 @@ public sealed class PlayoutEngine : IDisposable
                     Event = label, Advertiser = item.Advertiser,
                     Lock = item.Lock, StartBy = item.StartBy, Backtime = item.Backtime, PlayedAt = item.PlayedAt, InBreak = item.InBreak,
                     Tag = item.Tag, Overlap = Math.Max(0, item.Overlap), FollowsPrevious = item.FollowsPrevious, Note = item.Note,
+                    PlaylistMarker = item.PlaylistMarker,
                     AssignedDeck = item.AssignedDeck is >= 0 and < DeckOutputs.Count ? item.AssignedDeck : null,
                 });
         }
@@ -962,7 +963,7 @@ public sealed class PlayoutEngine : IDisposable
             {
                 // A replay of a historical row does not inherit the original event, lock, or time on air.
                 block.Add(new Track(track.Id, track.Path, track.Artist, track.Title, track.Duration, track.Kind, track.Cues)
-                    { AssignedDeck = deck, UsesLibraryType = track.UsesLibraryType });
+                    { AssignedDeck = deck, UsesLibraryType = track.UsesLibraryType, PlaylistMarker = track.PlaylistMarker });
                 move.Add(track.Id);
             }
             else if (track.Lock != ItemLock.Locked && !track.FollowsPrevious)
@@ -1066,6 +1067,16 @@ public sealed class PlayoutEngine : IDisposable
         if (i < 0 || !_playlist[i].IsPause || _played.Contains(id) || _current?.Track.Id == id || _connecting == id) return;
         _playlist[i] = _playlist[i] with { Title = string.IsNullOrWhiteSpace(comment) ? L.T("Pause") : comment.Trim(), Duration = Math.Max(0, seconds) };
         PlaylistUpdated();
+    });
+
+    public void SetPlaylistMarker(Guid id, string? text) => Post(() =>
+    {
+        int index = _playlist.FindIndex(t => t.Id == id);
+        if (index < 0) return;
+        var marker = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        if (_playlist[index].PlaylistMarker == marker) return;
+        _playlist[index] = _playlist[index] with { PlaylistMarker = marker };
+        PublishPlaylist();
     });
 
     /// <summary>
@@ -2770,9 +2781,11 @@ public sealed class PlayoutEngine : IDisposable
         PreloadNext(next);
         AutoCueNext();
 
-        PlaylistChanged?.Invoke(new PlaylistSnapshot(
-            _playlist.ToList(), _current?.Track.Id, next?.Id, _played.ToHashSet()));
+        PublishPlaylist();
     }
+
+    void PublishPlaylist() => PlaylistChanged?.Invoke(new PlaylistSnapshot(
+        _playlist.ToList(), _current?.Track.Id, NextTrack()?.Id, _played.ToHashSet()));
 
     /// <summary>
     /// The next item (and the one after it) read into memory, off this thread. The next is pre-opened at once as before

@@ -418,6 +418,8 @@ public sealed class PlaylistEntry
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Note { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PlaylistMarker { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? AssignedDeck { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool UsesLibraryType { get; set; }
@@ -427,7 +429,7 @@ public sealed class PlaylistEntry
 
     /// <summary>Restored as it was (the engine's type, when it went on air), not opened as a plain file.</summary>
     [JsonIgnore]
-    public bool HasDetails => PlayedAt != null || Kind != null || Tag != null || Note != null || AssignedDeck != null;
+    public bool HasDetails => PlayedAt != null || Kind != null || Tag != null || Note != null || PlaylistMarker != null || AssignedDeck != null;
 
     public static PlaylistEntry From(Track t)
     {
@@ -438,6 +440,7 @@ public sealed class PlaylistEntry
         e.Overlap = t.Overlap;
         e.FollowsPrevious = t.FollowsPrevious;
         e.Note = t.Note;
+        e.PlaylistMarker = t.PlaylistMarker;
         e.AssignedDeck = t.AssignedDeck;
         // The saved kind also lets Broadcast restore a typed item before the library connects.
         e.UsesLibraryType = t.UsesLibraryType;
@@ -461,7 +464,7 @@ public sealed class PlaylistEntry
         // Before the library flag existed, ordinary playlist files stored their inferred non-Music kind.
         bool libraryType = UsesLibraryType || !IsStream && Event == null && Tag == null && Kind == TrackClassifier.Classify(Path);
         return new(Path, Kind, StreamName, StreamSeconds, Advertiser, Lock, StartBy, Backtime, PlayedAt,
-            InBreak, Tag, Overlap, FollowsPrevious, Note, AssignedDeck, libraryType);
+            InBreak, Tag, Overlap, FollowsPrevious, Note, AssignedDeck, libraryType, PlaylistMarker);
     }
 }
 

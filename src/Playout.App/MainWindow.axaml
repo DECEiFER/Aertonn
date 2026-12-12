@@ -418,6 +418,11 @@
                                         <Border Grid.Column="1" Classes="hour-line" />
                                         <TextBlock Grid.Column="2" Classes="caption" Text="TOP OF HOUR" Margin="8,0,0,0" VerticalAlignment="Center" />
                                     </Grid>
+                                    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Margin="0,2,0,7" IsVisible="{Binding HasPlaylistMarker}">
+                                        <TextBlock Classes="caption" Text="{Binding PlaylistMarker}" MaxWidth="300" TextTrimming="CharacterEllipsis"
+                                                   ToolTip.Tip="{Binding PlaylistMarker}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                        <Border Grid.Column="1" Classes="hour-line" />
+                                    </Grid>
                                     <Grid ColumnDefinitions="10,48,28,*,104,72,70,78,105" Classes="playlist-row" Loaded="PlaylistRowLayout_Loaded"
                                           Classes.playing="{Binding IsPlaying}"
                                           Classes.next="{Binding IsNext}"

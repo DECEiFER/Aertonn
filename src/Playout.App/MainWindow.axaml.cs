@@ -253,9 +253,18 @@ public partial class MainWindow : Window, IShowsProblems
         editTags.Click += async (_, _) => await EditSelectedTags();
         var editPause = new MenuItem { Header = L.T("Edit pause…") };
         editPause.Click += async (_, _) => await EditSelectedPause();
+        var marker = new MenuItem { Header = L.T("Playlist marker…") };
+        marker.Click += async (_, _) =>
+        {
+            if (_locked || _engine is not { } engine || Playlist.SelectedItem is not PlaylistRow { IsPreview: false } row) return;
+            var label = await Dialogs.AskText(this, L.T("Playlist marker…"),
+                L.T("Add a visual reminder before this item. Leave it empty to remove the marker."),
+                row.PlaylistMarker ?? "", _ => null);
+            if (label != null) engine.SetPlaylistMarker(row.Id, label);
+        };
         var remove = new MenuItem { Header = L.T("Remove"), InputGesture = new KeyGesture(Key.Delete) };
         remove.Click += (_, _) => RemoveSelected();
-        Playlist.ContextMenu = new ContextMenu { Items = { editCues, editSegue, editTags, editPause, remove } };
+        Playlist.ContextMenu = new ContextMenu { Items = { editCues, editSegue, editTags, editPause, marker, remove } };
         Playlist.ContextMenu.Opening += (_, _) =>
         {
             // Only what can be done to the row: a scheduled one still to come is changed in Aertonn Production; a stream has no file.
@@ -265,6 +274,7 @@ public partial class MainWindow : Window, IShowsProblems
             remove.IsEnabled = Playlist.SelectedItems?.OfType<PlaylistRow>().Any(r => !r.IsPreview) == true;
             editPause.IsVisible = row is { IsPause: true };
             editPause.IsEnabled = row is { IsPause: true, IsPlaying: false, IsPlayed: false, IsPreview: false };
+            marker.IsEnabled = !_locked && row is { IsPreview: false };
         };
 
         Playlist.KeyDown += (_, e) =>
