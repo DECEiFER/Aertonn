@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Generate Windows, macOS, and website icons from packaging/linux/*.png (requires Pillow)."""
+"""Generate program icons from the website's labeled artwork (requires Pillow)."""
 
 import io
 from pathlib import Path
-import shutil
 import struct
 
-from PIL import Image, ImageChops, ImageDraw, ImageOps
+from PIL import Image, ImageChops, ImageFilter, ImageOps
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,20 +23,22 @@ APPS = [
 ]
 
 
-def compact_icon(icon):
-    """Keep the original symbol legible where the lettering is too small to read."""
-    symbol = icon.crop((0, 0, icon.width, int(icon.height * 0.55)))
-    red, green, blue, _ = symbol.split()
+def program_icon(icon):
+    """Keep the original symbol and give it most of the icon's canvas."""
+    symbol = icon.crop((56, 55, 456, 282))
+    red, green, blue, opacity = symbol.split()
     brightness = ImageChops.lighter(ImageChops.lighter(red, green), blue)
-    alpha = brightness.point(lambda value: max(0, min(255, (value - 42) * 5)))
+    alpha = ImageChops.multiply(opacity, brightness.point(lambda value: max(0, min(255, (value - 67) * 5))))
     symbol.putalpha(alpha)
     symbol = symbol.crop(alpha.getbbox())
-    symbol = ImageOps.contain(symbol, (420, 420), Image.Resampling.LANCZOS)
+    symbol = ImageOps.contain(symbol, (454, 454), Image.Resampling.LANCZOS)
 
-    compact = Image.new("RGBA", (512, 512))
-    ImageDraw.Draw(compact).rounded_rectangle((15, 15, 496, 496), 100, fill="#0c1522")
-    compact.alpha_composite(symbol, ((512 - symbol.width) // 2, (512 - symbol.height) // 2))
-    return compact
+    centered = Image.new("RGBA", (512, 512))
+    centered.paste(symbol, ((512 - symbol.width) // 2, (512 - symbol.height) // 2))
+    # Define the white and cyan edges on light launcher backgrounds.
+    outline = Image.new("RGBA", centered.size, "#0c1522")
+    outline.putalpha(centered.getchannel("A").filter(ImageFilter.MaxFilter(15)))
+    return Image.alpha_composite(outline, centered)
 
 
 def png(image):
@@ -78,17 +79,17 @@ def write_ico(path, frames):
 
 def main():
     for linux, desktop, website in APPS:
-        source = PACKAGING / "linux" / f"{linux}.png"
+        source = ROOT / "website" / "img" / f"{website}.png"
         with Image.open(source) as image:
             icon = image.convert("RGBA")
         if icon.size != (512, 512):
             raise ValueError(f"{source} must be 512 × 512 pixels")
-        compact = compact_icon(icon)
-        frames = {size: (compact if size <= 48 else icon).resize((size, size), Image.Resampling.LANCZOS)
+        icon = program_icon(icon)
+        frames = {size: icon.resize((size, size), Image.Resampling.LANCZOS)
                   for size in set(ICO_SIZES) | {edge for _, edge in ICNS_SIZES}}
         write_ico(ROOT / "src" / "Playout.App" / "Assets" / f"{desktop}.ico", frames)
         write_icns(PACKAGING / "macos" / f"{desktop}.icns", frames)
-        shutil.copyfile(source, ROOT / "website" / "img" / f"{website}.png")
+        (PACKAGING / "linux" / f"{linux}.png").write_bytes(png(icon))
 
 
 if __name__ == "__main__":
