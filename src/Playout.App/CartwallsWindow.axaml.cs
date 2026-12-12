@@ -20,6 +20,7 @@ public partial class CartwallsWindow : PageWindow
     string _original;
     Func<List<CartwallPage>, string?> _save;
     readonly AudioRouting _routing = new(new(), new(), new());
+    readonly int _audioBufferMs;
     readonly Button[] _buttons = new Button[AppSettings.CartCount];
     readonly Dictionary<string, double> _lengths = new();
     CartwallPage? _page;
@@ -31,7 +32,8 @@ public partial class CartwallsWindow : PageWindow
     public CartwallsWindow() : this([], new(new(), new(), new()), _ => null) { }
 
     /// <param name="save">Saves the cartwalls as the station's; returns why not, or null.</param>
-    public CartwallsWindow(IEnumerable<CartwallPage> pages, AudioRouting routing, Func<List<CartwallPage>, string?> save)
+    public CartwallsWindow(IEnumerable<CartwallPage> pages, AudioRouting routing, Func<List<CartwallPage>, string?> save,
+        int audioBufferMs = PlayoutEngine.DefaultAudioBufferMs)
     {
         InitializeComponent();
         Localization.Apply(this);
@@ -39,6 +41,7 @@ public partial class CartwallsWindow : PageWindow
         _pages = CopyPages(pages);
         _original = JsonSerializer.Serialize(_pages);
         _routing = routing;
+        _audioBufferMs = audioBufferMs;
         _save = save;
 
         BuildCarts();
@@ -341,7 +344,7 @@ public partial class CartwallsWindow : PageWindow
         if (SelectedCart?.Path is not { } path) return;
         try
         {
-            _deck ??= new PreviewDeck(_routing, MainWindow.ForcedDeviceFromArgs());
+            _deck ??= new PreviewDeck(_routing, MainWindow.ForcedDeviceFromArgs(), _audioBufferMs);
             _player = _deck.Open(path);
             _player?.Play();
             if (_player != null) ListenButton.Content = L.T("■ Stop");

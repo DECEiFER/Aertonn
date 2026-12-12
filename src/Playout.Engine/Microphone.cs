@@ -1,11 +1,16 @@
 using System.Runtime.InteropServices;
+using System.Text.Json.Serialization;
 using ManagedBass;
 using ManagedBass.Mix;
 
 namespace Playout.Engine;
 
 /// <summary>Web radio microphone: input device (empty = system default), mic gain, how far music and carts are ducked while talking, and the fade times.</summary>
-public sealed record MicSettings(string Device = "", double GainDb = 0, double DuckDb = -15, double FadeDown = 0.3, double FadeUp = 1.0);
+public sealed record MicSettings(string Device = "", double GainDb = 0, double DuckDb = -15, double FadeDown = 0.3, double FadeUp = 1.0)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DeviceId { get; init; }
+}
 
 /// <summary>
 /// The presenter's microphone, for web radio (on FM the mic goes through the desk). While it is open the mic goes into
@@ -47,14 +52,8 @@ sealed class Microphone
     /// <summary>True while the mic is open (on air).</summary>
     public bool IsLive => _live;
 
-    /// <summary>Names of the enabled input devices.</summary>
-    public static IReadOnlyList<string> DeviceNames()
-    {
-        var list = new List<string>();
-        for (int i = 0; Bass.RecordGetDeviceInfo(i, out var info); i++)
-            if (info.IsEnabled) list.Add(info.Name);
-        return list;
-    }
+    public static IReadOnlyList<string> DeviceNames() =>
+        AudioDevice.Enumerate(true).Select(choice => choice.Device.Name).ToArray();
 
     /// <summary>Sets up the mic, or turns it off with null (FM: the mic goes through the desk).</summary>
     public void Configure(MicSettings? settings)
@@ -115,7 +114,7 @@ sealed class Microphone
 
     bool StartCapture()
     {
-        int device = Resolve(_settings!.Device);
+        int device = Resolve(_settings!.Device, _settings.DeviceId);
         if (device < 0) { _log(L.T("Microphone: no input device found")); return false; }
         if (!_initialised.Contains(device))
         {
@@ -176,18 +175,7 @@ sealed class Microphone
         return true;
     }
 
-    internal static int Resolve(string device)
-    {
-        int first = -1, systemDefault = -1;
-        for (int i = 0; Bass.RecordGetDeviceInfo(i, out var info); i++)
-        {
-            if (!info.IsEnabled) continue;
-            if (!string.IsNullOrEmpty(device) && info.Name == device) return i;
-            if (first < 0) first = i;
-            if (info.IsDefault && systemDefault < 0) systemDefault = i;
-        }
-        return systemDefault >= 0 ? systemDefault : first;
-    }
+    internal static int Resolve(string device, string? id = null) => AudioDevice.ResolveIndex(true, device, id);
 
     /// <summary>Second-order Butterworth high-pass (RBJ biquad).</summary>
     sealed class HighPass

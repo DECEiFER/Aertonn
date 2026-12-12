@@ -211,10 +211,7 @@ public sealed class PlayoutEngine : IDisposable
         int audioBufferMs = DefaultAudioBufferMs)
     {
         LoadPlugins();
-        int buffer = Math.Clamp(audioBufferMs, MinAudioBufferMs, MaxAudioBufferMs);
-        // BASS refills playback buffers every 100 ms by default. Keep the refill interval below the buffer length.
-        Bass.Configure(Configuration.UpdatePeriod, Math.Clamp(buffer / 4, 5, 100));
-        Bass.Configure(Configuration.PlaybackBufferLength, buffer);
+        AudioGraph.ConfigurePlaybackBuffer(audioBufferMs);
         _cues = cues;
         _loudnessStore = loudness ?? new LoudnessStore(Path.Combine(Path.GetTempPath(), "radio-playout-loudness.txt"));
         _graph = new AudioGraph(forceDevice);
@@ -228,22 +225,24 @@ public sealed class PlayoutEngine : IDisposable
         _deckMode = routing.Decks != null;
         _mic = new Microphone(_graph, After, Emit);
 
-        _crossfadeSync = (_, channel, _, _) => Post(() => OnCrossfadePoint(channel));
+        _crossfadeSync = (sync, channel, _, _) => Post(() => OnCrossfadePoint(channel, sync));
         _endSync = (_, channel, _, _) => Post(() => OnTrackEnd(channel));
-        _cueOutSync = (_, channel, _, _) => Post(() => OnCueOut(channel));
+        _cueOutSync = (sync, channel, _, _) => Post(() => OnCueOut(channel, sync));
         _gainDsp = ApplyGain;
 
         _thread = new Thread(Run) { Name = "PlayoutEngine", IsBackground = true, Priority = ThreadPriority.AboveNormal };
         _thread.Start();
     }
 
+    public static IReadOnlyList<AudioDevice> GetOutputDeviceChoices() => AudioDevice.Enumerate(false).Select(choice => choice.Device).ToArray();
     public static IReadOnlyList<string> GetOutputDevices() => AudioGraph.DeviceNames();
 
     readonly object _previewRouting = new();
     PreviewPlayer? _offAirPreview;
 
     /// <summary>How many output channels a sound card has (2 for plain stereo cards).</summary>
-    public int GetOutputChannelCount(string device) => _graph.ChannelCount(device);
+    public int GetOutputChannelCount(string device) => GetOutputChannelCount(new OutputRoute(device));
+    public int GetOutputChannelCount(OutputRoute route) => _graph.ChannelCount(route);
 
     /// <summary>Applies routing. Solo and Deck mode changes keep already playing tracks on their outputs.</summary>
     public void ApplyRouting(AudioRouting routing) => Post(() =>
@@ -259,6 +258,7 @@ public sealed class PlayoutEngine : IDisposable
         Emit(L.T("Audio outputs updated"));
     });
 
+    public static IReadOnlyList<AudioDevice> GetInputDeviceChoices() => AudioDevice.Enumerate(true).Select(choice => choice.Device).ToArray();
     public static IReadOnlyList<string> GetInputDevices() => Microphone.DeviceNames();
 
     /// <summary>Sets up the web radio microphone; null turns it off (FM: the mic goes through the desk).</summary>
@@ -1581,11 +1581,11 @@ public sealed class PlayoutEngine : IDisposable
     /// <summary>Fade for the outgoing deck when the operator changes item by hand.</summary>
     double ManualFade => Math.Max(CrossfadeSeconds, StopFadeSeconds);
 
-    void OnCrossfadePoint(int handle)
+    void OnCrossfadePoint(int handle, int sync = 0)
     {
         if (_current is not { } deck || deck.Handle != handle) return;
-        // A seek backwards can overtake a mix callback already queued by the decoder.
-        if (!deck.Track.IsStream && (deck.MixSync == 0 || BeforePosition(deck, deck.MixAt))) return;
+        // A seek or a newly armed marker can overtake a callback already queued by the decoder.
+        if (!deck.Track.IsStream && (sync == 0 || deck.MixSync != sync || DecodingBefore(deck, deck.MixAt))) return;
         if (deck.Repeat)
         {
             RepeatDeck(deck, deck.MixFade);
@@ -1615,14 +1615,15 @@ public sealed class PlayoutEngine : IDisposable
         PlaylistUpdated();
     }
 
-    static bool BeforePosition(Deck deck, double seconds)
+    static bool DecodingBefore(Deck deck, double seconds)
     {
-        long position = BassMix.ChannelGetPosition(deck.Handle, PositionFlags.Bytes);
+        // MIXTIME callbacks fire while rendering. The position being heard may still be before the marker.
+        long position = Bass.ChannelGetPosition(deck.Handle, PositionFlags.Bytes);
         return position >= 0 && position < Bass.ChannelSeconds2Bytes(deck.Handle, seconds);
     }
 
     /// <summary>A deck reached its Cue Out: cut it, and if it is still the one on air, move on (AUTO) or stop.</summary>
-    void OnCueOut(int handle)
+    void OnCueOut(int handle, int sync = 0)
     {
         if (_current?.Handle != handle)
         {
@@ -1631,7 +1632,8 @@ public sealed class PlayoutEngine : IDisposable
             FadeOutAndFree(handle, CueOutFadeSeconds);
             return;
         }
-        if (_current is { } deck && !deck.Track.IsStream && BeforePosition(deck, Math.Min(deck.Track.End, deck.Length))) return;
+        if (_current is { } deck && !deck.Track.IsStream &&
+            (sync == 0 || deck.CueOutSync != sync || DecodingBefore(deck, Math.Min(deck.Track.End, deck.Length)))) return;
         if (_current is { Repeat: true } repeating && RepeatDeck(repeating, CueOutFadeSeconds)) return;
         if (Advancing && NextTrack() is { } next)
         {
@@ -1982,7 +1984,7 @@ public sealed class PlayoutEngine : IDisposable
             fade = end - mixAt;
         }
         if (Math.Abs(mixAt - deck.MixAt) < 0.01 && deck.MixFade == fade) return;
-        double position = Bass.ChannelBytes2Seconds(deck.Handle, Math.Max(0, BassMix.ChannelGetPosition(deck.Handle, PositionFlags.Bytes)));
+        double position = Bass.ChannelBytes2Seconds(deck.Handle, Math.Max(0, Bass.ChannelGetPosition(deck.Handle, PositionFlags.Bytes)));
         if (mixAt < end - 0.01 && position >= mixAt - 0.01) mixAt = end;
         if (deck.MixSync != 0) BassMix.ChannelRemoveSync(deck.Handle, deck.MixSync);
         int mixSync = mixAt < end - 0.01

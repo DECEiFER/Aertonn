@@ -9,7 +9,7 @@ is the contract they rely on.
 What stays on each computer: its settings (audio devices, the database login…), and, so the station keeps playing
 when the database can't be reached, the playout's playlist and a copy of the last schedule it read.
 
-Schema version **30**. The scripts that create the tables are
+Schema version **34**. The scripts that create the tables are
 [`sqlite-1.sql`](../src/Playout.Library/Schema/sqlite-1.sql) and
 [`mysql-1.sql`](../src/Playout.Library/Schema/mysql-1.sql), then
 [`sqlite-2.sql`](../src/Playout.Library/Schema/sqlite-2.sql) and
@@ -149,6 +149,11 @@ The app reads the cue points of files whose `cues_updated_at` changed every 30 s
 points must set `cues_updated_at` to the server's current UTC time in the same form
 (`DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%dT%H:%i:%sZ')` in MySQL, `strftime('%Y-%m-%dT%H:%M:%SZ', 'now')` in
 SQLite), or the studios won't see the change until they restart.
+
+### `excluded_tracks`
+
+The `path` primary key uses the same path format as `tracks.path`. Removing a file from the Production library list
+records its path here so scans and tag refreshes skip it. Importing the file directly removes its exclusion.
 
 ### `plays`
 

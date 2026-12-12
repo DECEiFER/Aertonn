@@ -172,9 +172,10 @@ public partial class ScheduleWindow
     void Tick(ScheduleStore? store)
     {
         var now = StationTime.Now;
-        StatusClock.Text = _clockFormats.ShortDate(now) + "  " + now.ToString("HH:mm:ss");
-        HomeClock.Text = now.ToString("HH:mm:ss");
-        HomeDate.Text = _clockFormats.LongDate(now) + MainWindow.ZoneSuffix;
+        string time = _clockFormats.Time(now);
+        StatusClock.Text = _clockFormats.ShortDate(now) + "  " + time;
+        HomeClock.Text = time;
+        HomeDate.Text = _clockFormats.DateForClock(now) + MainWindow.ZoneSuffix;
         bool changed = Changed;
         StatusChanges.Text = changed ? L.T("● Unsaved changes") : "";
         // Save is for changes to the schedule: nothing to save, nothing to press.

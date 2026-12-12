@@ -970,12 +970,13 @@ public partial class SettingsWindow : PageWindow
 
         _settings.StationType = StationTypeBox.SelectedIndex == 1 ? StationType.Web : StationType.Fm;
         _settings.MicToggle = MicToggleRadio.IsChecked == true;
+        var micDevice = SelectedDevice(MicDeviceBox);
         _settings.Mic = new MicSettings(
-            DeviceName(MicDeviceBox),
+            micDevice.Name,
             (double)(MicGainBox.Value ?? 0),
             (double)(DuckBox.Value ?? -15),
             (double)(FadeDownBox.Value ?? 0.3m),
-            (double)(FadeUpBox.Value ?? 1));
+            (double)(FadeUpBox.Value ?? 1)) { DeviceId = micDevice.Id };
 
         _settings.TimeSignal = SignalFromUi();
         _settings.Takes = TakesFromUi();

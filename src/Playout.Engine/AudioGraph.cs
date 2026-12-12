@@ -1,10 +1,15 @@
 using ManagedBass;
 using ManagedBass.Mix;
+using System.Text.Json.Serialization;
 
 namespace Playout.Engine;
 
 /// <summary>Where a bus goes: a sound card (by name; empty = system default) and the first channel of a stereo pair (0 = outputs 1–2, 2 = 3–4, …).</summary>
-public sealed record OutputRoute(string Device = "", int FirstChannel = 0);
+public sealed record OutputRoute(string Device = "", int FirstChannel = 0)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DeviceId { get; init; }
+}
 
 public sealed record DeckOutputs(OutputRoute A, OutputRoute B, OutputRoute C)
 {
@@ -69,6 +74,14 @@ sealed class AudioGraph
     /// </summary>
     static readonly Dictionary<int, int> Users = new();
     static readonly object _initLock = new();
+
+    internal static void ConfigurePlaybackBuffer(int milliseconds)
+    {
+        int buffer = Math.Clamp(milliseconds, PlayoutEngine.MinAudioBufferMs, PlayoutEngine.MaxAudioBufferMs);
+        // The refill interval must stay below the playback buffer length.
+        Bass.Configure(Configuration.UpdatePeriod, Math.Clamp(buffer / 4, 5, 100));
+        Bass.Configure(Configuration.PlaybackBufferLength, buffer);
+    }
 
     public AudioGraph(int? forcedDevice)
     {
@@ -144,11 +157,11 @@ sealed class AudioGraph
     /// </summary>
     public void ApplyPreviewOnly(AudioRouting routing)
     {
-        int previewDevice = Resolve(routing.Preview.Device);
+        int previewDevice = Resolve(routing.Preview);
         var preview = ResolveOutput(routing.Preview);
         Route(PreviewBus, _previewDevice, preview);
         _previewDevice = preview;
-        bool OnAir(OutputRoute route) => SamePair(previewDevice, routing.Preview, Resolve(route.Device), route, preview.Channels);
+        bool OnAir(OutputRoute route) => SamePair(previewDevice, routing.Preview, Resolve(route), route, preview.Channels);
         _previewOnAir = OnAir(routing.Carts) || (routing.Decks is { } decks
             ? OnAir(decks.A) || OnAir(decks.B) || OnAir(decks.C)
             : OnAir(routing.Music));
@@ -199,38 +212,21 @@ sealed class AudioGraph
 
     // ───────────────────────── Devices ─────────────────────────
 
-    /// <summary>Names of the enabled output devices (BASS device 1..n).</summary>
-    public static IReadOnlyList<string> DeviceNames()
-    {
-        var list = new List<string>();
-        for (int i = 1; Bass.GetDeviceInfo(i, out var info); i++)
-            if (info.IsEnabled) list.Add(info.Name);
-        return list;
-    }
+    public static IReadOnlyList<string> DeviceNames() =>
+        AudioDevice.Enumerate(false).Select(choice => choice.Device.Name).ToArray();
 
     /// <summary>Number of output channels a device offers (initialises it if needed). At least 2.</summary>
-    public int ChannelCount(string device)
+    public int ChannelCount(OutputRoute route)
     {
         // Settings probes on a worker that can outlive the window. Don't reopen a card after Free.
         lock (_initLock)
         {
             ObjectDisposedException.ThrowIf(_initialised.Count == 0, this);
-            return ChannelCount(Resolve(device));
+            return ChannelCount(Resolve(route));
         }
     }
 
-    public int Resolve(string device)
-    {
-        if (_forcedDevice is { } forced) return forced;
-        int fallback = -1;
-        for (int i = 1; Bass.GetDeviceInfo(i, out var info); i++)
-        {
-            if (!info.IsEnabled) continue;
-            if (!string.IsNullOrEmpty(device) && info.Name == device) return i;
-            if (info.IsDefault && fallback < 0) fallback = i;
-        }
-        return fallback < 0 ? 1 : fallback;
-    }
+    int Resolve(OutputRoute route) => _forcedDevice ?? AudioDevice.ResolveIndex(false, route.Device, route.DeviceId);
 
     void EnsureInit(int device)
     {
@@ -293,7 +289,7 @@ sealed class AudioGraph
 
     DeviceOutput ResolveOutput(OutputRoute route)
     {
-        var (mixer, channels) = OutputFor(Resolve(route.Device));
+        var (mixer, channels) = OutputFor(Resolve(route));
         return new(mixer, channels, Math.Clamp(route.FirstChannel & ~1, 0, channels - 2));
     }
 
@@ -326,7 +322,7 @@ sealed class AudioGraph
     /// <summary>One second of 1 kHz at -12 dBFS on the given card and channel pair, independent of the buses.</summary>
     public void TestTone(OutputRoute route)
     {
-        int device = Resolve(route.Device);
+        int device = Resolve(route);
         int channels = ChannelCount(device);
         Bass.CurrentDevice = device;
         int first = Math.Clamp(route.FirstChannel & ~1, 0, channels - 2);

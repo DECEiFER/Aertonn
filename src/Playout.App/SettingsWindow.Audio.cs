@@ -5,7 +5,8 @@ namespace Playout.App;
 
 public partial class SettingsWindow
 {
-    static readonly string DefaultDevice = L.T("System default");
+    static readonly AudioDevice DefaultDevice = new(L.T("System default"));
+    static readonly AudioDevice SystemRoute = new("");
 
     sealed record OutputControls(ComboBox Device, ComboBox Channel, Button Test, OutputRoute Route);
 
@@ -29,11 +30,11 @@ public partial class SettingsWindow
         ];
 
         // Keep the configured routes usable by Save while the hardware is being discovered.
-        SetDeviceChoices(MicDeviceBox, [], mic.Device);
+        SetDeviceChoices(MicDeviceBox, [], new(mic.Device, mic.DeviceId));
         MicDeviceBox.IsEnabled = false;
         foreach (var output in outputs)
         {
-            SetDeviceChoices(output.Device, [], output.Route.Device);
+            SetDeviceChoices(output.Device, [], new(output.Route.Device, output.Route.DeviceId));
             SetChannelChoices(output.Channel, output.Route.FirstChannel, null);
             output.Device.IsEnabled = output.Test.IsEnabled = false;
         }
@@ -48,14 +49,14 @@ public partial class SettingsWindow
         Opened += (_, _) =>
         {
             var token = lifetime.Token;
-            LoadInputDevices(mic.Device, token).Report();
+            LoadInputDevices(new(mic.Device, mic.DeviceId), token).Report();
             LoadOutputDevices(outputs, token).Report();
         };
     }
 
-    async Task LoadInputDevices(string configured, CancellationToken token)
+    async Task LoadInputDevices(AudioDevice configured, CancellationToken token)
     {
-        var inputs = await Task.Run(() => ReadAudio(PlayoutEngine.GetInputDevices, Array.Empty<string>()));
+        var inputs = await Task.Run(() => ReadAudio(PlayoutEngine.GetInputDeviceChoices, Array.Empty<AudioDevice>()));
         if (token.IsCancellationRequested) return;
         SetDeviceChoices(MicDeviceBox, inputs, configured);
         MicDeviceBox.IsEnabled = true;
@@ -63,25 +64,29 @@ public partial class SettingsWindow
 
     async Task LoadOutputDevices(OutputControls[] outputs, CancellationToken token)
     {
-        var devices = await Task.Run(() => ReadAudio(PlayoutEngine.GetOutputDevices, Array.Empty<string>()));
-        var counts = new Dictionary<string, Task<int?>>(StringComparer.Ordinal);
+        var devices = await Task.Run(() => ReadAudio(PlayoutEngine.GetOutputDeviceChoices, Array.Empty<AudioDevice>()));
+        var counts = new Dictionary<AudioDevice, Task<int?>>();
 
-        Task<int?> Channels(string device)
+        Task<int?> Channels(AudioDevice device)
         {
-            if (_engine is not { } engine || (device.Length > 0 && !devices.Contains(device))) return Task.FromResult<int?>(null);
+            if (_engine is not { } engine || (device != SystemRoute && !devices.Contains(device))) return Task.FromResult<int?>(null);
             if (!counts.TryGetValue(device, out var query))
+            {
+                var route = new OutputRoute(device.Name) { DeviceId = device.Id };
                 counts[device] = query = Task.Run(() => token.IsCancellationRequested
-                    ? null : ReadAudio<int?>(() => engine.GetOutputChannelCount(device), null));
+                    ? null : ReadAudio<int?>(() => engine.GetOutputChannelCount(route), null));
+            }
             return query;
         }
 
         foreach (var output in outputs)
         {
             if (token.IsCancellationRequested) return;
-            var device = output.Route.Device ?? "";
-            var channels = await Channels(device);
+            var configured = new AudioDevice(output.Route.Device, output.Route.DeviceId);
+            var device = FindDevice(devices, configured);
+            var channels = await Channels(device == DefaultDevice ? SystemRoute : device);
             if (token.IsCancellationRequested) return;
-            SetDeviceChoices(output.Device, devices, device);
+            SetDeviceChoices(output.Device, devices, configured);
             SetChannelChoices(output.Channel, output.Route.FirstChannel, channels);
             output.Device.IsEnabled = true;
             output.Test.IsEnabled = _engine != null;
@@ -91,7 +96,7 @@ public partial class SettingsWindow
             {
                 if (token.IsCancellationRequested) return;
                 var request = ++selection;
-                var selected = DeviceName(output.Device);
+                var selected = SelectedDevice(output.Device);
                 SetChannelChoices(output.Channel, 0, null);
                 output.Test.IsEnabled = false;
                 var selectedChannels = await Channels(selected);
@@ -117,13 +122,18 @@ public partial class SettingsWindow
         }
     }
 
-    static void SetDeviceChoices(ComboBox box, IReadOnlyList<string> devices, string? configured)
+    static AudioDevice FindDevice(IReadOnlyList<AudioDevice> devices, AudioDevice configured) =>
+        string.IsNullOrEmpty(configured.Name) && string.IsNullOrEmpty(configured.Id)
+            ? DefaultDevice
+            : AudioDevice.Find(devices, configured.Name, configured.Id) ?? configured;
+
+    static void SetDeviceChoices(ComboBox box, IReadOnlyList<AudioDevice> devices, AudioDevice configured)
     {
         var choices = devices.Prepend(DefaultDevice).ToList();
-        if (string.IsNullOrEmpty(configured)) configured = DefaultDevice;
-        if (!choices.Contains(configured)) choices.Add(configured); // keep routes to disconnected devices
+        var selected = FindDevice(devices, configured);
+        if (!choices.Contains(selected)) choices.Add(selected); // keep routes to disconnected devices
         box.ItemsSource = choices;
-        box.SelectedItem = configured;
+        box.SelectedItem = selected;
     }
 
     static void SetChannelChoices(ComboBox box, int firstChannel, int? channels)
@@ -136,9 +146,12 @@ public partial class SettingsWindow
         box.IsEnabled = pairs.Length > 1;
     }
 
-    static string DeviceName(ComboBox deviceBox) =>
-        deviceBox.SelectedItem as string is { } d && d != DefaultDevice ? d : "";
+    static AudioDevice SelectedDevice(ComboBox deviceBox) =>
+        deviceBox.SelectedItem is AudioDevice device && device != DefaultDevice ? device : SystemRoute;
 
-    static OutputRoute RouteFrom(ComboBox deviceBox, ComboBox channelBox) =>
-        new(DeviceName(deviceBox), (channelBox.SelectedItem as StereoPair)?.FirstChannel ?? 0);
+    static OutputRoute RouteFrom(ComboBox deviceBox, ComboBox channelBox)
+    {
+        var device = SelectedDevice(deviceBox);
+        return new OutputRoute(device.Name, (channelBox.SelectedItem as StereoPair)?.FirstChannel ?? 0) { DeviceId = device.Id };
+    }
 }

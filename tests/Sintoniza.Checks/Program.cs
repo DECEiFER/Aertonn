@@ -301,6 +301,14 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     db.RecordPlay(path, "Artist", "Auto trial", now, "playlist");
     Check(db.PlaysSince(now.AddMinutes(-1), rotationOnly: true).Count == 1 && db.RotationTracks([main]).Single().LastPlayed != null,
         "Auto plays still count in rotation");
+    db.RemoveTracks([id], excludeFromScans: true);
+    db = LibraryDb.Open(new LibrarySettings { File = Path.Combine(work, "file-drops.db") });
+    LibraryScanner.Scan(db, [media]);
+    db.Refresh(path);
+    Check(File.Exists(songs[0]) && db.FindFiles([path]).Count == 0 && db.PlaysSince(now.AddMinutes(-1)).Count == 2,
+        "a manual removal survives reopening, scanning and tag refresh while keeping the file and play history");
+    Check(LibraryScanner.ImportFiles(db, [path], main, []).SequenceEqual([path]) && db.FindFiles([path]).Count == 1,
+        "an explicit file import restores a previously removed file");
 }
 {
     using var engine = NewEngine();
@@ -784,6 +792,13 @@ Console.WriteLine("Fillers (one, only for a small gap)");
 
 Console.WriteLine("Settings");
 {
+    AudioDevice[] devices = [new("Old name", "replacement"), new("Renamed device", "original")];
+    Check(AudioDevice.Find(devices, "Old name", "ORIGINAL") == devices[1]
+        && AudioDevice.Find(devices, "Old name", "missing-id") == devices[0]
+        && AudioDevice.Find(devices, "Disconnected", "missing-id") == null,
+        "audio device lookup prefers the endpoint ID, then the saved name, and leaves unresolved choices intact");
+}
+{
     string root = Path.Combine(work, "data-migration");
     string old = Path.Combine(root, "RadioPlayout");
     Directory.CreateDirectory(Path.Combine(old, "backups"));
@@ -1244,6 +1259,15 @@ Console.WriteLine("The on-air program (a library of its own)");
                 && deckA.FindControl<TextBlock>("TrackTitle")!.Text == current.Title
                 && deckWave.SeekOnDoubleClick && deckWave.Upcoming == null;
         }, 3), "Deck mode replaces the merged solo player and keeps the current track on a seekable deck waveform");
+        engine.AddFiles([previewTracks[1], previewTracks[2]]);
+        var deckB = win.FindControl<Playout.App.Controls.DeckPlayerView>("DeckB")!;
+        var deckC = win.FindControl<Playout.App.Controls.DeckPlayerView>("DeckC")!;
+        Check(WaitUi(() =>
+        {
+            updateWaveforms.Invoke(win, [engine.GetStatus()]);
+            return deckB.FindControl<TextBlock>("StateLabel")!.Text == "NEXT"
+                && deckC.FindControl<TextBlock>("StateLabel")!.Text == "QUEUED";
+        }, 3), "Deck mode previews both upcoming tracks on the free decks without a manual assignment");
         liveSettings.DeckMode = false;
         liveSettings.Screen.ReduceWaveformMotion = false;
         engine.ApplyRouting(liveSettings.Routing);
@@ -2021,6 +2045,8 @@ Console.WriteLine("Aertonn Production");
     var settings = AppSettings.Load();
     settings.Screen.ClockFormats = new ClockFormats
     {
+        TimeFormat = ClockTimeFormat.Custom,
+        CustomTime = "'Studio' HH:mm:ss",
         LongDateFormat = ClockDateFormat.LongMonthFirst,
         ShortDateFormat = ClockDateFormat.Iso,
         UseShortDateOnClock = true,
@@ -2034,9 +2060,10 @@ Console.WriteLine("Aertonn Production");
     var win = new ScheduleWindow(data, "", store, version, null, library, settings) { Width = 1440, Height = 880 };
     win.Show();
     Pump(60);
-    Check(win.FindControl<TextBlock>("HomeDate")!.Text?.StartsWith(settings.Screen.ClockFormats.LongDate(StationTime.Now)) == true
-        && win.FindControl<TextBlock>("StatusClock")!.Text?.StartsWith(settings.Screen.ClockFormats.ShortDate(StationTime.Now)) == true,
-        "Production uses the long date at its main clock and the short date in its status bar");
+    Check(win.FindControl<TextBlock>("HomeDate")!.Text?.StartsWith(settings.Screen.ClockFormats.ShortDate(StationTime.Now)) == true
+        && win.FindControl<TextBlock>("HomeClock")!.Text?.StartsWith("Studio ") == true
+        && win.FindControl<TextBlock>("StatusClock")!.Text?.StartsWith(settings.Screen.ClockFormats.ShortDate(StationTime.Now) + "  Studio ") == true,
+        "Production applies the workstation's clock time and date preferences");
     var seriesDate = win.FindControl<CalendarDatePicker>("EventSeriesDateBox")!;
     Check(seriesDate.TextConverter?.Convert(new DateTime(2026, 12, 9), typeof(string), null, Localization.SystemCulture) as string == "2026-12-09",
         "Production scheduling uses the workstation's short date preference");
@@ -3018,6 +3045,8 @@ Console.WriteLine("Stations");
     var list = db.Stations();
     Check(list.Count >= 2 && list.Any(st => st.Id == second && st.Name == "Rádio Dois"), "a new station in the library's list");
     CurrentStation.Id = second;
+    Check(AppSettings.Load().Station == first && CurrentStation.Id == second,
+        "rereading this computer's saved station does not switch the station active in the process");
     var copied = stationStore.Load().Settings;
     Check(mine == null || copied?.StationName == "Rádio Dois" && copied.StreamHost == "" && copied.StreamPassword == "" && !copied.WebNowPlaying.Enabled,
         "…with a copy of the first one's settings, under its own name, and nothing going out (stream, website) until set for it");

@@ -108,7 +108,7 @@ public sealed record TrackAttributes(int? Tempo = null, string? Voice = null, st
 /// </summary>
 public sealed partial class LibraryDb
 {
-    public const int SchemaVersion = 33;
+    public const int SchemaVersion = 34;
 
     /// <summary>Longest path the library takes (the MySQL unique index limit); longer ones are skipped by scans.</summary>
     public const int MaxPathLength = 760;
@@ -803,7 +803,7 @@ public sealed partial class LibraryDb
     /// time), as a scan does with files that are gone. If something still points at one (a table of an older version),
     /// it is marked missing instead. Returns how many went.
     /// </summary>
-    public int RemoveTracks(IReadOnlyCollection<long> trackIds)
+    public int RemoveTracks(IReadOnlyCollection<long> trackIds, bool excludeFromScans = false)
     {
         if (trackIds.Count == 0) return 0;
         using var c = Connect();
@@ -811,6 +811,7 @@ public sealed partial class LibraryDb
         try
         {
             using var tx = c.BeginTransaction();
+            ExcludeTracks(tx);
             c.Execute("DELETE FROM track_categories WHERE track_id = @id", rows, tx);
             int removed = c.Execute("DELETE FROM tracks WHERE id = @id", rows, tx);
             tx.Commit();
@@ -819,9 +820,19 @@ public sealed partial class LibraryDb
         catch (DbException)
         {
             using var tx = c.BeginTransaction();
+            ExcludeTracks(tx);
             int marked = c.Execute("UPDATE tracks SET missing = 1, updated_at = @now WHERE id = @id", rows, tx);
             tx.Commit();
             return marked;
+        }
+
+        void ExcludeTracks(DbTransaction tx)
+        {
+            if (!excludeFromScans) return;
+            c.Execute($"""
+                {(_mySql ? "INSERT IGNORE" : "INSERT OR IGNORE")} INTO excluded_tracks (path)
+                SELECT path FROM tracks WHERE id = @id
+                """, rows, tx);
         }
     }
 

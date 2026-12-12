@@ -51,6 +51,8 @@ public partial class MainWindow : Window, IShowsProblems
 
     internal MainWindow(int? forcedDevice)
     {
+        CurrentStation.Id = _settings.Station;
+        _asRun = new(AsRunLog.DefaultFolder);
         InitializeComponent();
         WindowPlacement.Remember(this, Path.Combine(AppSettings.DataFolder, "broadcast-window.json"));
         Problems.Watch(this);
@@ -59,6 +61,7 @@ public partial class MainWindow : Window, IShowsProblems
 
         try
         {
+            _settings.RefreshAudioDeviceIdentities();
             var cues = new CueStore(Path.Combine(AppSettings.DataFolder, "cues.json"));
             _engine = new PlayoutEngine(_settings.Routing, cues, forcedDevice,
                 new LoudnessStore(Path.Combine(AppSettings.DataFolder, "loudness.txt")), _settings.AudioBufferMs);
@@ -232,10 +235,14 @@ public partial class MainWindow : Window, IShowsProblems
 
         Playlist.DoubleTapped += (_, e) =>
         {
-            // On a row's own button (MANUAL's ▶ or fade-out) the button did it: a double-click isn't Play now again.
+            if (_locked || (e.Source as Control)?.DataContext is not PlaylistRow row) return;
+            // The row's own buttons already handled the gesture.
             if (e.Source is Visual v && (v is Button || v.FindAncestorOfType<Button>() != null)) return;
-            if ((e.Source as Control)?.DataContext is PlaylistRow { IsPlaying: false } row)
-                PlayNow(row, restartCurrent: false).Report();
+            if (_settings.Mode == AutomationMode.Manual)
+            {
+                if (!row.IsPlaying) PlayNow(row, restartCurrent: false).Report();
+            }
+            else EditSelectedSegue(row).Report();
         };
         var editCues = new MenuItem { Header = L.T("Edit cue points…"), InputGesture = new KeyGesture(Key.E, CommandModifiers) };
         editCues.Click += async (_, _) => await EditSelectedCues();
@@ -887,7 +894,7 @@ public partial class MainWindow : Window, IShowsProblems
 
         if (!solo)
         {
-            UpdateDeckPlayers(st.RepeatCurrent ? null : next);
+            UpdateDeckPlayers(st.RepeatCurrent);
             return;
         }
 
@@ -1529,9 +1536,9 @@ public partial class MainWindow : Window, IShowsProblems
         L.F("{0} is scheduled: it is changed in Aertonn Production (Events, Ad breaks), and comes into the playlist when it is due", row.Track.Event ?? row.Track.Display);
 
     /// <summary>The selected row for an editor, or null and why not (said in the status line).</summary>
-    PlaylistRow? FileRow()
+    PlaylistRow? FileRow(PlaylistRow? clicked = null)
     {
-        if (Playlist.SelectedItem is not PlaylistRow row) { LastLog.Text = L.T("Select an item in the playlist first."); return null; }
+        if ((clicked ?? Playlist.SelectedItem as PlaylistRow) is not { } row) { LastLog.Text = L.T("Select an item in the playlist first."); return null; }
         if (row.IsPreview) { LastLog.Text = ScheduledNote(row); return null; }
         if (row.Track.IsStream) { LastLog.Text = L.T("A stream or a pause has no file to edit."); return null; }
         return row;
@@ -1901,11 +1908,11 @@ public partial class MainWindow : Window, IShowsProblems
     }
 
     /// <summary>The segue editor for the selected item and the one after it in the playlist.</summary>
-    async Task EditSelectedSegue()
+    async Task EditSelectedSegue(PlaylistRow? clicked = null)
     {
         if (_engine is not { } engine) return;
         if (_editorOpen) { LastLog.Text = L.T("Another editor is open: close it first."); return; }
-        if (FileRow() is not { } row) return;
+        if (FileRow(clicked) is not { } row) return;
         var after = _rows.Skip(_rows.IndexOf(row) + 1).FirstOrDefault(r => !r.IsPreview);
         if (row.Track.IsStream || after == null || after.Track.IsStream)
         {
@@ -2565,7 +2572,7 @@ public partial class MainWindow : Window, IShowsProblems
 
     // ───────────────────────── Schedule, reports, website ─────────────────────────
 
-    readonly AsRunLog _asRun = new(AsRunLog.DefaultFolder);
+    readonly AsRunLog _asRun;
     Scheduler? _scheduler;
     PlanPlayer? _plan;
 

@@ -50,11 +50,12 @@ public static class LibraryScanner
     {
         var started = DateTime.UtcNow;
         using var c = db.Connect();
+        var excluded = c.Query<string>("SELECT path FROM excluded_tracks").ToHashSet(PathComparer);
         // (TryAdd: rows another program added that differ only in case are the same file here; the first one wins.)
         var existing = new Dictionary<string, Existing>(PathComparer);
         foreach (var r in c.Query<(long Id, string Path, long Size, string? Modified, long Missing)>(
                      "SELECT id, path, file_size, file_modified, missing FROM tracks ORDER BY id"))
-            existing.TryAdd(r.Path, new Existing(r.Id, r.Size, r.Modified, r.Missing != 0));
+            if (!excluded.Contains(r.Path)) existing.TryAdd(r.Path, new Existing(r.Id, r.Size, r.Modified, r.Missing != 0));
 
         // 1. Walk the folders.
         var roots = new List<string>();
@@ -71,6 +72,7 @@ public static class LibraryScanner
                 {
                     cancel.ThrowIfCancellationRequested();
                     if (!seen.Add(file.Path)) continue;
+                    if (excluded.Contains(file.Path)) continue;
                     if (file.Path.Length > LibraryDb.MaxPathLength) { tooLong++; continue; }
                     if (existing.TryGetValue(file.Path, out var e) && !e.Missing && e.FileSize == file.Size && e.FileModified == file.Modified)
                         unchanged++;
@@ -122,12 +124,12 @@ public static class LibraryScanner
                     if (!r.HasTags) noTags++;
                     if (existing.TryGetValue(r.File.Path, out var e))
                     {
-                        Update(c, tx, e.Id, r);
+                        Update(db, c, tx, e.Id, r);
                         updated++;
                     }
                     else if (TakeMoved(r) is { } oldId)
                     {
-                        Update(c, tx, oldId, r);
+                        Update(db, c, tx, oldId, r);
                         moved++;
                     }
                     else
@@ -204,7 +206,7 @@ public static class LibraryScanner
         using var c = db.Connect();
         using var tx = c.BeginTransaction();
         if (db.TrackIdByPath(c, r.File.Path, tx) is { } id)
-            Update(c, tx, id, r);
+            Update(db, c, tx, id, r);
         else Insert(db, c, tx, r, null);
         tx.Commit();
     }
@@ -229,7 +231,8 @@ public static class LibraryScanner
         foreach (var file in files)
         {
             string path = file.File.Path;
-            if (db.TrackIdByPath(c, path, tx) is { } existing) Update(c, tx, existing, file);
+            c.Execute($"DELETE FROM excluded_tracks WHERE {db.PathIs("path")}", new { path }, tx);
+            if (db.TrackIdByPath(c, path, tx) is { } existing) Update(db, c, tx, existing, file);
             else Insert(db, c, tx, file, categoryId);
             if (db.TrackIdByPath(c, path, tx) is not { } id) continue;
             ids.Add(id);
@@ -329,19 +332,20 @@ public static class LibraryScanner
         c.Execute($"""
             {(db.IsMySql ? "INSERT IGNORE" : "INSERT OR IGNORE")} INTO tracks (path, file_size, file_modified, title, artist, album, genre, year, isrc, duration,
                                 category_id, added_at, updated_at, search)
-            VALUES (@Path, @Size, @Modified, @Title, @Artist, @Album, @Genre, @Year, @Isrc, @Duration,
-                    @categoryId, @now, @now, @search)
+            SELECT @Path, @Size, @Modified, @Title, @Artist, @Album, @Genre, @Year, @Isrc, @Duration,
+                   @categoryId, @now, @now, @search
+            WHERE NOT EXISTS (SELECT 1 FROM excluded_tracks WHERE {db.PathIs("path", "@Path")})
             """, Args(r, now, new { categoryId }), tx);
     }
 
     /// <summary>New file details and tags; category, attributes and history stay.</summary>
-    static void Update(DbConnection c, DbTransaction tx, long id, Read r)
+    static void Update(LibraryDb db, DbConnection c, DbTransaction tx, long id, Read r)
     {
-        c.Execute("""
+        c.Execute($"""
             UPDATE tracks SET path = @Path, file_size = @Size, file_modified = @Modified, title = @Title, artist = @Artist,
                 album = @Album, genre = @Genre, year = @Year, isrc = COALESCE(@Isrc, isrc), duration = @Duration,
                 missing = 0, updated_at = @now, search = @search
-            WHERE id = @id
+            WHERE id = @id AND NOT EXISTS (SELECT 1 FROM excluded_tracks WHERE {db.PathIs("path", "@Path")})
             """, Args(r, LibraryDb.Now(), new { id }), tx);
     }
 

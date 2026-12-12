@@ -187,7 +187,8 @@ public partial class CertificateWindow : Window
         }
         try
         {
-            _deck ??= new PreviewDeck(_settings?.Routing ?? AudioRouting.Default, MainWindow.ForcedDeviceFromArgs());
+            _deck ??= new PreviewDeck(_settings?.Routing ?? AudioRouting.Default, MainWindow.ForcedDeviceFromArgs(),
+                _settings?.AudioBufferMs ?? PlayoutEngine.DefaultAudioBufferMs);
             _player = _deck.Open(found.Path);
         }
         catch (Exception ex)

@@ -8,6 +8,7 @@ public partial class MainWindow
 {
     DeckPlayerView[] _deckPlayers = [];
     PlaylistSnapshot? _deckQueueSnapshot;
+    int _deckQueueStart = -1;
     readonly Track?[] _queuedDecks = new Track?[DeckOutputs.Count];
 
     void WireDeckPlayers()
@@ -79,23 +80,40 @@ public partial class MainWindow
         DeckWithCover.IsVisible = !decks;
     }
 
-    void UpdateDeckPlayers(Track? next)
+    void UpdateDeckPlayers(bool repeating)
     {
         if (_engine is not { } engine) return;
-        if (!ReferenceEquals(_deckQueueSnapshot, _snapshot))
+        int nextIndex = engine.NextDeckIndex;
+        if (!ReferenceEquals(_deckQueueSnapshot, _snapshot) || _deckQueueStart != nextIndex)
         {
             _deckQueueSnapshot = _snapshot;
+            _deckQueueStart = nextIndex;
             Array.Clear(_queuedDecks);
-            if (_snapshot is { } playlist)
-                foreach (var t in playlist.Items)
-                    if (t.AssignedDeck is { } index && !playlist.Played.Contains(t.Id)) _queuedDecks[index] ??= t;
+            if (_snapshot is { NextId: { } nextId } playlist)
+            {
+                bool upcoming = false;
+                int queued = 0;
+                foreach (var track in playlist.Items)
+                {
+                    if (!upcoming && track.Id != nextId) continue;
+                    upcoming = true;
+                    // Follow the same rotation as playback, including manual assignments and pauses.
+                    int deck = track.AssignedDeck ?? nextIndex;
+                    if (_queuedDecks[deck] == null)
+                    {
+                        _queuedDecks[deck] = track;
+                        if (++queued == DeckOutputs.Count) break;
+                    }
+                    if (!track.IsPause) nextIndex = (deck + 1) % DeckOutputs.Count;
+                }
+            }
         }
-        int nextIndex = next?.AssignedDeck ?? engine.NextDeckIndex;
         for (int i = 0; i < _deckPlayers.Length; i++)
         {
             var status = engine.GetDeckStatus(i);
-            bool nextHere = i == nextIndex && next != null;
-            _deckPlayers[i].ShowTrack(status, nextHere ? next : _queuedDecks[i], engine, nextHere);
+            var queued = _queuedDecks[i];
+            bool nextHere = !repeating && queued != null && queued.Id == _snapshot?.NextId;
+            _deckPlayers[i].ShowTrack(status, queued, engine, nextHere);
         }
     }
 }

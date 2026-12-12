@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Threading;
+using Playout.Library;
 
 namespace Playout.App;
 
@@ -11,7 +12,9 @@ public static class Program
         GraphicsDriver.Prepare(); // before any graphics library is loaded
         if (Watchdog.ShouldSupervise(args))
         {
-            App.UseStationTime(AppSettings.Load()); // its lines in the log in the station's time, as the program's
+            var settings = AppSettings.Load();
+            CurrentStation.Id = settings.Station;
+            App.UseStationTime(settings);
             return Watchdog.Supervise(args);
         }
 

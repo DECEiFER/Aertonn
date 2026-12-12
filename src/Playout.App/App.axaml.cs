@@ -13,6 +13,7 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         var settings = AppSettings.Load();
+        CurrentStation.Id = settings.Station;
         Localization.Load(settings.Language);
         if (Localization.Problems.Length > 0) AppLog.Write("Translations: " + Localization.Problems);
         PlaylistLook.Apply(settings.PlaylistColors);

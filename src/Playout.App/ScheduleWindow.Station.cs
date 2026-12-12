@@ -154,7 +154,8 @@ public partial class ScheduleWindow
                 return;
             }
         }
-        var window = new CartwallsWindow(station.Cartwalls, _settings?.Routing ?? new AppSettings().Routing, SavePages);
+        var window = new CartwallsWindow(station.Cartwalls, _settings?.Routing ?? AudioRouting.Default, SavePages,
+            _settings?.AudioBufferMs ?? PlayoutEngine.DefaultAudioBufferMs);
         window.Finished += async saved =>
         {
             if (saved is true) SavedText.Text = L.F("Cartwalls saved at {0:HH:mm:ss}.", StationTime.Now);

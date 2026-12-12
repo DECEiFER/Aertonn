@@ -342,13 +342,12 @@ public partial class TrackLibraryView : UserControl
     async Task RemoveFromLibrary(List<LibraryRow> rows)
     {
         if (TopLevel.GetTopLevel(this) is not Window owner || _service?.Db is not { } db || rows.Count == 0) return;
-        int gone = await Task.Run(() => rows.Count(r => !SharedPaths.FileExists(r.Path)));
         string what = rows.Count == 1 ? $"“{(rows[0].Track.Artist.Length > 0 ? $"{rows[0].Track.Artist} - {rows[0].Track.Title}" : rows[0].Track.Title)}”" : L.F("{0} songs", rows.Count);
         string message = L.F("Take {0} out of the library? The files aren't deleted; the play history keeps them.", what)
-            + (gone == rows.Count ? "" : "\n\n" + L.T("Files that are still in a scanned folder come back at the next scan: move or delete them on disk too."));
+            + "\n\n" + L.T("Scans skip these files until you import them individually again.");
         if (!await Dialogs.Confirm(owner, L.T("Take out of the library"), message, L.T("Take out"))) return;
         var ids = rows.Select(r => r.Id).ToList();
-        int removed = await Task.Run(() => db.RemoveTracks(ids));
+        int removed = await Task.Run(() => db.RemoveTracks(ids, excludeFromScans: true));
         StatusText.Text = removed == 1 ? L.T("1 song taken out of the library") : L.F("{0} songs taken out of the library", removed);
         _service.NotifyChanged();
     }

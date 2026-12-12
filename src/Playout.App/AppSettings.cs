@@ -49,6 +49,31 @@ public sealed class AppSettings
         Decks = DeckMode ? DeckOutputRoutes ?? new(MusicOutput ?? new(), MusicOutput ?? new(), MusicOutput ?? new()) : null,
     };
 
+    internal void RefreshAudioDeviceIdentities()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        IReadOnlyList<AudioDevice>? outputs = null;
+        OutputRoute? Refresh(OutputRoute? route)
+        {
+            if (route == null || (string.IsNullOrEmpty(route.Device) && string.IsNullOrEmpty(route.DeviceId))) return route;
+            outputs ??= PlayoutEngine.GetOutputDeviceChoices();
+            return AudioDevice.Find(outputs, route.Device, route.DeviceId) is { } device
+                ? route with { Device = device.Name, DeviceId = device.Id }
+                : route;
+        }
+
+        MusicOutput = Refresh(MusicOutput) ?? new();
+        CartOutput = Refresh(CartOutput) ?? new();
+        PreviewOutput = Refresh(PreviewOutput) ?? new();
+        if (DeckOutputRoutes is { } decks)
+            DeckOutputRoutes = new(Refresh(decks.A) ?? new(), Refresh(decks.B) ?? new(), Refresh(decks.C) ?? new());
+
+        if (Mic is { } mic && (!string.IsNullOrEmpty(mic.Device) || !string.IsNullOrEmpty(mic.DeviceId)) &&
+            AudioDevice.Find(PlayoutEngine.GetInputDeviceChoices(), mic.Device, mic.DeviceId) is { } input)
+            Mic = mic with { Device = input.Name, DeviceId = input.Id };
+    }
+
     /// <summary>Named sets of carts; the picker above the cartwall switches between them.</summary>
     public List<CartwallPage> Cartwalls { get; set; } = new();
     public string? ActiveCartwall { get; set; }
@@ -253,9 +278,6 @@ public sealed class AppSettings
         var s = SafeFile.Read(FilePath, json => JsonSerializer.Deserialize<AppSettings>(json)) ?? new();
         s.SavedAtUtc = File.Exists(RunningFile) ? File.GetLastWriteTimeUtc(RunningFile) : File.Exists(FilePath) ? File.GetLastWriteTimeUtc(FilePath) : null;
         s.Normalize();
-        // Every program on this computer works for its station. Aertonn Production's is set once, when it starts: settings
-        // read again later (another window, a new login) never move it to another station halfway.
-        if (!ForPro) CurrentStation.Id = s.Station;
         s._saved = JsonSerializer.Serialize(s, Json);
         return s;
     }

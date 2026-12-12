@@ -2026,7 +2026,7 @@
  "Copy the file's path": "Copier le chemin du fichier",
  "Take out of the library": "Retirer de la bibliothèque",
  "Take {0} out of the library? The files aren't deleted; the play history keeps them.": "Retirer {0} de la bibliothèque ? Les fichiers ne sont pas supprimés ; l'historique les garde.",
- "Files that are still in a scanned folder come back at the next scan: move or delete them on disk too.": "Les fichiers encore dans un dossier analysé reviennent à la prochaine analyse : déplacez-les ou supprimez-les aussi sur le disque.",
+ "Scans skip these files until you import them individually again.": "Les analyses ignorent ces fichiers jusqu’à ce que vous les réimportiez individuellement.",
  "1 song taken out of the library": "1 titre retiré de la bibliothèque",
  "{0} songs taken out of the library": "{0} titres retirés de la bibliothèque",
  "Before a scheduled event or break, and before the time signal, a gap up to": "Avant un événement ou un bloc programmé, et avant le top horaire, un trou jusqu'à",

@@ -181,7 +181,7 @@
                     <TextBlock x:Name="ErrorText" Foreground="#FFD0D2" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                 </Panel>
                 <TextBlock Grid.Column="6" x:Name="StatusChanges" Foreground="#FFD48A" FontWeight="SemiBold" Margin="0,0,18,0" />
-                <TextBlock Grid.Column="7" x:Name="StatusClock" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="7" x:Name="StatusClock" Classes="digits" FontWeight="SemiBold" />
             </Grid>
         </Border>
 
@@ -861,7 +861,7 @@
                                 <TextBlock x:Name="HomeGreeting" FontSize="14" Foreground="#9AA3B2" />
                             </StackPanel>
                             <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                <TextBlock x:Name="HomeClock" FontSize="54" FontWeight="SemiBold" FontFeatures="+tnum" HorizontalAlignment="Right" />
+                                <TextBlock x:Name="HomeClock" Classes="digits" FontSize="54" FontWeight="SemiBold" HorizontalAlignment="Right" />
                                 <TextBlock x:Name="HomeDate" FontSize="14" Foreground="#9AA3B2" HorizontalAlignment="Right" />
                             </StackPanel>
                         </Grid>

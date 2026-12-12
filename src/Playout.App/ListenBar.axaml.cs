@@ -53,7 +53,8 @@ public partial class ListenBar : UserControl
     public string? Path { get; private set; }
 
     /// <summary>The Preview output, opened the first time it is needed (also for the segue editor and voice tracks).</summary>
-    public PreviewDeck Deck() => _deck ??= new PreviewDeck((Settings ?? new AppSettings()).Routing, MainWindow.ForcedDeviceFromArgs());
+    public PreviewDeck Deck() => _deck ??= new PreviewDeck(Settings?.Routing ?? AudioRouting.Default,
+        MainWindow.ForcedDeviceFromArgs(), Settings?.AudioBufferMs ?? PlayoutEngine.DefaultAudioBufferMs);
 
     /// <summary>Space and ▶: the selected item, or pause / carry on with the one playing.</summary>
     public void ListenOrPause()
