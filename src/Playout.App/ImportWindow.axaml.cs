@@ -173,6 +173,14 @@ public partial class ImportWindow : PageWindow, IShowsProblems
         SetBusy(true);
         var progress = new Progress<ScanProgress>(p =>
         {
+            if (p.CuesToAnalyze > 0)
+            {
+                Progress.IsIndeterminate = false;
+                Progress.Maximum = p.CuesToAnalyze;
+                Progress.Value = p.CuesAnalyzed;
+                StatusText.Text = L.F("Analyzing cue points: {0:N0} of {1:N0}", p.CuesAnalyzed, p.CuesToAnalyze);
+                return;
+            }
             Progress.IsIndeterminate = p.Read == 0;
             Progress.Maximum = Math.Max(1, p.ToRead);
             Progress.Value = p.Read;

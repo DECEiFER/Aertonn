@@ -351,6 +351,17 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     db.SetCues(importedPath, new CuePoints(CueIn: 0.3));
     LibraryScanner.ImportFiles(db, [silent], null, []);
     Check(db.GetCues(importedPath) == new CuePoints(CueIn: 0.3), "reimporting preserves manually edited cue points");
+    var pendingFolder = Directory.CreateDirectory(Path.Combine(work, "cue-scan")).FullName;
+    var single = Audio.SilentEdges(Path.Combine(pendingFolder, "single.wav"), seconds: 26);
+    LibraryScanner.ScanFile(db, single);
+    Check(db.CueChanges(null).Any(c => c.Path == SharedPaths.ToLibrary(single) && c.Cues is { Auto: true, Intro: null, CueIn: > 0.9 }),
+        "single-file imports analyze cue points");
+    var pending = Audio.SilentEdges(Path.Combine(pendingFolder, "pending.wav"), seconds: 26);
+    LibraryScanner.ScanFile(db, pending, analyzeCues: false);
+    var resumed = LibraryScanner.Scan(db, [pendingFolder]);
+    Check(resumed is { Added: 0, Updated: 0 } &&
+        db.CueChanges(null).Any(c => c.Path == SharedPaths.ToLibrary(pending) && c.Cues is { Auto: true, Intro: null, CueIn: > 0.9 }),
+        "a repeated folder scan completes auto cue for unchanged files already imported");
     var now = DateTime.UtcNow;
     db.RecordPlay(path, "Artist", "Uncounted playback", now, "playlist", countsForRotation: false);
     Check(db.LastPlayFile()?.Path == path && db.PlaysSince(now.AddMinutes(-1)).Count == 1 &&

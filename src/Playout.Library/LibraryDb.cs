@@ -886,7 +886,7 @@ public sealed partial class LibraryDb
     }
 
     /// <summary>Re-reads one file's tags into its track (after its tags were edited); adds it if it isn't in the library.</summary>
-    public void Refresh(string path) => LibraryScanner.ScanFile(this, path);
+    public void Refresh(string path, bool analyzeCues = true) => LibraryScanner.ScanFile(this, path, analyzeCues);
 
     // ───────────────────────── Cue points ─────────────────────────
 
@@ -942,7 +942,12 @@ public sealed partial class LibraryDb
     /// Saves a file's cue points (empty clears them). False if the file isn't in the library. Ones auto cue made
     /// (<see cref="CuePoints.Auto"/>) never go over cue points set by hand: then nothing changes (and true).
     /// </summary>
-    public bool SetCues(string path, CuePoints cues)
+    public bool SetCues(string path, CuePoints cues) => SetCues(path, cues, null, null);
+
+    internal void SetImportedCues(string path, CuePoints cues, long fileSize, string fileModified) =>
+        SetCues(path, cues, fileSize, fileModified);
+
+    bool SetCues(string path, CuePoints cues, long? fileSize, string? fileModified)
     {
         using var c = Connect();
         if (TrackIdByPath(c, path) is not { } id) return false;
@@ -951,8 +956,9 @@ public sealed partial class LibraryDb
                 mix = @Mix, cue_out = @CueOut, cues_auto = @auto, cues_auto_size = @size,
                 cues_updated_at = {NowSql}
             WHERE id = @id
-            """ + (cues.Auto ? " AND (cues_auto = 1 OR (cue_in IS NULL AND intro IS NULL AND intro_2 IS NULL AND intro_3 IS NULL AND outro IS NULL AND mix IS NULL AND cue_out IS NULL))" : ""),
-            new { id, cues.CueIn, cues.Intro, cues.Intro2, cues.Intro3, cues.Outro, cues.Mix, cues.CueOut,
+            """ + (cues.Auto ? " AND (cues_auto = 1 OR (cue_in IS NULL AND intro IS NULL AND intro_2 IS NULL AND intro_3 IS NULL AND outro IS NULL AND mix IS NULL AND cue_out IS NULL))" : "")
+                + (fileModified != null ? $" AND {PathIs("path")} AND file_size = @fileSize AND file_modified = @fileModified" : ""),
+            new { id, path, fileSize, fileModified, cues.CueIn, cues.Intro, cues.Intro2, cues.Intro3, cues.Outro, cues.Mix, cues.CueOut,
                 auto = cues.Auto ? 1 : 0, size = cues.Auto ? cues.FileSize : null });
         return true;
     }

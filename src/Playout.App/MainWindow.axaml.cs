@@ -100,6 +100,7 @@ public partial class MainWindow : Window, IShowsProblems
         Tracks.Attach(_library);
         Tracks.CategoryFolders = () => CategoryFolders();
         Tracks.CanEditCategories = false; // Aertonn Production edits them
+        Tracks.MayEditTracks = () => _user?.Can(Permission.Library) == true;
         Tracks.AuthorizeDropImport = AuthorizeDropImport;
         _library.Changed += MoveFolderCategories;
         _asRun.Database = () => _library.Db;

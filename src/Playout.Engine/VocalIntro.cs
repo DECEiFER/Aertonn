@@ -5,19 +5,17 @@ using Microsoft.ML.OnnxRuntime.Tensors;
 
 namespace Playout.Engine;
 
-/// <summary>Finds the first confident vocal in short sections of the original mix.</summary>
+/// <summary>Finds the start of the first sustained vocal in the original mix.</summary>
 static class VocalIntro
 {
     const int SampleRate = 16000;
     const int WindowSamples = 12864; // 75 frames at a 160-sample hop and a 1024-sample Hann window
     const int HopSamples = 3840;
-    const int PickupShiftSamples = 960; // 60 ms before the regular window
-    const float PossibleVoice = 0.60f;
+    const int RefineHopSamples = 960;
+    const int MaxConfirmationWindows = 28;
+    const float PossibleVoice = 0.65f;
     const float ClearVoice = 0.80f;
-    const float PickupVoice = 0.90f;
-    const float StrongVoice = 0.97f;
     const float MinimumPeak = 0.003f;
-    const int PickupLookbackSamples = 5 * SampleRate;
 
     static readonly Lazy<InferenceSession?> Model = new(OpenModel);
     static readonly object InferenceLock = new();
@@ -69,71 +67,48 @@ static class VocalIntro
 
     static double? Analyze(int mixer, int source, InferenceSession model, double start, double end)
     {
-        var samples = new float[WindowSamples + PickupShiftSamples];
-        NamedOnnxValue[] Input(int shift) =>
-            [NamedOnnxValue.CreateFromTensor("audio", new DenseTensor<float>(samples.AsMemory(shift, WindowSamples), [1, WindowSamples, 1]))];
-        var input = Input(PickupShiftSamples);
-        var earlierInput = Input(0);
+        var samples = new float[WindowSamples];
+        NamedOnnxValue[] input = [NamedOnnxValue.CreateFromTensor("audio", new DenseTensor<float>(samples, [1, WindowSamples, 1]))];
         long length = (long)Math.Ceiling((end - start) * SampleRate);
-        int buffered = PickupShiftSamples;
-        int clearWindows = 0, strongWindows = 0, missedWindows = 2;
-        long first = 0;
-        var pickups = new Queue<long>();
-        float previous = 0, twoBack = 0;
-        for (long offset = 0; offset < length; offset += HopSamples)
+        // Full songs get about seven seconds of corroboration. Short IDs and jingles need a shorter lookahead.
+        int confirmationWindows = (int)Math.Clamp(length / (4L * HopSamples), 5, MaxConfirmationWindows);
+        Span<float> recent = stackalloc float[confirmationWindows];
+        int count = 0, buffered = 0;
+        for (long offset = 0; offset + WindowSamples <= length; offset += HopSamples)
         {
-            int wanted = (int)Math.Min(samples.Length - buffered, length - offset + PickupShiftSamples - buffered);
-            int read = ReadSamples(mixer, samples, buffered, wanted);
-            if (read == 0) break;
-            buffered += read;
-            Array.Clear(samples, buffered, samples.Length - buffered);
-
-            // Near-silence is below the model's useful range and does not need an inference pass.
-            float confidence = samples.Any(sample => Math.Abs(sample) >= MinimumPeak) ? Score(model, input) : 0;
-            // A short pickup sometimes has a dip between syllables or ends before it can confirm itself.
-            // Keep it near a later confirmed phrase without lowering the threshold for instrumental tracks.
-            while (pickups.TryPeek(out long oldest) && offset - oldest > PickupLookbackSamples + 3 * HopSamples)
-                pickups.Dequeue();
-            if (confidence >= ClearVoice)
-            {
-                if (twoBack >= ClearVoice && Math.Max(twoBack, confidence) >= PickupVoice)
-                    pickups.Enqueue(offset - 2 * HopSamples);
-                else if (previous >= ClearVoice && Math.Max(previous, confidence) >= PickupVoice)
-                    pickups.Enqueue(offset - HopSamples);
-                else if (confidence >= StrongVoice && offset > 0 && Score(model, earlierInput) >= PickupVoice)
-                    pickups.Enqueue(offset);
-            }
-            twoBack = previous;
-            previous = confidence;
-            // Once confirmed, keep the earlier pickup even if a single window dipped between syllables.
-            if (confidence >= PossibleVoice)
-            {
-                if (missedWindows >= 2) first = offset;
-                missedWindows = 0;
-            }
-            else missedWindows++;
-
-            // Corroboration avoids treating a brief resemblance to a voice as a cue.
-            clearWindows = confidence >= ClearVoice ? clearWindows + 1 : 0;
-            strongWindows = confidence >= StrongVoice ? strongWindows + 1 : 0;
-            if (clearWindows >= 4 || strongWindows >= 2)
-            {
-                long confirmed = first;
-                foreach (long pickup in pickups)
-                    if (pickup < first && first - pickup <= PickupLookbackSamples) first = pickup;
-                if (first == 0) return start;
-                // Keep the placement of isolated pickups. For a sustained phrase, resolve the onset between the
-                // coarse scan windows without having to process the whole track at the finer interval.
-                double? refined = first == confirmed ? RefineOnset(mixer, source, model, start, length, first) : null;
-                double lead = first < confirmed ? HopSamples : HopSamples / 2.0;
-                double position = Math.Round(refined ?? start + (first + lead) / SampleRate, 2);
-                return position < end ? Math.Max(start, position) : null;
-            }
+            buffered += ReadSamples(mixer, samples, buffered, samples.Length - buffered);
             if (buffered < samples.Length) break;
+
+            recent[count++] = samples.Any(sample => Math.Abs(sample) >= MinimumPeak) ? Score(model, input) : 0;
+            if (count == confirmationWindows)
+            {
+                if (HasSustainedVoice(recent))
+                {
+                    long first = offset - (confirmationWindows - 1) * HopSamples;
+                    if (first == 0) return start;
+                    // The score describes the whole window, so place the cue near its center rather than its left edge.
+                    double windowStart = RefineOnset(mixer, source, model, start, length, first) ?? start + (double)first / SampleRate;
+                    double position = Math.Round(windowStart + WindowSamples / (2.0 * SampleRate), 2);
+                    return position < end ? position : null;
+                }
+                recent[1..].CopyTo(recent);
+                count--;
+            }
             buffered -= HopSamples;
             Array.Copy(samples, HopSamples, samples, 0, buffered);
         }
         return null;
+    }
+
+    static bool HasSustainedVoice(ReadOnlySpan<float> confidence)
+    {
+        // Instruments can score near 1 over several consecutive windows. Require a mostly vocal phrase,
+        // with room for short gaps between words.
+        if (confidence[0] < PossibleVoice || confidence[1] < ClearVoice) return false;
+        int clear = 0;
+        foreach (float score in confidence)
+            if (score >= ClearVoice) clear++;
+        return clear * 4 >= confidence.Length * 3;
     }
 
     static double? RefineOnset(int mixer, int source, InferenceSession model, double start, long length, long first)
@@ -143,15 +118,15 @@ static class VocalIntro
         if (!BassMix.ChannelSetPosition(source, Bass.ChannelSeconds2Bytes(source, at), PositionFlags.Bytes | PositionFlags.MixerReset))
             return null;
 
-        var samples = new float[WindowSamples + 2 * HopSamples];
+        var samples = new float[WindowSamples + 4 * HopSamples];
         int read = ReadSamples(mixer, samples, 0, (int)Math.Min(samples.Length, length - from));
-        bool previousWasClear = false;
-        for (int offset = 0; offset + WindowSamples <= read; offset += PickupShiftSamples)
+        int clearWindows = 0;
+        for (int offset = 0; offset + WindowSamples <= read; offset += RefineHopSamples)
         {
             var input = new DenseTensor<float>(samples.AsMemory(offset, WindowSamples), [1, WindowSamples, 1]);
             bool clear = Score(model, [NamedOnnxValue.CreateFromTensor("audio", input)]) >= ClearVoice;
-            if (clear && previousWasClear) return at + (double)(offset - PickupShiftSamples) / SampleRate;
-            previousWasClear = clear;
+            clearWindows = clear ? clearWindows + 1 : 0;
+            if (clearWindows == 3) return at + (double)(offset - 2 * RefineHopSamples) / SampleRate;
         }
         return null;
     }

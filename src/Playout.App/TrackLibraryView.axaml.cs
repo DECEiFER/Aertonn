@@ -284,15 +284,15 @@ public partial class TrackLibraryView : UserControl
             menu.Items.Add(new Separator());
         }
 
-        if (CanEditCategories && rows.Count > 0)
+        if (CanEditTracks && rows.Count > 0)
         {
             var typeMenu = new MenuItem { Header = L.T("Type") + many };
             foreach (var type in Enum.GetValues<TrackKind>().Where(TrackClassifier.IsFileType).OrderBy(type => type == TrackKind.Music ? "" : LibraryRow.TypeName(type)))
                 typeMenu.Items.Add(Item(Mark(LibraryRow.TypeName(type), rows.All(r => r.Track.TypeOverride == type)),
-                    () => Edit(db => db.SetTrackType(ids, type))));
+                    () => SetTrackType(ids, type)));
             typeMenu.Items.Add(new Separator());
             typeMenu.Items.Add(Item(Mark(L.T("Use folder type"), rows.All(r => r.Track.TypeOverride == null)),
-                () => Edit(db => db.SetTrackType(ids, null))));
+                () => SetTrackType(ids, null)));
             menu.Items.Add(typeMenu);
         }
 
@@ -408,26 +408,35 @@ public partial class TrackLibraryView : UserControl
                 StatusText.Text = paths[0];
             }));
         }
-        // Aertonn Production (it edits the library): songs whose files are gone, or that shouldn't be in it.
-        if (CanEditCategories)
+        if (CanEditTracks)
         {
             menu.Items.Add(new Separator());
-            menu.Items.Add(Item(L.T("Take out of the library") + many + "…", async () => await RemoveFromLibrary(rows)));
+            menu.Items.Add(Item(L.T("Take out of the library") + many + "…", () => RemoveFromLibrary(rows).Report()));
         }
+    }
+
+    internal Func<bool>? MayEditTracks { get; set; }
+
+    bool CanEditTracks => CanEditCategories || MayEditTracks?.Invoke() == true;
+
+    void SetTrackType(IReadOnlyList<long> ids, TrackKind? type)
+    {
+        if (CanEditTracks) Edit(db => db.SetTrackType(ids, type));
     }
 
     /// <summary>Takes songs out of the library, after asking; their files stay where they are.</summary>
     async Task RemoveFromLibrary(List<LibraryRow> rows)
     {
-        if (TopLevel.GetTopLevel(this) is not Window owner || _service?.Db is not { } db || rows.Count == 0) return;
+        if (!CanEditTracks || TopLevel.GetTopLevel(this) is not Window owner || _service is not { Db: { } db } service || rows.Count == 0) return;
         string what = rows.Count == 1 ? $"“{(rows[0].Track.Artist.Length > 0 ? $"{rows[0].Track.Artist} - {rows[0].Track.Title}" : rows[0].Track.Title)}”" : L.F("{0} songs", rows.Count);
         string message = L.F("Take {0} out of the library? The files aren't deleted; the play history keeps them.", what)
             + "\n\n" + L.T("Scans skip these files until you import them individually again.");
         if (!await Dialogs.Confirm(owner, L.T("Take out of the library"), message, L.T("Take out"))) return;
+        if (!CanEditTracks || !ReferenceEquals(db, service.Db)) return;
         var ids = rows.Select(r => r.Id).ToList();
         int removed = await Task.Run(() => db.RemoveTracks(ids, excludeFromScans: true));
         StatusText.Text = removed == 1 ? L.T("1 song taken out of the library") : L.F("{0} songs taken out of the library", removed);
-        _service.NotifyChanged();
+        service.NotifyChanged();
     }
 
     /// <summary>The folders of each category, for the editor (set by the main window).</summary>

@@ -302,8 +302,13 @@ sealed class LibraryService
         var last = DateTime.MinValue;
         var progress = new Progress<ScanProgress>(p =>
         {
-            if ((DateTime.UtcNow - last).TotalSeconds < 0.5 || (automatic && p.Read == 0)) return;
+            if ((DateTime.UtcNow - last).TotalSeconds < 0.5 || (automatic && p.Read == 0 && p.CuesToAnalyze == 0)) return;
             last = DateTime.UtcNow;
+            if (p.CuesToAnalyze > 0)
+            {
+                Message?.Invoke(L.F("Analyzing cue points: {0:N0} of {1:N0}", p.CuesAnalyzed, p.CuesToAnalyze));
+                return;
+            }
             Message?.Invoke(p.Read == 0
                 ? L.F("Library scan: {0:N0} files found, {1:N0} new or changed", p.Found, p.ToRead)
                 : L.F("Library scan: reading tags, {0:N0} of {1:N0}", p.Read, p.ToRead));
@@ -344,7 +349,7 @@ sealed class LibraryService
         {
             _scan = null;
             _lastScan = DateTime.UtcNow;
-            Changed?.Invoke();
+            NotifyChanged();
         }
     }
 
@@ -418,7 +423,7 @@ sealed class LibraryService
             // can't be added (not audio, path too long) keeps them on this computer only.
             if (!db.SetCues(path, cues) && !cues.IsEmpty)
             {
-                db.Refresh(path);
+                db.Refresh(path, analyzeCues: false);
                 db.SetCues(path, cues);
             }
             lock (_pendingCues)

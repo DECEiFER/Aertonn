@@ -93,6 +93,11 @@ if (folders.Count > 0)
     {
         if (quiet || (DateTime.UtcNow - lastReport).TotalSeconds < 1) return;
         lastReport = DateTime.UtcNow;
+        if (p.CuesToAnalyze > 0)
+        {
+            Console.Write($"\rAnalyzing cue points: {p.CuesAnalyzed:N0} of {p.CuesToAnalyze:N0}      ");
+            return;
+        }
         Console.Write(p.ToRead == 0 || p.Read == 0
             ? $"\rLooking for files: {p.Found:N0} found, {p.ToRead:N0} new or changed      "
             : $"\rReading tags: {p.Read:N0} of {p.ToRead:N0} ({100.0 * p.Read / p.ToRead:0}%)      ");

@@ -312,7 +312,7 @@ public partial class DailyPlaylistsView : UserControl
         for (int n = 2; File.Exists(file); n++) file = Path.Combine(folder, $"VT {hour:yyyy-MM-dd HHmm} {safe} ({n}).mp3");
         File.Move(SharedPaths.ToLocal(take.File), file);
         file = SharedPaths.ToLibrary(file); // in the library and the plan as every studio finds it
-        db.Refresh(file);
+        db.Refresh(file, analyzeCues: false);
         if (db.GetByPath(file) is { } track && db.Categories().FirstOrDefault(c => c.Role == "takes") is { } takes) db.SetCategory([track.Id], takes.Id);
         if (take.NextAt is { } mix) db.SetCues(file, new CuePoints(Mix: mix));
         var item = new PlanItem
@@ -380,7 +380,7 @@ public partial class DailyPlaylistsView : UserControl
         // A file outside the library is added to it, so its cue points are kept (and shared).
         if (!db.SetCues(path, cues) && !cues.IsEmpty)
         {
-            db.Refresh(path);
+            db.Refresh(path, analyzeCues: false);
             db.SetCues(path, cues);
         }
         double length = FileLength(db, path);
