@@ -38,7 +38,7 @@ s = open(f'{root}/Playout.App/LibraryService.cs').read()
 for k in re.findall(r'"(Library (?:auto )?scan (?:stopped|done): \{0\})"', s): add(k, 'LibraryService.cs')
 # names translated where they are shown
 for k in ['Red','Orange','Yellow','Green','Teal','Blue','Purple','Pink','Grey','Jingle','Music','Commercial','Microphone','News','Weather','Time','Bell','Effect','Heart',
-          'Advert','Stream','Programme','playlist','cart','jingle','commercial','other','INTRO','OUTRO']:
+          'Advert','Stream','Program','playlist','cart','jingle','commercial','other','INTRO','OUTRO']:
     add(k, 'names')
 add("Automatic (this computer's language)", 'Localization.cs')
 for k in ['Date','Start','End','Duration','Seconds','Composer','Label','ISRC','Plays','Total time','Total seconds','Break','Type','Source','File']:

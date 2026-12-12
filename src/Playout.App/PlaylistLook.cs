@@ -35,7 +35,7 @@ public static class PlaylistLook
     [
         ("Ad breaks (adverts and their jingles)", "BreakRowBg", "#16271F", c => c.AdBreak, (c, v) => c.AdBreak = v),
         ("Jingles, promos and IDs", "JingleRowBg", "#261C33", c => c.Jingle, (c, v) => c.Jingle = v),
-        ("Programmes and news", "ProgrammeRowBg", "#18213A", c => c.Programme, (c, v) => c.Programme = v),
+        ("Programs and news", "ProgrammeRowBg", "#18213A", c => c.Programme, (c, v) => c.Programme = v),
         ("Streams", "StreamRowBg", "#132A2D", c => c.Stream, (c, v) => c.Stream = v),
         ("Songs", "MusicRowBg", "#00000000", c => c.Music, (c, v) => c.Music = v),
         ("The item on air", "OnAirRowBg", DefaultOnAir, c => c.OnAir, (c, v) => c.OnAir = v),

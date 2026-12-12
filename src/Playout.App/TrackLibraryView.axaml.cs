@@ -490,7 +490,7 @@ public sealed class LibraryRow(LibraryTrack track, IReadOnlyList<LibraryCategory
     {
         TrackKind.Jingle => L.T("Jingle"),
         TrackKind.Commercial => L.T("Commercial"),
-        TrackKind.Programme => L.T("Programme"),
+        TrackKind.Programme => L.T("Program"),
         TrackKind.Voice => L.T("Voice track"),
         TrackKind.Stream => L.T("Stream"),
         TrackKind.Pause => L.T("Pause"),

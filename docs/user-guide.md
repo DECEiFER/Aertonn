@@ -116,7 +116,7 @@ station can still be run, and says so on the status line.
 
 ### The playlist
 
-- Each row: number, type icon (♫ song, ✦ jingle, € advert, 🎙 programme, stream), title and artist, **START**
+- Each row: number, type icon (♫ song, ✦ jingle, € advert, 🎙 program, stream), title and artist, **START**
   (expected start time) and **LENGTH**. Non-songs have their own background (colours in Production → Station settings → Playlist). The
   item on air fills with red as it plays; a line marks where each hour starts.
 - **This hour** (on by default): the hour before, this hour and the first 30 minutes of the next (Settings →
@@ -486,7 +486,7 @@ songs to choose from: in **Songs**, select a category's songs → right-click �
 
 **Export for the ERC (XML)…** saves the file the ERC's portal takes: `ERCRATIO`, the station's **ALIAS**, a
 `PLAYLIST` a day with each song's time, duration, artist, title, nationality, language, first edition, whether it is
-Portuguese music and ISRC (ISO-8859-1). On the right: the programme service's name at the ERC (ALIAS) and the
+Portuguese music and ISRC (ISO-8859-1). On the right: the program service's name at the ERC (ALIAS) and the
 **countries with their ERC codes** (the ERC numbers countries its own way: Portugal is 045; copy the others from the
 portal), and which are in the EU.
 
@@ -732,7 +732,7 @@ The station's recorder (from *gravação*): it records what goes out, all day, e
 Rádio (art. 39.º) asks for the broadcasts to be recorded and kept at least 30 days. It doesn't need the library or a
 user: it can run on the studio computer or on any other.
 
-**What it records** (⚙ Settings → Source): an **input** of the computer — best, the desk's programme output into the
+**What it records** (⚙ Settings → Source): an **input** of the computer — best, the desk's program output into the
 sound card, so the microphones are in it — or the station's **stream** (a web address), which it opens again by
 itself if it drops. *Start Aertonn Rec when I log in* makes it start recording on its own after a restart.
 
@@ -782,10 +782,10 @@ or off, **Start with the computer**, Close. It needs neither the library nor a u
 ## 6. Aertonn Online
 
 The stream sender: it sends the station's sound to an Icecast or Shoutcast server and keeps it there, day and night.
-Use it when the stream should carry the desk's programme output (the microphones in it) rather than the playout's own
+Use it when the stream should carry the desk's program output (the microphones in it) rather than the playout's own
 sound, or when a separate computer does the streaming. It doesn't need the library or a user.
 
-**What it sends** (⚙ Settings → Source): an **input** of the computer (the desk's programme output into the sound
+**What it sends** (⚙ Settings → Source): an **input** of the computer (the desk's program output into the sound
 card), or **another stream, relayed** (a web address). An input chosen by name is never swapped for another one when it
 isn't there (a USB card unplugged): the stream goes on with silence, or the fallback file, until it is back. MP3 or Ogg
 Vorbis, 32–320 kbps, mono or stereo; the stream's name, genre, website, description and a title for the players; listed

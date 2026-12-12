@@ -126,7 +126,7 @@ public partial class ListenersView : UserControl
             {
                 string who = ListenersDb.At(_samples, e.Start) is { } n ? n.ToString().PadLeft(6) : "     –";
                 string what = e.Type == "Music" || e.Artist.Length > 0 ? $"{e.Artist} - {e.Title}".Trim(' ', '-') : e.Title.Length > 0 ? e.Title : Path.GetFileNameWithoutExtension(e.File);
-                return $"{e.Start:HH:mm:ss}  {who}  {L.T(e.Type),-10}  {what}";
+                return $"{e.Start:HH:mm:ss}  {who}  {AsRunLog.TypeLabel(e.Type),-10}  {what}";
             }).ToArray();
     }
 }

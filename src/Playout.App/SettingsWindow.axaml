@@ -130,11 +130,11 @@
                                    Text="Song to song: the outgoing song fades out over this time while the next one starts. 0 = back-to-back. Applies from the next track." />
                     </StackPanel>
                     <StackPanel Classes="station">
-                        <TextBlock Classes="label" Text="Crossfade with jingles, adverts and programmes (seconds)" />
+                        <TextBlock Classes="label" Text="Crossfade with jingles, adverts and programs (seconds)" />
                         <NumericUpDown x:Name="OtherCrossfadeBox" Minimum="0" Maximum="15" Increment="0.5" FormatString="0.0"
                                        Width="160" HorizontalAlignment="Left" />
                         <TextBlock Classes="note" Margin="0,4,0,0"
-                                   Text="Into or out of a jingle, promo, advert or programme. 0 (the default) = no fade: the song ends and the jingle starts clean, and the jingle plays to its end." />
+                                   Text="Into or out of a jingle, promo, advert or program. 0 (the default) = no fade: the song ends and the jingle starts clean, and the jingle plays to its end." />
                     </StackPanel>
                     <StackPanel Classes="station">
                         <CheckBox x:Name="AutoCueBox" Content="Auto cue: use generated cue points on air" FontWeight="SemiBold" />
@@ -643,7 +643,7 @@
                                 <TextBlock Classes="label" Text="Radio text when no song is on air" />
                                 <TextBox x:Name="RdsDefaultBox" PlaceholderText="{}{station}" />
                             </StackPanel>
-                            <CheckBox Grid.Column="2" x:Name="RdsJinglesBox" Content="Also during jingles, adverts and programmes" VerticalAlignment="Bottom" />
+                            <CheckBox Grid.Column="2" x:Name="RdsJinglesBox" Content="Also during jingles, adverts and programs" VerticalAlignment="Bottom" />
                         </Grid>
                         <TextBlock Classes="note"
                                    Text="{}{artist}, {title} and {station} are filled in, and during a live show {show} and {presenter}; up to 64 characters are sent. An empty PS uses the station name. A static PS is the norm: many countries don't allow a scrolling one." />
@@ -780,7 +780,7 @@
                             <TextBlock Classes="label" Text="Key (the page only accepts posts with it)" />
                             <TextBox x:Name="WebKeyBox" PasswordChar="•" RevealPassword="False" />
                         </StackPanel>
-                        <CheckBox x:Name="WebSongsOnlyBox" Content="Songs only: during jingles, adverts and programmes the website keeps the last song" />
+                        <CheckBox x:Name="WebSongsOnlyBox" Content="Songs only: during jingles, adverts and programs the website keeps the last song" />
                         <CheckBox x:Name="WebCoverBox" Content="Send the song's cover picture too (in &quot;cover&quot;, when the file has one)" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBlock Text="Hold every change back by" VerticalAlignment="Center" />

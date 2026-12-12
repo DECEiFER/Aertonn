@@ -25,7 +25,7 @@ one) changes, the app sends a `POST` to the address you set, with this JSON body
 
 - `now` and `next` are `null` when there is nothing (the player is stopped, or the playlist ends).
 - `type` is `music`, `jingle`, `advert`, `stream` or `programme` (news and shows from the schedule). With **Songs
-  only** ticked (the default), nothing is sent during jingles, adverts and programmes, so the website keeps showing
+  only** ticked (the default), nothing is sent during jingles, adverts and programs, so the website keeps showing
   the last song.
 - `duration` is in seconds (0 for a stream that plays until stopped). Times are UTC.
 - The key you set is sent in the `X-Api-Key` header. A page should refuse posts without it.

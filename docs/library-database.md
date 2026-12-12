@@ -160,7 +160,7 @@ Map the source program's codes to these Aertonn values when migrating an existin
 | 0 | Music | 14 | Weather |
 | 1 | Jingle | 15 | Traffic |
 | 2 | Commercial | 16 | Package |
-| 4 | Programme | 17 | Sound |
+| 4 | Program | 17 | Sound |
 | 5 | Voice track | 18 | Trailer |
 | 7 | Sweeper | 19 | Promo |
 | 8 | Other | 20 | Sponsor |
@@ -246,7 +246,7 @@ listeners is on. Aertonn Production shows them hour by hour beside what played.
 
 `station_settings` (one row per station): `settings` is a JSON object with what every studio shares — station name,
 logo (base64), crossfades, loudness, silence detection, fill music, time signal, RDS texts, website now playing,
-alerts, streaming server, `Listeners` (`Enabled`, `Server`, `Mounts`), cartwalls, the library's other folders, and for the ERC its `ErcAlias` (the programme
+alerts, streaming server, `Listeners` (`Enabled`, `Server`, `Mounts`), cartwalls, the library's other folders, and for the ERC its `ErcAlias` (the program
 service's name in the ERC's file), `ErcCountries` (`Name`, `Code` — the ERC's code — and `Eu`) and `ErcPlan` (the daily
 playlists are made to meet the quotas), and the `Takes` (`Folder`, `Latitude`, `Longitude`) — saved by Aertonn Production; `version` goes up
 by one on every save and the playouts read it again; `updated_at` (UTC) and `updated_by`. What belongs to one

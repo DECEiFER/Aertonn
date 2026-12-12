@@ -103,7 +103,7 @@
             <StackPanel Spacing="12">
                 <TextBlock Classes="cardtitle" Text="THE STATION AT THE ERC" />
                 <StackPanel>
-                    <TextBlock Classes="label" Text="Programme service name (ALIAS)" />
+                    <TextBlock Classes="label" Text="Program service name (ALIAS)" />
                     <TextBox x:Name="AliasBox" />
                 </StackPanel>
                 <StackPanel>

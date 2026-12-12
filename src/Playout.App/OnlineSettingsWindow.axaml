@@ -31,7 +31,7 @@
                         <TextBlock Classes="label" Text="Station" />
                         <TextBox x:Name="StationBox" PlaceholderText="Rádio Exemplo 99.9" />
                     </StackPanel>
-                    <RadioButton x:Name="InputRadio" GroupName="Source" Content="An input of this computer (the desk's programme output into the sound card)" />
+                    <RadioButton x:Name="InputRadio" GroupName="Source" Content="An input of this computer (the desk's program output into the sound card)" />
                     <ComboBox x:Name="InputBox" HorizontalAlignment="Stretch" Margin="28,0,0,0" />
                     <RadioButton x:Name="StreamRadio" GroupName="Source" Content="Another stream, relayed (a web address)" />
                     <TextBox x:Name="SourceUrlBox" Margin="28,0,0,0" PlaceholderText="http://studio.example.com:8000/live.mp3" />

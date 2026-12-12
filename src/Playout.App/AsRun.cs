@@ -36,6 +36,9 @@ public sealed record AsRunEntry(
 /// </summary>
 sealed class AsRunLog
 {
+    internal static string TypeLabel(string storedType) =>
+        storedType == "Programme" ? L.T("Program") : L.T(storedType);
+
     /// <summary>The library database, when it is open (set by the main window).</summary>
     public Func<LibraryDb?> Database { get; set; } = () => null;
     bool _historySynced;

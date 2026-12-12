@@ -30,12 +30,12 @@
                         <TextBlock Classes="label" Text="Station" />
                         <TextBox x:Name="StationBox" PlaceholderText="Rádio Exemplo 99.9" />
                     </StackPanel>
-                    <RadioButton x:Name="InputRadio" GroupName="Source" Content="An input of this computer (the desk's programme output into the sound card)" />
+                    <RadioButton x:Name="InputRadio" GroupName="Source" Content="An input of this computer (the desk's program output into the sound card)" />
                     <ComboBox x:Name="InputBox" HorizontalAlignment="Stretch" Margin="28,0,0,0" />
                     <RadioButton x:Name="StreamRadio" GroupName="Source" Content="The station's stream (a web address)" />
                     <TextBox x:Name="StreamBox" Margin="28,0,0,0" PlaceholderText="http://stream.example.com:8000/radio.mp3" />
                     <TextBlock Classes="note"
-                               Text="Record what really goes out: the desk's programme output (with the microphones), or the station's stream. The playout's own sound has no microphones." />
+                               Text="Record what really goes out: the desk's program output (with the microphones), or the station's stream. The playout's own sound has no microphones." />
                     <CheckBox x:Name="AutostartBox" Content="Start Aertonn Rec when I log in to this computer (it starts recording by itself)" />
                 </StackPanel>
             </TabItem>

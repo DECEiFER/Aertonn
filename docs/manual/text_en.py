@@ -94,7 +94,7 @@ CHAPTERS = [
         "Each program takes a change the next time it starts (Broadcast and Production say so); backups keep the computer's clock. "
         "Then the <b>station type</b>: <i>FM radio</i> if the microphones go through a mixing desk, <i>Web radio</i> if they go through the computer.")]),
     ("fig", "station-audio", "Station settings → Audio", [("CrossfadeBox", "How long one song overlaps the next, in seconds."),
-        ("OtherCrossfadeBox", "The crossfade into or out of jingles, adverts and programmes. Zero gives a clean cut, which is usual."),
+        ("OtherCrossfadeBox", "The crossfade into or out of jingles, adverts and programs. Zero gives a clean cut, which is usual."),
         ("LoudnessBox", "Plays every item at the same loudness, measured to the EBU R128 standard. Your files are never changed.")]),
     ("fig", "station-safety", "Station settings → Safety", [
         ("SilenceBox", "<b>Detect silence</b>. If nothing is heard for a while, an alarm goes off, and in AUTO the playout skips to the next item."),
@@ -217,7 +217,7 @@ CHAPTERS = [
     ]),
     ("h2", "The playlist"),
     ("p", "Each row in the playlist shows an icon for its type, the title and artist, the time it is expected to <b>start</b> "
-          "and its <b>length</b>. The icons are ♫ for a song, ✦ for a jingle, € for an advert and 🎙 for a programme."),
+          "and its <b>length</b>. The icons are ♫ for a song, ✦ for a jingle, € for an advert and 🎙 for a program."),
     ("p", "Anything that isn't a song has its own background colour, so ad breaks and jingles stand out. The item on air fills "
           "with red as it plays, and a line marks where each hour starts."),
     ("fig", "main", "The playlist buttons", [
@@ -457,7 +457,7 @@ CHAPTERS = [
 ]),
 
 ("Aertonn Production", "schedule", [
-    ("p", "Aertonn Production is where the station is run from: the programme director, the music office and the commercial "
+    ("p", "Aertonn Production is where the station is run from: the program director, the music office and the commercial "
           "department all work here. This chapter covers the library and its categories, the cartwalls, users, the website, "
           "and then the schedule: events, shows, ad breaks, clients, hour templates and the daily playlists."),
     ("p", "Production opens on <b>Home</b>, which shows the station at a glance and anything that needs your attention."),
@@ -594,7 +594,7 @@ CHAPTERS = [
     ("fig", "station-website", "Station settings → Website", [
         ("WebUrlBox", "The address of the page that receives now playing. Aertonn posts it there as JSON: the station, what is on air and what is next, and the live show. The <b>key</b> below it goes with every post, so the page can refuse anyone else. Leave the address empty if you only want the files further down."),
         ("WebPostTestButton", "<b>Test</b> posts once to this page, with the key, and tells you what it answered: <i>The page took it</i>, or why not (a wrong key gives 403)."),
-        ("WebCoverBox", "Send the song's cover picture too, when the file has one. Just above, <b>Songs only</b> keeps the last song on the website during jingles, adverts and programmes."),
+        ("WebCoverBox", "Send the song's cover picture too, when the file has one. Just above, <b>Songs only</b> keeps the last song on the website during jingles, adverts and programs."),
         ("WebDelayBox", "<b>Hold every change back</b> by this many seconds. Set it to your stream's delay, so the website changes when listeners actually hear the new song."),
         ("WebOutputsPanel", "<b>Files and FTP</b>: each one is written whenever now playing changes."),
         ("AddWebTextButton", "<b>Add a text</b> written from a template…"),
@@ -649,7 +649,7 @@ CHAPTERS = [
         ("ClassifyButton", "<b>Classify…</b> the selected songs yourself, or <b>Look up on MusicBrainz…</b> to fetch their country, language and first edition from the internet. You untick anything that looks wrong and save the rest."),
         ("AddToLibraryButton", "Songs that were played from files outside the library can be added to a category here, so they can be classified."),
         ("ExportButton", "<b>Export for the ERC (XML)…</b> writes the file the ERC's portal takes."),
-        ("AliasBox", "The programme service's name at the ERC, its ALIAS."),
+        ("AliasBox", "The program service's name at the ERC, its ALIAS."),
         ("CountryPanel", "The countries and their ERC codes, and which are in the EU. Portugal is 045; copy the others from the portal."),
     ]),
     ("tip", "The daily playlists can only plan for the quotas if they have <b>classified songs</b> to choose from. A quick way to "
@@ -771,7 +771,7 @@ CHAPTERS = [
     ("p", "Finally, choose what the presenter may do with the event in the playlist: remove and move it, only move it, or nothing."),
     ("h3", "A series: a different file on some days"),
     ("p", "Sometimes one slot plays something different each day. A horoscope at 08:15 has a recording for each day of the week, "
-          "and a weekly programme has a new episode on its day. Rather than making seven events, you give one event a "
+          "and a weekly program has a new episode on its day. Rather than making seven events, you give one event a "
           "<b>series</b>."),
     ("fig", "schedule-series", "An event with a series", [
         ("EventList", "Select the event, here the Horoscope at 08:15 every day."),
@@ -783,7 +783,7 @@ CHAPTERS = [
           "file. If there is none of these, the event is skipped that day and the log says so."),
     ("p", "A date left empty is how you take a day off: add 25 December with no file, and there is no horoscope on Christmas Day."),
     ("h2", "Shows"),
-    ("p", "A show is a programme with its own name, such as the morning show from 7 to 10. Setting it up in <b>Shows</b> "
+    ("p", "A show is a program with its own name, such as the morning show from 7 to 10. Setting it up in <b>Shows</b> "
           "lets listeners see what and who is on air, and, for a live show, lets the playout get out of the presenter's way "
           "while they are on."),
     ("p", "Give a show its name, its presenter, how long it lasts and notes for the presenter, such as the running order, "
@@ -999,7 +999,7 @@ CHAPTERS = [
     ("fig", "rec-settings", "Settings → Source", [
         ("StationBox", "The station's name, shown in the window and in alerts."),
         ("InputRadio", "Record an <b>input</b> of this computer…"),
-        ("InputBox", "…and which one. The best choice is the desk's programme output, wired into the sound card, because it includes the microphones. The playout's own sound has none."),
+        ("InputBox", "…and which one. The best choice is the desk's program output, wired into the sound card, because it includes the microphones. The playout's own sound has none."),
         ("StreamRadio", "Or record the station's <b>stream</b>…"),
         ("StreamBox", "…from this address. If the stream drops, Rec opens it again by itself, in a new file."),
         ("AutostartBox", "<b>Start Aertonn Rec when I log in</b>, so it records again by itself after a power cut or a restart."),
@@ -1057,7 +1057,7 @@ CHAPTERS = [
 
 ("Aertonn Online", "online", [
     ("p", "Aertonn Online sends the station's sound to the streaming server, Icecast or Shoutcast, and keeps it there day "
-          "and night. Use it when the stream should carry the desk's programme output, with the microphones in it, rather "
+          "and night. Use it when the stream should carry the desk's program output, with the microphones in it, rather "
           "than the playout's own sound, or when a computer of its own does the streaming. It doesn't need the library or a user."),
     ("fig", "online", "Aertonn Online", [
         ("StateText", "<b>● ONLINE</b> in green while the server gets the stream; amber on the backup server, with the fallback file on, or in silence; red <b>OFF THE AIR</b> while it can't connect."),

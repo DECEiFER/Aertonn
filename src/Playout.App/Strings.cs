@@ -10,7 +10,7 @@ public static class Strings
     public static string Advert => L.T("Advert");
     public static string InternetStream => L.T("Internet stream");
     public static string PauseItem => L.T("Pause (the presenter talks)");
-    public static string Programme => L.T("Programme (news, shows)");
+    public static string Programme => L.T("Program (news, shows)");
     public static string EditCues => L.T("Edit cue points…");
     public static string Cue => L.T("CUE");
     public static string ScheduledTip => L.T("From the schedule: it goes into the playlist when it is due");

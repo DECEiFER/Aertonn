@@ -79,7 +79,7 @@ public sealed record Report(string Title, string Period, IReadOnlyList<string> C
                     entries.Select(e =>
                     {
                         var row = new List<string> { e.Start.ToString("yyyy-MM-dd"), e.Start.ToString("HH:mm:ss"), e.End?.ToString("HH:mm:ss") ?? "",
-                            Duration(e.Seconds), L.T(e.Type), L.T(e.Source), e.Event, e.Advertiser, e.Artist, e.Title, e.Album, e.Composer, e.Label, e.Isrc, e.Year, e.File };
+                            Duration(e.Seconds), AsRunLog.TypeLabel(e.Type), L.T(e.Source), e.Event, e.Advertiser, e.Artist, e.Title, e.Album, e.Composer, e.Label, e.Isrc, e.Year, e.File };
                         if (counted) row.Add(ListenersDb.At(listeners, e.Start)?.ToString(CultureInfo.InvariantCulture) ?? "");
                         return (IReadOnlyList<string>)row;
                     }).ToList(),
