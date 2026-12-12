@@ -17,9 +17,16 @@ public sealed class PlaylistRow : INotifyPropertyChanged
         set
         {
             if (Equals(_track, value)) return;
+            bool kindChanged = _track.Kind != value.Kind;
             _track = value;
             foreach (var name in new[] { nameof(Track), nameof(Title), nameof(Artist), nameof(HasArtist), nameof(Length), nameof(Intro), nameof(BitratePath), nameof(HasCues), nameof(ShowCueEditor), nameof(HasEvent), nameof(EventTag), nameof(EventTip), nameof(IsLocked), nameof(LockTip), nameof(IsTimed), nameof(TimedTip), nameof(IsAdBreak), nameof(IsJingleRow), nameof(IsProgramme), nameof(IsStreamRow), nameof(IsPause) })
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+            if (kindChanged)
+            {
+                foreach (var name in new[] { nameof(IsMusic), nameof(IsJingle), nameof(IsCommercial), nameof(IsStream) })
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+                ButtonsChanged();
+            }
         }
     }
 
@@ -116,7 +123,19 @@ public sealed class PlaylistRow : INotifyPropertyChanged
         }
     }
     /// <summary>The number shown: none for a scheduled preview (it isn't in the playlist yet).</summary>
-    public string NumberText => IsPreview ? "" : _number.ToString();
+    public string NumberText => IsPreview ? "" : _deck is { } deck ? $"{_number} {(char)('A' + deck)}" : _number.ToString();
+
+    int? _deck;
+    public int? Deck
+    {
+        get => _deck;
+        set
+        {
+            if (_deck == value) return;
+            _deck = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NumberText)));
+        }
+    }
 
     bool _isPlaying, _isNext, _isPlayed, _isEmptyBreak;
     /// <summary>A break shown ahead with no adverts booked: nothing will play.</summary>

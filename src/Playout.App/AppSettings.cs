@@ -92,6 +92,8 @@ public sealed class AppSettings
     public int PlaylistNextMinutes { get; set; } = 30;
     public bool ImportPlaylistDrops { get; set; }
     public bool KeepPlayedOnClear { get; set; }
+    /// <summary>Null keeps the previous-hour view and existing retention defaults. Minus one keeps all.</summary>
+    public int? RetainedPlayedTracks { get; set; }
     /// <summary>The daily playlists are kept made for today and this many days after (the playlist manager shows them).</summary>
     public int PlanDaysAhead { get; set; } = 2;
     /// <summary>The tab open beside the playlist: cartwall, library or folders.</summary>

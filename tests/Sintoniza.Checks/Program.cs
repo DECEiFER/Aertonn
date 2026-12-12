@@ -270,6 +270,9 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     Check(row.Intro == "", "playlist intro is blank when the cue is unset");
     row.Track = row.Track with { Cues = new CuePoints(Intro: 32.5) };
     Check(changed && row.Intro == 32.5.ToString("0.#"), "playlist intro updates in seconds when cue points change");
+    row.Number = 12;
+    row.Deck = 1;
+    Check(row.NumberText == "12 B", "a track's deck appears beside its playlist number");
 }
 {
     var db = LibraryDb.Open(new LibrarySettings { File = Path.Combine(work, "file-drops.db") });
@@ -337,6 +340,22 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     engine.SetFileTypes(new Dictionary<string, TrackKind>());
     Check(Wait(() => snapshot?.Items.Select(t => t.Kind).SequenceEqual([TrackClassifier.Classify(file), TrackKind.Programme]) == true, 3),
         "changing a library type refreshes the queued file without changing the scheduled type");
+}
+{
+    using var engine = NewEngine();
+    PlaylistSnapshot? snapshot = null;
+    engine.PlaylistChanged += value => snapshot = value;
+    engine.ConfigurePlayedRetention(-1);
+    engine.AddFiles(songs);
+    engine.Resume(2, play: false).GetAwaiter().GetResult();
+    Check(snapshot is { Items.Count: 4, Played.Count: 3 }, "Keep all retains played tracks at resume");
+    var next = snapshot?.NextId;
+    engine.ConfigurePlayedRetention(1);
+    Check(Wait(() => snapshot is { Items.Count: 2, Played.Count: 1 } && snapshot.NextId == next, 3),
+        "fixed history retains the requested count and keeps the next track in place");
+    engine.ConfigurePlayedRetention(0);
+    Check(Wait(() => snapshot is { Items.Count: 1, Played.Count: 0 } && snapshot.NextId == next, 3),
+        "zero retained tracks removes played history from the queue");
 }
 {
     using var engine = NewEngine();
@@ -1276,7 +1295,7 @@ Console.WriteLine("The on-air program (a library of its own)");
         applyScreen.Invoke(win, null);
         var deckA = win.FindControl<Playout.App.Controls.DeckPlayerView>("DeckA")!;
         var deckWave = deckA.FindControl<Playout.App.Controls.WaveformView>("ScrollingWave")!;
-        Check(deckWave.WindowSeconds == 24 && wave.WindowSeconds == 12,
+        Check(deckWave.WindowSeconds == 24 && wave.WindowSeconds == 10,
             "Deck and Solo use separate scrolling waveform windows");
         Check(deckWave.Mode == Playout.App.Controls.WaveformMode.Overview && !deckWave.AnimatePlayhead,
             "reduced motion also gives Deck mode a fixed waveform");

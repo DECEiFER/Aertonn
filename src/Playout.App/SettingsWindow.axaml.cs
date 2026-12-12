@@ -289,6 +289,10 @@ public partial class SettingsWindow : PageWindow
         NextMinutesBox.Value = Math.Clamp(settings.PlaylistNextMinutes, 0, 60);
         ImportPlaylistDropsBox.IsChecked = settings.ImportPlaylistDrops;
         KeepPlayedOnClearBox.IsChecked = settings.KeepPlayedOnClear;
+        PlayedRetentionBox.SelectedIndex = settings.RetainedPlayedTracks switch { null => 0, < 0 => 2, _ => 1 };
+        RetainedPlayedBox.Value = Math.Clamp(settings.RetainedPlayedTracks ?? 10, 0, 9999);
+        RetainedPlayedBox.IsVisible = PlayedRetentionBox.SelectedIndex == 1;
+        PlayedRetentionBox.SelectionChanged += (_, _) => RetainedPlayedBox.IsVisible = PlayedRetentionBox.SelectedIndex == 1;
         PlanDaysBox.Value = Math.Clamp(settings.PlanDaysAhead, 0, 14);
         ShowAlerts(settings.Alerts ?? new());
         BuildGpio(settings.Gpio ?? new());
@@ -1014,6 +1018,12 @@ public partial class SettingsWindow : PageWindow
         _settings.PlaylistNextMinutes = (int)(NextMinutesBox.Value ?? 30);
         _settings.ImportPlaylistDrops = ImportPlaylistDropsBox.IsChecked == true;
         _settings.KeepPlayedOnClear = KeepPlayedOnClearBox.IsChecked == true;
+        _settings.RetainedPlayedTracks = PlayedRetentionBox.SelectedIndex switch
+        {
+            1 => (int)(RetainedPlayedBox.Value ?? 10),
+            2 => -1,
+            _ => null,
+        };
         _settings.PlanDaysAhead = (int)(PlanDaysBox.Value ?? 2);
         _settings.Alerts = AlertsFromUi();
         _settings.Gpio = GpioFromUi();
@@ -1108,8 +1118,8 @@ public partial class SettingsWindow : PageWindow
         OnAirSign = OnAirSignBox.IsChecked == true,
         BlendWaveforms = BlendWaveformsBox.IsChecked == true,
         ReduceWaveformMotion = ReduceWaveformMotionBox.IsChecked == true,
-        SoloWaveformWindowSeconds = ScreenSettings.ClampWaveformWindow((double)(SoloWaveformWindowBox.Value ?? ScreenSettings.DefaultWaveformWindowSeconds)),
-        DeckWaveformWindowSeconds = ScreenSettings.ClampWaveformWindow((double)(DeckWaveformWindowBox.Value ?? ScreenSettings.DefaultWaveformWindowSeconds)),
+        SoloWaveformWindowSeconds = ScreenSettings.ClampWaveformWindow((double)(SoloWaveformWindowBox.Value ?? ScreenSettings.DefaultSoloWaveformWindowSeconds)),
+        DeckWaveformWindowSeconds = ScreenSettings.ClampWaveformWindow((double)(DeckWaveformWindowBox.Value ?? ScreenSettings.DefaultDeckWaveformWindowSeconds)),
         HiddenLamps = _lampBoxes.Where(b => b.Value.IsChecked != true).Select(b => b.Key).ToList(),
     };
 

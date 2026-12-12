@@ -30,6 +30,7 @@ public sealed class PlayoutEngine : IDisposable
     const double FillRetrySeconds = 5;     // how often to try again when fill music couldn't be added
     const int FillAttempts = 10;           // files tried at a time (some may be unreadable)
     const int KeepPlayed = 500;            // played items kept above the cursor when fill music grows the playlist
+    int? _playedRetention;
     const double EventFadeSeconds = 2;     // a hard scheduled event fades out what is on air over this
     static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(2); // a scheduled item this far past its latest start is left out
     const double StoppedBreakWarnSeconds = 10; // an ad break due while the player is stopped goes on air this long after the warning
@@ -2232,18 +2233,25 @@ public sealed class PlayoutEngine : IDisposable
         return null;
     }
 
-    /// <summary>
-    /// Fill music adds an item per song, so a station left in AUTO for weeks would grow the playlist without end:
-    /// keep only the last <see cref="KeepPlayed"/> played items above the one on air.
-    /// </summary>
+    /// <summary>Null uses the existing history policy. A negative limit retains all played items.</summary>
+    public void ConfigurePlayedRetention(int? limit) => Post(() =>
+    {
+        if (_playedRetention == limit) return;
+        _playedRetention = limit;
+        PlaylistUpdated();
+    });
+
+    // Fill uses the existing cap by default, so an unattended station's queue doesn't grow without end.
     void TrimPlayed()
     {
-        int extra = _cursorIndex - KeepPlayed;
+        if (_playedRetention is < 0) return;
+        int end = _cursorIndex + (_playedRetention != null && _current == null && _connecting == null ? 1 : 0);
+        int extra = end - (_playedRetention ?? KeepPlayed);
         if (extra <= 0) return;
         var gone = _playlist.Take(extra).ToList();
         // Above the cursor: played, or jumped over (they won't play now; the schedule's own were moved after the
         // jump). Not the one on air.
-        if (gone.Any(t => t.Id == _current?.Track.Id || t.Id == _connecting)) return;
+        if (gone.Any(t => t.Id == _current?.Track.Id || t.Id == _connecting || IsKept(t))) return;
         _playlist.RemoveRange(0, extra);
         foreach (var t in gone) _played.Remove(t.Id);
         _cursorIndex -= extra;
@@ -2736,6 +2744,7 @@ public sealed class PlayoutEngine : IDisposable
     /// <summary>Publish a snapshot and pre-open the next file so the crossfade point never waits on disk.</summary>
     void PlaylistUpdated()
     {
+        if (_playedRetention != null) TrimPlayed();
         if (Fill()) return; // Insert published the playlist
         var next = NextTrack();
         RearmMix();

@@ -392,7 +392,7 @@
                         </WrapPanel>
                     </Grid>
 
-                    <Grid DockPanel.Dock="Top" ColumnDefinitions="10,36,28,*,104,72,70,78,105" Margin="8,0,8,4">
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="10,48,28,*,104,72,70,78,105" Margin="8,0,8,4">
                         <TextBlock Grid.Column="1" Classes="caption" Text="#" />
                         <TextBlock Grid.Column="3" Classes="caption" Text="TITLE" />
                         <TextBlock Grid.Column="4" Classes="caption" Text="START" HorizontalAlignment="Right" />
@@ -409,13 +409,14 @@
                                 <DataTemplate x:DataType="app:PlaylistRow">
                                     <DockPanel>
                                     <!-- A new hour starts with this item (by the START times) -->
-                                    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Margin="0,2,0,7" IsVisible="{Binding HasHourMark}">
+                                    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,2,0,7" IsVisible="{Binding HasHourMark}">
                                         <Border Classes="hour-tag">
                                             <TextBlock Text="{Binding HourMark}" />
                                         </Border>
                                         <Border Grid.Column="1" Classes="hour-line" />
+                                        <TextBlock Grid.Column="2" Classes="caption" Text="TOP OF HOUR" Margin="8,0,0,0" VerticalAlignment="Center" />
                                     </Grid>
-                                    <Grid ColumnDefinitions="10,36,28,*,104,72,70,78,105" Classes="playlist-row"
+                                    <Grid ColumnDefinitions="10,48,28,*,104,72,70,78,105" Classes="playlist-row"
                                           Classes.playing="{Binding IsPlaying}"
                                           Classes.next="{Binding IsNext}"
                                           Classes.played="{Binding IsPlayed}"

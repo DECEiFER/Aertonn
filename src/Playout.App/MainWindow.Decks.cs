@@ -10,6 +10,7 @@ public partial class MainWindow
     PlaylistSnapshot? _deckQueueSnapshot;
     int _deckQueueStart = -1;
     readonly Track?[] _queuedDecks = new Track?[DeckOutputs.Count];
+    readonly Guid?[] _liveDeckRows = new Guid?[DeckOutputs.Count];
 
     void WireDeckPlayers()
     {
@@ -61,6 +62,7 @@ public partial class MainWindow
         if (DeckPlayers.IsVisible != decks)
         {
             _wavePlaybackId = -1;
+            foreach (var row in _rowsById.Values) row.Deck = decks ? row.Track.AssignedDeck : null;
             if (decks)
             {
                 _nextWave = null;
@@ -74,6 +76,7 @@ public partial class MainWindow
             else
             {
                 foreach (var player in _deckPlayers) player.ShowTrack(null, null, null);
+                Array.Clear(_liveDeckRows);
             }
         }
         DeckPlayers.IsVisible = decks;
@@ -111,6 +114,11 @@ public partial class MainWindow
         for (int i = 0; i < _deckPlayers.Length; i++)
         {
             var status = engine.GetDeckStatus(i);
+            Guid? live = status?.Track.Id;
+            if (_liveDeckRows[i] is { } old && old != live && _rowsById.TryGetValue(old, out var previous) && previous.Deck == i)
+                previous.Deck = previous.Track.AssignedDeck;
+            _liveDeckRows[i] = live;
+            if (live is { } id && _rowsById.TryGetValue(id, out var row)) row.Deck = i;
             var queued = _queuedDecks[i];
             bool nextHere = !repeating && queued != null && queued.Id == _snapshot?.NextId;
             _deckPlayers[i].ShowTrack(status, queued, engine, nextHere);

@@ -1260,9 +1260,8 @@ public partial class MainWindow : Window, IShowsProblems
     List<PlaylistRow> _order = new();
 
     /// <summary>
-    /// The rows to show. Never what played before the previous hour (days of it pile up; Reports has it). In the hour
-    /// view, from the previous hour to the first minutes of the next (Settings → Playlist), and always the item on
-    /// air; otherwise everything still to play. Items not yet timed (nothing playing) are shown.
+    /// Shows the configured played history, the current item, and the upcoming items inside the chosen hour view.
+    /// Items without estimated start times are shown.
     /// </summary>
     List<PlaylistRow> Visible(List<PlaylistRow> order)
     {
@@ -1272,10 +1271,15 @@ public partial class MainWindow : Window, IShowsProblems
         DateTime? to = _settings.PlaylistHourView && order.Any(r => r.IsPlaying)
             ? hour.AddHours(1).AddMinutes(Math.Clamp(_settings.PlaylistNextMinutes, 0, 60))
             : null;
+        int? retain = _settings.RetainedPlayedTracks;
+        var retainedRows = retain is >= 0
+            ? order.Where(r => r.IsPlayed).TakeLast(retain.Value).Select(r => r.Id).ToHashSet()
+            : null;
         return order.Where(r =>
         {
             if (r.IsPlaying) return true;
-            if (r.IsPlayed) return r.StartAt is { } played && played >= from; // old history without a time: hidden
+            if (r.IsPlayed)
+                return retain is < 0 || (retainedRows?.Contains(r.Id) ?? (r.StartAt is { } played && played >= from));
             return r.StartAt is not { } t || t >= from && (to == null || t < to);
         }).ToList();
     }
@@ -1486,6 +1490,8 @@ public partial class MainWindow : Window, IShowsProblems
             row.IsPlaying = t.Id == snap.CurrentId;
             row.IsNext = t.Id == snap.NextId;
             row.IsPlayed = !row.IsPlaying && snap.Played.Contains(t.Id);
+            int liveDeck = Array.IndexOf(_liveDeckRows, (Guid?)t.Id);
+            row.Deck = !_settings.DeckMode ? null : liveDeck >= 0 ? liveDeck : t.AssignedDeck;
             desired.Add(row);
         }
         foreach (var dead in _rowsById.Keys.Where(k => !alive.Contains(k)).ToList()) _rowsById.Remove(dead);
@@ -1678,7 +1684,8 @@ public partial class MainWindow : Window, IShowsProblems
                 : L.F("{0} items of daily playlist hours that have ended were left out", left));
         // What already played: the last few, to see what just went on air (each one put back is a file opened
         // again, slow over a network share; the as-run log has the rest).
-        int history = onAir + 1 - PlayedKeptAtStart;
+        int history = _settings.RetainedPlayedTracks is < 0
+            ? 0 : onAir + 1 - (_settings.RetainedPlayedTracks ?? PlayedKeptAtStart);
         if (history > 0)
         {
             items.RemoveRange(0, history);
@@ -2437,6 +2444,7 @@ public partial class MainWindow : Window, IShowsProblems
     void ApplySafety()
     {
         if (_engine == null) return;
+        _engine.ConfigurePlayedRetention(_settings.RetainedPlayedTracks);
         _engine.ConfigureSilence(_settings.Silence);
         Func<string?>? fill = null;
         if (_settings.FillEnabled)

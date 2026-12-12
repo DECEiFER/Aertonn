@@ -887,7 +887,16 @@
                                 <TextBlock Text="minutes of the next hour." VerticalAlignment="Center" />
                             </StackPanel>
                             <TextBlock Classes="note" Margin="0,4,0,0"
-                                       Text="With it off, everything still to play. Either way, what played before the hour before isn't shown (it's in Reports)." />
+                                       Text="With This hour off, the playlist shows everything still to play. Played tracks are always available in Reports." />
+                            <WrapPanel ItemSpacing="8" LineSpacing="6" Margin="0,8,0,0">
+                                <TextBlock Text="Played tracks to keep" VerticalAlignment="Center" />
+                                <ComboBox x:Name="PlayedRetentionBox" MinWidth="170">
+                                    <ComboBoxItem Content="Previous hour" />
+                                    <ComboBoxItem Content="Fixed number" />
+                                    <ComboBoxItem Content="Keep all" />
+                                </ComboBox>
+                                <NumericUpDown x:Name="RetainedPlayedBox" Minimum="0" Maximum="9999" Increment="1" FormatString="0" Width="100" />
+                            </WrapPanel>
                             <CheckBox x:Name="ImportPlaylistDropsBox" Margin="0,8,0,0" Content="Ask for categories and import options for new files dropped on the playlist" />
                             <CheckBox x:Name="KeepPlayedOnClearBox" Margin="0,8,0,0" Content="Keep played items when clearing the playlist" />
                         </StackPanel>

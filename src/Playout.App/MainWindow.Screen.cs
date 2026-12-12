@@ -12,7 +12,8 @@ namespace Playout.App;
 /// <summary>What the on-air screen shows besides the deck (this computer's: Settings → Screen).</summary>
 public sealed class ScreenSettings
 {
-    internal const int DefaultWaveformWindowSeconds = 12;
+    internal const int DefaultSoloWaveformWindowSeconds = 10;
+    internal const int DefaultDeckWaveformWindowSeconds = 12;
     internal const int MinWaveformWindowSeconds = 6;
     internal const int MaxWaveformWindowSeconds = 60;
 
@@ -28,8 +29,8 @@ public sealed class ScreenSettings
     public bool BlendWaveforms { get; set; }
     public bool ReduceWaveformMotion { get; set; }
     public ClockFormats ClockFormats { get; set; } = new();
-    public int SoloWaveformWindowSeconds { get; set; } = DefaultWaveformWindowSeconds;
-    public int DeckWaveformWindowSeconds { get; set; } = DefaultWaveformWindowSeconds;
+    public int SoloWaveformWindowSeconds { get; set; } = DefaultSoloWaveformWindowSeconds;
+    public int DeckWaveformWindowSeconds { get; set; } = DefaultDeckWaveformWindowSeconds;
     /// <summary>A red ON AIR / MIC LIVE sign while the mic is open or a live show or input is on air.</summary>
     public bool OnAirSign { get; set; } = true;
 }
