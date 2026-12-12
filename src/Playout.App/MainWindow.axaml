@@ -431,7 +431,7 @@
                                         <Border Grid.ColumnSpan="9" Classes="programme-bg" IsVisible="{Binding IsProgramme}" />
                                         <Border Grid.ColumnSpan="9" Classes="stream-bg" IsVisible="{Binding IsStreamRow}" />
                                         <Border Grid.ColumnSpan="9" Classes="programme-bg" IsVisible="{Binding IsPause}" />
-                                        <Border Grid.ColumnSpan="9" Classes="row-bg" IsVisible="{Binding IsPlaying}" />
+                                        <Border Grid.ColumnSpan="9" Classes="row-bg" Background="{Binding OnAirBackground}" IsVisible="{Binding IsPlaying}" />
                                         <c:ProgressFill Grid.ColumnSpan="9" Classes="row-progress" Value="{Binding Progress}"
                                                         IsVisible="{Binding IsPlaying}" />
                                         <Border Classes="row-marker" HorizontalAlignment="Left" />

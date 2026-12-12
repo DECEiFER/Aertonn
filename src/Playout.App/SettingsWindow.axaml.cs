@@ -284,6 +284,7 @@ public partial class SettingsWindow : PageWindow
         {
             AdBreak = settings.PlaylistColors?.AdBreak, Jingle = settings.PlaylistColors?.Jingle, Programme = settings.PlaylistColors?.Programme,
             Stream = settings.PlaylistColors?.Stream, Music = settings.PlaylistColors?.Music, OnAir = settings.PlaylistColors?.OnAir,
+            OnAirByType = settings.PlaylistColors?.OnAirByType is { } colors ? new(colors) : new(),
         };
         BuildColourRows();
         NextMinutesBox.Value = Math.Clamp(settings.PlaylistNextMinutes, 0, 60);
@@ -800,20 +801,50 @@ public partial class SettingsWindow : PageWindow
     void BuildColourRows()
     {
         ColourRows.Children.Clear();
+        OnAirColourRows.Children.Clear();
+        var refreshOnAir = new List<Action>();
         foreach (var kind in PlaylistLook.Kinds)
+            AddRow(ColourRows, L.T(kind.Label), () => kind.Get(_colors), () => kind.Default, value =>
+            {
+                kind.Set(_colors, value);
+                if (kind.Key == "OnAirRowBg")
+                    foreach (var refresh in refreshOnAir) refresh();
+            });
+
+        foreach (var type in Enum.GetValues<TrackKind>())
+        {
+            string label = type switch
+            {
+                TrackKind.Stream => L.T("Stream"),
+                TrackKind.Pause => L.T("Pause"),
+                _ => LibraryRow.TypeName(type),
+            };
+            refreshOnAir.Add(AddRow(OnAirColourRows, label, () => _colors.OnAirByType.GetValueOrDefault(type),
+                () => _colors.OnAir ?? PlaylistLook.DefaultOnAir, value =>
+                {
+                    if (value == null) _colors.OnAirByType.Remove(type);
+                    else _colors.OnAirByType[type] = value;
+                }));
+        }
+
+        Action AddRow(Panel host, string labelText, Func<string?> get, Func<string> fallback, Action<string?> set)
         {
             var swatch = new Border { Width = 34, Height = 24, CornerRadius = new CornerRadius(4), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) };
             var hex = new TextBox { Width = 110 };
+            bool updating = false;
             void Show()
             {
-                string value = kind.Get(_colors) ?? kind.Default;
+                string value = get() ?? fallback();
                 swatch.Background = new SolidColorBrush(PlaylistLook.Parse(value) ?? Colors.Transparent);
-                if (hex.Text != value) hex.Text = value;
+                if (hex.Text == value) return;
+                updating = true;
+                hex.Text = value;
+                updating = false;
             }
             hex.TextChanged += (_, _) =>
             {
-                if (PlaylistLook.Parse(hex.Text) is not { }) return;
-                kind.Set(_colors, hex.Text!.Trim().Equals(kind.Default, StringComparison.OrdinalIgnoreCase) ? null : hex.Text.Trim());
+                if (updating || PlaylistLook.Parse(hex.Text) is not { }) return;
+                set(hex.Text!.Trim());
                 Show();
             };
             var presets = new WrapPanel { ItemSpacing = 4, LineSpacing = 4 };
@@ -822,23 +853,24 @@ public partial class SettingsWindow : PageWindow
                 var b = new Button { Width = 22, Height = 22, Padding = new Thickness(0), Background = new SolidColorBrush(Color.Parse(tint)),
                     BorderBrush = Brushes.DimGray, BorderThickness = new Thickness(1) };
                 ToolTip.SetTip(b, tint == "#00000000" ? L.T("None") : tint);
-                b.Click += (_, _) => { kind.Set(_colors, tint.Equals(kind.Default, StringComparison.OrdinalIgnoreCase) ? null : tint); Show(); };
+                b.Click += (_, _) => { set(tint); Show(); };
                 presets.Children.Add(b);
             }
             var reset = new Button { Content = L.T("Default") };
-            reset.Click += (_, _) => { kind.Set(_colors, null); Show(); };
+            reset.Click += (_, _) => { set(null); Show(); };
             var line = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8 };
             line.Children.Add(swatch);
             line.Children.Add(hex);
             line.Children.Add(reset);
             line.Children.Add(presets);
             var row = new StackPanel { Spacing = 4 };
-            var label = new TextBlock { Text = L.T(kind.Label) };
+            var label = new TextBlock { Text = labelText };
             label.Classes.Add("label");
             row.Children.Add(label);
             row.Children.Add(line);
-            ColourRows.Children.Add(row);
+            host.Children.Add(row);
             Show();
+            return Show;
         }
     }
 

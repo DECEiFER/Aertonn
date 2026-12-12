@@ -1,4 +1,6 @@
 {
+ "On-air backgrounds by type": "Fonds à l’antenne par type",
+ "Default uses the general on-air color.": "Par défaut utilise la couleur générale à l’antenne.",
  "Ending outline warning (seconds)": "Avertissement de fin par contour (secondes)",
  "Intro outline warning (seconds)": "Avertissement d’intro par contour (secondes)",
  "Zero turns off the warning. Reduce waveform motion keeps the warning outline steady.": "Zéro désactive l’avertissement. La réduction des animations de la forme d’onde garde le contour fixe.",

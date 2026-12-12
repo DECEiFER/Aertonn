@@ -1311,6 +1311,7 @@ public partial class MainWindow : Window, IShowsProblems
         {
             row.HourMark = FormatHourMark(row, today, ref lastHour);
             row.ApplyTextLayout(_settings.Screen);
+            if (row.IsPlaying) row.OnAirBackground = PlaylistLook.OnAirBrush(row.Track.Kind);
         }
         if (!visible.SequenceEqual(_rows))
         {

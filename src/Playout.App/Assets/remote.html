@@ -354,7 +354,7 @@ document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
 // ───────────── What is on air (every second) ─────────────
 const kindIcon = (k, currency) => k === "commercial" ? `<span class="currency">${esc(currency)}</span>`
   : `<svg><use href="#i-${k === "music" ? "music" : k === "jingle" ? "jingle" : k === "stream" ? "stream" : "mic"}"/></svg>`;
-const rowBg = (i, c) => !c ? "" : i.playing ? c.OnAirRowBg : i.adBreak ? c.BreakRowBg : i.kind === "jingle" ? c.JingleRowBg
+const rowBg = (i, c, onAir) => !c ? "" : i.playing ? (onAir?.[i.kind] ?? c.OnAirRowBg) : i.adBreak ? c.BreakRowBg : i.kind === "jingle" ? c.JingleRowBg
   : i.kind === "stream" ? c.StreamRowBg : i.kind === "programme" || i.kind === "voice" ? c.ProgrammeRowBg : c.MusicRowBg;
 
 async function refresh() {
@@ -398,7 +398,7 @@ async function refresh() {
   const c = s.rowColors;
   $("rows").innerHTML = (s.next || []).map(i => `${i.hourMark ? `<div class="hour"><span>${esc(i.hourMark)}</span><i></i></div>` : ""}
     <div class="row${i.playing ? " playing" : ""}${i.next ? " next" : ""}${i.preview ? " preview" : ""}${i.overHour ? " over" : ""}${openRow && openRow === i.id ? " open" : ""}"
-         data-id="${esc(i.id || "")}" style="background:${rowBg(i, c)}">
+         data-id="${esc(i.id || "")}" style="background:${rowBg(i, c, s.onAirColors)}">
       ${i.playing ? `<div class="progress" id="rowProgress"></div>` : ""}
       <span class="marker"></span>
       <span class="muted digits">${esc(i.number)}</span>

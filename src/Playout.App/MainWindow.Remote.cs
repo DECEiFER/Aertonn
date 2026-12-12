@@ -111,6 +111,7 @@ public partial class MainWindow : IRemoteHandler
             requests = _requests.Select(r => new { id = r.Id.ToString(), song = r.Display, dedication = r.Dedication, by = r.TakenBy, at = _settings.Screen.ClockFormats.Time(r.At, seconds: false) }).ToList(),
             currency = PlaylistRow.Currency,
             words = new { scheduled = Strings.Scheduled, wontPlay = Strings.WontPlay, cue = Strings.Cue },
+            onAirColors = Enum.GetValues<TrackKind>().ToDictionary(k => k.ToString().ToLowerInvariant(), k => Css(PlaylistLook.OnAirBrush(k).Color)),
             rowColors = PlaylistLook.Kinds.ToDictionary(k => k.Key, k => Css(
                 Avalonia.Application.Current?.Resources.TryGetValue(k.Key, out var v) == true && v is Avalonia.Media.ISolidColorBrush b ? b.Color : Avalonia.Media.Color.Parse(k.Default))),
         };

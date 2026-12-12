@@ -929,6 +929,9 @@
                         <StackPanel x:Name="ColourRows" Spacing="12" />
                         <TextBlock Classes="note"
                                    Text="Click a colour, or type one (#RRGGBB). Default puts the original back. Dark colours keep the text easy to read." />
+                            <TextBlock Classes="label" Text="On-air backgrounds by type" />
+                            <TextBlock Classes="note" Text="Default uses the general on-air color." />
+                            <StackPanel x:Name="OnAirColourRows" Spacing="12" />
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
