@@ -1079,6 +1079,17 @@ public sealed class PlayoutEngine : IDisposable
         PublishPlaylist();
     });
 
+    public void MovePlaylistMarker(Guid from, Guid to) => Post(() =>
+    {
+        int source = _playlist.FindIndex(t => t.Id == from);
+        int destination = _playlist.FindIndex(t => t.Id == to);
+        if (source < 0 || destination < 0 || _playlist[source].PlaylistMarker is not { } marker ||
+            _playlist[destination].PlaylistMarker != null) return;
+        _playlist[source] = _playlist[source] with { PlaylistMarker = null };
+        _playlist[destination] = _playlist[destination] with { PlaylistMarker = marker };
+        PublishPlaylist();
+    });
+
     /// <summary>
     /// Move items (kept in their current order) so they sit before the item now at
     /// <paramref name="insertAt"/>; an index past the end moves them to the bottom.

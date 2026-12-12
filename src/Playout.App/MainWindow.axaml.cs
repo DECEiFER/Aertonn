@@ -262,9 +262,25 @@ public partial class MainWindow : Window, IShowsProblems
                 row.PlaylistMarker ?? "", _ => null);
             if (label != null) engine.SetPlaylistMarker(row.Id, label);
         };
+        Guid? markerToMove = null;
+        var moveMarker = new MenuItem { Header = L.T("Move marker…") };
+        moveMarker.Click += (_, _) =>
+        {
+            if (_locked || Playlist.SelectedItem is not PlaylistRow { IsPreview: false, HasPlaylistMarker: true } row) return;
+            markerToMove = row.Id;
+            LastLog.Text = L.T("Right-click the destination track and choose Place marker here.");
+        };
+        var placeMarker = new MenuItem { Header = L.T("Place marker here") };
+        placeMarker.Click += (_, _) =>
+        {
+            if (_locked || _engine is not { } engine || markerToMove is not { } source ||
+                Playlist.SelectedItem is not PlaylistRow { IsPreview: false, HasPlaylistMarker: false } row) return;
+            engine.MovePlaylistMarker(source, row.Id);
+            markerToMove = null;
+        };
         var remove = new MenuItem { Header = L.T("Remove"), InputGesture = new KeyGesture(Key.Delete) };
         remove.Click += (_, _) => RemoveSelected();
-        Playlist.ContextMenu = new ContextMenu { Items = { editCues, editSegue, editTags, editPause, marker, remove } };
+        Playlist.ContextMenu = new ContextMenu { Items = { editCues, editSegue, editTags, editPause, marker, moveMarker, placeMarker, remove } };
         Playlist.ContextMenu.Opening += (_, _) =>
         {
             // Only what can be done to the row: a scheduled one still to come is changed in Aertonn Production; a stream has no file.
@@ -275,6 +291,9 @@ public partial class MainWindow : Window, IShowsProblems
             editPause.IsVisible = row is { IsPause: true };
             editPause.IsEnabled = row is { IsPause: true, IsPlaying: false, IsPlayed: false, IsPreview: false };
             marker.IsEnabled = !_locked && row is { IsPreview: false };
+            moveMarker.IsVisible = marker.IsEnabled && row is { HasPlaylistMarker: true };
+            placeMarker.IsVisible = marker.IsEnabled && row is { HasPlaylistMarker: false } &&
+                markerToMove is { } source && _rowsById.TryGetValue(source, out var from) && from.HasPlaylistMarker;
         };
 
         Playlist.KeyDown += (_, e) =>
