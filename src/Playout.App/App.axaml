@@ -99,6 +99,12 @@
         <Style Selector="Border.badge.intro">
             <Setter Property="Background" Value="#1F6F4A" />
         </Style>
+        <Style Selector="Border.badge.intro2">
+            <Setter Property="Background" Value="#225472" />
+        </Style>
+        <Style Selector="Border.badge.intro3">
+            <Setter Property="Background" Value="#5A5023" />
+        </Style>
         <Style Selector="Border.badge.outro">
             <Setter Property="Background" Value="#5B3F99" />
         </Style>

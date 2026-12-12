@@ -1,4 +1,11 @@
 {
+ "Ending outline warning (seconds)": "Avertissement de fin par contour (secondes)",
+ "Intro outline warning (seconds)": "Avertissement d’intro par contour (secondes)",
+ "Zero turns off the warning. Reduce waveform motion keeps the warning outline steady.": "Zéro désactive l’avertissement. La réduction des animations de la forme d’onde garde le contour fixe.",
+ "INTRO 2": "INTRO 2",
+ "Optional end of another talk-over section.": "Fin facultative d’une autre section où l’on peut parler.",
+ "INTRO 3": "INTRO 3",
+ "Intro cues must be in time order.": "Les repères d’intro doivent être dans l’ordre chronologique.",
  "Playlist columns": "Colonnes de la liste de lecture",
  "Columns": "Colonnes",
  "Length": "Durée",

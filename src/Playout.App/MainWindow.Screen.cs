@@ -40,6 +40,8 @@ public sealed class ScreenSettings
     public bool HidePlaylistLength { get; set; }
     public bool HidePlaylistIntro { get; set; }
     public bool HidePlaylistBitrate { get; set; }
+    public int DeckEndWarningSeconds { get; set; }
+    public int DeckIntroWarningSeconds { get; set; }
     /// <summary>A red ON AIR / MIC LIVE sign while the mic is open or a live show or input is on air.</summary>
     public bool OnAirSign { get; set; } = true;
 }
@@ -146,6 +148,23 @@ public partial class MainWindow
     {
         int window = _settings.Screen.SoloWaveformWindowSeconds = ScreenSettings.ClampWaveformWindow(seconds);
         WaveMain.WindowSeconds = window;
+    }
+
+    static readonly IBrush DeckEndWarning = new SolidColorBrush(Color.Parse("#FF6B70"));
+
+    IBrush? DeckWarningBrush(PlayerStatus status)
+    {
+        var screen = _settings.Screen;
+        if (status.State != PlayerState.Playing || status.Current is not { IsOpenEnded: false } track) return null;
+        // A low-frequency pulse, with a solid outline when reduced motion is selected.
+        if (!screen.ReduceWaveformMotion && Environment.TickCount64 / 500 % 2 != 0) return null;
+        double end = Math.Min(track.End, status.Length);
+        double remaining = end - status.Position;
+        if (remaining > 0 && remaining <= screen.DeckEndWarningSeconds) return DeckEndWarning;
+        if (track.Cues?.NextIntro(status.Position, end) is { } intro &&
+            intro.At - status.Position <= screen.DeckIntroWarningSeconds)
+            return Controls.WaveformView.IntroBrush(intro.Number);
+        return null;
     }
 
     void SetDeckWaveformWindow(double seconds)

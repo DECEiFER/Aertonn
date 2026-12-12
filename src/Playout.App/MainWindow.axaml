@@ -180,6 +180,8 @@
                                                 ToolTip.Tip="Double-click to seek within the track on air" />
                             </Grid>
                         </Grid>
+                        <Border x:Name="SoloWarningFrame" Grid.ColumnSpan="2" BorderThickness="3" CornerRadius="6"
+                                IsVisible="False" IsHitTestVisible="False" />
                     </Grid>
 
                     <Grid x:Name="DeckPlayers" Grid.Row="1" Grid.RowSpan="3" ColumnDefinitions="*,*,*"
@@ -198,7 +200,7 @@
                                 <TextBlock x:Name="Elapsed" Classes="digits" Text="00:00" FontSize="30" FontWeight="SemiBold" />
                             </StackPanel>
                             <StackPanel x:Name="IntroInfo" Classes="cue-time" IsVisible="False">
-                                <TextBlock Classes="caption" Text="INTRO" Foreground="#3ECF8E" />
+                                <TextBlock x:Name="IntroCueLabel" Classes="caption" Text="INTRO" Foreground="#3ECF8E" />
                                 <TextBlock x:Name="IntroTime" Classes="digits" />
                             </StackPanel>
                         </StackPanel>

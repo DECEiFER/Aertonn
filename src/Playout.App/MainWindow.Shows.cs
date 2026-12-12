@@ -224,8 +224,7 @@ public partial class MainWindow
         var st = _engine?.GetStatus() ?? default;
         var on = st.State == PlayerState.Stopped ? null : st.Current;
         double end = on != null ? Math.Min(on.End, st.Length) : 0;
-        // Talk-up: until the vocals come in (the Intro marker).
-        double? talkUp = on?.Cues?.Intro is { } intro && intro > st.Position ? intro - st.Position : null;
+        double? talkUp = on?.Cues?.NextIntro(st.Position, end) is { } intro ? intro.At - st.Position : null;
         var next = new List<Track>();
         if (_snapshot is { } snap)
         {

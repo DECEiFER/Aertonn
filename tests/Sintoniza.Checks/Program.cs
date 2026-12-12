@@ -330,6 +330,12 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     db.SetTrackType([restoredId], null);
     Check(db.GetByPath(path)?.FileType == TrackClassifier.Classify(path) && !db.TrackTypes().ContainsKey(path),
         "clearing a type restores the original folder classification");
+    var ramps = new CuePoints(Intro: 1) { Intro2 = 2, Intro3 = 3 };
+    db.SetCues(path, ramps);
+    db.SetCues(path, new CuePoints(Mix: 3, Auto: true));
+    Check(db.GetCues(path) == ramps && db.CueChanges(null).Any(c => c.Path == path && c.Cues == ramps) &&
+        ramps.NextIntro(1, 4) == (2, 2d) && ramps.NextIntro(2, 4) == (3, 3d) && ramps.NextIntro(3, 4) == null,
+        "all intro cues sync, survive auto cueing, and advance in playback order");
 }
 {
     using var engine = NewEngine();

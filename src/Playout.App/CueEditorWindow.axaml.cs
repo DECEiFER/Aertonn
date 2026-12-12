@@ -16,7 +16,8 @@ namespace Playout.App;
 /// </summary>
 public partial class CueEditorWindow : Window
 {
-    enum Marker { CueIn, Intro, Outro, Mix, CueOut }
+    enum Marker { CueIn, Intro, Outro, Mix, CueOut, Intro2, Intro3 }
+    static readonly Marker[] EditorOrder = [Marker.CueIn, Marker.Intro, Marker.Intro2, Marker.Intro3, Marker.Outro, Marker.Mix, Marker.CueOut];
 
     static readonly (Marker Marker, string Name, string Color, string Help)[] Rows =
     [
@@ -25,6 +26,8 @@ public partial class CueEditorWindow : Window
         (Marker.Outro, L.T("Outro"), "#B392F0", L.T("Start of the ending. Countdown to the end from here, to talk over the close.")),
         (Marker.Mix, L.T("Mix"), "#F5A524", L.T("The next item starts here and this one plays on to Cue Out. Empty = normal crossfade.")),
         (Marker.CueOut, L.T("Cue Out"), "#E7E9EE", L.T("Playback stops here. Cuts silence or a long fade at the end.")),
+        (Marker.Intro2, L.T("INTRO 2"), "#64C7F5", L.T("Optional end of another talk-over section.")),
+        (Marker.Intro3, L.T("INTRO 3"), "#E8DA75", L.T("Optional end of another talk-over section.")),
     ];
 
     readonly SegueHost _host = null!;
@@ -116,7 +119,8 @@ public partial class CueEditorWindow : Window
                     if (!IsVisible) return;
                     CommitFocusedBox();
                     cues = CueDetector.Detect(wave, Current());
-                    if (cues.Intro == null && intro is { } at && at >= (cues.CueIn ?? 0) && at < (cues.CueOut ?? wave.Duration))
+                    double firstLimit = cues.Intro2 ?? cues.Intro3 ?? cues.Outro ?? (cues.CueOut ?? wave.Duration);
+                    if (cues.Intro == null && intro is { } at && at >= (cues.CueIn ?? 0) && at < firstLimit)
                         cues = cues with { Intro = at };
                 }
                 finally { AutoButton.IsEnabled = true; }
@@ -175,18 +179,21 @@ public partial class CueEditorWindow : Window
         _values[(int)Marker.Outro] = c.Outro;
         _values[(int)Marker.Mix] = c.Mix;
         _values[(int)Marker.CueOut] = c.CueOut;
+        _values[(int)Marker.Intro2] = c.Intro2;
+        _values[(int)Marker.Intro3] = c.Intro3;
     }
 
-    CuePoints Current() => new(
+    CuePoints Current() => new CuePoints(
         _values[(int)Marker.CueIn], _values[(int)Marker.Intro], _values[(int)Marker.Outro],
-        _values[(int)Marker.Mix], _values[(int)Marker.CueOut]);
+        _values[(int)Marker.Mix], _values[(int)Marker.CueOut])
+        { Intro2 = _values[(int)Marker.Intro2], Intro3 = _values[(int)Marker.Intro3] };
 
     void BuildMarkerRows()
     {
-        for (int i = 0; i < Rows.Length; i++)
+        foreach (var marker in EditorOrder)
         {
-            int index = i;
-            var (_, name, color, help) = Rows[i];
+            int index = (int)marker;
+            var (_, name, color, help) = Rows[index];
             var brush = new SolidColorBrush(Color.Parse(color));
 
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("14,80,100,8,Auto,6,Auto,6,Auto,16,*") };
@@ -206,7 +213,7 @@ public partial class CueEditorWindow : Window
                 Commit(index);
                 e.Handled = true;
             };
-            _boxes[i] = box;
+            _boxes[index] = box;
             Add(grid, 2, box);
 
             var set = SmallButton(L.T("Set"), L.F("Put {0} at the playhead", name));
@@ -321,9 +328,17 @@ public partial class CueEditorWindow : Window
         double cueIn = _values[(int)Marker.CueIn] ?? 0;
         double cueOut = _values[(int)Marker.CueOut] ?? _length;
         if (cueIn >= cueOut) return L.T("Cue In must be before Cue Out.");
-        if (_values[(int)Marker.Intro] is { } intro && (intro < cueIn || intro >= cueOut)) return L.T("Intro must be between Cue In and Cue Out.");
-        if (_values[(int)Marker.Outro] is { } outro && (outro <= cueIn || outro >= cueOut)) return L.T("Outro must be between Cue In and Cue Out.");
-        if (_values[(int)Marker.Intro] >= _values[(int)Marker.Outro]) return L.T("Intro must be before Outro.");
+        var outro = _values[(int)Marker.Outro];
+        if (outro is { } ending && (ending <= cueIn || ending >= cueOut)) return L.T("Outro must be between Cue In and Cue Out.");
+        double? previousIntro = null;
+        foreach (var marker in new[] { Marker.Intro, Marker.Intro2, Marker.Intro3 })
+        {
+            if (_values[(int)marker] is not { } intro) continue;
+            if (intro < cueIn || intro >= cueOut) return L.T("Intro must be between Cue In and Cue Out.");
+            if (previousIntro >= intro) return L.T("Intro cues must be in time order.");
+            if (intro >= outro) return L.T("Intro must be before Outro.");
+            previousIntro = intro;
+        }
         if (_values[(int)Marker.Mix] is { } mix && (mix < cueIn || mix > cueOut)) return L.T("Mix must be between Cue In and Cue Out.");
         return null;
     }

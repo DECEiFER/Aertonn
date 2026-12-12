@@ -13,6 +13,7 @@ public partial class DeckPlayerView : UserControl
     long _playbackId;
     bool _isCurrent;
     bool _dropTarget;
+    IBrush? _warning;
     Track? _track;
 
     public DeckPlayerView()
@@ -55,9 +56,14 @@ public partial class DeckPlayerView : UserControl
         UpdateBorder();
     }
 
-    void UpdateBorder() => Frame.BorderBrush = _dropTarget ? DropBorder : _isCurrent ? ActiveBorder : InactiveBorder;
+    void UpdateBorder()
+    {
+        Frame.BorderBrush = _dropTarget ? DropBorder : _isCurrent ? ActiveBorder : InactiveBorder;
+        WarningFrame.IsVisible = _warning != null && !_dropTarget;
+        WarningFrame.BorderBrush = _warning;
+    }
 
-    internal void ShowTrack(PlayoutDeckStatus? status, Track? queued, PlayoutEngine? engine, bool next = false)
+    internal void ShowTrack(PlayoutDeckStatus? status, Track? queued, PlayoutEngine? engine, bool next = false, IBrush? warning = null)
     {
         var track = status?.Track ?? queued;
         long id = status?.PlaybackId ?? 0;
@@ -71,6 +77,7 @@ public partial class DeckPlayerView : UserControl
         _track = track;
 
         _isCurrent = status?.IsCurrent == true;
+        _warning = _isCurrent ? warning : null;
         StateLabel.Text = status switch
         {
             { State: PlayerState.Paused } => L.T("PAUSED"),

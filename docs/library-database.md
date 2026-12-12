@@ -9,7 +9,7 @@ is the contract they rely on.
 What stays on each computer: its settings (audio devices, the database login…), and, so the station keeps playing
 when the database can't be reached, the playout's playlist and a copy of the last schedule it read.
 
-Schema version **35**. The scripts that create the tables are
+Schema version **36**. The scripts that create the tables are
 [`sqlite-1.sql`](../src/Playout.Library/Schema/sqlite-1.sql) and
 [`mysql-1.sql`](../src/Playout.Library/Schema/mysql-1.sql), then
 [`sqlite-2.sql`](../src/Playout.Library/Schema/sqlite-2.sql) and
@@ -133,7 +133,7 @@ One row per audio file.
 | `missing` | 0/1 | 1 = not found, but kept (only when the row can't be deleted). A scan takes files that are gone out of the library: deleted files, and every song of a deleted folder. Moved and renamed files are followed and keep their row |
 | `added_at`, `updated_at` | time | |
 | `search` | text | what search matches against. **Insert `''`**: the app fills it in (lower case, accents removed) when it opens the library |
-| `cue_in`, `intro`, `outro`, `mix`, `cue_out` | real, null | cue points in seconds from the start of the file; null = not set (see the README) |
+| `cue_in`, `intro`, `intro_2`, `intro_3`, `outro`, `mix`, `cue_out` | real, null | cue points in seconds from the start of the file; null = not set (see the README) |
 | `erc_portuguese` | 0/1, null | ERC: Portuguese music (Lei da Rádio art. 41.º); null: as its categories say |
 | `erc_nationality` | text, null | ERC: the performer's country, as the ERC's code (`045` = Portugal); null: as its categories say |
 | `erc_release` | text, null | ERC: first edition, `yyyy-mm-dd`, `yyyy-mm` or `yyyy`; null: the `year` |

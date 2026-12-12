@@ -13,8 +13,11 @@ public enum WaveformMode { Scrolling, Overview }
 /// <summary>Marker positions to draw, in seconds from the start of the file. <see cref="Mix"/> is where the next item starts.</summary>
 public readonly record struct CueMarkers(double CueIn, double? Intro, double? Outro, double Mix, double CueOut, bool MixIsMarker)
 {
+    public double? Intro2 { get; init; }
+    public double? Intro3 { get; init; }
     public static CueMarkers For(Track t, double crossfade) =>
-        new(t.Start, t.Cues?.Intro, t.Cues?.Outro, t.MixPoint(crossfade), t.End, t.Cues?.Mix != null);
+        new CueMarkers(t.Start, t.Cues?.Intro, t.Cues?.Outro, t.MixPoint(crossfade), t.End, t.Cues?.Mix != null)
+            { Intro2 = t.Cues?.Intro2, Intro3 = t.Cues?.Intro3 };
 }
 
 /// <summary>
@@ -46,6 +49,12 @@ public sealed class WaveformView : Control
     static readonly IBrush Playhead = new ImmutableSolidColorBrush(Colors.White);
     static readonly IBrush IntroZone = new ImmutableSolidColorBrush(Color.Parse("#3ECF8E"), 0.14);
     static readonly IBrush IntroLine = new ImmutableSolidColorBrush(Color.Parse("#3ECF8E"));
+    static readonly IBrush Intro2Zone = new ImmutableSolidColorBrush(Color.Parse("#64C7F5"), 0.14);
+    static readonly IBrush Intro2Line = new ImmutableSolidColorBrush(Color.Parse("#64C7F5"));
+    static readonly IBrush Intro3Zone = new ImmutableSolidColorBrush(Color.Parse("#E8DA75"), 0.14);
+    static readonly IBrush Intro3Line = new ImmutableSolidColorBrush(Color.Parse("#E8DA75"));
+    internal static IBrush IntroBrush(int number) => number switch { 2 => Intro2Line, 3 => Intro3Line, _ => IntroLine };
+    internal static string IntroLabel(int number) => number switch { 2 => L.T("INTRO 2"), 3 => L.T("INTRO 3"), _ => L.T("INTRO") };
     static readonly IBrush OutroLine = new ImmutableSolidColorBrush(Color.Parse("#B392F0"));
     static readonly IBrush CueLine = new ImmutableSolidColorBrush(Color.Parse("#E7E9EE"));
     static readonly IBrush Trimmed = new ImmutableSolidColorBrush(Color.Parse("#0B0D11"), 0.72);
@@ -256,7 +265,7 @@ public sealed class WaveformView : Control
                 if (_cuePoints[i] is not { } at) continue;
                 var grip = CueGrip(i, at);
                 if (grip.X < 0 || grip.X > b.Width) continue;
-                var color = i switch { 1 => IntroLine, 2 => OutroLine, 3 => MixLine, _ => CueLine };
+                var color = i switch { 1 => IntroLine, 2 => OutroLine, 3 => MixLine, 5 => Intro2Line, 6 => Intro3Line, _ => CueLine };
                 if (at == 0 || at >= _duration) Line(ctx, b, grip.X, color, null);
                 ctx.FillRectangle(color, new Rect(grip.X - 3, grip.Y - 4, 6, 8), 2);
             }
@@ -364,6 +373,8 @@ public sealed class WaveformView : Control
     {
         if (markers is not { } m) return;
         if (m.Intro is { } intro && intro > m.CueIn) Band(ctx, b, x(m.CueIn), x(Math.Min(intro, m.CueOut)), IntroZone);
+        if (m.Intro2 is { } intro2) Band(ctx, b, x(m.Intro ?? m.CueIn), x(Math.Min(intro2, m.CueOut)), Intro2Zone);
+        if (m.Intro3 is { } intro3) Band(ctx, b, x(m.Intro2 ?? m.Intro ?? m.CueIn), x(Math.Min(intro3, m.CueOut)), Intro3Zone);
         if (m.Mix < m.CueOut) Band(ctx, b, x(m.Mix), x(m.CueOut), MixZone);
     }
 
@@ -377,7 +388,9 @@ public sealed class WaveformView : Control
 
         // Cue In/Out labels sit at the bottom so they don't collide with Intro/Mix at the same spot.
         if (m.CueIn > 0) Line(ctx, b, x(m.CueIn), CueLine, labels ? "IN" : null, bottom: true);
-        if (m.Intro is { } intro) Line(ctx, b, x(intro), IntroLine, labels ? "INTRO" : null);
+        if (m.Intro is { } intro) Line(ctx, b, x(intro), IntroLine, labels ? IntroLabel(1) : null);
+        if (m.Intro2 is { } intro2) Line(ctx, b, x(intro2), Intro2Line, labels ? IntroLabel(2) : null);
+        if (m.Intro3 is { } intro3) Line(ctx, b, x(intro3), Intro3Line, labels ? IntroLabel(3) : null);
         if (m.Outro is { } outro) Line(ctx, b, x(outro), OutroLine, labels ? "OUTRO" : null);
         if (drawMix) DrawMix(ctx, b, m, x(m.Mix), labels);
         if (m.CueOut < duration) Line(ctx, b, x(m.CueOut), CueLine, labels ? "OUT" : null, bottom: true, leftOfLine: true);
@@ -425,7 +438,7 @@ public sealed class WaveformView : Control
     {
         double x = Mode == WaveformMode.Overview ? time / SecondsPerPixel
             : HeadX(Bounds.Width) + (time - Math.Clamp(DisplayPosition(), 0, _duration)) / SecondsPerPixel;
-        double y = index is 0 or 4 ? Bounds.Height - 8 : index * 8;
+        double y = index switch { 0 or 4 => Bounds.Height - 8, 5 => 28, 6 => 34, _ => index * 8 };
         return new Point(x, y);
     }
 

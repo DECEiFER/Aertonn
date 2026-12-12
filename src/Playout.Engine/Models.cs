@@ -29,13 +29,24 @@ public sealed record CuePoints(double? CueIn = null, double? Intro = null, doubl
     long? FileSize = null)
 {
     public static readonly CuePoints None = new();
+    public double? Intro2 { get; init; }
+    public double? Intro3 { get; init; }
 
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsEmpty => this == None;
 
     /// <summary>Any cue point set (not only auto cue's mark that there is nothing to cut).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool HasValues => CueIn != null || Intro != null || Outro != null || Mix != null || CueOut != null;
+    public bool HasValues => CueIn != null || Intro != null || Intro2 != null || Intro3 != null ||
+        Outro != null || Mix != null || CueOut != null;
+
+    public (int Number, double At)? NextIntro(double position, double end)
+    {
+        if (Intro is { } first && first > position && first < end) return (1, first);
+        if (Intro2 is { } second && second > position && second < end) return (2, second);
+        if (Intro3 is { } third && third > position && third < end) return (3, third);
+        return null;
+    }
 
     /// <summary>Auto cue's, made for a file of another size than <paramref name="size"/> (bytes): no longer this file's.</summary>
     public bool MadeForAnother(long size) => Auto && FileSize is { } made && size > 0 && made != size;

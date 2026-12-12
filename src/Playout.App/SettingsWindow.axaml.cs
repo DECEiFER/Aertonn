@@ -1110,6 +1110,8 @@ public partial class SettingsWindow : PageWindow
         PlaylistLengthBox.IsChecked = !screen.HidePlaylistLength;
         PlaylistIntroBox.IsChecked = !screen.HidePlaylistIntro;
         PlaylistBitrateBox.IsChecked = !screen.HidePlaylistBitrate;
+        DeckEndWarningBox.Value = Math.Clamp(screen.DeckEndWarningSeconds, 0, 300);
+        DeckIntroWarningBox.Value = Math.Clamp(screen.DeckIntroWarningSeconds, 0, 300);
         foreach (var (id, name) in MainWindow.LampIds)
         {
             var box = new CheckBox { Content = name, IsChecked = !screen.HiddenLamps.Contains(id) };
@@ -1136,6 +1138,8 @@ public partial class SettingsWindow : PageWindow
         HidePlaylistLength = PlaylistLengthBox.IsChecked != true,
         HidePlaylistIntro = PlaylistIntroBox.IsChecked != true,
         HidePlaylistBitrate = PlaylistBitrateBox.IsChecked != true,
+        DeckEndWarningSeconds = (int)(DeckEndWarningBox.Value ?? 0),
+        DeckIntroWarningSeconds = (int)(DeckIntroWarningBox.Value ?? 0),
         HiddenLamps = _lampBoxes.Where(b => b.Value.IsChecked != true).Select(b => b.Key).ToList(),
     };
 

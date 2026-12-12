@@ -165,17 +165,18 @@ public sealed class AutoCueWindow : Window
         double? cueIn = found.CueIn ?? own.CueIn, cueOut = found.CueOut ?? own.CueOut;
         double? mix = found.Mix ?? own.Mix;
         // Keep manual talk-up cues and their playable range even if newly proposed cuts cross them.
-        foreach (var marker in new[] { own.Intro, own.Outro })
+        foreach (var marker in new[] { own.Intro, own.Intro2, own.Intro3, own.Outro })
         {
             if (marker is not { } at) continue;
             if (cueIn > at) cueIn = own.CueIn;
-            if (cueOut < at) cueOut = own.CueOut;
+            if (cueOut <= at) cueOut = own.CueOut;
         }
         if (mix is { } overlap && (overlap < (cueIn ?? 0) || cueOut is { } end && overlap > end)) mix = null;
+        double? firstLimit = own.Intro2 ?? own.Intro3 ?? own.Outro ?? cueOut;
         var cues = own with
         {
             CueIn = cueIn, Mix = mix, CueOut = cueOut, Auto = false, FileSize = null,
-            Intro = own.Intro ?? (found.Intro is { } intro && intro >= (cueIn ?? 0) && (cueOut is not { } outAt || intro < outAt) ? intro : null),
+            Intro = own.Intro ?? (found.Intro is { } intro && intro >= (cueIn ?? 0) && (firstLimit is not { } outAt || intro < outAt) ? intro : null),
         };
         if (cues == own) return Outcome.Nothing; // nothing to cut (and nothing to change)
         await _saveCues(path, cues);

@@ -1,4 +1,5 @@
 using Avalonia.Input;
+using Avalonia.Media;
 using Playout.App.Controls;
 using Playout.Engine;
 
@@ -83,7 +84,7 @@ public partial class MainWindow
         DeckWithCover.IsVisible = !decks;
     }
 
-    void UpdateDeckPlayers(bool repeating)
+    void UpdateDeckPlayers(bool repeating, IBrush? warning)
     {
         if (_engine is not { } engine) return;
         int nextIndex = engine.NextDeckIndex;
@@ -121,7 +122,7 @@ public partial class MainWindow
             if (live is { } id && _rowsById.TryGetValue(id, out var row)) row.Deck = i;
             var queued = _queuedDecks[i];
             bool nextHere = !repeating && queued != null && queued.Id == _snapshot?.NextId;
-            _deckPlayers[i].ShowTrack(status, queued, engine, nextHere);
+            _deckPlayers[i].ShowTrack(status, queued, engine, nextHere, warning);
         }
     }
 }

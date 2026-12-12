@@ -113,7 +113,7 @@ public sealed record TrackAttributes(int? Tempo = null, string? Voice = null, st
 /// </summary>
 public sealed partial class LibraryDb
 {
-    public const int SchemaVersion = 35;
+    public const int SchemaVersion = 36;
 
     /// <summary>Longest path the library takes (the MySQL unique index limit); longer ones are skipped by scans.</summary>
     public const int MaxPathLength = 760;
@@ -908,9 +908,10 @@ public sealed partial class LibraryDb
     {
         using var c = Connect();
         string condition = since == null ? "IS NOT NULL" : ">= @since";
-        return c.Query<(string Path, double? CueIn, double? Intro, double? Outro, double? Mix, double? CueOut, long Auto, long? Size)>(
-                $"SELECT path, cue_in, intro, outro, mix, cue_out, cues_auto, cues_auto_size FROM tracks WHERE cues_updated_at {condition}", new { since })
-            .Select(r => (r.Path, new CuePoints(r.CueIn, r.Intro, r.Outro, r.Mix, r.CueOut, r.Auto != 0, r.Auto != 0 ? r.Size : null)))
+        return c.Query<(string Path, double? CueIn, double? Intro, double? Outro, double? Mix, double? CueOut, long Auto, long? Size, double? Intro2, double? Intro3)>(
+                $"SELECT path, cue_in, intro, outro, mix, cue_out, cues_auto, cues_auto_size, intro_2, intro_3 FROM tracks WHERE cues_updated_at {condition}", new { since })
+            .Select(r => (r.Path, new CuePoints(r.CueIn, r.Intro, r.Outro, r.Mix, r.CueOut, r.Auto != 0, r.Auto != 0 ? r.Size : null)
+                { Intro2 = r.Intro2, Intro3 = r.Intro3 }))
             .ToList();
     }
 
@@ -927,9 +928,11 @@ public sealed partial class LibraryDb
     {
         using var c = Connect();
         if (TrackIdByPath(c, path) is not { } id) return new CuePoints();
-        var r = c.QueryFirstOrDefault<(double? CueIn, double? Intro, double? Outro, double? Mix, double? CueOut, long Auto, long? Size, long FileSize)>(
-            "SELECT cue_in, intro, outro, mix, cue_out, cues_auto, cues_auto_size, file_size FROM tracks WHERE id = @id", new { id });
-        var cues = new CuePoints(r.CueIn, r.Intro, r.Outro, r.Mix, r.CueOut, r.Auto != 0, r.Auto != 0 ? r.Size : null);
+        var r = c.QueryFirstOrDefault<(double? CueIn, double? Intro, double? Outro, double? Mix, double? CueOut, long Auto, long? Size,
+            long FileSize, double? Intro2, double? Intro3)>(
+            "SELECT cue_in, intro, outro, mix, cue_out, cues_auto, cues_auto_size, file_size, intro_2, intro_3 FROM tracks WHERE id = @id", new { id });
+        var cues = new CuePoints(r.CueIn, r.Intro, r.Outro, r.Mix, r.CueOut, r.Auto != 0, r.Auto != 0 ? r.Size : null)
+            { Intro2 = r.Intro2, Intro3 = r.Intro3 };
         // Auto cue's: only for a station with it on, and only the file's own (not made for another of the same name).
         if (cues.Auto && (!includeAuto || cues.MadeForAnother(r.FileSize))) return new CuePoints();
         return cues;
@@ -944,11 +947,13 @@ public sealed partial class LibraryDb
         using var c = Connect();
         if (TrackIdByPath(c, path) is not { } id) return false;
         c.Execute($"""
-            UPDATE tracks SET cue_in = @CueIn, intro = @Intro, outro = @Outro, mix = @Mix, cue_out = @CueOut, cues_auto = @auto, cues_auto_size = @size,
+            UPDATE tracks SET cue_in = @CueIn, intro = @Intro, intro_2 = @Intro2, intro_3 = @Intro3, outro = @Outro,
+                mix = @Mix, cue_out = @CueOut, cues_auto = @auto, cues_auto_size = @size,
                 cues_updated_at = {NowSql}
             WHERE id = @id
-            """ + (cues.Auto ? " AND (cues_auto = 1 OR (cue_in IS NULL AND intro IS NULL AND outro IS NULL AND mix IS NULL AND cue_out IS NULL))" : ""),
-            new { id, cues.CueIn, cues.Intro, cues.Outro, cues.Mix, cues.CueOut, auto = cues.Auto ? 1 : 0, size = cues.Auto ? cues.FileSize : null });
+            """ + (cues.Auto ? " AND (cues_auto = 1 OR (cue_in IS NULL AND intro IS NULL AND intro_2 IS NULL AND intro_3 IS NULL AND outro IS NULL AND mix IS NULL AND cue_out IS NULL))" : ""),
+            new { id, cues.CueIn, cues.Intro, cues.Intro2, cues.Intro3, cues.Outro, cues.Mix, cues.CueOut,
+                auto = cues.Auto ? 1 : 0, size = cues.Auto ? cues.FileSize : null });
         return true;
     }
 

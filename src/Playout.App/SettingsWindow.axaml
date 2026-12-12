@@ -987,6 +987,13 @@
                             <NumericUpDown x:Name="DeckWaveformWindowBox" Grid.Row="1" Grid.Column="1" Increment="1" FormatString="0" />
                         </Grid>
                         <CheckBox x:Name="StatusPanelBox" Content="Status lamps as a panel under the deck, each with what it is doing (off: small lights in the status bar, as usual)" />
+                        <Grid ColumnDefinitions="Auto,90" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="6">
+                            <Label Target="{Binding #DeckEndWarningBox}" Content="Ending outline warning (seconds)" VerticalAlignment="Center" />
+                            <NumericUpDown Grid.Column="1" x:Name="DeckEndWarningBox" Minimum="0" Maximum="300" Increment="1" FormatString="0" />
+                            <Label Grid.Row="1" Target="{Binding #DeckIntroWarningBox}" Content="Intro outline warning (seconds)" VerticalAlignment="Center" />
+                            <NumericUpDown Grid.Row="1" Grid.Column="1" x:Name="DeckIntroWarningBox" Minimum="0" Maximum="300" Increment="1" FormatString="0" />
+                        </Grid>
+                        <TextBlock Classes="note" Text="Zero turns off the warning. Reduce waveform motion keeps the warning outline steady." />
                         <StackPanel>
                             <TextBlock Classes="label" Text="Lamps shown" />
                             <WrapPanel x:Name="LampBoxes" ItemSpacing="14" LineSpacing="6" />

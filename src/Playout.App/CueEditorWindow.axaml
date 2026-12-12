@@ -58,7 +58,7 @@
             </StackPanel>
         </Grid>
 
-        <Grid RowDefinitions="150,6,48,12,Auto,16,Auto">
+        <Grid RowDefinitions="150,6,48,12,Auto,16,*">
             <c:WaveformView x:Name="WaveZoom" Mode="Scrolling" WindowSeconds="10" Interactive="True" Cursor="Hand"
                             ToolTip.Tip="Drag a cue line to move it. Click the waveform to seek." />
             <c:WaveformView Grid.Row="2" x:Name="WaveFull" Mode="Overview" Interactive="True" Cursor="Hand"
@@ -90,7 +90,9 @@
             </Grid>
 
             <!-- One row per marker, built in code -->
-            <StackPanel Grid.Row="6" x:Name="MarkerRows" Spacing="6" />
+            <ScrollViewer Grid.Row="6" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="MarkerRows" Spacing="6" />
+            </ScrollViewer>
         </Grid>
     </DockPanel>
 </Window>

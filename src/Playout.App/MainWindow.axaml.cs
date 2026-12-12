@@ -893,9 +893,12 @@ public partial class MainWindow : Window, IShowsProblems
             }
         }
 
+        var warning = DeckWarningBrush(st);
+        SoloWarningFrame.IsVisible = solo && warning != null;
+        SoloWarningFrame.BorderBrush = warning;
         if (!solo)
         {
-            UpdateDeckPlayers(st.RepeatCurrent);
+            UpdateDeckPlayers(st.RepeatCurrent, warning);
             return;
         }
 
@@ -937,18 +940,25 @@ public partial class MainWindow : Window, IShowsProblems
     void UpdateCueBadge(PlayerStatus st, double end)
     {
         string? label = null;
+        int introNumber = 0;
         double left = 0;
         if (st.State != PlayerState.Stopped && st.Current?.Cues is { } cues)
         {
-            if (cues.Intro is { } intro && st.Position < intro) (label, left) = ("INTRO", intro - st.Position);
-            else if (cues.Outro is { } outro && st.Position >= outro && st.Position < end) (label, left) = ("OUTRO", end - st.Position);
+            if (cues.NextIntro(st.Position, end) is { } intro)
+            {
+                introNumber = intro.Number;
+                (label, left) = (WaveformView.IntroLabel(introNumber), intro.At - st.Position);
+            }
+            else if (cues.Outro is { } outro && st.Position >= outro && st.Position < end) (label, left) = (L.T("OUTRO"), end - st.Position);
         }
         CueBadge.IsVisible = label != null;
         if (label == null) return;
-        CueLabel.Text = L.T(label);
+        CueLabel.Text = label;
         CueTime.Text = Math.Ceiling(left).ToString("0");
-        CueBadge.Classes.Set("intro", label == "INTRO");
-        CueBadge.Classes.Set("outro", label == "OUTRO");
+        CueBadge.Classes.Set("intro", introNumber == 1);
+        CueBadge.Classes.Set("intro2", introNumber == 2);
+        CueBadge.Classes.Set("intro3", introNumber == 3);
+        CueBadge.Classes.Set("outro", introNumber == 0);
     }
 
     /// <summary>Time left until each cue point that is set (Intro, Outro, Mix); dimmed at zero once passed.</summary>
@@ -956,7 +966,13 @@ public partial class MainWindow : Window, IShowsProblems
     {
         var cues = st.State != PlayerState.Stopped ? st.Current?.Cues : null;
         double? mix = cues?.Mix != null ? st.MixAt : null;
-        Show(IntroInfo, IntroTime, cues?.Intro);
+        int introNumber = cues?.Intro3 != null ? 3 : cues?.Intro2 != null ? 2 : 1;
+        double? introAt = cues?.Intro3 ?? cues?.Intro2 ?? cues?.Intro;
+        if (st.Current is { } track && cues?.NextIntro(st.Position, Math.Min(track.End, st.Length)) is { } nextIntro)
+            (introNumber, introAt) = (nextIntro.Number, nextIntro.At);
+        IntroCueLabel.Text = WaveformView.IntroLabel(introNumber);
+        IntroCueLabel.Foreground = WaveformView.IntroBrush(introNumber);
+        Show(IntroInfo, IntroTime, introAt);
         Show(OutroInfo, OutroTime, cues?.Outro);
         Show(MixInfo, MixTime, mix);
 
