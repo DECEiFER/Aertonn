@@ -401,7 +401,7 @@
                         <TextBlock Grid.Column="5" Classes="caption" Text="ETA" HorizontalAlignment="Right"
                                    ToolTip.Tip="Time until this item starts if playback continues through the queue. When stopped, the next item starts at +00:00." />
                         <TextBlock Grid.Column="6" Classes="caption" Text="LENGTH" HorizontalAlignment="Right" />
-                        <TextBlock Grid.Column="7" Classes="caption" Text="INTRO 1 (S)" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Column="7" Classes="caption" Text="Intro 1 (s)" HorizontalAlignment="Right" />
                         <TextBlock Grid.Column="8" Classes="caption" Text="BITRATE" HorizontalAlignment="Right" />
                     </Grid>
 

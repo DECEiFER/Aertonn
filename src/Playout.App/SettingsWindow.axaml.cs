@@ -287,7 +287,7 @@ public partial class SettingsWindow : PageWindow
             OnAirByType = settings.PlaylistColors?.OnAirByType is { } colors ? new(colors) : new(),
             ByType = settings.PlaylistColors?.ByType is { } rowColors ? new(rowColors) : new(),
         };
-        BuildColourRows();
+        ConfigureAppearance();
         NextMinutesBox.Value = Math.Clamp(settings.PlaylistNextMinutes, 0, 60);
         ImportPlaylistDropsBox.IsChecked = settings.ImportPlaylistDrops;
         KeepPlayedOnClearBox.IsChecked = settings.KeepPlayedOnClear;
@@ -802,7 +802,6 @@ public partial class SettingsWindow : PageWindow
     void BuildColourRows()
     {
         ColourRows.Children.Clear();
-        OnAirColourRows.Children.Clear();
         Action? refreshNormal = null, refreshOnAir = null;
         foreach (var kind in PlaylistLook.Kinds)
             AddRow(ColourRows, L.T(kind.Label), () => kind.Get(_colors), () => kind.Default, value =>
@@ -812,16 +811,15 @@ public partial class SettingsWindow : PageWindow
                 refreshOnAir?.Invoke();
             });
 
-        var types = Enum.GetValues<TrackKind>().OrderBy(LibraryRow.TypeName).ToArray();
-        ColourTypeBox.ItemsSource = types.Select(LibraryRow.TypeName).ToArray();
-        ColourTypeBox.SelectionChanged += (_, _) => ShowType();
-        ColourTypeBox.SelectedIndex = 0;
+        // Rebuilding after an import keeps the selected type.
+        _showThemeType = ShowType;
+        ShowType();
 
         void ShowType()
         {
             OnAirColourRows.Children.Clear();
-            if ((uint)ColourTypeBox.SelectedIndex >= (uint)types.Length) return;
-            var type = types[ColourTypeBox.SelectedIndex];
+            if ((uint)ColourTypeBox.SelectedIndex >= (uint)_themeTypes.Length) return;
+            var type = _themeTypes[ColourTypeBox.SelectedIndex];
             refreshNormal = AddRow(OnAirColourRows, L.T("Playlist background"), () => _colors.ByType.GetValueOrDefault(type),
                 () => PlaylistLook.DefaultRow(_colors, type), value => SetTypeColor(_colors.ByType, type, value));
             refreshOnAir = AddRow(OnAirColourRows, L.T("On-air background"), () => _colors.OnAirByType.GetValueOrDefault(type),

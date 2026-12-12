@@ -128,7 +128,7 @@ public sealed class SegueView : Control
         // The next one: its file at Cue In + t; nothing before the join.
         Lane(ctx, bottom, _next, _nextLength, t => NextStart + t, NextWave, pxPerSec);
         ctx.FillRectangle(Silent, new Rect(0, bottom.Y, X(0), bottom.Height));
-        if (NextIntro is { } intro && intro > NextStart) Marker(ctx, bottom, X(intro - NextStart), IntroLine, "INTRO");
+        if (NextIntro is { } intro && intro > NextStart) Marker(ctx, bottom, X(intro - NextStart), IntroLine, WaveformView.IntroLabel(1));
 
         // The join, across both lanes.
         ctx.FillRectangle(JoinLine, new Rect(Math.Round(X(0)) - 1, Ruler, 2, b.Height - Ruler));

@@ -875,7 +875,7 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- ───────── Colours ───────── -->
+            <!-- ───────── Playlist ───────── -->
             <TabItem Header="Playlist">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Spacing="14" Margin="0,12,16,0">
@@ -924,16 +924,26 @@
                             <TextBlock Classes="note" Margin="0,4,0,0"
                                        Text="From the hour templates (Playlists tab); see and change them on the Daily playlists tab. The playout plays them, about half an hour ahead, and keeps each hour on time." />
                         </StackPanel>
-                        <StackPanel Spacing="14" Classes="station">
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Appearance" Classes="station">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="14" Margin="0,12,16,0">
+                        <WrapPanel ItemSpacing="8" LineSpacing="6">
+                            <Button x:Name="ImportThemeButton" Content="Import theme…" />
+                            <Button x:Name="ExportThemeButton" Content="Export theme…" />
+                        </WrapPanel>
+                        <TextBlock x:Name="ThemeStatusText" Classes="note" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock Classes="label" Text="Playlist backgrounds, by type" />
                         <StackPanel x:Name="ColourRows" Spacing="12" />
                         <TextBlock Classes="note"
                                    Text="Click a colour, or type one (#RRGGBB). Default puts the original back. Dark colours keep the text easy to read." />
-                            <Label Target="{Binding #ColourTypeBox}" Content="Type" />
-                            <ComboBox x:Name="ColourTypeBox" MinWidth="190" HorizontalAlignment="Left" />
-                            <TextBlock Classes="note" Text="Default uses the matching general playlist color." />
-                            <StackPanel x:Name="OnAirColourRows" Spacing="12" />
-                        </StackPanel>
+                        <Label Target="{Binding #ColourTypeBox}" Content="Type" />
+                        <ComboBox x:Name="ColourTypeBox" MinWidth="190" HorizontalAlignment="Left" />
+                        <TextBlock Classes="note" Text="Default uses the matching general playlist color." />
+                        <StackPanel x:Name="OnAirColourRows" Spacing="12" />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

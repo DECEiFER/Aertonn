@@ -46,6 +46,29 @@ bool WaitUi(Func<bool> until, double seconds)
 }
 
 {
+    var colors = new PlaylistColors
+    {
+        Music = "#202224",
+        ByType = { [TrackKind.News] = "#18213A" },
+        OnAirByType = { [TrackKind.News] = "#211619" },
+    };
+    using var exported = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(AppearanceTheme.Export(colors)));
+    var imported = AppearanceTheme.ImportAsync(exported).GetAwaiter().GetResult();
+    Check(imported.Music == colors.Music && imported.ByType.GetValueOrDefault(TrackKind.News) == "#18213A"
+        && imported.OnAirByType.GetValueOrDefault(TrackKind.News) == "#211619"
+        && !imported.ByType.ContainsKey(TrackKind.Music), "theme files preserve shared colors, per-type colors and inherited defaults");
+
+    foreach (string invalid in new[] { """{"version":2,"playlistColors":{}}""", """{"version":1,"playlistColors":{"music":"bad hex"}}""" })
+    {
+        using var file = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(invalid));
+        bool rejected = false;
+        try { AppearanceTheme.ImportAsync(file).GetAwaiter().GetResult(); }
+        catch (System.Text.Json.JsonException) { rejected = true; }
+        Check(rejected, "theme import rejects unsupported versions and invalid colors");
+    }
+}
+
+{
     var time = new TextBlock { Text = "-11:11", FontSize = 30, Classes = { "digits" } };
     var window = new Window { Content = time };
     window.Show();
