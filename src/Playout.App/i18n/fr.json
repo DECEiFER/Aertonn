@@ -1,4 +1,7 @@
 {
+ "Cue In at {0:0.##} s is outside the file.": "Le point d’entrée à {0:0.##} s se trouve hors du fichier.",
+ "Could not seek to Cue In at {0:0.##} s ({1}).": "Impossible d’atteindre le point d’entrée à {0:0.##} s ({1}).",
+ "Cue In seek landed at {0:0.##} s instead of {1:0.##} s.": "La recherche du point d’entrée a atteint {0:0.##} s au lieu de {1:0.##} s.",
  "Move marker…": "Déplacer le repère…",
  "Place marker here": "Placer le repère ici",
  "Right-click the destination track and choose Place marker here.": "Cliquez avec le bouton droit sur la piste de destination et choisissez Placer le repère ici.",

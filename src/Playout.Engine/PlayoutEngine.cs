@@ -372,14 +372,14 @@ public sealed class PlayoutEngine : IDisposable
         PlaylistUpdated();
     });
 
-    void ApplyCues(string path, CuePoints cues)
+    void ApplyCues(string path, CuePoints cues, bool updateOnAir = true)
     {
         var comparer = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
         for (int i = 0; i < _playlist.Count; i++)
             if (string.Equals(_playlist[i].Path, path, comparer))
                 _playlist[i] = _playlist[i] with { Cues = cues.HasValues ? cues : null };
 
-        if (_current is { } deck && string.Equals(deck.Track.Path, path, comparer))
+        if (updateOnAir && _current is { } deck && string.Equals(deck.Track.Path, path, comparer))
         {
             if (deck.MixSync != 0) BassMix.ChannelRemoveSync(deck.Handle, deck.MixSync);
             if (deck.CueOutSync != 0) BassMix.ChannelRemoveSync(deck.Handle, deck.CueOutSync);
@@ -1666,14 +1666,10 @@ public sealed class PlayoutEngine : IDisposable
         if (Advancing && NextTrack() is { } next)
         {
             if (next.Id == _connecting) { SetCurrent(null); PlaylistUpdated(); return; } // on air as soon as it connects
-            StartTrack(next, 0);
+            StartTrack(next, 0, outgoingFinished: true);
             return;
         }
-        SetCurrent(null);
-        if (_breakThenStop == null && StartFill()) return; // a break put on air while stopped: stopped again after it
-        _breakThenStop = null;
-        _state = (int)PlayerState.Stopped;
-        PlaylistUpdated();
+        FinishAfterTrack();
     }
 
     static bool DecodingBefore(Deck deck, double seconds)
@@ -1705,10 +1701,15 @@ public sealed class PlayoutEngine : IDisposable
                 PlaylistUpdated();
                 return;
             }
-            StartTrack(next, CueOutFadeSeconds);
+            StartTrack(next, CueOutFadeSeconds, outgoingFinished: true);
             return;
         }
-        FadeOutAndFree(handle, CueOutFadeSeconds);
+        FinishAfterTrack(CueOutFadeSeconds);
+    }
+
+    void FinishAfterTrack(double? fade = null)
+    {
+        if (fade is > 0 && _current is { } deck) FadeOutAndFree(deck.Handle, fade.Value);
         SetCurrent(null);
         if (_breakThenStop == null && StartFill()) return; // a break put on air while stopped: stopped again after it
         _breakThenStop = null;
@@ -1717,7 +1718,7 @@ public sealed class PlayoutEngine : IDisposable
     }
 
     /// <param name="outgoingFade">How the deck now on air leaves: fade time in seconds (0 = cut), or null to let it play on to its Cue Out.</param>
-    void StartTrack(Track track, double? outgoingFade)
+    void StartTrack(Track track, double? outgoingFade, bool outgoingFinished = false)
     {
         if (_standby)
         {
@@ -1733,7 +1734,7 @@ public sealed class PlayoutEngine : IDisposable
         }
         _connectAttempt++;
         _connecting = null;
-        if (track.IsStream) { ConnectStream(track, outgoingFade); return; }
+        if (track.IsStream) { ConnectStream(track, outgoingFade, outgoingFinished); return; }
         if (track.IsTake)
         {
             // Put together now, for the time it goes on air: its files in its place, the first started.
@@ -1744,7 +1745,7 @@ public sealed class PlayoutEngine : IDisposable
                 var source = TakeSource?.Invoke();
                 Skip(track, outgoingFade, Takes.KindOf(track.Path) is { } kind && source is var (folder, temperature)
                     ? Takes.Missing(folder, kind, StationTime.Now, temperature) ?? L.T("no take files for it")
-                    : L.T("no take files for it"));
+                    : L.T("no take files for it"), outgoingFinished);
                 return;
             }
             _playlist.RemoveAt(at);
@@ -1755,37 +1756,78 @@ public sealed class PlayoutEngine : IDisposable
 
         if (Veto?.Invoke(track.Path) is { } vetoed)
         {
-            Skip(track, outgoingFade, vetoed);
+            Skip(track, outgoingFade, vetoed, outgoingFinished);
             return;
         }
-        int handle = TakePreload(track.Id) ?? OpenForPlay(track.Path);
+        var (handle, prepared, length, error) = PrepareFileStart(track, TakePreload(track.Id) ?? OpenForPlay(track.Path));
         if (handle == 0)
         {
-            Skip(track, outgoingFade, Bass.LastError.ToString());
+            Skip(track, outgoingFade, error!, outgoingFinished);
             return;
         }
 
-        double length = Bass.ChannelBytes2Seconds(handle, Bass.ChannelGetLength(handle, PositionFlags.Bytes));
-        // Auto cue's for another file of the same name (fetched again): not this one's, made again.
-        if (track.Cues is { } made && made.MadeForAnother(Bass.StreamGetFilePosition(handle, FileStreamPosition.End)))
+        if (prepared != track)
         {
-            _cues.DropAuto(track.Path, made);
-            ApplyCues(track.Path, CuePoints.None);
-            track = track with { Cues = null };
-        }
-        // The prescanned length is exact; the one from adding the file may be an estimate.
-        if (Math.Abs(track.Duration - length) > 0.001)
-        {
-            track = track with { Duration = length };
             int index = _playlist.FindIndex(t => t.Id == track.Id);
-            if (index >= 0) _playlist[index] = track;
+            if (index >= 0) _playlist[index] = prepared;
         }
-        if (track.Start > 0) Bass.ChannelSetPosition(handle, Bass.ChannelSeconds2Bytes(handle, track.Start));
-        Begin(track, handle, length, outgoingFade);
+        Begin(prepared, handle, length, outgoingFade);
+    }
+
+    // ManagedBass 4.0.2 does not name BASS_FILEPOS_SIZE (8). END is the audio payload length,
+    // which excludes e.g. ID3 tags and WAVE headers and cannot be compared to FileInfo.Length.
+    const FileStreamPosition TotalFileSize = (FileStreamPosition)8;
+
+    (int Handle, Track Track, double Length, string? Error) PrepareFileStart(Track track, int handle)
+    {
+        string? error = null;
+        bool reopened = false;
+        while (handle != 0)
+        {
+            // Studio sync can update the store before the engine receives its playlist update.
+            var cues = _cues.Get(track.Path);
+            var mismatched = cues is { Auto: true, FileSize: not null }
+                && cues.MadeForAnother(Bass.StreamGetFilePosition(handle, TotalFileSize));
+            if (!mismatched || reopened)
+            {
+                if (mismatched)
+                {
+                    // This path now holds a different file. Leave a previous version already on air alone.
+                    _cues.DropAuto(track.Path, cues!);
+                    cues = _cues.Get(track.Path);
+                    ApplyCues(track.Path, cues ?? CuePoints.None, updateOnAir: false);
+                }
+                double length = Bass.ChannelBytes2Seconds(handle, Bass.ChannelGetLength(handle, PositionFlags.Bytes));
+                var prepared = track with { Cues = cues, Duration = length };
+                error = SeekToCueIn(handle, prepared.Start, length);
+                if (error == null) return (handle, prepared, length, null);
+            }
+
+            Bass.StreamFree(handle);
+            if (reopened) return (0, track, 0, error);
+            // A cached decoder may be obsolete or unable to seek. Try the actual file once before skipping.
+            reopened = true;
+            handle = OpenStream(track.Path, prescan: true);
+        }
+        return (0, track, 0, error ?? Bass.LastError.ToString());
+    }
+
+    static string? SeekToCueIn(int handle, double start, double length)
+    {
+        if (start == 0) return null;
+        if (!double.IsFinite(start) || (length > 0 && start >= length))
+            return L.F("Cue In at {0:0.##} s is outside the file.", start);
+        long position = Bass.ChannelSeconds2Bytes(handle, start);
+        if (position < 0 || !Bass.ChannelSetPosition(handle, position, PositionFlags.Bytes))
+            return L.F("Could not seek to Cue In at {0:0.##} s ({1}).", start, Bass.LastError);
+        long actual = Bass.ChannelGetPosition(handle, PositionFlags.Bytes);
+        if (actual >= 0 && Math.Abs(Bass.ChannelBytes2Seconds(handle, actual) - start) > 0.02)
+            return L.F("Cue In seek landed at {0:0.##} s instead of {1:0.##} s.", Bass.ChannelBytes2Seconds(handle, actual), start);
+        return null;
     }
 
     /// <summary>An item that can't be played: mark it played and, in AUTO, go on to the one after it.</summary>
-    void Skip(Track track, double? outgoingFade, string reason)
+    void Skip(Track track, double? outgoingFade, string reason, bool outgoingFinished = false)
     {
         Emit(L.F("Cannot play {0}: {1}; skipping", track.Display, reason));
         _played.Add(track.Id);
@@ -1793,7 +1835,8 @@ public sealed class PlayoutEngine : IDisposable
         // Its voice track would talk about a song that didn't play: skipped too.
         while (_cursorIndex >= 0 && _cursorIndex + 1 < _playlist.Count && _playlist[_cursorIndex + 1].FollowsPrevious)
             _played.Add(_playlist[++_cursorIndex].Id);
-        if (Advancing && NextTrack() is { } after && after.Id != track.Id) StartTrack(after, outgoingFade);
+        if (Advancing && NextTrack() is { } after && after.Id != track.Id) StartTrack(after, outgoingFade, outgoingFinished);
+        else if (outgoingFinished) FinishAfterTrack(outgoingFade);
         else PlaylistUpdated();
     }
 
@@ -1801,7 +1844,7 @@ public sealed class PlayoutEngine : IDisposable
     /// Connects to an internet stream off the engine thread (it can take seconds); whatever is on air keeps playing
     /// until it is ready. A later start or stop cancels it.
     /// </summary>
-    void ConnectStream(Track track, double? outgoingFade)
+    void ConnectStream(Track track, double? outgoingFade, bool outgoingFinished)
     {
         int attempt = _connectAttempt;
         _connecting = track.Id;
@@ -1813,7 +1856,7 @@ public sealed class PlayoutEngine : IDisposable
             _connecting = null;
             if (_streamConnection is { } c && c.Handle == t) _streamConnection = null; // taken: it's ours now
             if (t.IsCompletedSuccessfully) Begin(track, t.Result, track.Duration, outgoingFade);
-            else Skip(track, outgoingFade, L.F("could not connect ({0})", t.Exception?.InnerException?.Message));
+            else Skip(track, outgoingFade, L.F("could not connect ({0})", t.Exception?.InnerException?.Message), outgoingFinished);
         }));
     }
 
@@ -1868,17 +1911,15 @@ public sealed class PlayoutEngine : IDisposable
     /// <summary>Puts an opened item on air, taking over from the current one.</summary>
     bool RepeatDeck(Deck deck, double? outgoingFade)
     {
-        int handle = OpenForPlay(deck.Track.Path);
+        var (handle, track, length, error) = PrepareFileStart(deck.Track, OpenForPlay(deck.Track.Path));
         if (handle == 0)
         {
             _current = deck with { Repeat = false };
-            Emit(L.F("Cannot repeat {0}: {1}", deck.Track.Display, Bass.LastError));
+            Emit(L.F("Cannot repeat {0}: {1}", deck.Track.Display, error));
             RearmMix();
             return false;
         }
-        if (deck.Track.Start > 0)
-            Bass.ChannelSetPosition(handle, Bass.ChannelSeconds2Bytes(handle, deck.Track.Start));
-        return Begin(deck.Track, handle, deck.Length, outgoingFade, repeat: true);
+        return Begin(track, handle, length, outgoingFade, repeat: true);
     }
 
     bool Begin(Track track, int handle, double length, double? outgoingFade, bool repeat = false)

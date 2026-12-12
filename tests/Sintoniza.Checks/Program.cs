@@ -175,6 +175,34 @@ Console.WriteLine("The on-air engine");
 PlayoutEngine NewEngine() => new(AudioRouting.Default, new CueStore(Path.Combine(work, $"cues-{Guid.NewGuid():N}.json")), 0);
 string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
 {
+    var file = Audio.SilentEdges(Path.Combine(work, "incoming-auto-cue.wav"), seconds: 26);
+    var store = new CueStore(Path.Combine(work, "incoming-cues.json"));
+    store.Set(file, new CuePoints(CueIn: 2, Auto: true, FileSize: new FileInfo(file).Length));
+    using var engine = new PlayoutEngine(AudioRouting.Default, store, 0);
+    engine.Mode = AutomationMode.Auto;
+    engine.ConfigureAutoCue(true);
+    engine.SetCues(songs[0], new CuePoints(Mix: 1, CueOut: 3));
+    engine.AddFiles([songs[0], file]);
+    engine.Play();
+    Check(Wait(() => engine.GetStatus() is { Current: { Path: var path, Cues: { CueIn: 2, Auto: true } }, Position: >= 1.95 }
+        && path == file, 5), "an incoming preloaded WAV keeps its auto Cue In and starts there");
+}
+{
+    using var engine = NewEngine();
+    engine.Mode = AutomationMode.Auto;
+    engine.CrossfadeSeconds = 0;
+    engine.SetCues(songs[0], new CuePoints(CueOut: 1));
+    engine.SetCues(songs[1], new CuePoints(CueIn: 99));
+    bool invalidPlayed = false;
+    string? failure = null;
+    engine.OnAir += track => invalidPlayed |= track.Path == songs[1];
+    engine.Log += line => { if (line.Contains("outside the file")) failure = line; };
+    engine.AddFiles(songs.Take(2));
+    engine.Play();
+    Check(Wait(() => failure != null && engine.State == PlayerState.Stopped && OnAir(engine) == null, 5) && !invalidPlayed,
+        "an invalid incoming Cue In is reported and an ended outgoing track clears without playing from zero");
+}
+{
     var outputA = new OutputRoute("Deck test A", 0);
     var outputB = new OutputRoute("Deck test B", 2);
     var outputC = new OutputRoute("Deck test C", 4);
