@@ -21,7 +21,7 @@
     </Window.Styles>
     <DockPanel Margin="20">
         <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,10">
-            <TextBlock x:Name="ClientText" FontSize="17" FontWeight="SemiBold" />
+            <TextBlock x:Name="ClientText" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
             <WrapPanel ItemSpacing="8" LineSpacing="8">
                 <StackPanel>
                     <TextBlock Classes="label" Text="Campaign" />
@@ -44,7 +44,8 @@
         <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="0,10,0,0">
             <Grid ColumnDefinitions="Auto,*,Auto">
                 <TextBlock Classes="label" Text="Aertonn Rec's recordings:" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <TextBlock Grid.Column="1" x:Name="RecordingsText" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" x:Name="RecordingsText" FontSize="12" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding #RecordingsText.Text}" />
                 <Button Grid.Column="2" x:Name="RecordingsButton" Content="Change…" />
             </Grid>
             <Grid ColumnDefinitions="*,Auto">
@@ -72,8 +73,8 @@
                         <TextBlock Grid.Column="1" Text="{Binding Booked}" Foreground="{StaticResource TextMuted}" />
                         <TextBlock Grid.Column="2" Text="{Binding OnAir}" FontWeight="SemiBold" />
                         <TextBlock Grid.Column="3" Text="{Binding Duration}" Foreground="{StaticResource TextMuted}" />
-                        <TextBlock Grid.Column="4" Text="{Binding What}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
-                        <TextBlock Grid.Column="5" Text="{Binding Status}" Foreground="{Binding Brush}" FontWeight="SemiBold" />
+                        <TextBlock Grid.Column="4" Text="{Binding What}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding What}" Margin="0,0,8,0" />
+                        <TextBlock Grid.Column="5" Text="{Binding Status}" Foreground="{Binding Brush}" FontWeight="SemiBold" TextWrapping="Wrap" />
                     </Grid>
                 </DataTemplate>
             </ListBox.ItemTemplate>

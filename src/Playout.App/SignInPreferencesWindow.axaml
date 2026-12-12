@@ -4,7 +4,7 @@
         Title="Sign-in preferences" Width="475" SizeToContent="Height"
         CanResize="False" WindowStartupLocation="CenterOwner">
     <StackPanel Margin="18" Spacing="10">
-        <TextBlock x:Name="CurrentAccount" />
+        <TextBlock x:Name="CurrentAccount" TextWrapping="Wrap" />
         <TextBlock Text="Default account" Classes="label" />
         <ComboBox x:Name="AccountBox" HorizontalAlignment="Stretch" />
         <CheckBox x:Name="AutomaticBox" Content="Sign in automatically on this computer" />

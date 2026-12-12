@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 
@@ -24,11 +25,11 @@ static class Dialogs
         ok.Classes.Add("accent");
         var cancel = new Button { Content = L.T("Cancel"), IsCancel = true };
 
-        var window = Create(title, new StackPanel
+        var window = Create(owner, title, new StackPanel
         {
             Spacing = 8,
-            Children = { new TextBlock { Text = prompt }, box, error, Buttons(cancel, ok) },
-        });
+            Children = { new TextBlock { Text = prompt, TextWrapping = TextWrapping.Wrap }, box, error },
+        }, Buttons(cancel, ok));
         ok.Click += (_, _) =>
         {
             string text = secret ? box.Text ?? "" : box.Text?.Trim() ?? "";
@@ -51,11 +52,7 @@ static class Dialogs
         var ok = new Button { Content = action, IsDefault = enterConfirms };
         ok.Classes.Add("accent");
         var cancel = new Button { Content = L.T("Cancel"), IsCancel = true };
-        var window = Create(title, new StackPanel
-        {
-            Spacing = 8,
-            Children = { new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap }, Buttons(cancel, ok) },
-        });
+        var window = Create(owner, title, new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap }, Buttons(cancel, ok));
         ok.Click += (_, _) => window.Close(true);
         cancel.Click += (_, _) => window.Close(false);
         return await window.ShowDialog<bool?>(owner) == true;
@@ -66,43 +63,60 @@ static class Dialogs
     {
         var panel = new StackPanel { Spacing = 6, Children = { new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) } } };
         var cancel = new Button { Content = L.T("Cancel"), IsCancel = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
-        var window = Create(title, panel);
+        var window = Create(owner, title, panel, cancel);
         for (int i = 0; i < choices.Count; i++)
         {
             int choice = i;
-            var button = new Button { Content = choices[i], HorizontalAlignment = HorizontalAlignment.Stretch, IsDefault = i == 0 };
+            var button = new Button
+            {
+                Content = new TextBlock { Text = choices[i], TextWrapping = TextWrapping.Wrap },
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                IsDefault = i == 0,
+            };
             if (i == 0) button.Classes.Add("accent");
             button.Click += (_, _) => window.Close(choice);
             panel.Children.Add(button);
         }
         cancel.Click += (_, _) => window.Close(null);
-        panel.Children.Add(new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0), Children = { cancel } });
+        cancel.HorizontalAlignment = HorizontalAlignment.Right;
         return window.ShowDialog<int?>(owner);
     }
 
-    static Window Create(string title, Control content) => new()
+    internal static Window Create(Window owner, string title, Control body, Control footer, double width = 380)
     {
-        Title = title,
-        Width = 380,
-        SizeToContent = SizeToContent.Height,
-        CanResize = false,
-        WindowStartupLocation = WindowStartupLocation.CenterOwner,
-        Content = new Border { Padding = new Thickness(18), Child = content },
-    };
+        var screen = owner.Screens.ScreenFromVisual(owner) ?? owner.Screens.Primary;
+        var scroll = new ScrollViewer
+        {
+            Content = body,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        };
+        Grid.SetRow(footer, 1);
+        return new Window
+        {
+            Title = title,
+            Width = screen == null ? width : Math.Min(width, Math.Max(1, screen.WorkingArea.Width / screen.Scaling - 32)),
+            MaxHeight = screen == null ? double.PositiveInfinity : Math.Max(1, screen.WorkingArea.Height / screen.Scaling - 64),
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new Grid { Margin = new Thickness(18), RowDefinitions = new RowDefinitions("*,Auto"), RowSpacing = 8, Children = { scroll, footer } },
+        };
+    }
 
-    static StackPanel Buttons(Button cancel, Button ok)
+    internal static WrapPanel Buttons(Button cancel, Button ok)
     {
         foreach (var b in new[] { cancel, ok })
         {
             b.MinWidth = 90;
             b.HorizontalContentAlignment = HorizontalAlignment.Center;
         }
-        return new StackPanel
+        return new WrapPanel
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing = 8,
-            Margin = new Thickness(0, 8, 0, 0),
+            ItemSpacing = 8,
+            LineSpacing = 8,
             Children = { cancel, ok },
         };
     }

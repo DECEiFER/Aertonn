@@ -133,30 +133,20 @@ public partial class ScheduleWindow
         var ok = new Button { Content = L.T("OK"), IsDefault = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
         ok.Classes.Add("accent");
         var cancel = new Button { Content = L.T("Cancel"), IsCancel = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
-        var window = new Window
+        var window = Dialogs.Create(this, L.T("Seasons"), new StackPanel
         {
-            Title = L.T("Seasons"), Width = 620, SizeToContent = SizeToContent.Height, CanResize = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Content = new Border
+            Spacing = 12,
+            Children =
             {
-                Padding = new Thickness(18),
-                Child = new StackPanel
+                new TextBlock
                 {
-                    Spacing = 12,
-                    Children =
-                    {
-                        new TextBlock
-                        {
-                            Text = L.T("Every year, from the first day to the last (a season may run over the new year, e.g. 15 Dec to 6 Jan). An hour template given a season plays on its days instead of the all-year template at the same hours."),
-                            TextWrapping = TextWrapping.Wrap, Opacity = 0.8,
-                        },
-                        rows,
-                        add,
-                        new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { cancel, ok } },
-                    },
+                    Text = L.T("Every year, from the first day to the last (a season may run over the new year, e.g. 15 Dec to 6 Jan). An hour template given a season plays on its days instead of the all-year template at the same hours."),
+                    TextWrapping = TextWrapping.Wrap, Opacity = 0.8,
                 },
+                rows,
+                add,
             },
-        };
+        }, Dialogs.Buttons(cancel, ok), width: 620);
         ok.Click += (_, _) => window.Close(true);
         cancel.Click += (_, _) => window.Close(false);
         if (!await window.ShowDialog<bool>(this)) return;
