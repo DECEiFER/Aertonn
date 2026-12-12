@@ -17,7 +17,7 @@ public partial class UsersView : UserControl
         (Permission.Library, "Library", "Songs, categories, importing music"),
         (Permission.Programming, "Programming", "Hour templates, daily playlists, events"),
         (Permission.Voice, "Voice tracks", "Recording voice tracks (and looking at the daily playlists)"),
-        (Permission.Traffic, "Traffic", "Ad breaks, clients and campaigns"),
+        (Permission.Traffic, "Traffic", "Commercial breaks, clients and campaigns"),
         (Permission.Station, "Station", "The station's settings and cartwalls"),
         (Permission.Users, "Users", "Adding and changing users"),
         (Permission.Computer, "This computer's settings", "A playout's own Settings (sound cards, database, keys…)"),

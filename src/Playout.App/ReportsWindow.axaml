@@ -26,7 +26,7 @@
                 <ComboBox x:Name="KindBox" Width="250" SelectedIndex="0">
                     <ComboBoxItem Content="Music played (royalties)" />
                     <ComboBoxItem Content="Music totals per song (royalties)" />
-                    <ComboBoxItem Content="Adverts (proof of broadcast)" />
+                    <ComboBoxItem Content="Commercials (proof of broadcast)" />
                     <ComboBoxItem Content="Everything (as-run log)" />
                     <ComboBoxItem Content="Listeners per hour" />
                 </ComboBox>
@@ -61,7 +61,7 @@
         </Grid>
 
         <TextBlock DockPanel.Dock="Bottom" Classes="note" Margin="0,8,0,0"
-                   Text="Made from the as-run log: everything that went on air from this computer (playlist, scheduled events, ad breaks and carts). Album, composer, label and ISRC come from the files' tags." />
+                   Text="Made from the as-run log: everything that went on air from this computer (playlist, scheduled events, commercial breaks and carts). Album, composer, label and ISRC come from the files' tags." />
 
         <DockPanel Margin="0,14,0,0">
             <TextBlock DockPanel.Dock="Top" x:Name="SummaryText" FontWeight="SemiBold" Margin="0,0,0,6" />

@@ -75,7 +75,7 @@
         </Border>
 
         <TextBlock DockPanel.Dock="Bottom" Classes="note" Margin="0,8,0,0"
-                   Text="Drag an item to start it earlier, over the end of the one before: for this hour only, and the one before plays on to its end (as under a voice track). Click to put the cursor, double-click an item for its join with the one before. The wheel scrolls; Ctrl + wheel zooms. The red line is the top of the hour; ad breaks and events from the schedule are shown but don't move here." />
+                   Text="Drag an item to start it earlier, over the end of the one before: for this hour only, and the one before plays on to its end (as under a voice track). Click to put the cursor, double-click an item for its join with the one before. The wheel scrolls; Ctrl + wheel zooms. The red line is the top of the hour; commercial breaks and events from the schedule are shown but don't move here." />
 
         <DockPanel>
             <ScrollBar DockPanel.Dock="Bottom" x:Name="Scroll" Orientation="Horizontal" Margin="0,4,0,0" />

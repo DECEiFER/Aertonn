@@ -67,7 +67,7 @@ public sealed class PlanCheck
             // warning). Each part it found, and each it says it left out, counts as a file looked for.
             foreach (var entry in entries)
             {
-                string unbooked = L.F("{0}: no adverts booked, skipped", entry.Label);
+                string unbooked = L.F("{0}: no commercials booked, skipped", entry.Label);
                 int before = said.Count;
                 var found = ScheduleItems.For(data, entry.Entry, entry.At, text => { if (text != unbooked) said.Add((entry.At, text)); },
                     picker ??= ScheduleItems.CategoryPicker(db), ahead: true);
@@ -124,7 +124,7 @@ public sealed class PlanCheck
             lines.Add(L.F("{0}: {1} not found: {2}", when, NotFound.Count == 1 ? L.T("a file") : L.F("{0} files", NotFound.Count),
                 List(NotFound.Select(n => L.F("{0} ({1:HH:mm})", n.What, n.At)).ToList())));
         if (Entries.Count > 0)
-            lines.Add(L.F("{0}, ad breaks and events: {1}", when, List(Entries.Select(e => e.What).ToList())));
+            lines.Add(L.F("{0}, commercial breaks and events: {1}", when, List(Entries.Select(e => e.What).ToList())));
         if (shows) lines.AddRange(Shows.Select(s => L.F("{0}: {1}", when, s)));
         if (FilesUnseen) lines.Add(L.F("{0}: none of its {1} files can be reached from this computer (the music share, or this computer's paths)", when, FilesChecked));
         return lines;

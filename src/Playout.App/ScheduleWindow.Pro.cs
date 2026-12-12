@@ -55,7 +55,7 @@ public partial class ScheduleWindow
             (NavEvents, null, MenuEvents, (TabItem)Tabs.Items[0]!, L.T("Programming ›"), L.T("Events")),
             (NavShows, null, MenuShows, ShowsTab, L.T("Programming ›"), L.T("Shows")),
             (NavErc, null, MenuErc, ErcTab, L.T("Programming ›"), L.T("ERC quotas")),
-            (NavBreaks, ToolBreaks, MenuBreaks, (TabItem)Tabs.Items[1]!, L.T("Traffic ›"), L.T("Ad breaks")),
+            (NavBreaks, ToolBreaks, MenuBreaks, (TabItem)Tabs.Items[1]!, L.T("Traffic ›"), L.T("Commercial breaks")),
             (NavClients, null, MenuClients, (TabItem)Tabs.Items[2]!, L.T("Traffic ›"), L.T("Clients and campaigns")),
             (NavCategories, CategoriesButton, MenuCategories, CategoriesTab, L.T("Library ›"), L.T("Categories")),
             (NavImport, ImportButton, MenuImport, ImportTab, L.T("Library ›"), L.T("Import music")),
@@ -332,10 +332,10 @@ public partial class ScheduleWindow
                     }
             }
             if (longer.Count > 0)
-                warnings.Add(L.F("€ {0}: longer than its {1} at {2} — fewer adverts, or a longer limit (Ad breaks)", EntryName(b), Format.Duration(b.MaxSeconds),
+                warnings.Add(L.F("€ {0}: longer than its {1} at {2} — fewer commercials, or a longer limit (Commercial breaks)", EntryName(b), Format.Duration(b.MaxSeconds),
                     string.Join(", ", longer.Take(4)) + (longer.Count > 4 ? " …" : "")));
             foreach (var (pair, times) in clashes)
-                warnings.Add(L.F("€ {0} at {1}: {2} back to back — not enough other adverts to go between them", EntryName(b),
+                warnings.Add(L.F("€ {0} at {1}: {2} back to back — not enough other commercials to go between them", EntryName(b),
                     string.Join(", ", times.Take(4).Select(t => t.ToString("HH:mm"))) + (times.Count > 4 ? " …" : ""), pair));
         }
         return warnings;
@@ -373,7 +373,7 @@ public partial class ScheduleWindow
         HomeToday.Text = string.Join("\n", new[]
         {
             L.F("{0} of 24 hours planned ({1} changed by hand)", made, edited),
-            L.F("{0} ad breaks, {1} adverts booked", breaks, adverts),
+            L.F("{0} commercial breaks, {1} commercials booked", breaks, adverts),
             L.F("{0} events", events),
             L.F("{0} voice tracks", voice),
         });
@@ -394,16 +394,16 @@ public partial class ScheduleWindow
                 warnings.Add(L.F("€ {0}: campaign {1} ends {2:dd/MM}", c.Name, k.Name, k.To!.Value));
         warnings.AddRange(_breakWarnings);
         foreach (var (client, missed) in _missedYesterday)
-            warnings.Add(L.F("€ {0}: {1} booked adverts didn't go on air yesterday (Clients → Certificate…)", client, missed));
+            warnings.Add(L.F("€ {0}: {1} booked commercials didn't go on air yesterday (Clients → Certificate…)", client, missed));
         foreach (var (c, k, places) in Unplaced())
-            warnings.Add(L.F("€ {0} · {1}: booked at {2} with no ad break — it won't play there (Clients: Move them to the nearest break)",
+            warnings.Add(L.F("€ {0} · {1}: booked at {2} with no commercial break — it won't play there (Clients: Move them to the nearest break)",
                 c.Name, k.Name, Plural(places, "{0} time", "{0} times")));
         // Breaks still to come today with no advert: they are skipped, jingles and all.
         foreach (var b in data.Breaks.Where(b => b.Enabled))
         {
             var empty = b.TimesOn(now.Date).Where(t => t > now && data.InBreak(b, t).Count == 0).ToList();
             if (empty.Count > 0)
-                warnings.Add(L.F("€ {0}: no adverts booked at {1} — it is skipped then", b.Name,
+                warnings.Add(L.F("€ {0}: no commercials booked at {1} — it is skipped then", b.Name,
                     string.Join(", ", empty.Take(4).Select(t => t.ToString("HH:mm"))) + (empty.Count > 4 ? " …" : "")));
         }
         foreach (var t in data.Templates)

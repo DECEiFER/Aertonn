@@ -51,10 +51,10 @@
             <Grid ColumnDefinitions="*,Auto">
                 <WrapPanel ItemSpacing="8" LineSpacing="8">
                     <Button x:Name="ListenButton" Content="▶ Listen" IsEnabled="False"
-                            ToolTip.Tip="The recording of the moment the selected advert went on air" />
+                            ToolTip.Tip="The recording of the moment the selected commercial went on air" />
                     <Button x:Name="StopButton" Content="■" IsEnabled="False" />
                     <Button x:Name="SaveAudioButton" Content="Save its audio…" IsEnabled="False"
-                            ToolTip.Tip="The selected advert as it went on air, from the recording: to send to the client" />
+                            ToolTip.Tip="The selected commercial as it went on air, from the recording: to send to the client" />
                     <TextBlock x:Name="AudioText" Classes="note" VerticalAlignment="Center" MaxWidth="320" />
                 </WrapPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">

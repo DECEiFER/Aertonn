@@ -35,7 +35,7 @@ public partial class SettingsWindow
     static string SignalName(GpioSignal s) => s switch
     {
         GpioSignal.OnAir => L.T("On air (something playing)"),
-        GpioSignal.Advert => L.T("An advert on air"),
+        GpioSignal.Advert => L.T("A commercial on air"),
         GpioSignal.Live => L.T("A live input or stream on air"),
         GpioSignal.Silence => L.T("Silence (dead air)"),
         GpioSignal.MicLive => L.T("The ON AIR sign (mic live, live show or input)"),
@@ -94,7 +94,7 @@ public partial class SettingsWindow
         GpioPanel.Children.Add(new TextBlock
         {
             Classes = { "note" },
-            Text = L.T("Fader start: wire the fader's contact to CTS and choose Play on close; when it opens again (fader down), Next or nothing. A short press counts once (a contact that bounces is ignored). Next and Stop aren't done while an advert is on air, as on screen. A USB serial adapter works; the port must not be used by anything else (e.g. RDS)."),
+            Text = L.T("Fader start: wire the fader's contact to CTS and choose Play on close; when it opens again (fader down), Next or nothing. A short press counts once (a contact that bounces is ignored). Next and Stop aren't done while a commercial is on air, as on screen. A USB serial adapter works; the port must not be used by anything else (e.g. RDS)."),
         });
         BuildNetworkGpio(_gpioEdit.Network);
         BuildMidiGpio(_gpioEdit.Midi);

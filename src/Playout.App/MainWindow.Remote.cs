@@ -174,7 +174,7 @@ public partial class MainWindow : IRemoteHandler
         var st = engine.GetStatus();
         // An advert on air is cut only when the remote says so too (as the question on screen).
         object? Guard(string question) => AdvertOnAir(st) && !force
-            ? new { ok = false, confirm = L.F("An advert is on air: {0}.", st.Current!.Display) + " " + question }
+            ? new { ok = false, confirm = L.F("A commercial is on air: {0}.", st.Current!.Display) + " " + question }
             : null;
         Guid? Id() => Guid.TryParse(c["id"]?.GetValue<string>(), out var id) ? id : null;
         switch (cmd)

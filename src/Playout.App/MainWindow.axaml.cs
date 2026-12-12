@@ -570,7 +570,7 @@ public partial class MainWindow : Window, IShowsProblems
         try
         {
             string what = st.Current!.Advertiser is { Length: > 0 } client ? $"{st.Current.Display} ({client})" : st.Current.Display;
-            return await Dialogs.Confirm(AskOver(), L.T("Advert on air"), L.F("An advert is on air: {0}.", what) + "\n\n" + question, action,
+            return await Dialogs.Confirm(AskOver(), L.T("Commercial on air"), L.F("A commercial is on air: {0}.", what) + "\n\n" + question, action,
                 enterConfirms: false);
         }
         finally
@@ -864,7 +864,7 @@ public partial class MainWindow : Window, IShowsProblems
     async Task SeekOnAir(double seconds, Guid? expectedTrack = null)
     {
         if (_engine is not { } engine || (expectedTrack ?? _waveTrackId) is not { } id || engine.GetStatus().Current?.Id != id) return;
-        if (await MayCutAdvert(L.T("Seek"), L.T("Jump to this point in the advert anyway?")))
+        if (await MayCutAdvert(L.T("Seek"), L.T("Jump to this point in the commercial anyway?")))
         {
             WaveMain.ClearPrevious();
             engine.Seek(id, seconds);
@@ -1116,9 +1116,9 @@ public partial class MainWindow : Window, IShowsProblems
             // The first thing with a fixed time still to come (an event shown ahead, an ad break, a timed item), for NEXT EVENT.
             if (_nextFixed == null && !row.IsPlaying && !row.IsPlayed && t > StationTime.Now
                 && (row.IsPreview || row.IsTimed || (row.IsAdBreak && !row.IsEmptyBreak)))
-                _nextFixed = (t, row.Track.Event ?? (row.IsAdBreak ? L.T("Ad break") : row.Title));
+                _nextFixed = (t, row.Track.Event ?? (row.IsAdBreak ? L.T("Commercial break") : row.Title));
             if (_nextBreak == null && row.IsAdBreak && !row.IsEmptyBreak && !row.IsPlaying && !row.IsPlayed && t > StationTime.Now)
-                _nextBreak = (t, row.Track.Event ?? (row.IsPreview ? row.Title : L.T("Ad break")),
+                _nextBreak = (t, row.Track.Event ?? (row.IsPreview ? row.Title : L.T("Commercial break")),
                     row.IsPreview ? _upcoming.FirstOrDefault(u => u.Label == (row.Track.Event ?? row.Title))?.How ?? "" : BreakHow(row.Track));
         }
         // Scheduled events due by the time the playlist reaches t go in there: a soft one when the item before it
@@ -1624,7 +1624,7 @@ public partial class MainWindow : Window, IShowsProblems
 
     /// <summary>Why a scheduled item still to come can't be changed here.</summary>
     static string ScheduledNote(PlaylistRow row) =>
-        L.F("{0} is scheduled: it is changed in Aertonn Production (Events, Ad breaks), and comes into the playlist when it is due", row.Track.Event ?? row.Track.Display);
+        L.F("{0} is scheduled: it is changed in Aertonn Production (Events, Commercial breaks), and comes into the playlist when it is due", row.Track.Event ?? row.Track.Display);
 
     /// <summary>The selected row for an editor, or null and why not (said in the status line).</summary>
     PlaylistRow? FileRow(PlaylistRow? clicked = null)
@@ -2631,7 +2631,7 @@ public partial class MainWindow : Window, IShowsProblems
         string what = action == GpioAction.Cart ? L.F("cart {0}", cart) : action.ToString();
         if (action is GpioAction.Next or GpioAction.Stop or GpioAction.PlayPause && AdvertOnAir(st) && st.State == PlayerState.Playing)
         {
-            LastLog.Text = L.F("GPIO {0} not done: an advert is on air", what);
+            LastLog.Text = L.F("GPIO {0} not done: a commercial is on air", what);
             AppLog.Write(LastLog.Text);
             return;
         }

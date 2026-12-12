@@ -229,7 +229,7 @@ public partial class CertificateWindow : Window
         string name = string.Concat($"{_client.Name}-{aired.Start:yyyy-MM-dd_HH-mm-ss}".Split(Path.GetInvalidFileNameChars())).Replace(' ', '-');
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = L.T("Save the advert as it went on air"),
+            Title = L.T("Save the commercial as it went on air"),
             SuggestedFileName = name + ".mp3",
             DefaultExtension = "mp3",
             FileTypeChoices = [new FilePickerFileType("MP3") { Patterns = ["*.mp3"] }],

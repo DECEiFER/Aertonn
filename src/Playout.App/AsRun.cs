@@ -37,7 +37,12 @@ public sealed record AsRunEntry(
 sealed class AsRunLog
 {
     internal static string TypeLabel(string storedType) =>
-        storedType == "Programme" ? L.T("Program") : L.T(storedType);
+        storedType switch
+        {
+            "Advert" => L.T("Commercial"),
+            "Programme" => L.T("Program"),
+            _ => L.T(storedType),
+        };
 
     /// <summary>The library database, when it is open (set by the main window).</summary>
     public Func<LibraryDb?> Database { get; set; } = () => null;

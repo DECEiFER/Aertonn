@@ -125,7 +125,7 @@
                 <MenuItem x:Name="MenuErc" Header="ERC quotas" />
             </MenuItem>
             <MenuItem Header="_Traffic">
-                <MenuItem x:Name="MenuBreaks" Header="Ad breaks" />
+                <MenuItem x:Name="MenuBreaks" Header="Commercial breaks" />
                 <MenuItem x:Name="MenuClients" Header="Clients and campaigns" />
             </MenuItem>
             <MenuItem Header="_Station">
@@ -156,7 +156,7 @@
                 <Button x:Name="ToolSongs" Classes="toolbar" Content="♫  Songs" />
                 <Button x:Name="ToolDaily" Classes="toolbar" Content="☰  Daily playlists" />
                 <Button x:Name="ToolTemplates" Classes="toolbar" Content="▦  Hour templates" />
-                <Button x:Name="ToolBreaks" Classes="toolbar" Content="€  Ad breaks" />
+                <Button x:Name="ToolBreaks" Classes="toolbar" Content="€  Commercial breaks" />
                 <Rectangle Width="1" Fill="#2A2F3A" Margin="6,4" />
                 <Button x:Name="StationSettingsButton" Classes="toolbar" Content="⚙  Station settings"
                         ToolTip.Tip="Name, logo, crossfades, fill music, time signal, streaming, RDS texts, website, alerts: for every studio" />
@@ -225,7 +225,7 @@
                         <Button x:Name="NavShows" Classes="nav" Content="🎙   Shows" />
                         <Button x:Name="NavErc" Classes="nav" Content="⚖   ERC quotas" />
                         <TextBlock Classes="navgroup" Text="TRAFFIC" />
-                        <Button x:Name="NavBreaks" Classes="nav" Content="€   Ad breaks" />
+                        <Button x:Name="NavBreaks" Classes="nav" Content="€   Commercial breaks" />
                         <Button x:Name="NavClients" Classes="nav" Content="👥   Clients and campaigns" />
                         <TextBlock Classes="navgroup" Text="STATION" />
                         <Button x:Name="NavStationSettings" Classes="nav" Content="⚙   Station settings" />
@@ -360,7 +360,7 @@
             </TabItem>
 
             <!-- ───────── Ad breaks ───────── -->
-            <TabItem Header="Ad breaks">
+            <TabItem Header="Commercial breaks">
                 <Grid ColumnDefinitions="220,14,*,14,330" Margin="0,12,0,0">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
@@ -406,7 +406,7 @@
                             <Grid ColumnDefinitions="*,12,Auto">
                                 <StackPanel>
                                     <TextBlock Classes="label" Text="Name" />
-                                    <TextBox x:Name="BreakNameBox" PlaceholderText="Ad break" MaxLength="60" />
+                                    <TextBox x:Name="BreakNameBox" PlaceholderText="Commercial break" MaxLength="60" />
                                 </StackPanel>
                                 <CheckBox Grid.Column="2" x:Name="BreakEnabledBox" Content="On" VerticalAlignment="Bottom" />
                             </Grid>
@@ -433,7 +433,7 @@
                                     <TextBlock Text="seconds (0 = no limit)" VerticalAlignment="Center" />
                                 </WrapPanel>
                                 <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
-                                           Text="The Home page warns when the adverts booked make the break longer. Nothing is left out on air." />
+                                           Text="The Home page warns when the commercials booked make the break longer. Nothing is left out on air." />
                             </StackPanel>
                             <StackPanel>
                                 <TextBlock Classes="label" Text="In the playlist, the host may" />
@@ -467,11 +467,11 @@
                                     <AutoCompleteBox x:Name="SectionNameBox" PlaceholderText="Section, e.g. Before the hour" FilterMode="StartsWith" MinimumPrefixLength="0" />
                                     <Button Grid.Column="2" x:Name="AddSectionButton" Content="Add section" />
                                 </Grid>
-                                <CheckBox x:Name="PartOnlyBox" Content="Play this jingle only when the section after it has adverts" />
+                                <CheckBox x:Name="PartOnlyBox" Content="Play this jingle only when the section after it has commercials" />
                             </StackPanel>
                             <TextBlock x:Name="BreakBookedText" FontWeight="SemiBold" />
                             <TextBlock Classes="note"
-                                       Text="A break plays its running order: jingles (a file, or one taken from a category — Jingles, Promos, Fillers… — a different one each time), and in each section the adverts booked into it that day (Clients tab). A break with no adverts is skipped. One that ends at its time (e.g. 59:55, before the news) goes into the playlist 15 minutes before, measured with everything in it: songs that wouldn't fit move after it and a gap is filled with a fill song." />
+                                       Text="A break plays its running order: jingles (a file, or one taken from a category — Jingles, Promos, Fillers… — a different one each time), and in each section the commercials booked into it that day (Clients tab). A break with no commercials is skipped. One that ends at its time (e.g. 59:55, before the news) goes into the playlist 15 minutes before, measured with everything in it: songs that wouldn't fit move after it and a gap is filled with a fill song." />
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
@@ -496,7 +496,7 @@
                             <Button x:Name="AddClientButton" Content="New" />
                             <Button x:Name="DeleteClientButton" Content="Delete" />
                             <Button x:Name="CertificateButton" Content="Certificate…"
-                                    ToolTip.Tip="What was booked for the client against what went on air, spot by spot: to print for them, with each advert from the recordings" />
+                                    ToolTip.Tip="What was booked for the client against what went on air, spot by spot: to print for them, with each commercial from the recordings" />
                             <Button x:Name="BillingButton" Content="Billing…"
                                     ToolTip.Tip="Every client's spots over a month, campaign by campaign: booked, on air, not on air and time on air, to invoice (CSV or to print)" />
                         </WrapPanel>
@@ -529,7 +529,7 @@
                         </WrapPanel>
                         <TextBlock DockPanel.Dock="Top" x:Name="SectionShownText" FontWeight="SemiBold" Foreground="{StaticResource NextUp}" Margin="0,0,0,8" />
                         <TextBlock DockPanel.Dock="Bottom" Classes="note" Margin="0,6,0,0"
-                                   Text="Each cell is an ad break: how many adverts its section has and how long they run. Click to put the selected campaign in it (or take it out); drag to do many. Only breaks that have the campaign's section can be clicked. Every week: within the campaign's first and last day." />
+                                   Text="Each cell is a commercial break: how many commercials its section has and how long they run. Click to put the selected campaign in it (or take it out); drag to do many. Only breaks that have the campaign's section can be clicked. Every week: within the campaign's first and last day." />
                         <Border Classes="calendar">
                             <DockPanel>
                                 <Grid DockPanel.Dock="Top" x:Name="SpotHeader" Height="28" Background="#1A1D24" />
@@ -538,7 +538,7 @@
                                         <c:WeekGrid x:Name="SpotGrid" />
                                     </ScrollViewer>
                                     <TextBlock x:Name="SpotNoBreaks" Classes="note" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                               Text="No ad breaks this week. Put breaks in the calendar on the Ad breaks tab first." />
+                                               Text="No commercial breaks this week. Put breaks in the calendar on the Commercial breaks tab first." />
                                 </Panel>
                             </DockPanel>
                         </Border>
@@ -557,7 +557,7 @@
                                 <TextBlock Classes="label" Text="Sector" />
                                 <AutoCompleteBox x:Name="ClientSectorBox" MaxLength="100" FilterMode="Contains" MinimumPrefixLength="0"
                                                  PlaceholderText="e.g. Cars, Banks, Supermarkets"
-                                                 ToolTip.Tip="Two clients of the same sector are never back to back in a break: other adverts go between them. Leave empty if it doesn't matter." />
+                                                 ToolTip.Tip="Two clients of the same sector are never back to back in a break: other commercials go between them. Leave empty if it doesn't matter." />
                             </StackPanel>
                             <Separator />
                             <StackPanel x:Name="CampaignPanel" Spacing="12">
@@ -569,7 +569,7 @@
                                     <CheckBox Grid.Column="2" x:Name="CampaignEnabledBox" Content="On" VerticalAlignment="Bottom" />
                                 </Grid>
                                 <StackPanel Spacing="6">
-                                    <TextBlock Classes="label" Text="Adverts (audio files; several take turns)" />
+                                    <TextBlock Classes="label" Text="Commercials (audio files; several take turns)" />
                                     <ListBox x:Name="CampaignFiles" Height="96" Background="#13161C" />
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <Button x:Name="AddFileButton" Content="Add…" />
@@ -651,7 +651,7 @@
                             <Button Grid.Column="1" x:Name="TemplateClearButton" Content="Clear" ToolTip.Tip="Take this template out of every day and hour" />
                         </Grid>
                         <TextBlock DockPanel.Dock="Bottom" Classes="note" Margin="0,6,0,0"
-                                   Text="The daily playlists are made from these templates ahead of time (today and the next days): each hour, its template's lines in turn, until the hour is full with its ad breaks and events. Daily playlists shows them song by song, and changes them; the playout plays them. A change here makes the hours not yet changed by hand again within minutes. Hours without a template: fill music." />
+                                   Text="The daily playlists are made from these templates ahead of time (today and the next days): each hour, its template's lines in turn, until the hour is full with its commercial breaks and events. Daily playlists shows them song by song, and changes them; the playout plays them. A change here makes the hours not yet changed by hand again within minutes. Hours without a template: fill music." />
                         <Border Classes="calendar">
                             <DockPanel>
                                 <Grid DockPanel.Dock="Top" x:Name="TemplateHeader" Height="28" Background="#1A1D24" />
@@ -757,7 +757,7 @@
                                            Text="E.g. at least 4 songs of Portuguese music an hour, at most 2 of Slow, no more than 1 of 80s in a row (a category takes in the ones under it). The daily playlists are made to them where the template's lines have such songs; an hour that misses one says so. The ERC quotas come first." />
                             </StackPanel>
                             <TextBlock Classes="note"
-                                       Text="A library category's jingles and adverts are tagged as such; a folder's files go by the folder (Jingles, Ads…)." />
+                                       Text="A library category's jingles and commercials are tagged as such; a folder's files go by the folder (Jingles, Ads…)." />
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
@@ -840,7 +840,7 @@
                                          PlaceholderText="Running order, guests, what to mention" />
                             </StackPanel>
                             <TextBlock Classes="note"
-                                       Text="A live show asks whoever is logged in on air whether they are presenting it: once they say so (I'm here), the playout is in ASSISTED (the playlist advances without counting plays toward rotation) until the show ends or they log out; then AUTO again and, if nothing is on air, the playlist starts. Nobody logged in, or nobody saying so: AUTO goes on (and an alert after 2 minutes). An automated show stays in AUTO. Either way the show and presenter go to RDS and the website. Ad breaks and events play as usual." />
+                                       Text="A live show asks whoever is logged in on air whether they are presenting it: once they say so (I'm here), the playout is in ASSISTED (the playlist advances without counting plays toward rotation) until the show ends or they log out; then AUTO again and, if nothing is on air, the playlist starts. Nobody logged in, or nobody saying so: AUTO goes on (and an alert after 2 minutes). An automated show stays in AUTO. Either way the show and presenter go to RDS and the website. Commercial breaks and events play as usual." />
                         </StackPanel>
                         </StackPanel>
                     </ScrollViewer>

@@ -75,7 +75,7 @@ public static class Certificates
         string name = string.IsNullOrWhiteSpace(station) ? AppInfo.Name : station.Trim();
         string whom = only == null ? client.Name : $"{client.Name} · {only.Name}";
         return new Report(L.F("{0}: broadcast certificate for {1}", name, whom), period,
-            new[] { "Date", "Booked", "On air", "Duration", "Campaign", "Advert", "Status" }.Select(L.T).ToArray(),
+            new[] { "Date", "Booked", "On air", "Duration", "Campaign", "Commercial", "Status" }.Select(L.T).ToArray(),
             lines.Select(l => (IReadOnlyList<string>)new[]
             {
                 l.When.ToString("yyyy-MM-dd"), l.Booked?.ToString("HH:mm") ?? "", l.Aired?.Start.ToString("HH:mm:ss") ?? "",
@@ -146,7 +146,7 @@ public static class Billing
     {
         string period = from.Date == to.Date ? $"{from:yyyy-MM-dd}" : L.F("{0:yyyy-MM-dd} to {1:yyyy-MM-dd}", from, to);
         string name = string.IsNullOrWhiteSpace(station) ? AppInfo.Name : station.Trim();
-        return new Report(L.F("{0}: adverts to invoice", name), period,
+        return new Report(L.F("{0}: commercials to invoice", name), period,
             new[] { "Client", "Sector", "Campaign", "Booked", "On air", "Not on air", "On air, not booked", "Time on air" }.Select(L.T).ToArray(),
             lines.Select(l => (IReadOnlyList<string>)new[]
             {

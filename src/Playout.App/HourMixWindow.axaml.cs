@@ -157,7 +157,7 @@ public partial class HourMixWindow : Window
         bool movable = _mix.Movable(i);
         MovePanel.IsEnabled = movable;
         AutomaticButton.IsEnabled = movable && _mix.ByHand(i);
-        if (block.Item == null) SelectedText.Text = L.T("From the schedule (an ad break or an event): it doesn't move here, and on air it goes in at its own time, so its place here is close, not exact.");
+        if (block.Item == null) SelectedText.Text = L.T("From the schedule (a commercial break or an event): it doesn't move here, and on air it goes in at its own time, so its place here is close, not exact.");
         else if (block.Item.FollowsPrevious || block.Kind == TrackKind.Voice) SelectedText.Text = L.T("A voice track: where it starts over its song is set in Voice track….");
         else if (i == 0) SelectedText.Text = L.T("The hour's first item.");
         else if (!movable) SelectedText.Text = L.T("After something from the schedule: it starts when that ends.");

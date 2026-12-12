@@ -54,10 +54,10 @@ public sealed record Report(string Title, string Period, IReadOnlyList<string> C
                 var ads = entries.Where(e => e.Type == "Advert" && (advertiser == null || e.Advertiser == advertiser)).ToList();
                 string title = advertiser == null ? L.F("{0}: proof of broadcast", name) : L.F("{0}: proof of broadcast for {1}", name, advertiser);
                 return new Report(title, period,
-                    Names("Date", "Start", "End", "Duration", "Advertiser", "Advert", "Break"),
+                    Names("Date", "Start", "End", "Duration", "Advertiser", "Commercial", "Break"),
                     ads.Select(e => Row(e.Start.ToString("yyyy-MM-dd"), e.Start.ToString("HH:mm:ss"), e.End?.ToString("HH:mm:ss") ?? "",
                         Duration(e.Seconds), e.Advertiser, AdvertName(e), e.Event)).ToList(),
-                    L.F("{0} broadcast", Plural(ads.Count, "{0} advert", "{0} adverts")) + (ads.Count > 0 ? L.F(", {0} in all", Duration(ads.Sum(e => e.Seconds ?? 0))) : ""));
+                    L.F("{0} broadcast", Plural(ads.Count, "{0} commercial", "{0} commercials")) + (ads.Count > 0 ? L.F(", {0} in all", Duration(ads.Sum(e => e.Seconds ?? 0))) : ""));
 
             case ReportKind.Listeners:
                 var hours = ListenersDb.Hours(listeners);

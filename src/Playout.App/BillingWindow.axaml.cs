@@ -78,7 +78,7 @@ public partial class BillingWindow : Window
             if (version != _version) return;
             _lines = lines;
             LineList.ItemsSource = _lines.Select(l => new BillingRow(l)).ToList();
-            SummaryText.Text = _lines.Count == 0 ? L.T("No adverts booked nor on air in these days.") : Billing.Summary(_lines);
+            SummaryText.Text = _lines.Count == 0 ? L.T("No commercials booked nor on air in these days.") : Billing.Summary(_lines);
             CsvButton.IsEnabled = HtmlButton.IsEnabled = _lines.Count > 0;
         }
         catch (Exception ex)

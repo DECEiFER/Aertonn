@@ -3,7 +3,7 @@
         xmlns:app="using:Playout.App"
         x:Class="Playout.App.BillingWindow"
         Icon="/Assets/schedule.ico"
-        Title="Adverts to invoice"
+        Title="Commercials to invoice"
         Width="980" Height="620" MinWidth="720" MinHeight="400"
         WindowStartupLocation="CenterOwner">
     <Window.Styles>

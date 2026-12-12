@@ -550,7 +550,7 @@ public partial class ScheduleWindow : Window, IShowsProblems
     static string FromCategory(string kind) => kind switch
     {
         "jingle" => L.T("a jingle from the library category"),
-        "commercial" => L.T("an advert from the library category"),
+        "commercial" => L.T("a commercial from the library category"),
         "other" => L.T("an item from the library category"),
         _ => L.T("a song from the library category"),
     };
@@ -666,7 +666,7 @@ public partial class ScheduleWindow : Window, IShowsProblems
         BreakList.SelectionChanged += (_, _) => ShowBreak();
         AddBreakButton.Click += (_, _) =>
         {
-            var b = new AdBreak { Name = L.T("Ad break") };
+            var b = new AdBreak { Name = L.T("Commercial break") };
             b.Normalize(); // a section to book adverts into
             _data.Breaks.Add(b);
             _breakRows = _breakRows.Append(BreakRow(b)).ToList();
@@ -679,7 +679,7 @@ public partial class ScheduleWindow : Window, IShowsProblems
         DeleteBreakButton.Click += async (_, _) =>
         {
             if (BreakList.SelectedItem is not ScheduleRow { Item: AdBreak b } row) return;
-            if (!await Dialogs.Confirm(this, L.T("Delete ad break"), L.F("Delete \"{0}\"?", EntryName(b)), L.T("Delete"))) return;
+            if (!await Dialogs.Confirm(this, L.T("Delete commercial break"), L.F("Delete \"{0}\"?", EntryName(b)), L.T("Delete"))) return;
             _data.Breaks.Remove(b);
             int i = _breakRows.IndexOf(row);
             _breakRows = _breakRows.Where(r => r != row).ToList();
@@ -818,12 +818,12 @@ public partial class ScheduleWindow : Window, IShowsProblems
 
     ScheduleRow PartRow(AdBreak b, BreakPart p) => new(p, () => p.CategoryId is { } category
         ? ("♪  " + L.F("From {0}", _categories.Any(c => c.Id == category) ? CategoryTree.PathOf(_categories, category) : p.Section),
-            (p.OnlyWithAdverts ? L.T("a file from the category · only when the section after it has adverts") : L.T("a file from the category, a different one each time"))
+            (p.OnlyWithAdverts ? L.T("a file from the category · only when the section after it has commercials") : L.T("a file from the category, a different one each time"))
             + (_categories.Count > 0 && _categories.All(c => c.Id != category) ? L.T(" · the category isn't there any more") : ""), true)
         : p.Kind == PartKind.Jingle
         ? ("♪  " + (Path.GetFileNameWithoutExtension(p.Path) is { Length: > 0 } n ? n : L.T("Jingle")),
-            (p.OnlyWithAdverts ? L.T("jingle · only when the section after it has adverts") : L.T("jingle")) + (SharedPaths.FileExists(p.Path) ? "" : L.T(" · not found")), true)
-        : ("€  " + p.Section, L.F("advert section · {0} today", Plural(b.TimesOn(StationTime.Today).Sum(t => _data.InSection(b, p.Section, t).Count), "{0} advert", "{0} adverts")), true));
+            (p.OnlyWithAdverts ? L.T("jingle · only when the section after it has commercials") : L.T("jingle")) + (SharedPaths.FileExists(p.Path) ? "" : L.T(" · not found")), true)
+        : ("€  " + p.Section, L.F("commercial section · {0} today", Plural(b.TimesOn(StationTime.Today).Sum(t => _data.InSection(b, p.Section, t).Count), "{0} commercial", "{0} commercials")), true));
 
     /// <summary>The section names offered when adding a section and booking a campaign, after they changed.</summary>
     void SectionsChanged()
@@ -851,7 +851,7 @@ public partial class ScheduleWindow : Window, IShowsProblems
     void ShowBooked()
     {
         var b = SelectedBreak;
-        BreakBookedText.Text = b == null ? "" : L.F("Today: {0}", Plural(BookedToday(b), "{0} advert", "{0} adverts"));
+        BreakBookedText.Text = b == null ? "" : L.F("Today: {0}", Plural(BookedToday(b), "{0} commercial", "{0} commercials"));
         RefreshRows(PartList.ItemsSource as IEnumerable<ScheduleRow> ?? []);
     }
 
@@ -859,7 +859,7 @@ public partial class ScheduleWindow : Window, IShowsProblems
     int BookedToday(AdBreak b) => b.TimesOn(StationTime.Today).Sum(t => _data.InBreak(b, t).Count);
 
     ScheduleRow BreakRow(AdBreak b) => new(b, () =>
-        (EntryName(b), L.F("{0} · {1} · {2} today", SlotsSummary(b), StartText(b), Plural(BookedToday(b), "{0} advert", "{0} adverts")), b.Enabled));
+        (EntryName(b), L.F("{0} · {1} · {2} today", SlotsSummary(b), StartText(b), Plural(BookedToday(b), "{0} commercial", "{0} commercials")), b.Enabled));
 
     // ───────────────────────── Clients ─────────────────────────
 
@@ -909,7 +909,7 @@ public partial class ScheduleWindow : Window, IShowsProblems
         };
         AddCampaignButton.Click += async (_, _) =>
         {
-            if (SelectedClient is not { } c || await PickFile(L.T("Advert")) is not { } path) return;
+            if (SelectedClient is not { } c || await PickFile(L.T("Commercial")) is not { } path) return;
             var k = new AdCampaign { Name = Path.GetFileNameWithoutExtension(path), Files = [path], From = StationTime.Today };
             c.Campaigns.Add(k);
             _campaignRows = _campaignRows.Append(CampaignRow(k)).ToList();
@@ -939,7 +939,7 @@ public partial class ScheduleWindow : Window, IShowsProblems
         CampaignEnabledBox.IsCheckedChanged += (_, _) => Edit<AdCampaign>(CampaignList, k => k.Enabled = CampaignEnabledBox.IsChecked == true);
         AddFileButton.Click += async (_, _) =>
         {
-            if (SelectedCampaign == null || await PickFile(L.T("Advert")) is not { } path) return;
+            if (SelectedCampaign == null || await PickFile(L.T("Commercial")) is not { } path) return;
             Edit<AdCampaign>(CampaignList, k => k.Files.Add(path));
             ShowFiles();
         };
@@ -1406,7 +1406,7 @@ public partial class ScheduleWindow : Window, IShowsProblems
     }
 
     static string EntryName(ScheduleEntry e) =>
-        string.IsNullOrWhiteSpace(e.Name) ? e is AdBreak ? L.T("Ad break") : e is LiveShow ? L.T("Show") : L.T("Event") : e.Name.Trim();
+        string.IsNullOrWhiteSpace(e.Name) ? e is AdBreak ? L.T("Commercial break") : e is LiveShow ? L.T("Show") : L.T("Event") : e.Name.Trim();
 
     static string Plural(int n, string one, string many) => L.F(n == 1 ? one : many, n);
 

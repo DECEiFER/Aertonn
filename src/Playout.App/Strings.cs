@@ -7,7 +7,7 @@ public static class Strings
     public static string PlayThisNow => L.T("On air now (Play)");
     public static string FadeItOut => L.T("Fade it out (the next waits for Play)");
     public static string Jingle => L.T("Jingle");
-    public static string Advert => L.T("Advert");
+    public static string Commercial => L.T("Commercial");
     public static string InternetStream => L.T("Internet stream");
     public static string PauseItem => L.T("Pause (the presenter talks)");
     public static string Programme => L.T("Program (news, shows)");

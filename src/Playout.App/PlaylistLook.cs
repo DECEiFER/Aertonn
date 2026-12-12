@@ -33,7 +33,7 @@ public static class PlaylistLook
     /// <summary>Each kind: what Settings calls it, the resource the styles use, its default, and its value in the settings.</summary>
     public static readonly (string Label, string Key, string Default, Func<PlaylistColors, string?> Get, Action<PlaylistColors, string?> Set)[] Kinds =
     [
-        ("Ad breaks (adverts and their jingles)", "BreakRowBg", "#16271F", c => c.AdBreak, (c, v) => c.AdBreak = v),
+        ("Commercial breaks (including jingles)", "BreakRowBg", "#16271F", c => c.AdBreak, (c, v) => c.AdBreak = v),
         ("Jingles, promos and IDs", "JingleRowBg", "#261C33", c => c.Jingle, (c, v) => c.Jingle = v),
         ("Programs and news", "ProgrammeRowBg", "#18213A", c => c.Programme, (c, v) => c.Programme = v),
         ("Streams", "StreamRowBg", "#132A2D", c => c.Stream, (c, v) => c.Stream = v),

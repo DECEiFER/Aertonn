@@ -913,7 +913,7 @@ sealed class Scheduler : IDisposable
             {
                 // A break with no adverts is shown all the same (greyed): so it is seen that nothing is booked there.
                 if (entry is AdBreak)
-                    list.Add(new UpcomingEvent(entry.Id, Label(entry, at), L.T("no adverts booked: it will be skipped"), entry.Opens(at), at, entry.Start, 0, true, entry.MaxDelayMinutes, Empty: true, MaxEarlyMinutes: entry.Start == EventStart.Soft ? entry.MaxEarlyMinutes : 0));
+                    list.Add(new UpcomingEvent(entry.Id, Label(entry, at), L.T("no commercials booked: it will be skipped"), entry.Opens(at), at, entry.Start, 0, true, entry.MaxDelayMinutes, Empty: true, MaxEarlyMinutes: entry.Start == EventStart.Soft ? entry.MaxEarlyMinutes : 0));
                 continue; // a missing file: nothing will play
             }
             var parts = items.Select(i => i.StreamName != null
@@ -922,7 +922,7 @@ sealed class Scheduler : IDisposable
             double seconds = parts.Sum(p => p.Seconds);
             string what = entry switch
             {
-                AdBreak => items.Count(i => i.Kind == TrackKind.Commercial) is var n && n == 1 ? L.T("1 advert") : L.F("{0} adverts", n),
+                AdBreak => items.Count(i => i.Kind == TrackKind.Commercial) is var n && n == 1 ? L.T("1 commercial") : L.F("{0} commercials", n),
                 _ => items[0].StreamName != null ? L.T("stream") : System.IO.Path.GetFileNameWithoutExtension(items[0].Path),
             };
             var start = entry.Start == EventStart.EndAt ? at.AddSeconds(-seconds) : entry.Opens(at); // one that may start early: from then
@@ -1095,7 +1095,7 @@ sealed class Scheduler : IDisposable
 public static class ScheduleItems
 {
     public static string Label(ScheduleEntry entry, DateTime at) =>
-        L.F("{0} {1:HH:mm}", (string.IsNullOrWhiteSpace(entry.Name) ? entry is AdBreak ? L.T("Ad break") : L.T("Event") : entry.Name.Trim()), at);
+        L.F("{0} {1:HH:mm}", (string.IsNullOrWhiteSpace(entry.Name) ? entry is AdBreak ? L.T("Commercial break") : L.T("Event") : entry.Name.Trim()), at);
 
     /// <summary>
     /// What an event or break plays at <paramref name="at"/> (the files as they are now: a folder's newest file, the
@@ -1143,7 +1143,7 @@ public static class ScheduleItems
                 var sections = b.SectionNames.Distinct(StringComparer.CurrentCultureIgnoreCase)
                     .ToDictionary(n => n, n => data.InSection(b, n, at), StringComparer.CurrentCultureIgnoreCase);
                 var missing = sections.Values.SelectMany(v => v).Where(a => !SharedPaths.FileExists(a.File)).ToList();
-                if (!quiet) foreach (var a in missing) Say(L.F("{0}: advert not found, left out: {1}", label, a.File));
+                if (!quiet) foreach (var a in missing) Say(L.F("{0}: commercial not found, left out: {1}", label, a.File));
                 // Ordered again without them, so leaving one out doesn't put two of a sector together.
                 if (missing.Count > 0)
                 {
@@ -1152,7 +1152,7 @@ public static class ScheduleItems
                 }
                 if (sections.Values.All(v => v.Count == 0))
                 {
-                    if (!quiet) Say(L.F("{0}: no adverts booked, skipped", label));
+                    if (!quiet) Say(L.F("{0}: no commercials booked, skipped", label));
                     break;
                 }
                 for (int i = 0; i < b.Parts.Count; i++)

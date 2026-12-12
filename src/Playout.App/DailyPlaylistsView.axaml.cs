@@ -693,7 +693,7 @@ public partial class DailyPlaylistsView : UserControl
                 + (record != null && !record.Edited && record.Signature != PlaylistGenerator.Signature(template) ? " · " + L.T("its template changed since it was made") : "")
                 + (record != null ? " · " + L.F("made {0:dd/MM HH:mm} on {1}", StationTime.FromUtc(record.GeneratedAt), record.GeneratedBy) : "");
             double songs = items.Where(i => !i.Optional).Sum(i => i.Seconds), breaks = entries.Sum(e => e.Seconds);
-            TotalText.Text = items.Count == 0 && entries.Count == 0 ? "" : L.F("Songs and jingles {0} + ad breaks and events {1} = {2} (optional at the end: {3})",
+            TotalText.Text = items.Count == 0 && entries.Count == 0 ? "" : L.F("Songs and jingles {0} + commercial breaks and events {1} = {2} (optional at the end: {3})",
                 Format.Duration(songs), Format.Duration(breaks), Format.Duration(songs + breaks), Format.Duration(items.Where(i => i.Optional).Sum(i => i.Seconds)))
                 + (rows.Count(r => r.IsOver) is > 0 and var over ? " · " + L.F(over == 1 ? "{0} item past the end of the hour won't play" : "{0} items past the end of the hour won't play", over) : "");
             EmptyText.Text = record == null ? (hour < Hour(StationTime.Now) ? L.T("Not made: it was before this playlist manager ran.") : L.T("Not made yet."))
@@ -723,7 +723,7 @@ public partial class DailyPlaylistsView : UserControl
                 var e = waiting.Dequeue();
                 if (e.Parts.Count == 0)
                 {
-                    rows.Add(PlanRow.Scheduled(at, new PlannedPart("", TrackKind.Commercial, L.T("nothing to play (no adverts booked or no file)"), null, 0), e));
+                    rows.Add(PlanRow.Scheduled(at, new PlannedPart("", TrackKind.Commercial, L.T("nothing to play (no commercials booked or no file)"), null, 0), e));
                     continue;
                 }
                 foreach (var p in e.Parts)
