@@ -514,7 +514,7 @@ public partial class DailyPlaylistsView : UserControl
             StatusText.Text = L.F("Can't listen: {0}", ex.Message);
             return;
         }
-        var kind = TrackClassifier.Classify(path);
+        var kind = (await Task.Run(() => db.GetByPath(path)))?.FileType ?? TrackClassifier.Classify(path);
         var editor = new CueEditorWindow(Host(db, deck, _ => kind), path, title);
         await editor.ShowDialog(owner);
         if (editor.Saved)
@@ -550,7 +550,7 @@ public partial class DailyPlaylistsView : UserControl
     async Task AutoCue(IReadOnlyList<string> paths)
     {
         if (_db is not { } db || Owner is not { } owner) return;
-        var save = CueSaver(db, path => TrackClassifier.Classify(path));
+        var save = CueSaver(db, path => db.GetByPath(path)?.FileType ?? TrackClassifier.Classify(path));
         var window = new AutoCueWindow(paths, db.GetCues, save);
         await window.ShowDialog(owner);
         if (window.Saved == 0) return;
@@ -957,7 +957,7 @@ public partial class DailyPlaylistsView : UserControl
         {
             var t = db.GetByPath(p);
             double length = t == null ? AudioProbe.Duration(p) ?? 0 : (t.Duration > 0 ? t.Duration : AudioProbe.Duration(p) ?? 0);
-            var kind = TrackClassifier.Classify(p);
+            var kind = t?.FileType ?? TrackClassifier.Classify(p);
             double fade = kind == TrackKind.Music ? _settings.Crossfade : _settings.OtherCrossfade;
             return new PlanItem
             {

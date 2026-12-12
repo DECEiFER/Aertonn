@@ -492,6 +492,32 @@ public sealed class PlayoutEngine : IDisposable
     /// </summary>
     public Func<string, string?>? Veto { get; set; }
 
+    volatile IReadOnlyDictionary<string, TrackKind> _fileTypes = new Dictionary<string, TrackKind>();
+    bool _fileTypesLoaded;
+
+    public TrackKind FileType(string path) =>
+        _fileTypes.TryGetValue(path, out var type) ? type : TrackClassifier.Classify(path);
+
+    /// <summary>Refreshes file types for queued tracks without changing an item already on air.</summary>
+    public void SetFileTypes(IReadOnlyDictionary<string, TrackKind> types) => Post(() =>
+    {
+        if (_fileTypesLoaded && types.Count == _fileTypes.Count &&
+            types.All(pair => _fileTypes.TryGetValue(pair.Key, out var type) && type == pair.Value)) return;
+        _fileTypes = types;
+        _fileTypesLoaded = true;
+        bool changed = false;
+        for (int i = Math.Max(0, _cursorIndex + 1); i < _playlist.Count; i++)
+        {
+            var track = _playlist[i];
+            if (!track.UsesLibraryType || track.Id == _current?.Track.Id) continue;
+            var type = FileType(track.Path);
+            if (track.Kind == type) continue;
+            _playlist[i] = track with { Kind = type };
+            changed = true;
+        }
+        if (changed) PlaylistUpdated();
+    });
+
     /// <summary>The file is being heard: on air, still fading or playing out under the next item, or on a cart.</summary>
     bool IsAudible(string path, StringComparison comparer)
     {
@@ -801,7 +827,9 @@ public sealed class PlayoutEngine : IDisposable
             if (track != null)
                 tracks.Add(track with
                 {
-                    Kind = item.Kind ?? track.Kind, Event = label, Advertiser = item.Advertiser,
+                    Kind = item.UsesLibraryType && _fileTypesLoaded ? track.Kind : item.Kind ?? track.Kind,
+                    UsesLibraryType = track.UsesLibraryType && (item.UsesLibraryType || item.Kind == null),
+                    Event = label, Advertiser = item.Advertiser,
                     Lock = item.Lock, StartBy = item.StartBy, Backtime = item.Backtime, PlayedAt = item.PlayedAt, InBreak = item.InBreak,
                     Tag = item.Tag, Overlap = Math.Max(0, item.Overlap), FollowsPrevious = item.FollowsPrevious, Note = item.Note,
                     AssignedDeck = item.AssignedDeck is >= 0 and < DeckOutputs.Count ? item.AssignedDeck : null,
@@ -933,7 +961,7 @@ public sealed class PlayoutEngine : IDisposable
             {
                 // A replay of a historical row does not inherit the original event, lock, or time on air.
                 block.Add(new Track(track.Id, track.Path, track.Artist, track.Title, track.Duration, track.Kind, track.Cues)
-                    { AssignedDeck = deck });
+                    { AssignedDeck = deck, UsesLibraryType = track.UsesLibraryType });
                 move.Add(track.Id);
             }
             else if (track.Lock != ItemLock.Locked && !track.FollowsPrevious)
@@ -982,6 +1010,16 @@ public sealed class PlayoutEngine : IDisposable
 
     void Insert(List<Track> tracks, int insertAt)
     {
+        if (_fileTypesLoaded)
+        {
+            for (int i = 0; i < tracks.Count; i++)
+            {
+                var track = tracks[i];
+                if (!track.UsesLibraryType) continue;
+                var type = FileType(track.Path);
+                if (type != track.Kind) tracks[i] = track with { Kind = type };
+            }
+        }
         int at = insertAt < 0 || insertAt > _playlist.Count ? _playlist.Count : insertAt;
         _playlist.InsertRange(at, tracks);
         if (at <= _cursorIndex) _cursorIndex += tracks.Count;
@@ -2825,7 +2863,8 @@ public sealed class PlayoutEngine : IDisposable
                 var parts = name.Split(" - ", 2);
                 (artist, title) = parts.Length == 2 ? (parts[0], parts[1]) : ("", name);
             }
-            return new Track(Guid.NewGuid(), path, artist.Trim(), title.Trim(), len, TrackClassifier.Classify(path), _cues.Get(path));
+            return new Track(Guid.NewGuid(), path, artist.Trim(), title.Trim(), len, FileType(path), _cues.Get(path))
+                { UsesLibraryType = true };
         }
         finally
         {

@@ -941,6 +941,8 @@
  "Try again": "Réessayer",
  "Turn streaming off": "Désactiver le streaming",
  "Type": "Type",
+ "Type: {0}": "Type : {0}",
+ "Use folder type": "Utiliser le type du dossier",
  "Type the section's name, e.g. Before the hour.": "Tapez le nom de la section, p. ex. Avant l'heure.",
  "UDP (network)": "UDP (réseau)",
  "UECP (professional encoders)": "UECP (encodeurs professionnels)",

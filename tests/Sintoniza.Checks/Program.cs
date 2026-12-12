@@ -309,6 +309,34 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
         "a manual removal survives reopening, scanning and tag refresh while keeping the file and play history");
     Check(LibraryScanner.ImportFiles(db, [path], main, []).SequenceEqual([path]) && db.FindFiles([path]).Count == 1,
         "an explicit file import restores a previously removed file");
+    long restoredId = db.FindFiles([path])[path].Id;
+    db.SetTrackType([restoredId], TrackKind.Jingle);
+    db = LibraryDb.Open(new LibrarySettings { File = Path.Combine(work, "file-drops.db") });
+    db.Refresh(path);
+    Check(db.FindFiles([path])[path].FileType == TrackKind.Jingle && db.TrackTypes()[path] == TrackKind.Jingle
+        && db.RotationTracks([main]).Single(t => t.Id == restoredId).TypeOverride == TrackKind.Jingle,
+        "an explicit library type survives reopening and tag refresh and is available for playlist generation");
+    var line = new TemplateLine { CategoryId = main, Kind = "music" };
+    var generator = new PlaylistGenerator(db, new ScheduleData(), new PlaylistGenerator.Options(0, 0, TimeSpan.Zero, TimeSpan.Zero));
+    Check(generator.Another(line, line, StationTime.Now.AddHours(1), [])?.Kind == TrackKind.Jingle,
+        "a file's explicit type takes precedence over its category when picking it for a new plan");
+    db.SetTrackType([restoredId], null);
+    Check(db.GetByPath(path)?.FileType == TrackClassifier.Classify(path) && !db.TrackTypes().ContainsKey(path),
+        "clearing a type restores the original folder classification");
+}
+{
+    using var engine = NewEngine();
+    PlaylistSnapshot? snapshot = null;
+    engine.PlaylistChanged += value => snapshot = value;
+    var file = SharedPaths.ToLibrary(songs[0]);
+    engine.SetFileTypes(new Dictionary<string, TrackKind> { [file] = TrackKind.Commercial });
+    engine.AddFiles([file]);
+    engine.AddItems([new ScheduledItem(file, TrackKind.Programme)]);
+    Check(Wait(() => snapshot?.Items.Select(t => t.Kind).SequenceEqual([TrackKind.Commercial, TrackKind.Programme]) == true, 3),
+        "ordinary queue entries use the library type and explicit scheduled types take precedence");
+    engine.SetFileTypes(new Dictionary<string, TrackKind>());
+    Check(Wait(() => snapshot?.Items.Select(t => t.Kind).SequenceEqual([TrackClassifier.Classify(file), TrackKind.Programme]) == true, 3),
+        "changing a library type refreshes the queued file without changing the scheduled type");
 }
 {
     using var engine = NewEngine();

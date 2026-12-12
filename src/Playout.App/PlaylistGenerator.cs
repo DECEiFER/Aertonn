@@ -37,6 +37,7 @@ public sealed class PlaylistGenerator
     readonly ScheduleData _data;
     readonly Options _options;
     readonly Dictionary<long, List<RotationTrack>> _categories = new();
+    IReadOnlyDictionary<string, TrackKind>? _fileTypes;
     readonly Dictionary<string, FillMusic> _folders = new();
     readonly Dictionary<string, double> _lengths = new();
     /// <summary>What played and what is planned: each song and artist's latest time.</summary>
@@ -487,7 +488,7 @@ public sealed class PlaylistGenerator
                 if (avoid?.Contains(path) == true) continue;
                 double length = Length(path);
                 if (length <= 0) continue;
-                var k = kind ?? TrackClassifier.Classify(path);
+                var k = kind ?? FolderFileType(path);
                 return new PlanItem
                 {
                     Kind = k, Path = path, Title = Path.GetFileNameWithoutExtension(path),
@@ -587,7 +588,7 @@ public sealed class PlaylistGenerator
             double length = (pick.CueOut is > 0 ? pick.CueOut.Value : pick.Duration) - (pick.CueIn ?? 0);
             if (length <= 0) length = Length(pick.Path);
             if (length <= 0) { tracks.Remove(pick); continue; }
-            var k = kind ?? TrackKind.Music;
+            var k = pick.TypeOverride ?? kind ?? TrackClassifier.Classify(pick.Path);
             _picked[pick.Id] = (pick.Album, pick.Tempo);
             return new PlanItem
             {
@@ -597,6 +598,17 @@ public sealed class PlaylistGenerator
             };
         }
         return null;
+    }
+
+    TrackKind FolderFileType(string path)
+    {
+        if (_fileTypes == null)
+        {
+            try { _fileTypes = _db.TrackTypes(); }
+            catch { _fileTypes = new Dictionary<string, TrackKind>(); }
+        }
+        string libraryPath = SharedPaths.ToLibrary(path);
+        return _fileTypes.TryGetValue(libraryPath, out var type) ? type : TrackClassifier.Classify(libraryPath);
     }
 
     /// <summary>How long an item plays before the next starts: to its Mix point, or its length less the crossfade into the next.</summary>

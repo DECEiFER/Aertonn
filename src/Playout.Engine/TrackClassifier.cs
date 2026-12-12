@@ -2,12 +2,13 @@ namespace Playout.Engine;
 
 /// <summary>
 /// Decides whether a file is music, a jingle or a commercial.
-/// First version: by the names of the folders it lives in (e.g. ".../Jingles/ID 1.mp3").
-/// Meant to be replaced by category rules from the music library (folder → category mappings,
-/// with a per-file tag override) once the library exists.
+/// Folder-based classification for files without a library type override.
 /// </summary>
 public static class TrackClassifier
 {
+    public static bool IsFileType(TrackKind kind) =>
+        kind is TrackKind.Music or TrackKind.Jingle or TrackKind.Commercial or TrackKind.Programme or TrackKind.Voice;
+
     static readonly string[] JingleWords = ["jingle", "jingles", "ids", "id", "sweeper", "sweepers", "stinger", "stingers", "vinheta", "vinhetas", "idents"];
     static readonly string[] CommercialWords = ["ads", "adverts", "advertising", "spot", "spots", "commercial", "commercials", "comercial", "comerciais", "publicidade", "pub"];
 

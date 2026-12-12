@@ -656,8 +656,10 @@ public partial class ScheduleWindow
             {
                 var cues = edited with { Auto = false, FileSize = null };
                 db.SetCues(file, cues);
-                double length = db.GetByPath(file)?.Duration is > 0 and var d ? d : AudioProbe.Duration(file) ?? 0;
-                if (length > 0) new PlanStore(db).UpdateSeconds(file, DailyPlaylistsView.Plays(cues, length, Crossfade(TrackClassifier.Classify(file))), StationTime.Now.Date.AddHours(StationTime.Now.Hour));
+                var track = db.GetByPath(file);
+                double length = track?.Duration is > 0 and var d ? d : AudioProbe.Duration(file) ?? 0;
+                if (length > 0) new PlanStore(db).UpdateSeconds(file, DailyPlaylistsView.Plays(cues, length,
+                    Crossfade(track?.FileType ?? TrackClassifier.Classify(file))), StationTime.Now.Date.AddHours(StationTime.Now.Hour));
             }));
             await window.ShowDialog(this);
             if (window.Saved > 0)
@@ -694,7 +696,7 @@ public partial class ScheduleWindow
             return;
         }
         var track = db.GetByPath(path);
-        var kind = TrackClassifier.Classify(path);
+        var kind = track?.FileType ?? TrackClassifier.Classify(path);
         double Crossfade(TrackKind a, TrackKind b) =>
             a is TrackKind.Music or TrackKind.Stream && b is TrackKind.Music or TrackKind.Stream ? _settings?.Crossfade ?? 0 : _settings?.OtherCrossfade ?? 0;
         var host = new SegueHost

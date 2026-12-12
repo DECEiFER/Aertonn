@@ -41,6 +41,8 @@ public sealed class LibraryTrack
     public int? Year { get; set; }
     public string? Isrc { get; set; }
     public double Duration { get; set; }
+    public TrackKind? TypeOverride { get; set; }
+    public TrackKind FileType => TypeOverride is { } type && TrackClassifier.IsFileType(type) ? type : TrackClassifier.Classify(Path);
     /// <summary>The song's own category.</summary>
     public long? CategoryId { get; set; }
     /// <summary>The other categories it is in too (track_categories); filled by <see cref="LibraryDb.Search"/>.</summary>
@@ -88,7 +90,10 @@ public sealed record TrackPage(IReadOnlyList<LibraryTrack> Tracks, int Total);
 /// <param name="Rules">When it may be picked (null: any time).</param>
 public sealed record RotationTrack(long Id, string Path, string Artist, DateTime? LastPlayed, string Title = "", double Duration = 0,
     double? CueIn = null, double? CueOut = null, double? Mix = null, string Album = "", int? Tempo = null, int? Energy = null,
-    SongRestrictions? Rules = null);
+    SongRestrictions? Rules = null)
+{
+    public TrackKind? TypeOverride { get; init; }
+}
 
 /// <summary>An item that went on air (UTC); <see cref="TrackId"/> is null for files not in the library.</summary>
 public sealed record RecentPlay(long? TrackId, string Artist, DateTime At, string Album = "", int? Tempo = null);
@@ -108,7 +113,7 @@ public sealed record TrackAttributes(int? Tempo = null, string? Voice = null, st
 /// </summary>
 public sealed partial class LibraryDb
 {
-    public const int SchemaVersion = 34;
+    public const int SchemaVersion = 35;
 
     /// <summary>Longest path the library takes (the MySQL unique index limit); longer ones are skipped by scans.</summary>
     public const int MaxPathLength = 760;
@@ -119,7 +124,7 @@ public sealed partial class LibraryDb
         tempo AS Tempo, energy AS Energy, voice AS Voice, language AS Language, enabled AS Enabled, missing AS Missing,
         erc_portuguese AS ErcPortuguese, erc_nationality AS ErcNationality, erc_release AS ErcRelease,
         play_from AS PlayFrom, play_until AS PlayUntil, play_days AS PlayDays, play_hours AS PlayHours, max_day AS MaxDay, max_week AS MaxWeek,
-        not_for_web AS NotForWeb
+        not_for_web AS NotForWeb, track_type AS TypeOverride
         """;
 
     readonly string _connectionString;
@@ -381,6 +386,31 @@ public sealed partial class LibraryDb
         foreach (var chunk in ids.Distinct().Chunk(400))
             list.AddRange(c.Query<LibraryTrack>($"SELECT {TrackColumns} FROM tracks WHERE id IN @ids", new { ids = chunk }));
         return list;
+    }
+
+    public void SetTrackType(IReadOnlyCollection<long> ids, TrackKind? type)
+    {
+        if (type is { } kind && !TrackClassifier.IsFileType(kind)) throw new ArgumentOutOfRangeException(nameof(type));
+        if (ids.Count == 0) return;
+        using var c = Connect();
+        using var tx = c.BeginTransaction();
+        foreach (var chunk in ids.Distinct().Chunk(500))
+            c.Execute("UPDATE tracks SET track_type = @type, updated_at = @now WHERE id IN @chunk",
+                new { type = (int?)type, now = Now(), chunk }, tx);
+        tx.Commit();
+    }
+
+    public IReadOnlyDictionary<string, TrackKind> TrackTypes()
+    {
+        using var c = Connect();
+        var types = new Dictionary<string, TrackKind>(LibraryScanner.PathComparer);
+        foreach (var (path, type) in c.Query<(string Path, int Type)>(
+            "SELECT path, track_type FROM tracks WHERE track_type IS NOT NULL AND missing = 0 ORDER BY id"))
+        {
+            var kind = (TrackKind)type;
+            if (TrackClassifier.IsFileType(kind)) types.TryAdd(path, kind);
+        }
+        return types;
     }
 
     public LibraryTrack? GetByPath(string path)
@@ -975,7 +1005,7 @@ public sealed partial class LibraryDb
                 SELECT t.id AS Id, t.path AS Path, t.artist AS Artist, t.title AS Title, t.duration AS Duration,
                        t.cue_in AS CueIn, t.cue_out AS CueOut, t.mix AS Mix, t.cues_auto AS CuesAuto, t.cues_auto_size AS CuesAutoSize, t.file_size AS FileSize, t.album AS Album, t.tempo AS Tempo, t.energy AS Energy,
                        t.play_from AS PlayFrom, t.play_until AS PlayUntil, t.play_days AS PlayDays, t.play_hours AS PlayHours,
-                       t.max_day AS MaxDay, t.max_week AS MaxWeek,
+                       t.max_day AS MaxDay, t.max_week AS MaxWeek, t.track_type AS TypeOverride,
                        (SELECT MAX(p.started_at) FROM plays p WHERE p.track_id = t.id AND p.station_id = @station AND p.counts_for_rotation = 1) AS Last
                 FROM tracks t
                 WHERE t.enabled = 1 AND t.missing = 0
@@ -984,12 +1014,14 @@ public sealed partial class LibraryDb
             .Select(r => r.CuesAuto != 0 && (!UseAutoCues || r.CuesAutoSize is { } made && r.FileSize > 0 && made != r.FileSize)
                 ? r with { CueIn = null, CueOut = null, Mix = null } : r)
             .Select(r => new RotationTrack(r.Id, r.Path, r.Artist, r.Last == null ? null : ParseTime(r.Last), r.Title, r.Duration, r.CueIn, r.CueOut, r.Mix,
-                r.Album, r.Tempo, r.Energy, SongRestrictions.Make(r.PlayFrom, r.PlayUntil, r.PlayDays, r.PlayHours, r.MaxDay, r.MaxWeek)))
+                r.Album, r.Tempo, r.Energy, SongRestrictions.Make(r.PlayFrom, r.PlayUntil, r.PlayDays, r.PlayHours, r.MaxDay, r.MaxWeek))
+                { TypeOverride = r.TypeOverride })
             .ToList();
     }
 
     sealed record RotationRow
     {
+        public TrackKind? TypeOverride { get; set; }
         public long Id { get; set; }
         public string Path { get; set; } = "";
         public string Artist { get; set; } = "";

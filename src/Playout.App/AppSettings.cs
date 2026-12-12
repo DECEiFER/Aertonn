@@ -417,6 +417,8 @@ public sealed class PlaylistEntry
     public string? Note { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? AssignedDeck { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UsesLibraryType { get; set; }
 
     [JsonIgnore]
     public bool IsStream => StreamName != null;
@@ -435,8 +437,9 @@ public sealed class PlaylistEntry
         e.FollowsPrevious = t.FollowsPrevious;
         e.Note = t.Note;
         e.AssignedDeck = t.AssignedDeck;
-        // A jingle from a smart playlist's jingle category stays a jingle wherever the file is.
-        if (t.Kind is not (TrackKind.Music or TrackKind.Stream)) e.Kind = t.Kind;
+        // The saved kind also lets Broadcast restore a typed item before the library connects.
+        e.UsesLibraryType = t.UsesLibraryType;
+        if (t.Kind is not (TrackKind.Music or TrackKind.Stream) || t.UsesLibraryType || t.Tag != null) e.Kind = t.Kind;
         if (t.Event != null)
         {
             e.Event = t.Event;
@@ -450,8 +453,13 @@ public sealed class PlaylistEntry
     }
 
     /// <summary>A scheduled item, as the engine takes it back.</summary>
-    public ScheduledItem ToScheduled() => new(Path, Kind, StreamName, StreamSeconds, Advertiser, Lock, StartBy, Backtime, PlayedAt,
-        InBreak, Tag, Overlap, FollowsPrevious, Note, AssignedDeck);
+    public ScheduledItem ToScheduled()
+    {
+        // Before the library flag existed, ordinary playlist files stored their inferred non-Music kind.
+        bool libraryType = UsesLibraryType || !IsStream && Event == null && Tag == null && Kind == TrackClassifier.Classify(Path);
+        return new(Path, Kind, StreamName, StreamSeconds, Advertiser, Lock, StartBy, Backtime, PlayedAt,
+            InBreak, Tag, Overlap, FollowsPrevious, Note, AssignedDeck, libraryType);
+    }
 }
 
 /// <summary>A named set of <see cref="AppSettings.CartCount"/> carts.</summary>

@@ -8,7 +8,7 @@ namespace Playout.Engine;
 /// Pause: no sound, for <see cref="Track.Duration"/> seconds or, with 0, until Next, while the presenter talks; its
 /// title is what to talk about (see <see cref="Playout.Engine.Pause"/>). It plays like a stream.
 /// </summary>
-public enum TrackKind { Music, Jingle, Commercial, Stream, Programme, Voice, Pause }
+public enum TrackKind { Music = 0, Jingle = 1, Commercial = 2, Stream = 3, Programme = 4, Voice = 5, Pause = 6 }
 
 /// <summary>
 /// The usual radio markers for a file, in seconds from the start of the file. Null = not set.
@@ -45,6 +45,7 @@ public sealed record CuePoints(double? CueIn = null, double? Intro = null, doubl
 public sealed record Track(Guid Id, string Path, string Artist, string Title, double Duration, TrackKind Kind = TrackKind.Music, CuePoints? Cues = null)
 {
     public string Display => string.IsNullOrWhiteSpace(Artist) ? Title : $"{Artist} - {Title}";
+    public bool UsesLibraryType { get; init; }
 
     /// <summary>A deck explicitly assigned by a drop. Cleared when the track goes on air.</summary>
     public int? AssignedDeck { get; init; }
@@ -151,7 +152,7 @@ public sealed record Track(Guid Id, string Path, string Artist, string Title, do
 /// <param name="FollowsPrevious">See <see cref="Track.FollowsPrevious"/>.</param>
 public sealed record ScheduledItem(string Path, TrackKind? Kind = null, string? StreamName = null, double StreamSeconds = 0, string? Advertiser = null,
     ItemLock Lock = ItemLock.Free, DateTime? StartBy = null, bool Backtime = false, DateTime? PlayedAt = null, bool InBreak = false, string? Tag = null,
-    double Overlap = 0, bool FollowsPrevious = false, string? Note = null, int? AssignedDeck = null);
+    double Overlap = 0, bool FollowsPrevious = false, string? Note = null, int? AssignedDeck = null, bool UsesLibraryType = false);
 
 /// <summary>What the operator may do with a playlist item put there by the schedule.</summary>
 public enum ItemLock

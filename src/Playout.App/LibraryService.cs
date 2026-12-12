@@ -28,6 +28,7 @@ sealed class LibraryService
     LibrarySettings? _settings;
     DateTime _nextOpen = DateTime.MaxValue;
     readonly DispatcherTimer _timer;
+    internal Action<IReadOnlyDictionary<string, TrackKind>>? SetTrackTypes { get; set; }
 
     /// <summary>The open library, or null (not set up yet, opening, or it failed: see <see cref="Error"/>).</summary>
     public LibraryDb? Db { get; private set; }
@@ -364,6 +365,7 @@ sealed class LibraryService
     DateTime _stampRead = DateTime.UtcNow;
     string? _stamp;
     bool _readingStamp;
+    int _stampRequest;
 
     /// <summary>
     /// Categories or songs changed by another program or computer (Aertonn Import, a scan elsewhere, Pro): those
@@ -374,13 +376,18 @@ sealed class LibraryService
     {
         if (_readingStamp) return;
         _readingStamp = true;
+        int request = ++_stampRequest;
         _stampRead = DateTime.UtcNow;
-        Task.Run(db.ChangeStamp).ContinueWith(t => Dispatcher.UIThread.Post(() =>
+        var setTrackTypes = SetTrackTypes;
+        Task.Run(() => (Stamp: db.ChangeStamp(), Types: setTrackTypes == null ? null : db.TrackTypes()))
+            .ContinueWith(t => Dispatcher.UIThread.Post(() =>
         {
+            if (request != _stampRequest) return;
             _readingStamp = false;
             if (!t.IsCompletedSuccessfully || db != Db) return;
-            bool changed = notify && _stamp != null && _stamp != t.Result;
-            _stamp = t.Result;
+            bool changed = notify && _stamp != null && _stamp != t.Result.Stamp;
+            _stamp = t.Result.Stamp;
+            if (t.Result.Types is { } types) setTrackTypes?.Invoke(types);
             if (changed) Changed?.Invoke();
         }));
     }

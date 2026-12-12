@@ -941,6 +941,8 @@
  "Try again": "Tentar outra vez",
  "Turn streaming off": "Desligar o streaming",
  "Type": "Tipo",
+ "Type: {0}": "Tipo: {0}",
+ "Use folder type": "Usar o tipo da pasta",
  "Type the section's name, e.g. Before the hour.": "Escreva o nome da secção, p. ex. Antes do SH.",
  "UDP (network)": "UDP (rede)",
  "UECP (professional encoders)": "UECP (codificadores profissionais)",

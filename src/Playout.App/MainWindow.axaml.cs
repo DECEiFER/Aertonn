@@ -72,6 +72,7 @@ public partial class MainWindow : Window, IShowsProblems
             };
             Watchdog.Watch(_engine);
             var engine = _engine;
+            _library.SetTrackTypes = engine.SetFileTypes;
             _engine.OnAir += track => _library.RecordPlay(track, "playlist");
             _engine.OnAir += track => _asRun.Started(track, DateTime.UtcNow);
             _engine.OffAir += (track, started, ended) => _asRun.Ended(track, started, ended);

@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Playout.Engine;
 using Playout.Library;
 
 namespace Playout.App;
@@ -218,6 +219,18 @@ public partial class TrackLibraryView : UserControl
             menu.Items.Add(new Separator());
         }
 
+        if (CanEditCategories && rows.Count > 0)
+        {
+            var typeMenu = new MenuItem { Header = L.T("Type") + many };
+            foreach (var type in new[] { TrackKind.Music, TrackKind.Jingle, TrackKind.Commercial, TrackKind.Programme, TrackKind.Voice })
+                typeMenu.Items.Add(Item(Mark(LibraryRow.TypeName(type), rows.All(r => r.Track.TypeOverride == type)),
+                    () => Edit(db => db.SetTrackType(ids, type))));
+            typeMenu.Items.Add(new Separator());
+            typeMenu.Items.Add(Item(Mark(L.T("Use folder type"), rows.All(r => r.Track.TypeOverride == null)),
+                () => Edit(db => db.SetTrackType(ids, null))));
+            menu.Items.Add(typeMenu);
+        }
+
         var tree = CategoryTree.Flatten(_categories);
         var category = new MenuItem { Header = L.T("Category") + many };
         long? current = rows.Select(r => r.CategoryId).Distinct().Count() == 1 ? rows[0].CategoryId : -1;
@@ -399,6 +412,14 @@ public partial class TrackLibraryView : UserControl
 /// <summary>A song in the library list.</summary>
 public sealed class LibraryRow(LibraryTrack track, IReadOnlyList<LibraryCategory> categories, IReadOnlyDictionary<long, LibraryCategory>? byId = null)
 {
+    internal static string TypeName(TrackKind kind) => kind switch
+    {
+        TrackKind.Jingle => L.T("Jingle"),
+        TrackKind.Commercial => L.T("Commercial"),
+        TrackKind.Programme => L.T("Programme"),
+        TrackKind.Voice => L.T("Voice track"),
+        _ => L.T("Music"),
+    };
     readonly LibraryCategory? _category = track.CategoryId is not { } own ? null
         : byId != null ? byId.GetValueOrDefault(own) : categories.FirstOrDefault(c => c.Id == own);
 
@@ -421,6 +442,7 @@ public sealed class LibraryRow(LibraryTrack track, IReadOnlyList<LibraryCategory
         get
         {
             var lines = new List<string>();
+            lines.Add(L.F("Type: {0}", TypeName(Track.FileType)));
             if (Track.Album.Length > 0) lines.Add(Track.Album);
             if (Track.Tempo != null || Track.Energy != null)
                 lines.Add(string.Join(" · ", new[] { Track.Tempo is { } t ? L.F("Tempo {0}", t) : null, Track.Energy is { } e ? L.F("Energy {0}", e) : null }.OfType<string>()));
