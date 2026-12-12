@@ -439,7 +439,8 @@ public sealed class PlaylistEntry
         e.AssignedDeck = t.AssignedDeck;
         // The saved kind also lets Broadcast restore a typed item before the library connects.
         e.UsesLibraryType = t.UsesLibraryType;
-        if (t.Kind is not (TrackKind.Music or TrackKind.Stream) || t.UsesLibraryType || t.Tag != null) e.Kind = t.Kind;
+        if (t.Kind is not (TrackKind.Music or TrackKind.Stream) || t.Tag != null ||
+            t.UsesLibraryType && t.Kind != TrackClassifier.Classify(t.Path)) e.Kind = t.Kind;
         if (t.Event != null)
         {
             e.Event = t.Event;
