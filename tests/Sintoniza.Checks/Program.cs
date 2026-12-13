@@ -463,26 +463,45 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     using var engine = NewEngine();
     engine.Mode = AutomationMode.Assisted;
     string bed = Audio.Make(Path.Combine(work, "repeat-bed"), 1)[0];
-    engine.SetCues(bed, new CuePoints(CueIn: 0.25, Mix: 1.5, CueOut: 3.75));
+    engine.SetCues(bed, new CuePoints(CueIn: 0.25, Mix: 1.5, CueOut: 2.5));
     engine.AddFiles([bed]);
     engine.AddPause("Presenter's break", 1);
     engine.Play();
-    bool pastMix = Wait(() => engine.GetStatus() is { Current.Path: var path, Position: > 2.1, MixAt: null } && path == bed, 4);
-    Check(pastMix && Wait(() => engine.GetStatus().Current?.IsPause == true, 4),
-        "a file plays through its Mix cue to Cue Out before handing over to the pause");
+    bool pastCueOut = Wait(() => engine.GetStatus() is
+        { Current.Path: var path, Position: > 3, MixAt: null, EffectiveEnd: > 3.9 } && path == bed, 4);
+    Check(pastCueOut && Wait(() => engine.GetStatus().Current?.IsPause == true, 4),
+        "a file plays past Cue Out to its end before handing over to the pause");
     Wait(() => engine.State == PlayerState.Stopped, 3);
     engine.Clear();
     engine.AddFiles([bed]);
     engine.Play();
-    Check(Wait(() => engine.GetStatus() is { Current.Path: var path, Position: > 1.9, MixAt: null } && path == bed, 4),
-        "the last file plays out without a live Mix cue");
+    Check(Wait(() => engine.GetStatus() is { Current.Path: var path, Position: > 3, MixAt: null, EffectiveEnd: > 3.9 } && path == bed, 4),
+        "the last file plays past Cue Out to its end");
+    Wait(() => engine.State == PlayerState.Stopped, 3);
+    engine.Clear();
+    engine.AddFiles([bed]);
+    engine.Play();
+    Wait(() => OnAir(engine) == bed, 3);
     var before = engine.GetStatus();
     if (before.Current != null) engine.ToggleRepeat(before.Current.Id);
-    Check(Wait(() => engine.GetStatus() is { RepeatCurrent: true, Current.Id: var id, PlaybackId: var pass }
-        && id == before.Current?.Id && pass > before.PlaybackId, 5),
-        "Repeat starts another pass of the same playlist item");
+    Check(Wait(() => engine.GetStatus() is
+        { RepeatCurrent: true, Current.Id: var id, PlaybackId: var pass, MixAt: null, EffectiveEnd: 2.5 }
+        && id == before.Current?.Id && pass > before.PlaybackId, 4),
+        "Repeat starts another pass of the same playlist item at Cue Out without a Mix transition");
     if (before.Current != null) engine.ToggleRepeat(before.Current.Id);
     Check(Wait(() => engine.State == PlayerState.Stopped, 6), "turning Repeat off lets the final pass finish");
+}
+{
+    using var engine = NewEngine();
+    engine.Mode = AutomationMode.Assisted;
+    engine.SetCues(songs[0], new CuePoints(Mix: 1.5, CueOut: 2.5));
+    engine.AddFiles([songs[0]]);
+    engine.Play();
+    Wait(() => OnAir(engine) == songs[0], 3);
+    engine.AddFiles([songs[1]]);
+    Check(Wait(() => engine.GetStatus() is { Current.Path: var path, MixAt: 1.5, EffectiveEnd: 2.5 }
+        && path == songs[0], 2) && Wait(() => OnAir(engine) == songs[1], 3),
+        "queueing audio before the Mix point restores Mix and Cue Out on the file already playing");
 }
 {
     var e = NewEngine();

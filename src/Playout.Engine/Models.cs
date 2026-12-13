@@ -235,14 +235,21 @@ public readonly record struct PlayerStatus(
     DeckOverlap? Overlap = null,
     double? MixAt = null,
     bool RepeatCurrent = false,
-    long PlaybackId = 0);
+    long PlaybackId = 0,
+    double? PlaybackEnd = null)
+{
+    public double EffectiveEnd => PlaybackEnd ?? Math.Min(Current?.End ?? 0, Length);
+}
 
 /// <summary>Which file is mixing out and how long it overlaps the incoming deck, in seconds.</summary>
 public readonly record struct DeckOverlap(Guid OutgoingId, long Started, double Seconds);
 
 /// <summary>Playback on one hardware output, including an outgoing track during a segue.</summary>
 public readonly record struct PlayoutDeckStatus(Track Track, PlayerState State, double Position, double Length,
-    double? MixAt, long PlaybackId, bool IsCurrent);
+    double? MixAt, long PlaybackId, bool IsCurrent, double? PlaybackEnd = null)
+{
+    public double EffectiveEnd => PlaybackEnd ?? Math.Min(Track.End, Length);
+}
 
 /// <summary>
 /// Dead air: while an item is playing and the output stays under <paramref name="ThresholdDb"/> (peak, dBFS) for

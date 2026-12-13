@@ -726,10 +726,9 @@ public partial class MainWindow : Window, IShowsProblems
         Part("cover", () => ShowCover(_settings.DeckMode ? null : st.Current));
         Part("times", () =>
         {
-            // Times run from Cue In to Cue Out, not over the whole file.
             bool hasTrack = st.Current != null;
             double start = st.Current?.Start ?? 0;
-            double end = st.Current != null ? Math.Min(st.Current.End, st.Length) : 0;
+            double end = st.EffectiveEnd;
             double elapsed = Math.Max(0, st.Position - start);
             if (st.Current is { } cur && _rowsById.TryGetValue(cur.Id, out var onAirRow))
                 onAirRow.Progress = end > start ? elapsed / (end - start) : 0;
@@ -944,13 +943,13 @@ public partial class MainWindow : Window, IShowsProblems
             && st.Current is { IsStream: false } onAir && next is { IsStream: false, IsTake: false }
             && (st.RepeatCurrent || next.Id != onAir.Id))
         {
-            double mixAt = st.MixAt ?? Math.Min(st.Length, onAir.End);
+            double mixAt = st.MixAt ?? st.EffectiveEnd;
             if (mixAt >= st.Position - 0.6) ShowUpcomingWaves(engine, st, next, mixAt);
         }
 
         var markers = st.Current is { } t ? CueMarkers.For(t, 0) with
         {
-            Mix = st.MixAt ?? t.End, MixIsMarker = st.MixAt != null && t.Cues?.Mix != null,
+            CueOut = st.EffectiveEnd, Mix = st.MixAt ?? st.EffectiveEnd, MixIsMarker = st.MixAt != null && t.Cues?.Mix != null,
         } : (CueMarkers?)null;
         WaveMain.SetMarkers(markers);
         WaveOverview.SetMarkers(markers);
@@ -979,7 +978,8 @@ public partial class MainWindow : Window, IShowsProblems
             var following = haveQueue && items is not null && ++index < items.Count ? items[index] : null;
             var loading = engine.LoadWaveformAsync(track.Path);
             var wave = loading.IsCompletedSuccessfully ? loading.Result : null;
-            double end = wave == null ? track.End : Math.Min(track.End, wave.Duration);
+            double end = status.RepeatCurrent ? status.EffectiveEnd : PlayoutEngine.PlannedEnd(track, following);
+            if (wave != null) end = Math.Min(end, wave.Duration);
             double mix = engine.PlannedMixPoint(track, following, end);
             if (wave is { Peak.Length: > 0 } && end > track.Start)
             {
@@ -1031,7 +1031,7 @@ public partial class MainWindow : Window, IShowsProblems
         double? mix = cues?.Mix != null ? st.MixAt : null;
         int introNumber = cues?.Intro3 != null ? 3 : cues?.Intro2 != null ? 2 : 1;
         double? introAt = cues?.Intro3 ?? cues?.Intro2 ?? cues?.Intro;
-        if (st.Current is { } track && cues?.NextIntro(st.Position, Math.Min(track.End, st.Length)) is { } nextIntro)
+        if (cues?.NextIntro(st.Position, st.EffectiveEnd) is { } nextIntro)
             (introNumber, introAt) = (nextIntro.Number, nextIntro.At);
         IntroCueLabel.Text = WaveformView.IntroLabel(introNumber);
         IntroCueLabel.Foreground = WaveformView.IntroBrush(introNumber);
@@ -1068,13 +1068,12 @@ public partial class MainWindow : Window, IShowsProblems
         int current = _snapshot.CurrentId is { } cid ? items.ToList().FindIndex(t => t.Id == cid) : -1;
         int startFrom = _snapshot.NextId is { } nid ? items.ToList().FindIndex(t => t.Id == nid) : -1;
 
-        // Mirrors the engine: each item starts at the previous one's mix point, and that one carries on to its Cue Out.
-        // The crossfade is song to song; with a jingle or advert on either side, the other one.
+        // The next item starts at the mix point or waits for the file to finish before a pause or the end of the queue.
+        double EndOf(Track t, Track? next) => t.Id == st.Current?.Id ? st.EffectiveEnd : PlayoutEngine.PlannedEnd(t, next);
         double MixOf(Track t, Track? next) => t.Id == st.Current?.Id
-            ? st.MixAt ?? t.End : _engine?.PlannedMixPoint(t, next, t.End) ?? t.End;
-        double Tail(Track t, Track? next) => t.End - MixOf(t, next);
+            ? st.MixAt ?? st.EffectiveEnd : _engine?.PlannedMixPoint(t, next, EndOf(t, next)) ?? EndOf(t, next);
         var nextUp = startFrom >= 0 ? items[startFrom] : null;
-        double lastTail = st.Current is { } cur ? Tail(cur, nextUp) : 0;
+        double lastTail = st.Current is { } cur ? st.EffectiveEnd - MixOf(cur, nextUp) : 0;
         var clock = StationTime.Now;
         bool hasEstimate = !st.RepeatCurrent && st.Current?.IsOpenEnded != true;
         double? untilNext = hasEstimate && st.State != PlayerState.Playing && startFrom >= 0
@@ -1174,8 +1173,10 @@ public partial class MainWindow : Window, IShowsProblems
                     row.StartTime = "—";
                     row.Eta = "";
                 }
-                lastTail = Tail(items[i], i + 1 < items.Count ? items[i + 1] : null);
-                at = items[i].IsOpenEnded ? null : t.AddSeconds(items[i].PlayLength - lastTail);
+                var next = i + 1 < items.Count ? items[i + 1] : null;
+                double mix = MixOf(items[i], next);
+                lastTail = EndOf(items[i], next) - mix;
+                at = items[i].IsOpenEnded ? null : t.AddSeconds(mix - items[i].Start);
             }
             else
             {
@@ -1185,7 +1186,7 @@ public partial class MainWindow : Window, IShowsProblems
                 row.Eta = i >= startFrom && untilNext is { } offset ? Relative(offset) : "";
                 if (i >= startFrom && untilNext is { } remaining)
                     untilNext = items[i].IsOpenEnded ? null
-                        : remaining + items[i].PlayLength - Tail(items[i], i + 1 < items.Count ? items[i + 1] : null);
+                        : remaining + MixOf(items[i], i + 1 < items.Count ? items[i + 1] : null) - items[i].Start;
             }
             order.Add(row);
         }

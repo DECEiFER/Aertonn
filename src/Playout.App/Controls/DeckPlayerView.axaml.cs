@@ -92,12 +92,12 @@ public partial class DeckPlayerView : UserControl
 
         double position = status?.Position ?? track?.Start ?? 0;
         double length = status?.Length ?? track?.Duration ?? 0;
-        double end = track == null ? 0 : Math.Min(track.End, length);
+        double end = status?.EffectiveEnd ?? Math.Min(track?.End ?? 0, length);
         TimeLabel.Text = track?.IsOpenEnded == true ? "∞" : end > 0 && double.IsFinite(end)
             ? "-" + Format.Duration(Math.Ceiling(Math.Max(0, end - position))) : "";
         CueMarkers? markers = track is { IsStream: false } ? CueMarkers.For(track, 0) : null;
         if (markers is { } cues && status is { } playing)
-            markers = cues with { Mix = playing.MixAt ?? end, MixIsMarker = playing.MixAt != null && cues.MixIsMarker };
+            markers = cues with { CueOut = end, Mix = playing.MixAt ?? end, MixIsMarker = playing.MixAt != null && cues.MixIsMarker };
 
         bool seekable = _isCurrent && track is { IsStream: false };
         ScrollingWave.SeekOnDoubleClick = OverviewWave.SeekOnDoubleClick = seekable;

@@ -190,6 +190,7 @@ public sealed class PlayoutEngine : IDisposable
         double? TerminalFadeEnd = null)
     {
         public int DisplayDeck => OutputDeck == AudioGraph.SoloOutput ? 0 : OutputDeck;
+        public double End => Track.IsStream || CueOutSync != 0 ? Math.Min(Track.End, Length) : Length;
     }
     long _playbackId;
 
@@ -385,8 +386,7 @@ public sealed class PlayoutEngine : IDisposable
         {
             if (deck.MixSync != 0) BassMix.ChannelRemoveSync(deck.Handle, deck.MixSync);
             if (deck.CueOutSync != 0) BassMix.ChannelRemoveSync(deck.Handle, deck.CueOutSync);
-            var armed = Arm(deck.Handle, deck.Track with { Cues = cues.HasValues ? cues : null }, deck.Length);
-            _current = deck with { Track = armed.Track, CueOutSync = armed.CueOutSync, MixSync = 0, MixAt = armed.MixAt, MixFade = null };
+            _current = deck with { Track = deck.Track with { Cues = cues.HasValues ? cues : null }, CueOutSync = 0, MixSync = 0 };
         }
     }
 
@@ -913,6 +913,10 @@ public sealed class PlayoutEngine : IDisposable
     public double CrossfadeBetween(Track from, Track? to) =>
         from.IsPause || to?.IsPause == true ? 0 : IsSong(from) && (to == null || IsSong(to)) ? CrossfadeSeconds : OtherCrossfadeSeconds;
 
+    /// <summary>The estimated end of a queued item, before opening its audio file.</summary>
+    public static double PlannedEnd(Track track, Track? next) =>
+        !track.IsStream && (next == null || next.IsPause) ? track.Duration : Math.Min(track.End, track.Duration);
+
     public double PlannedMixPoint(Track track, Track? next, double end)
     {
         if (next == null || next.IsPause || track.IsPause) return end;
@@ -1253,7 +1257,7 @@ public sealed class PlayoutEngine : IDisposable
     public void Seek(Guid trackId, double position) => Post(() =>
     {
         if (_standby || _current is not { } deck || deck.Track.Id != trackId || !Playable(deck.Track) || !double.IsFinite(position)) return;
-        double end = Math.Min(deck.Track.End, deck.Length);
+        double end = deck.End;
         if (end <= deck.Track.Start) return;
         double target = Math.Clamp(position, deck.Track.Start, Math.Max(deck.Track.Start, end - 0.01));
 
@@ -1347,7 +1351,7 @@ public sealed class PlayoutEngine : IDisposable
         return new PlayerStatus(State, deck?.Track, pos, deck?.Length ?? 0, left, right,
             (StreamState)_streamState, _streamError, Volatile.Read(ref _silenceSeconds),
             streaming ? keeper!.Stalled : 0, streaming && keeper!.OnFallback, deck?.Overlap,
-            deck is { MixSync: not 0 } ? deck.MixAt : null, deck?.Repeat == true, deck?.PlaybackId ?? 0);
+            deck is { MixSync: not 0 } ? deck.MixAt : null, deck?.Repeat == true, deck?.PlaybackId ?? 0, deck?.End);
     }
 
     public PlayoutDeckStatus? GetDeckStatus(int index)
@@ -1356,7 +1360,7 @@ public sealed class PlayoutEngine : IDisposable
         bool isCurrent = current?.DisplayDeck == index;
         var deck = isCurrent ? current : Volatile.Read(ref _outgoingDecks[index]);
         return deck == null ? null : new(deck.Track, isCurrent ? State : PlayerState.Playing, DeckPosition(deck),
-            deck.Length, deck.MixSync != 0 ? deck.MixAt : null, deck.PlaybackId, isCurrent);
+            deck.Length, deck.MixSync != 0 ? deck.MixAt : null, deck.PlaybackId, isCurrent, deck.End);
     }
 
     public int NextDeckIndex => _nextDeck;
@@ -1648,14 +1652,9 @@ public sealed class PlayoutEngine : IDisposable
 
     void OnCrossfadePoint(int handle, int sync = 0)
     {
-        if (_current is not { } deck || deck.Handle != handle) return;
+        if (_current is not { } deck || deck.Handle != handle || deck.Repeat) return;
         // A seek or a newly armed marker can overtake a callback already queued by the decoder.
         if (!deck.Track.IsStream && (sync == 0 || deck.MixSync != sync || DecodingBefore(deck, deck.MixAt))) return;
-        if (deck.Repeat)
-        {
-            RepeatDeck(deck, deck.MixFade);
-            return;
-        }
         if (Advancing && NextTrack() is { IsPause: false } next && next.Id != _connecting && !StopsAfterBreak(next))
             StartTrack(next, deck.MixFade);
     }
@@ -1665,7 +1664,7 @@ public sealed class PlayoutEngine : IDisposable
         _playingOut.Remove(handle);
         ClearOutgoingDeck(handle);
         if (_current is not { } deck || deck.Handle != handle) return; // a faded-out deck finishing, nothing to do
-        if (deck.Repeat && RepeatDeck(deck, 0)) return;
+        if (deck.Repeat && RepeatDeck(deck)) return;
         if (deck.Track is { IsStream: true, IsPause: false }) Emit(L.F("Stream ended: {0}", deck.Track.Title));
         if (Advancing && NextTrack() is { } next)
         {
@@ -1683,7 +1682,7 @@ public sealed class PlayoutEngine : IDisposable
         return position >= 0 && position < Bass.ChannelSeconds2Bytes(deck.Handle, seconds);
     }
 
-    /// <summary>A deck reached its Cue Out: cut it, and if it is still the one on air, move on (AUTO) or stop.</summary>
+    /// <summary>A deck reached its Cue Out during a segue or repeat.</summary>
     void OnCueOut(int handle, int sync = 0)
     {
         if (_current?.Handle != handle)
@@ -1695,8 +1694,7 @@ public sealed class PlayoutEngine : IDisposable
         }
         if (_current is { } deck && !deck.Track.IsStream &&
             (sync == 0 || deck.CueOutSync != sync || DecodingBefore(deck, Math.Min(deck.Track.End, deck.Length)))) return;
-        if (_current is { Repeat: true } repeating &&
-            RepeatDeck(repeating, repeating.Track.Kind == TrackKind.Bed ? 0 : CueOutFadeSeconds)) return;
+        if (_current is { Repeat: true } repeating && RepeatDeck(repeating)) return;
         if (Advancing && NextTrack() is { } next)
         {
             if (next.Id == _connecting)
@@ -1914,7 +1912,7 @@ public sealed class PlayoutEngine : IDisposable
     }
 
     /// <summary>Puts an opened item on air, taking over from the current one.</summary>
-    bool RepeatDeck(Deck deck, double? outgoingFade)
+    bool RepeatDeck(Deck deck)
     {
         var (handle, track, length, error) = PrepareFileStart(deck.Track, OpenForPlay(deck.Track.Path));
         if (handle == 0)
@@ -1924,7 +1922,7 @@ public sealed class PlayoutEngine : IDisposable
             RearmMix();
             return false;
         }
-        return Begin(track, handle, length, outgoingFade, repeat: true);
+        return Begin(track, handle, length, 0, repeat: true);
     }
 
     bool Begin(Track track, int handle, double length, double? outgoingFade, bool repeat = false)
@@ -1954,12 +1952,12 @@ public sealed class PlayoutEngine : IDisposable
         DeckOverlap? overlap = null;
         if (_current is { } old)
         {
-            if (State == PlayerState.Playing && Playable(old.Track) && Playable(track) && (repeat || NextTrack()?.Id == track.Id))
+            if (!repeat && State == PlayerState.Playing && Playable(old.Track) && Playable(track) && NextTrack()?.Id == track.Id)
             {
                 long position = BassMix.ChannelGetPosition(old.Handle, PositionFlags.Bytes);
                 if (position >= 0)
                 {
-                    double tail = Math.Min(old.Length, old.Track.End) - Bass.ChannelBytes2Seconds(old.Handle, position);
+                    double tail = old.End - Bass.ChannelBytes2Seconds(old.Handle, position);
                     double seconds = Math.Min(tail, outgoingFade ?? tail);
                     if (seconds > 0) overlap = new(old.Track.Id, Stopwatch.GetTimestamp(), seconds);
                 }
@@ -1974,19 +1972,20 @@ public sealed class PlayoutEngine : IDisposable
         BassMix.ChannelSetSync(handle, SyncFlags.End | SyncFlags.Mixtime, 0, _endSync);
         double gainDb = GainFor(track.Path, track.IsStream);
         SetGain(handle, gainDb);
-        if (repeat && outgoingFade is > 0 and var fadeIn)
-        {
-            Bass.ChannelSetAttribute(handle, ChannelAttribute.Volume, 0);
-            Bass.ChannelSlideAttribute(handle, ChannelAttribute.Volume, 1, (int)(fadeIn * 1000));
-        }
-        var deck = (track.IsStream ? ArmStream(handle, track) : Arm(handle, track, length)) with
+        var deck = (track.IsStream ? ArmStream(handle, track) : new Deck(handle, track, length, 0, 0, null)) with
         {
             Started = repeat ? _current!.Started : DateTime.UtcNow, GainDb = gainDb, Overlap = overlap,
             Repeat = repeat, PlaybackId = ++_playbackId, OutputDeck = outputDeck,
         };
-        BassMix.ChannelFlags(handle, BassFlags.Default, BassFlags.MixerChanPause);
-
+        if (!repeat)
+        {
+            _played.Add(track.Id);
+            _cursorIndex = _playlist.FindIndex(t => t.Id == track.Id);
+            if (_cursorIndex >= 0) _playlist[_cursorIndex] = _playlist[_cursorIndex] with { PlayedAt = DateTime.UtcNow, AssignedDeck = null };
+        }
         SetCurrent(deck);
+        RearmMix();
+        BassMix.ChannelFlags(handle, BassFlags.Default, BassFlags.MixerChanPause);
         if (_deckMode && !repeat && !track.IsPause) _nextDeck = (outputDeck + 1) % DeckOutputs.Count;
         _state = (int)PlayerState.Playing;
         _waitingForFill = false;
@@ -1996,10 +1995,6 @@ public sealed class PlayoutEngine : IDisposable
             PlaylistUpdated();
             return true;
         }
-        _played.Add(track.Id);
-        _cursorIndex = _playlist.FindIndex(t => t.Id == track.Id);
-        if (_cursorIndex >= 0) _playlist[_cursorIndex] = _playlist[_cursorIndex] with { PlayedAt = DateTime.UtcNow, AssignedDeck = null };
-
         if (_encoder is var enc and not 0 && !track.IsPause) BassEnc.CastSetTitle(enc, track.Display, null); // a pause's notes are for the presenter
         Emit(L.F("On air: {0}", track.Display));
         OnAir?.Invoke(track);
@@ -2061,49 +2056,39 @@ public sealed class PlayoutEngine : IDisposable
         for (int i = 0; i < samples.Length; i++) samples[i] *= gain;
     }
 
-    /// <summary>Sets the Mix and Cue Out syncs on a deck (it must already be a mixer source).</summary>
-    Deck Arm(int handle, Track track, double length)
-    {
-        double end = Math.Min(track.End, length);
-        int cueOutSync = 0;
-        if (end < length - 0.01)
-            cueOutSync = BassMix.ChannelSetSync(handle, SyncFlags.Position | SyncFlags.Mixtime, Bass.ChannelSeconds2Bytes(handle, end), _cueOutSync);
-
-        return new Deck(handle, track, length, 0, cueOutSync, null, MixAt: end);
-    }
-
     /// <summary>
-    /// The crossfade depends on what follows the item on air (song to song, or a jingle or advert on either side): when
-    /// that changes, its mix point moves (while it hasn't been reached).
+    /// Arms the on-air deck's transition for the next item. With no audio next, the current file plays to its end.
     /// </summary>
     void RearmMix(bool seeked = false)
     {
         if (_current is not { } deck || deck.Track.IsStream) return;
         var next = Advancing ? NextTrack() : null;
         if (next != null && StopsAfterBreak(next)) next = null;
-        double end = Math.Min(deck.Track.End, deck.Length);
-        double? terminalEnd = !deck.Repeat && (next == null || next.IsPause) ? end : null;
+        bool playOut = !deck.Repeat && (next == null || next.IsPause);
+        double cueOut = Math.Min(deck.Track.End, deck.Length);
+        // Keep an armed sync until it fires. If an item is queued after its Cue Out, let the current file finish.
+        bool useCueOut = !playOut && cueOut < deck.Length - 0.01 &&
+            (deck.CueOutSync != 0 || DecodingBefore(deck, cueOut));
+        if (useCueOut != (deck.CueOutSync != 0))
+        {
+            if (deck.CueOutSync != 0) BassMix.ChannelRemoveSync(deck.Handle, deck.CueOutSync);
+            int cueOutSync = useCueOut
+                ? BassMix.ChannelSetSync(deck.Handle, SyncFlags.Position | SyncFlags.Mixtime, Bass.ChannelSeconds2Bytes(deck.Handle, cueOut), _cueOutSync)
+                : 0;
+            _current = deck = deck with { CueOutSync = cueOutSync };
+        }
+        double end = deck.End;
+        double? terminalEnd = playOut ? end : null;
         if (terminalEnd != deck.TerminalFadeEnd || (seeked && terminalEnd != null))
         {
             ConfigureTerminalFade(deck, terminalEnd);
             _current = deck = deck with { TerminalFadeEnd = terminalEnd };
         }
-        double mixAt = PlannedMixPoint(deck.Track, next, end);
+        double mixAt = deck.Repeat ? end : PlannedMixPoint(deck.Track, next, end);
         double? fade = deck.Track.Cues?.Mix != null || next?.OverlapOver(deck.Track) > 0 ? null : end - mixAt;
-        if (deck.Repeat && deck.Track.Kind == TrackKind.Bed)
-        {
-            mixAt = end;
-            fade = 0;
-        }
-        else if (deck.Repeat)
-        {
-            double gentleFade = Math.Min(0.25, Math.Max(0, end - deck.Track.Start) / 4);
-            mixAt = Math.Min(PlannedMixPoint(deck.Track, deck.Track, end), end - gentleFade);
-            fade = end - mixAt;
-        }
-        if (Math.Abs(mixAt - deck.MixAt) < 0.01 && deck.MixFade == fade) return;
-        double position = Bass.ChannelBytes2Seconds(deck.Handle, Math.Max(0, Bass.ChannelGetPosition(deck.Handle, PositionFlags.Bytes)));
-        if (mixAt < end - 0.01 && position >= mixAt - 0.01) mixAt = end;
+        if (!seeked && mixAt == deck.MixAt && deck.MixFade == fade &&
+            (mixAt < end - 0.01) == (deck.MixSync != 0)) return;
+        if (mixAt < end - 0.01 && !DecodingBefore(deck, mixAt)) mixAt = end;
         if (deck.MixSync != 0) BassMix.ChannelRemoveSync(deck.Handle, deck.MixSync);
         int mixSync = mixAt < end - 0.01
             ? BassMix.ChannelSetSync(deck.Handle, SyncFlags.Position | SyncFlags.Mixtime, Bass.ChannelSeconds2Bytes(deck.Handle, mixAt), _crossfadeSync)
@@ -2691,7 +2676,9 @@ public sealed class PlayoutEngine : IDisposable
         {
             list.Add((i, at));
             if (_playlist[i].IsOpenEnded) return list; // nothing after it has a time
-            at += Step(_playlist[i], i + 1 < _playlist.Count ? _playlist[i + 1] : null);
+            var item = _playlist[i];
+            var next = i + 1 < _playlist.Count ? _playlist[i + 1] : null;
+            at += PlannedMixPoint(item, next, PlannedEnd(item, next)) - item.Start;
         }
         list.Add((_playlist.Count, at));
         return list;
