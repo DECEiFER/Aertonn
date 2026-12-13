@@ -140,6 +140,14 @@
                         <CheckBox x:Name="AutoCueBox" Content="Auto cue: use generated cue points on air" FontWeight="SemiBold" />
                         <TextBlock Classes="note" Margin="0,4,0,0"
                                    Text="Imports and files opened from playlists are analyzed automatically. With Auto cue on, upcoming songs without cues are also analyzed, and playout uses generated Cue In, Intro, Mix and Cue Out. Intro is left blank when no confident vocal is found. Cue points set by hand take precedence." />
+                        <Grid ColumnDefinitions="Auto,128" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="6" Margin="0,8,0,0">
+                            <Label Target="{Binding #MixThresholdBox}" Content="Mix threshold (% of median RMS)" VerticalAlignment="Center" />
+                            <NumericUpDown Grid.Column="1" x:Name="MixThresholdBox" Minimum="1" Maximum="100" Increment="1" FormatString="0.##" />
+                            <Label Grid.Row="1" Target="{Binding #CueOutThresholdBox}" Content="Cue Out threshold (dBFS peak)" VerticalAlignment="Center" />
+                            <NumericUpDown Grid.Row="1" Grid.Column="1" x:Name="CueOutThresholdBox" Minimum="-100" Maximum="0" Increment="1" FormatString="0.##" />
+                        </Grid>
+                        <TextBlock Classes="note" Margin="0,4,0,0"
+                                   Text="Defaults: Mix 18%, Cue Out −40 dBFS. These thresholds apply when cues are generated or recalculated." />
                     </StackPanel>
                     <StackPanel Classes="computer">
                         <TextBlock Classes="label" Text="Playback buffer (ms)" />

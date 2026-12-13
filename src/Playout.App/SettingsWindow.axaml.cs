@@ -280,6 +280,9 @@ public partial class SettingsWindow : PageWindow
         CrossfadeBox.Value = (decimal)settings.Crossfade;
         OtherCrossfadeBox.Value = (decimal)settings.OtherCrossfade;
         AutoCueBox.IsChecked = settings.AutoCue;
+        var thresholds = settings.CueThresholds?.Normalize() ?? new();
+        MixThresholdBox.Value = (decimal)thresholds.MixPercent;
+        CueOutThresholdBox.Value = (decimal)thresholds.CueOutDbfs;
         _colors = new PlaylistColors
         {
             AdBreak = settings.PlaylistColors?.AdBreak, Jingle = settings.PlaylistColors?.Jingle, Programme = settings.PlaylistColors?.Programme,
@@ -1051,6 +1054,11 @@ public partial class SettingsWindow : PageWindow
         _settings.Crossfade = (double)(CrossfadeBox.Value ?? 0);
         _settings.OtherCrossfade = (double)(OtherCrossfadeBox.Value ?? 0);
         _settings.AutoCue = AutoCueBox.IsChecked == true;
+        _settings.CueThresholds = new CueThresholds
+        {
+            MixPercent = (double)(MixThresholdBox.Value ?? (decimal)CueThresholds.DefaultMixPercent),
+            CueOutDbfs = (double)(CueOutThresholdBox.Value ?? (decimal)CueThresholds.DefaultCueOutDbfs),
+        }.Normalize();
         _settings.PlaylistColors = _colors;
         _settings.PlaylistNextMinutes = (int)(NextMinutesBox.Value ?? 30);
         _settings.ImportPlaylistDrops = ImportPlaylistDropsBox.IsChecked == true;

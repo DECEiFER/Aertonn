@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Globalization;
 using System.Reflection;
 using System.Text;
+using System.Text.Json;
 using Dapper;
 using Microsoft.Data.Sqlite;
 using MySqlConnector;
@@ -920,6 +921,24 @@ public sealed partial class LibraryDb
     /// are left out where cue points are read (<see cref="GetCues"/>, <see cref="RotationTracks"/>).
     /// </summary>
     public static bool UseAutoCues { get; set; }
+
+    /// <summary>Reads the current station's cue thresholds, including for the standalone importer.</summary>
+    public CueThresholds GetCueThresholds()
+    {
+        using var c = Connect();
+        string? json = c.ExecuteScalar<string>("SELECT settings FROM station_settings WHERE station_id = @station",
+            new { station = CurrentStation.Id });
+        if (json == null) return new();
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.TryGetProperty(nameof(CueThresholds), out var value))
+                return value.Deserialize<CueThresholds>()?.Normalize() ?? new();
+        }
+        catch (JsonException) { }
+        return new();
+    }
 
     /// <summary>A file's cue points in the library (empty if none, or not in the library).</summary>
     public CuePoints GetCues(string path) => GetCues(path, UseAutoCues);

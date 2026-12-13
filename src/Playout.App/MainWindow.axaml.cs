@@ -1973,7 +1973,7 @@ public partial class MainWindow : Window, IShowsProblems
         _editorOpen = true;
         try
         {
-            await new CueEditorWindow(_engine, path, title).ShowDialog(this);
+            await new CueEditorWindow(_engine, path, title, _settings.CueThresholds).ShowDialog(this);
         }
         finally
         {
@@ -1991,7 +1991,8 @@ public partial class MainWindow : Window, IShowsProblems
         {
             // The library's first: another studio's cue points set by hand may not have reached this computer yet.
             CuePoints Current(string path) => _library.Db?.GetCues(path, includeAuto: true) is { IsEmpty: false } shared ? shared : engine.GetCues(path);
-            await new AutoCueWindow(paths, Current, (path, cues) => { engine.SetCues(path, cues); return Task.CompletedTask; }).ShowDialog(this);
+            await new AutoCueWindow(paths, Current, (path, cues) => { engine.SetCues(path, cues); return Task.CompletedTask; },
+                thresholds: _settings.CueThresholds).ShowDialog(this);
         }
         finally
         {
@@ -2743,7 +2744,7 @@ public partial class MainWindow : Window, IShowsProblems
         if (_engine == null) return;
         // Auto cue with it: also what the songs play for, from the cue points.
         LibraryDb.UseAutoCues = _settings.AutoCue;
-        _engine.ConfigureAutoCue(_settings.AutoCue);
+        _engine.ConfigureAutoCue(_settings.AutoCue, _settings.CueThresholds);
         _engine.ConfigureLoudness(_settings.Loudness);
         _engine.MeasureLoudness(_settings.Cartwalls.SelectMany(c => c.Carts).Select(c => c.Path).OfType<string>().Where(SharedPaths.FileExists).Distinct().ToList());
     }

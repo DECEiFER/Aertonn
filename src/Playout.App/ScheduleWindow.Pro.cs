@@ -676,7 +676,8 @@ public partial class ScheduleWindow
             });
             var window = new AutoCueWindow(paths, path => db.GetCues(path, includeAuto: true),
                 (file, edited) => Save(file, edited, overwrite: true),
-                (file, edited) => Save(file, edited, overwrite: false));
+                (file, edited) => Save(file, edited, overwrite: false),
+                thresholds: await Task.Run(db.GetCueThresholds));
             await window.ShowDialog(this);
             if (window.Saved > 0)
             {
@@ -734,7 +735,7 @@ public partial class ScheduleWindow
         try
         {
             var title = SongsView.SelectedSong is { } s && s.Path == path ? s.Title : Path.GetFileNameWithoutExtension(path);
-            var editor = new CueEditorWindow(host, path, title);
+            var editor = new CueEditorWindow(host, path, title, await Task.Run(db.GetCueThresholds));
             await editor.ShowDialog(this);
             if (editor.Saved)
             {

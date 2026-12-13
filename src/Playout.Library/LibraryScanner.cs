@@ -109,6 +109,7 @@ public static class LibraryScanner
         // 2. Read new and changed files, a batch at a time, and write each batch in one transaction.
         int added = 0, updated = 0, moved = 0, noTags = 0, read = 0;
         int cuesAnalyzed = 0, cuesToAnalyze = toRead.Count;
+        var cueThresholds = analyzeCues && cuesToAnalyze > 0 ? db.GetCueThresholds() : null;
         bool cancelled = false;
         try
         {
@@ -182,7 +183,7 @@ public static class LibraryScanner
         {
             cancel.ThrowIfCancellationRequested();
             if (cuesAnalyzed == 0) progress?.Report(new ScanProgress(seen.Count, toRead.Count, read, cuesToAnalyze));
-            AnalyzeImportedCues(db, file);
+            AnalyzeImportedCues(db, file, cueThresholds);
             cuesAnalyzed++;
             progress?.Report(new ScanProgress(seen.Count, toRead.Count, read, cuesToAnalyze, cuesAnalyzed));
         }
@@ -220,7 +221,7 @@ public static class LibraryScanner
             inLibrary = analyzeCues && db.TrackIdByPath(c, r.File.Path, tx) != null;
             tx.Commit();
         }
-        if (inLibrary) AnalyzeImportedCues(db, r.File);
+        if (inLibrary) AnalyzeImportedCues(db, r.File, db.GetCueThresholds());
     }
 
     /// <summary>Imports just the named files. The files are left in place and folder scanning rules are untouched.</summary>
@@ -254,17 +255,18 @@ public static class LibraryScanner
         foreach (long category in alsoIn.Where(id => id != categoryId).Distinct())
             db.AddToCategory(c, tx, ids, category);
         tx.Commit();
-        foreach (var file in files) AnalyzeImportedCues(db, file.File);
+        var cueThresholds = db.GetCueThresholds();
+        foreach (var file in files) AnalyzeImportedCues(db, file.File, cueThresholds);
         return imported;
     }
 
-    static void AnalyzeImportedCues(LibraryDb db, FileInfoRow file)
+    static void AnalyzeImportedCues(LibraryDb db, FileInfoRow file, CueThresholds? thresholds)
     {
         if (!db.GetCues(file.Path, includeAuto: true).IsEmpty) return;
         CuePoints? cues;
         try
         {
-            cues = AudioProbe.AnalyzeCuePoints(file.Disk, file.Size);
+            cues = AudioProbe.AnalyzeCuePoints(file.Disk, file.Size, thresholds);
             var source = new FileInfo(file.Disk);
             if (!source.Exists || source.Length != file.Size || Modified(source) != file.Modified) return;
         }

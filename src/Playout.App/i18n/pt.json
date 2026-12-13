@@ -1,4 +1,7 @@
 {
+ "Mix threshold (% of median RMS)": "Limiar de Mix (% do RMS mediano)",
+ "Cue Out threshold (dBFS peak)": "Limiar de Cue Out (pico em dBFS)",
+ "Defaults: Mix 18%, Cue Out −40 dBFS. These thresholds apply when cues are generated or recalculated.": "Valores predefinidos: Mix a 18%, Cue Out a −40 dBFS. Estes limiares aplicam-se ao gerar ou recalcular os pontos de cue.",
  "Auto cue entire library…": "Analisar pontos de cue de toda a biblioteca…",
  "Overwrite existing cue points": "Substituir os pontos de cue existentes",
  "Keeps existing cue points by default. Overwriting recalculates Cue In, Intro 1, Mix and Cue Out and clears any other markers. Results are saved for every studio.": "Por predefinição, os pontos de cue existentes são mantidos. A substituição recalcula Cue In, Intro 1, Mix e Cue Out e apaga os outros marcadores. Os resultados são guardados para todos os estúdios.",

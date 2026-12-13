@@ -87,7 +87,7 @@
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="LetterSpacing" Value="1.5" />
         </Style>
-        <Style Selector="Border.badge.cue > StackPanel > TextBlock">
+        <Style Selector="Border.badge.cue > StackPanel > TextBlock, Border.badge.cue > Grid > TextBlock">
             <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="LetterSpacing" Value="1.5" />

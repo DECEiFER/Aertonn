@@ -134,13 +134,25 @@ public sealed class CueStore
 }
 
 /// <summary>Suggests Cue In, Cue Out and Mix from a file's waveform.</summary>
+/// <summary>Station settings for finding a track's Mix and Cue Out markers.</summary>
+public sealed record CueThresholds
+{
+    public const double DefaultCueOutDbfs = -40;
+    public const double DefaultMixPercent = 18;
+    public double CueOutDbfs { get; init; } = DefaultCueOutDbfs;
+    public double MixPercent { get; init; } = DefaultMixPercent;
+
+    public CueThresholds Normalize() => this with
+    {
+        CueOutDbfs = double.IsFinite(CueOutDbfs) ? Math.Clamp(CueOutDbfs, -100, 0) : DefaultCueOutDbfs,
+        MixPercent = double.IsFinite(MixPercent) ? Math.Clamp(MixPercent, 1, 100) : DefaultMixPercent,
+    };
+}
+
 public static class CueDetector
 {
     /// <summary>Quieter than this (about -40 dBFS) counts as silence.</summary>
     const float SilencePeak = 0.01f;
-
-    /// <summary>The ending counts as faded once it is this far under the track's median loudness (about -15 dB).</summary>
-    const float FadedRatio = 0.18f;
 
     /// <summary>The Mix point is never put further back than this from Cue Out.</summary>
     const double MaxOverlap = 15;
@@ -149,17 +161,22 @@ public static class CueDetector
     /// Cue In at the first sound, Cue Out after the last, and Mix where a fade-out has dropped well below the
     /// track's typical level (on a hard ending that is right at Cue Out). Intro and Outro are kept as they are.
     /// </summary>
-    public static CuePoints Detect(Waveform w, CuePoints current)
+    public static CuePoints Detect(Waveform w, CuePoints current, CueThresholds? thresholds = null)
     {
-        var (first, last) = SoundRange(w);
-        if (first < 0 || last <= first) return current;
+        var settings = (thresholds ?? new CueThresholds()).Normalize();
+        var (first, lastAudible) = SoundRange(w);
+        if (first < 0 || lastAudible <= first) return current;
+        float outThreshold = (float)Math.Pow(10, settings.CueOutDbfs / 20);
+        int last = outThreshold == SilencePeak ? lastAudible : Array.FindLastIndex(w.Peak, p => p >= outThreshold);
+        // A quiet file may never reach the chosen threshold. Keep its tail in that case.
+        if (last <= first) last = w.Peak.Length - 1;
 
         double pps = w.PointsPerSecond;
         double cueIn = first / pps;
         double cueOut = (last + 1) / pps;
 
         var sorted = w.Rms[first..(last + 1)].Order().ToArray();
-        float threshold = sorted[sorted.Length / 2] * FadedRatio;
+        float threshold = sorted[sorted.Length / 2] * (float)(settings.MixPercent / 100);
         int loud = last;
         while (loud > first && w.Rms[loud] < threshold) loud--;
         double mix = Math.Max((loud + 1) / pps, cueOut - MaxOverlap);
@@ -175,7 +192,7 @@ public static class CueDetector
     static (int First, int Last) SoundRange(Waveform wave) =>
         (Array.FindIndex(wave.Peak, p => p >= SilencePeak), Array.FindLastIndex(wave.Peak, p => p >= SilencePeak));
 
-    /// <summary>Trim edge silence on a cart, including short jingles, using the same threshold as library auto cue.</summary>
+    /// <summary>Trim edge silence on a cart, including short jingles, at the standard silence threshold.</summary>
     public static (double Start, double End) CartBounds(Waveform wave)
     {
         var (first, last) = SoundRange(wave);
@@ -192,9 +209,9 @@ public static class CueDetector
     /// at again).
     /// </summary>
     /// <param name="size">The file's size (bytes), kept with them.</param>
-    public static CuePoints Auto(Waveform w, long? size = null)
+    public static CuePoints Auto(Waveform w, long? size = null, CueThresholds? thresholds = null)
     {
-        var found = Detect(w, CuePoints.None);
+        var found = Detect(w, CuePoints.None, thresholds);
         double length = w.Duration;
         double? cueIn = found.CueIn is > 0.05 and < 10 ? found.CueIn : null;
         double start = cueIn ?? 0;

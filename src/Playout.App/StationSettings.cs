@@ -64,6 +64,7 @@ public sealed class StationSettings
     public List<DownloadSettings> Downloads { get; set; } = new();
     /// <summary>Auto cue: songs with no cue points get them from their sound.</summary>
     public bool AutoCue { get; set; }
+    public CueThresholds CueThresholds { get; set; } = new();
     /// <summary>Sent on the stream while a studio's sound card has stopped (empty: silence), after so many seconds.</summary>
     public string StreamFallback { get; set; } = "";
     public double StreamFallbackSeconds { get; set; } = 10;
@@ -114,6 +115,7 @@ public sealed class StationSettings
             StreamHost = s.StreamHost, StreamPort = s.StreamPort, StreamMount = s.StreamMount, StreamPassword = s.StreamPassword,
             StreamFormat = s.StreamFormat, StreamBitrateIndex = s.StreamBitrateIndex, Shoutcast = s.Shoutcast, Listeners = s.Listeners.Clone(),
             StreamFallback = s.StreamFallback, StreamFallbackSeconds = s.StreamFallbackSeconds, AutoCue = s.AutoCue,
+            CueThresholds = s.CueThresholds,
             Downloads = s.Downloads.Select(d => d.Clone()).ToList(),
             Cartwalls = s.Cartwalls, LibraryFolders = s.Library.Folders.ToList(), VoiceTrackFolder = s.VoiceTrackFolder, Takes = s.Takes, FillerGapSeconds = s.FillerGapSeconds,
         };
@@ -136,6 +138,7 @@ public sealed class StationSettings
         s.StreamFormat = StreamFormat; s.StreamBitrateIndex = StreamBitrateIndex; s.Shoutcast = Shoutcast;
         s.StreamFallback = StreamFallback ?? ""; s.StreamFallbackSeconds = StreamFallbackSeconds;
         s.AutoCue = AutoCue;
+        s.CueThresholds = CueThresholds?.Normalize() ?? new();
         s.Downloads = Downloads?.Select(d => d.Clone()).ToList() ?? new();
         s.Listeners = Listeners?.Clone() ?? new();
         s.Cartwalls = Cartwalls is { Count: > 0 } pages ? pages : s.Cartwalls;

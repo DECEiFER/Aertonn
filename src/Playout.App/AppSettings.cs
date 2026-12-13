@@ -240,6 +240,7 @@ public sealed class AppSettings
     public List<DownloadSettings> Downloads { get; set; } = new();
     /// <summary>Songs with no cue points get them from their sound (the station's setting; see <see cref="PlayoutEngine.ConfigureAutoCue"/>).</summary>
     public bool AutoCue { get; set; }
+    public CueThresholds CueThresholds { get; set; } = new();
     /// <summary>Sent on the stream while the sound card has stopped, <see cref="StreamFallbackSeconds"/> after it stopped (empty: silence).</summary>
     public string StreamFallback { get; set; } = "";
     public double StreamFallbackSeconds { get; set; } = 10;

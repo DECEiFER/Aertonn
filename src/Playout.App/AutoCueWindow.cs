@@ -16,6 +16,7 @@ public sealed class AutoCueWindow : Window
     readonly Func<string, CuePoints> _getCues;
     readonly Func<string, CuePoints, Task> _saveCues;
     readonly Func<string, CuePoints, Task<bool>>? _saveMissingCues;
+    readonly CueThresholds? _thresholds;
     readonly CheckBox _replace;
     readonly ProgressBar _progress;
     readonly TextBlock _status;
@@ -30,12 +31,13 @@ public sealed class AutoCueWindow : Window
     /// <param name="getCues">A file's cue points now (empty if none).</param>
     /// <param name="saveCues">Saves a file's cue points as set by hand (from any thread).</param>
     public AutoCueWindow(IReadOnlyList<string> paths, Func<string, CuePoints> getCues, Func<string, CuePoints, Task> saveCues,
-        Func<string, CuePoints, Task<bool>>? saveMissingCues = null)
+        Func<string, CuePoints, Task<bool>>? saveMissingCues = null, CueThresholds? thresholds = null)
     {
         _paths = paths;
         _getCues = getCues;
         _saveCues = saveCues;
         _saveMissingCues = saveMissingCues;
+        _thresholds = thresholds;
         Title = paths.Count == 1 ? L.T("Auto cue points") : L.F("Auto cue points — {0} songs", paths.Count);
         Width = 480;
         SizeToContent = SizeToContent.Height;
@@ -152,7 +154,7 @@ public sealed class AutoCueWindow : Window
         var current = await Task.Run(() => _getCues(path));
         if (!replace && current.HasValues) return Outcome.Kept;
         if (!SharedPaths.FileExists(path)) throw new FileNotFoundException(L.T("The file isn't there"));
-        var load = Task.Run(() => AudioProbe.AnalyzeCuePoints(path));
+        var load = Task.Run(() => AudioProbe.AnalyzeCuePoints(path, thresholds: _thresholds));
         // A file on a share that doesn't answer: passed over after a minute.
         bool read = await Task.WhenAny(load, Task.Delay(TimeSpan.FromMinutes(1))) == load;
         if (!read) throw new TimeoutException(L.T("The file couldn't be read within a minute"));

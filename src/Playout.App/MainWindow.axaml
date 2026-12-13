@@ -108,26 +108,20 @@
             <Border Classes="panel" Grid.Column="0">
                 <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
                     <!-- Status badges: on-air state and the stream on/off toggle, side by side -->
-                    <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                    <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="8" MinHeight="36">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" ClipToBounds="True">
                         <Border x:Name="OnAirBadge" Classes="badge" Background="#3A3F4B">
                             <TextBlock x:Name="OnAirText" Text="STOPPED" />
                         </Border>
-                        <Button Grid.Column="1" x:Name="StreamToggle" Classes="badge stream" Margin="8,0,0,0"
+                        <Button x:Name="StreamToggle" Classes="badge stream"
                                 ToolTip.Tip="Start / stop streaming (configure the server in Settings)">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <Ellipse x:Name="StreamDot" Width="7" Height="7" Fill="#8B93A3" VerticalAlignment="Center" />
                                 <TextBlock x:Name="StreamText" Text="STREAM OFF" />
                             </StackPanel>
                         </Button>
-                        <!-- Talk-over countdown: time left in the intro, or to the end once the outro starts -->
-                        <Border Grid.Column="2" x:Name="CueBadge" Classes="badge cue" HorizontalAlignment="Center" IsVisible="False">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock x:Name="CueLabel" />
-                                <TextBlock x:Name="CueTime" Classes="digits" MinWidth="22" TextAlignment="Right" />
-                            </StackPanel>
-                        </Border>
                         <!-- Dead air: the output has been silent for a while although an item is playing -->
-                        <Border Grid.Column="2" x:Name="SilenceBadge" Classes="badge cue" Background="{StaticResource OnAir}"
+                        <Border x:Name="SilenceBadge" Classes="badge cue" Background="{StaticResource OnAir}"
                                 HorizontalAlignment="Center" IsVisible="False"
                                 ToolTip.Tip="Nothing is being heard although an item is playing. AUTO and ASSISTED skip to the next queued item (Settings → Safety).">
                             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -135,16 +129,26 @@
                                 <TextBlock x:Name="SilenceTime" Classes="digits" />
                             </StackPanel>
                         </Border>
-                        <!-- The next ad break, when it is near -->
-                        <Border Grid.Column="2" x:Name="BreakBadge" Classes="badge cue break" HorizontalAlignment="Right" Margin="0,0,10,0" IsVisible="False">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock x:Name="BreakSign" />
-                                <TextBlock Text="BREAK IN" />
-                                <TextBlock x:Name="BreakTime" Classes="digits" />
-                                <TextBlock x:Name="BreakHowText" Opacity="0.85" />
+                        </StackPanel>
+                        <!-- Talk-over countdown shares the transport's center line. -->
+                        <Border Grid.Column="1" x:Name="CueBadge" Classes="badge cue" HorizontalAlignment="Center"
+                                VerticalAlignment="Center" Padding="12,3" IsVisible="False">
+                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <TextBlock x:Name="CueLabel" FontSize="15" VerticalAlignment="Center" />
+                                <TextBlock x:Name="CueTime" Classes="digits" FontSize="22" MinWidth="44" TextAlignment="Center" VerticalAlignment="Center" />
                             </StackPanel>
                         </Border>
-                        <Button Grid.Column="3" x:Name="AutoSwitch" Classes="mode auto">
+                        <Grid Grid.Column="2" ColumnDefinitions="*,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+                        <!-- The next ad break, when it is near -->
+                        <Border x:Name="BreakBadge" Classes="badge cue break" HorizontalAlignment="Right" IsVisible="False">
+                            <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="6">
+                                <TextBlock x:Name="BreakSign" />
+                                <TextBlock Grid.Column="1" Text="BREAK IN" />
+                                <TextBlock Grid.Column="2" x:Name="BreakTime" Classes="digits" />
+                                <TextBlock Grid.Column="3" x:Name="BreakHowText" Opacity="0.85" TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                        </Border>
+                        <Button Grid.Column="1" x:Name="AutoSwitch" Classes="mode auto">
                             <Panel>
                                 <StackPanel x:Name="AutoContent" Orientation="Horizontal" Spacing="7">
                                     <PathIcon Data="{StaticResource IconAuto}" />
@@ -160,6 +164,7 @@
                                 </StackPanel>
                             </Panel>
                         </Button>
+                        </Grid>
                     </Grid>
 
                     <!-- Album cover (when the file has one) beside the title and the waveforms -->

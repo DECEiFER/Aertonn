@@ -515,7 +515,7 @@ public partial class DailyPlaylistsView : UserControl
             return;
         }
         var kind = (await Task.Run(() => db.GetByPath(path)))?.FileType ?? TrackClassifier.Classify(path);
-        var editor = new CueEditorWindow(Host(db, deck, _ => kind), path, title);
+        var editor = new CueEditorWindow(Host(db, deck, _ => kind), path, title, await Task.Run(db.GetCueThresholds));
         await editor.ShowDialog(owner);
         if (editor.Saved)
         {
@@ -551,7 +551,8 @@ public partial class DailyPlaylistsView : UserControl
     {
         if (_db is not { } db || Owner is not { } owner) return;
         var save = CueSaver(db, path => db.GetByPath(path)?.FileType ?? TrackClassifier.Classify(path));
-        var window = new AutoCueWindow(paths, path => db.GetCues(path, includeAuto: true), save);
+        var window = new AutoCueWindow(paths, path => db.GetCues(path, includeAuto: true), save,
+            thresholds: await Task.Run(db.GetCueThresholds));
         await window.ShowDialog(owner);
         if (window.Saved == 0) return;
         StatusText.Text = L.T("Cue points saved. The playout takes them within a minute.");

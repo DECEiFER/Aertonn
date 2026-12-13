@@ -58,6 +58,7 @@ public sealed class PlayoutEngine : IDisposable
     readonly LoudnessWorker _loudnessWorker;
     volatile LoudnessSettings _loudness = new();
     bool _autoCue;                       // auto cue on (engine thread)
+    CueThresholds _cueThresholds = new();
     string? _autoCueing;                 // the file auto cue is looking at now (one at a time)
     Task? _autoCueLoad;                  // its waveform being read (may still hang after its minute)
     readonly HashSet<string> _autoCueFailed = new(); // files whose sound couldn't be read: not tried again
@@ -604,10 +605,11 @@ public sealed class PlayoutEngine : IDisposable
     /// cue points set by hand (shared through the library) but marked as auto cue's; hand-set ones are never touched.
     /// Off, auto cue's cue points are left out.
     /// </summary>
-    public void ConfigureAutoCue(bool enabled) => Post(() =>
+    public void ConfigureAutoCue(bool enabled, CueThresholds? thresholds = null) => Post(() =>
     {
         bool changed = _autoCue != enabled;
         _autoCue = enabled;
+        _cueThresholds = thresholds ?? new();
         _cues.UseAuto = enabled;
         if (!changed) return;
         var comparer = OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
@@ -661,7 +663,8 @@ public sealed class PlayoutEngine : IDisposable
         if (path == null) return;
         _autoCueing = path;
         // The waveform and vocal detector run off the playout thread. The file's size ties the cues to this version.
-        var load = Task.Run(() => AudioProbe.AnalyzeCuePoints(path, FileSize(path)));
+        var thresholds = _cueThresholds;
+        var load = Task.Run(() => AudioProbe.AnalyzeCuePoints(path, FileSize(path), thresholds));
         _autoCueLoad = load;
         load.ContinueWith(_ => Post(AutoCueNext), TaskScheduler.Default); // also after it ran out of time
         // A file on a share that doesn't answer: passed over after a minute, so the others still get theirs.
