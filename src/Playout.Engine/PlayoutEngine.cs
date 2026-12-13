@@ -860,6 +860,14 @@ public sealed class PlayoutEngine : IDisposable
         return done.Task;
     }
 
+    /// <summary>Copies the playlist after any edits already queued on the engine thread.</summary>
+    public Task<IReadOnlyList<Track>?> GetPlaylistItemsAsync()
+    {
+        var done = new TaskCompletionSource<IReadOnlyList<Track>?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!TryPost(() => done.SetResult(_playlist.ToArray()))) done.SetResult(null);
+        return done.Task;
+    }
+
     void ResumeAt(int index, bool play)
     {
         index = Math.Min(index, _playlist.Count - 1);
@@ -1526,12 +1534,14 @@ public sealed class PlayoutEngine : IDisposable
 
     // ───────────────────────── Engine thread ─────────────────────────
 
-    void Post(Action a)
+    void Post(Action a) => TryPost(a);
+
+    bool TryPost(Action a)
     {
         // Also from the sound library's own threads (its syncs): after Dispose the work is dropped, never thrown
         // there (an exception in a native callback ends the program).
-        try { _commands.TryAdd(a); }
-        catch (InvalidOperationException) { } // also ObjectDisposedException
+        try { return _commands.TryAdd(a); }
+        catch (InvalidOperationException) { return false; } // also ObjectDisposedException
     }
 
     void Run()

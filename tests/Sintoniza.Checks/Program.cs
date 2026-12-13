@@ -1477,12 +1477,40 @@ Console.WriteLine("The on-air program (a library of its own)");
         Button? ProTile() => (proTab.Content as Control)?.GetLogicalDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("cart"));
         WaitUi(() => ProTile() != null, 4);
         win.LogIn(new SintonizaUser { Name = "Cart check", Permissions = [Permission.OnAir] });
-        var wall = (CartwallPage)typeof(MainWindow).GetField("_page", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(win)!;
-        var dropped = win.SetCartFile(wall, 0, songs[1]);
+        var pageField = typeof(MainWindow).GetField("_page", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var dropped = win.SetCartFile((CartwallPage)pageField.GetValue(win)!, 0, songs[1]);
         Check(WaitUi(() => dropped.IsCompletedSuccessfully && Equals(ToolTip.GetTip(tile), songs[1]) &&
             ProTile() is { } proTile && Equals(ToolTip.GetTip(proTile), songs[1]), 5),
             "a Broadcast cart assignment updates the open Pro editor before its recovery check");
+        var wall = (CartwallPage)pageField.GetValue(win)!;
+        tile.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var playing = (Dictionary<(string, int, string), int>)typeof(MainWindow)
+            .GetField("_playingCarts", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(win)!;
+        bool started = playing.TryGetValue((wall.Name, 0, songs[1]), out int cart) && engine.CartProgress(cart) != null;
+        var cleared = win.SetCartFile(wall, 0, null);
+        Check(started && WaitUi(() => cleared.IsCompletedSuccessfully && ToolTip.GetTip(tile) == null, 3) &&
+            !playing.ContainsKey((wall.Name, 0, songs[1])) && engine.CartProgress(cart) == null,
+            "clearing an on-air cart in Broadcast stops that cart");
         proWindow.Close();
+    }
+    {
+        engine.Clear();
+        engine.AddFiles([songs[0], songs[1]]);
+        if (WaitUi(() => rows.Items.OfType<PlaylistRow>().Any(r => r.Track.Path == songs[0]) &&
+            rows.Items.OfType<PlaylistRow>().Any(r => r.Track.Path == songs[1]), 5))
+        {
+            string path = Path.Combine(work, "after-removal.m3u8");
+            File.WriteAllLines(path, ["#EXTM3U", songs[0], songs[1]]);
+            var removed = rows.Items.OfType<PlaylistRow>().Single(r => r.Track.Path == songs[0]);
+            engine.Remove(removed.Id);
+            var saved = win.SavePlaylistToFile(path);
+            Check(WaitUi(() => saved.IsCompletedSuccessfully, 5) &&
+                File.ReadLines(path).Where(line => !line.StartsWith('#')).SequenceEqual([songs[1]]),
+                "saving immediately after Remove writes only the remaining playlist item");
+        }
+        else Check(false, "saving after Remove: playlist files are ready");
+        engine.Clear();
+        WaitUi(() => rows.ItemCount == 0, 5);
     }
     {
         var db = LibraryDb.Open(settings.Library);

@@ -1891,14 +1891,19 @@ public partial class MainWindow : Window, IShowsProblems
             SuggestedFileName = $"playlist-{StationTime.Now:yyyyMMdd-HHmm}.m3u8",
         });
         if (file?.TryGetLocalPath() is not { } path) return;
+        await SavePlaylistToFile(path);
+    }
 
+    internal async Task SavePlaylistToFile(string path)
+    {
+        if (_engine is not { } engine || await engine.GetPlaylistItemsAsync() is not { } items) return;
         var lines = new List<string> { "#EXTM3U" };
-        foreach (var t in _snapshot.Items)
+        foreach (var t in items)
         {
             lines.Add($"#EXTINF:{(t.IsOpenEnded ? -1 : (int)t.Duration)},{t.Display}");
             lines.Add(t.Path);
         }
-        File.WriteAllLines(path, lines);
+        await File.WriteAllLinesAsync(path, lines);
     }
 
     /// <summary>Adds files and folders (expanded recursively, off the UI thread) at a playlist position; -1 appends.</summary>

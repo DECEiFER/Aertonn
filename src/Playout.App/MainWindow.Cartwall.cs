@@ -175,6 +175,7 @@ public partial class MainWindow
             }
         }
         if (station != CurrentStation.Id || !ReferenceEquals(db, _library.Db)) return;
+        if (path == null && before != null) StopCart((page.Name, index, before));
         // A pushed refresh can have arrived while the save was in flight.
         if (_settings.Cartwalls.FirstOrDefault(p => p.Name == page.Name) is { } current && current.Carts[index].Path == before)
         {
@@ -256,7 +257,7 @@ public partial class MainWindow
     {
         if (_engine == null || _page.Carts[index].Path is not { } path) return;
         var key = (_page.Name, index, path);
-        if (_playingCarts.ContainsKey(key)) { StopCart(_page, index); return; }
+        if (_playingCarts.ContainsKey(key)) { StopCart(key); return; }
 
         var audio = _carts[index].Ready;
         // Cue Out is omitted when the waveform runs to the end of the file.
@@ -269,9 +270,9 @@ public partial class MainWindow
         }
     }
 
-    void StopCart(CartwallPage page, int index)
+    void StopCart((string Page, int Index, string Path) key)
     {
-        if (page.Carts[index].Path is not { } path || !_playingCarts.Remove((page.Name, index, path), out int handle)) return;
+        if (!_playingCarts.Remove(key, out int handle)) return;
         _engine?.StopCart(handle);
         LogCart(handle);
     }
