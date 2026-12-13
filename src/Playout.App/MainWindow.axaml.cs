@@ -1213,7 +1213,7 @@ public partial class MainWindow : Window, IShowsProblems
     /// <summary>How a break already in the playlist starts (from its first item).</summary>
     string BreakHow(Track first) => first.StartBy is { } by
         ? first.Backtime ? L.T("ends on time") : L.F("can wait until {0}", _settings.Screen.ClockFormats.Time(StationTime.FromUtc(by)))
-        : L.T("after the song");
+        : L.T("after the previous item");
 
     /// <summary>
     /// "€ BREAK IN 04:32 · hard start at 12:20:00" on the deck when the next ad break is less than 10 minutes away;
