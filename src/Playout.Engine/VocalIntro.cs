@@ -144,16 +144,23 @@ static class VocalIntro
         NamedOnnxValue[] input = [NamedOnnxValue.CreateFromTensor("audio", new DenseTensor<float>(samples, [1, WindowSamples, 1]))];
         var peaks = new Queue<long>();
         int buffered = 0;
-        for (long at = from; at <= phrase - 2 * HopSamples; at += pickupHop)
+        bool previousWasStrong = false;
+        // A pickup can be followed directly by the confirmed phrase. Use its first
+        // windows to corroborate the pickup, but only nominate earlier windows.
+        for (long at = from; at <= phrase + HopSamples; at += pickupHop)
         {
             buffered += ReadSamples(mixer, samples, buffered, samples.Length - buffered);
             if (buffered < samples.Length) break;
-            if (Score(model, input) >= 0.85f)
+            bool strong = Score(model, input) >= 0.85f;
+            if (strong)
             {
                 while (peaks.TryPeek(out long oldest) && at - oldest > 2 * SampleRate) peaks.Dequeue();
                 if (peaks.TryPeek(out long first) && at - first >= 3 * HopSamples) return first;
-                peaks.Enqueue(at);
+                long onset = at - pickupHop;
+                if (previousWasStrong && onset <= phrase - 2 * HopSamples)
+                    peaks.Enqueue(onset);
             }
+            previousWasStrong = strong;
             buffered -= pickupHop;
             Array.Copy(samples, pickupHop, samples, 0, buffered);
         }
