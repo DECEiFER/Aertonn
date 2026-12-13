@@ -111,7 +111,7 @@ public partial class CueEditorWindow : Window
             if (_wave is not { } wave) return;
             CommitFocusedBox();
             var cues = CueDetector.Detect(wave, Current(), thresholds);
-            if (cues.Intro == null)
+            if (cues.Intro == null && thresholds?.DetectIntro != false)
             {
                 AutoButton.IsEnabled = false;
                 try

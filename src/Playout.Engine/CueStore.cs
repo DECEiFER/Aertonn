@@ -133,14 +133,14 @@ public sealed class CueStore
     }
 }
 
-/// <summary>Suggests Cue In, Cue Out and Mix from a file's waveform.</summary>
-/// <summary>Station settings for finding a track's Mix and Cue Out markers.</summary>
+/// <summary>Station settings for automatic cue detection.</summary>
 public sealed record CueThresholds
 {
     public const double DefaultCueOutDbfs = -40;
     public const double DefaultMixPercent = 18;
     public double CueOutDbfs { get; init; } = DefaultCueOutDbfs;
     public double MixPercent { get; init; } = DefaultMixPercent;
+    public bool DetectIntro { get; init; } = true;
 
     public CueThresholds Normalize() => this with
     {

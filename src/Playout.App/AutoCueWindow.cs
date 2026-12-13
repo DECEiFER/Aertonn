@@ -82,7 +82,9 @@ public sealed class AutoCueWindow : Window
                     },
                     new TextBlock
                     {
-                        Text = L.T("Keeps existing cue points by default. Overwriting recalculates Cue In, Intro 1, Mix and Cue Out and clears any other markers. Results are saved for every studio."),
+                        Text = _thresholds?.DetectIntro == false
+                            ? L.T("Keeps existing cue points by default. Overwriting recalculates Cue In, Mix and Cue Out, keeps Intro markers, and clears Outro. Results are saved for every studio.")
+                            : L.T("Keeps existing cue points by default. Overwriting recalculates Cue In, Intro 1, Mix and Cue Out and clears any other markers. Results are saved for every studio."),
                         TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Muted(),
                     },
                     _replace,
@@ -160,6 +162,11 @@ public sealed class AutoCueWindow : Window
         if (!read) throw new TimeoutException(L.T("The file couldn't be read within a minute"));
         if (await load is not { } found) throw new InvalidOperationException(L.T("Its sound couldn't be read"));
         var cues = found with { Auto = false, FileSize = null };
+        if (replace && _thresholds?.DetectIntro == false)
+        {
+            current = await Task.Run(() => _getCues(path));
+            cues = cues with { Intro = current.Intro, Intro2 = current.Intro2, Intro3 = current.Intro3 };
+        }
         if (cues == current || (!cues.HasValues && !current.HasValues)) return Outcome.Nothing;
         if (!replace)
         {

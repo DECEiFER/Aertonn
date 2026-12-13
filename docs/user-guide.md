@@ -172,10 +172,10 @@ losing its existing memberships. A duplicate in the selected category shows a no
 - **Edit tags…** with several songs selected: only the boxes you change are written in each (an album, a genre, a
   year, a cover for all of them); the rest, and each song's title and track number, stay its own.
 - **Auto cue points…** of the selected songs: Cue In past the silence at the start, Cue Out before the silence at the
-  end, Mix where a fade-out has gone quiet, made from each song's sound and saved as cue points set by hand (every
-  studio uses them, also with auto cue off). Songs whose cue points were set by hand keep them unless you tick
-  *Also songs whose cue points were set by hand*; Intro and Outro always stay. Also in the daily playlists' library and
-  Aertonn Production's Songs.
+  end, and Mix where a fade-out has gone quiet. Existing cues are kept unless you check **Overwrite existing cue
+  points**. In Production **Station settings → Audio**, turn off **Detect Intro 1 during Auto-Cue** to skip vocal
+  analysis on imports and in both the batch and cue editors. Batch overwrite preserves the existing Intro markers
+  when detection is off. Cues saved from the batch window are available to every studio.
 - **✎** next to the filter: the categories editor. **Scan**: bring the library up to date now.
 
 ### Folders tab

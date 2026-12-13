@@ -673,6 +673,7 @@ public sealed class PlayoutEngine : IDisposable
             _autoCueing = null;
             if (load.IsCompletedSuccessfully && load.Result is { } cues)
             {
+                if (!_cueThresholds.DetectIntro) cues = cues with { Intro = null };
                 // Only if it still has none: set by hand (here or in another studio) meanwhile, those stay.
                 if ((imported != null || _autoCue) && _cues.SetIfNone(path, cues))
                     ApplyCues(path, _cues.Get(path) ?? CuePoints.None);

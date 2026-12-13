@@ -735,6 +735,13 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
         return file;
     }
     string auto = Song("Auto - Fades"), hand = Song("Hand - Set");
+    var station = new StationSettings { CueThresholds = new CueThresholds { DetectIntro = false } };
+    var thresholds = StationSettings.FromJson(station.ToJson())!.CueThresholds;
+    Check(!thresholds.DetectIntro && StationSettings.FromJson("{}")!.CueThresholds.DetectIntro,
+        "station settings preserve the Intro 1 detection switch and default it on for existing stations");
+    Check(AudioProbe.AnalyzeCuePoints(auto, thresholds: thresholds) is
+        { Intro: null, CueIn: > 1.9 and < 2.1, Mix: > 34 and < 35.6, CueOut: > 35 and < 36.5 },
+        "disabling Intro 1 detection leaves automatic Cue In, Mix and Cue Out active");
     var e = NewEngine();
     e.SetCues(hand, new CuePoints(CueIn: 0.5));
     PlaylistSnapshot? snap = null;

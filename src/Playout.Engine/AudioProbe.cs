@@ -34,7 +34,8 @@ public static class AudioProbe
         }
         if (wave is not { Peak.Length: > 0 }) return null;
         var cues = CueDetector.Auto(wave, fileSize, thresholds);
-        return cues with { Intro = VocalIntro.Find(path, cues.CueIn ?? 0, cues.CueOut ?? wave.Duration) };
+        return thresholds?.DetectIntro == false
+            ? cues : cues with { Intro = VocalIntro.Find(path, cues.CueIn ?? 0, cues.CueOut ?? wave.Duration) };
     }
 
     /// <summary>First confident vocal position in seconds from the start of the file. Call off the UI thread.</summary>

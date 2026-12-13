@@ -283,6 +283,7 @@ public partial class SettingsWindow : PageWindow
         OtherCrossfadeBox.Value = (decimal)settings.OtherCrossfade;
         AutoCueBox.IsChecked = settings.AutoCue;
         var thresholds = settings.CueThresholds?.Normalize() ?? new();
+        DetectIntroBox.IsChecked = thresholds.DetectIntro;
         MixThresholdBox.Value = (decimal)thresholds.MixPercent;
         CueOutThresholdBox.Value = (decimal)thresholds.CueOutDbfs;
         _colors = new PlaylistColors
@@ -1110,6 +1111,7 @@ public partial class SettingsWindow : PageWindow
         _settings.AutoCue = AutoCueBox.IsChecked == true;
         _settings.CueThresholds = new CueThresholds
         {
+            DetectIntro = DetectIntroBox.IsChecked == true,
             MixPercent = (double)(MixThresholdBox.Value ?? (decimal)CueThresholds.DefaultMixPercent),
             CueOutDbfs = (double)(CueOutThresholdBox.Value ?? (decimal)CueThresholds.DefaultCueOutDbfs),
         }.Normalize();
