@@ -922,6 +922,8 @@
             <!-- ───────── The library: every song ───────── -->
             <TabItem Header="Songs" x:Name="SongsTab">
                 <DockPanel>
+                    <Button DockPanel.Dock="Top" x:Name="AutoCueLibraryButton" Content="Auto cue entire library…"
+                            HorizontalAlignment="Left" Margin="0,0,0,8" />
                     <app:ListenBar x:Name="SongsListening" DockPanel.Dock="Bottom" Margin="0,10,0,0" />
                     <app:TrackLibraryView x:Name="SongsView" />
                 </DockPanel>

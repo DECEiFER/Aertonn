@@ -185,7 +185,8 @@ public sealed class PlayoutEngine : IDisposable
     /// <param name="Started">When it went on air (UTC).</param>
     /// <param name="GainDb">Loudness levelling applied to it.</param>
     sealed record Deck(int Handle, Track Track, double Length, int MixSync, int CueOutSync, double? MixFade, DateTime Started = default, double GainDb = 0,
-        double MixAt = 0, DeckOverlap? Overlap = null, bool Repeat = false, long PlaybackId = 0, int OutputDeck = AudioGraph.SoloOutput)
+        double MixAt = 0, DeckOverlap? Overlap = null, bool Repeat = false, long PlaybackId = 0, int OutputDeck = AudioGraph.SoloOutput,
+        double? TerminalFadeEnd = null)
     {
         public int DisplayDeck => OutputDeck == AudioGraph.SoloOutput ? 0 : OutputDeck;
     }
@@ -1260,7 +1261,7 @@ public sealed class PlayoutEngine : IDisposable
             return;
         }
         _silentSince = null;
-        RearmMix();
+        RearmMix(seeked: true);
     });
 
     public void TogglePause() => Post(() =>
@@ -1496,7 +1497,7 @@ public sealed class PlayoutEngine : IDisposable
             _streamError = null;
         }
         if (enc != 0) { BassEnc.EncodeStop(enc); Emit(L.T("Streaming stopped")); }
-        else if (connecting) Emit(L.T("Streaming cancelled"));
+        else if (connecting) Emit(L.T("Streaming canceled"));
     }
 
     public void Dispose()
@@ -1691,7 +1692,8 @@ public sealed class PlayoutEngine : IDisposable
         }
         if (_current is { } deck && !deck.Track.IsStream &&
             (sync == 0 || deck.CueOutSync != sync || DecodingBefore(deck, Math.Min(deck.Track.End, deck.Length)))) return;
-        if (_current is { Repeat: true } repeating && RepeatDeck(repeating, CueOutFadeSeconds)) return;
+        if (_current is { Repeat: true } repeating &&
+            RepeatDeck(repeating, repeating.Track.Kind == TrackKind.Bed ? 0 : CueOutFadeSeconds)) return;
         if (Advancing && NextTrack() is { } next)
         {
             if (next.Id == _connecting)
@@ -2071,15 +2073,26 @@ public sealed class PlayoutEngine : IDisposable
     /// The crossfade depends on what follows the item on air (song to song, or a jingle or advert on either side): when
     /// that changes, its mix point moves (while it hasn't been reached).
     /// </summary>
-    void RearmMix()
+    void RearmMix(bool seeked = false)
     {
         if (_current is not { } deck || deck.Track.IsStream) return;
         var next = Advancing ? NextTrack() : null;
         if (next != null && StopsAfterBreak(next)) next = null;
         double end = Math.Min(deck.Track.End, deck.Length);
+        double? terminalEnd = !deck.Repeat && (next == null || next.IsPause) ? end : null;
+        if (terminalEnd != deck.TerminalFadeEnd || (seeked && terminalEnd != null))
+        {
+            ConfigureTerminalFade(deck, terminalEnd);
+            _current = deck = deck with { TerminalFadeEnd = terminalEnd };
+        }
         double mixAt = PlannedMixPoint(deck.Track, next, end);
         double? fade = deck.Track.Cues?.Mix != null || next?.OverlapOver(deck.Track) > 0 ? null : end - mixAt;
-        if (deck.Repeat)
+        if (deck.Repeat && deck.Track.Kind == TrackKind.Bed)
+        {
+            mixAt = end;
+            fade = 0;
+        }
+        else if (deck.Repeat)
         {
             double gentleFade = Math.Min(0.25, Math.Max(0, end - deck.Track.Start) / 4);
             mixAt = Math.Min(PlannedMixPoint(deck.Track, deck.Track, end), end - gentleFade);
@@ -2093,6 +2106,26 @@ public sealed class PlayoutEngine : IDisposable
             ? BassMix.ChannelSetSync(deck.Handle, SyncFlags.Position | SyncFlags.Mixtime, Bass.ChannelSeconds2Bytes(deck.Handle, mixAt), _crossfadeSync)
             : 0;
         _current = deck with { MixSync = mixSync, MixFade = fade, MixAt = mixAt };
+    }
+
+    void ConfigureTerminalFade(Deck deck, double? end)
+    {
+        if (end is not { } stop || stop <= deck.Track.Start)
+        {
+            BassMix.ChannelSetEnvelope(deck.Handle, MixEnvelope.Volume, [], 0);
+            return;
+        }
+
+        int mixer = _graph.MusicBusFor(deck.OutputDeck);
+        double position = Bass.ChannelBytes2Seconds(deck.Handle, Math.Max(0, Bass.ChannelGetPosition(deck.Handle, PositionFlags.Bytes)));
+        double fade = Math.Min(StopFadeSeconds, (stop - deck.Track.Start) / 4);
+        double start = stop - fade;
+        long stopBytes = Bass.ChannelSeconds2Bytes(mixer, Math.Max(0, stop - position));
+        long startBytes = Bass.ChannelSeconds2Bytes(mixer, Math.Max(0, start - position));
+        var nodes = new List<MixerNode> { new() { Position = 0, Value = (float)Math.Clamp((stop - position) / fade, 0, 1) } };
+        if (startBytes > 0) nodes.Add(new MixerNode { Position = startBytes, Value = 1 });
+        if (stopBytes > startBytes) nodes.Add(new MixerNode { Position = stopBytes, Value = 0 });
+        BassMix.ChannelSetEnvelope(deck.Handle, MixEnvelope.Volume, nodes.ToArray(), nodes.Count);
     }
 
     /// <summary>

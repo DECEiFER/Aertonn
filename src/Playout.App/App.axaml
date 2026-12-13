@@ -417,6 +417,9 @@
         <Style Selector="Border.badge.break.soon">
             <Setter Property="Background" Value="{StaticResource OnAir}" />
         </Style>
+        <Style Selector="Border.playlist-selection">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
         <Style Selector="Border.row-bg">
             <Setter Property="Background" Value="{DynamicResource OnAirRowBg}" />
             <Setter Property="CornerRadius" Value="4" />

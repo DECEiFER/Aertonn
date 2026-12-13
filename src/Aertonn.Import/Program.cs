@@ -106,7 +106,7 @@ if (folders.Count > 0)
     ScanResult r;
     try
     {
-        r = LibraryScanner.Scan(db, folders, progress, cancel.Token);
+        r = LibraryScanner.Scan(db, folders, progress, cancel.Token, analyzeCues: true);
     }
     catch (OperationCanceledException)
     {

@@ -886,7 +886,7 @@ public sealed partial class LibraryDb
     }
 
     /// <summary>Re-reads one file's tags into its track (after its tags were edited); adds it if it isn't in the library.</summary>
-    public void Refresh(string path, bool analyzeCues = true) => LibraryScanner.ScanFile(this, path, analyzeCues);
+    public void Refresh(string path, bool analyzeCues = false) => LibraryScanner.ScanFile(this, path, analyzeCues);
 
     // ───────────────────────── Cue points ─────────────────────────
 
@@ -924,7 +924,7 @@ public sealed partial class LibraryDb
     /// <summary>A file's cue points in the library (empty if none, or not in the library).</summary>
     public CuePoints GetCues(string path) => GetCues(path, UseAutoCues);
 
-    internal CuePoints GetCues(string path, bool includeAuto)
+    public CuePoints GetCues(string path, bool includeAuto)
     {
         using var c = Connect();
         if (TrackIdByPath(c, path) is not { } id) return new CuePoints();
@@ -944,23 +944,28 @@ public sealed partial class LibraryDb
     /// </summary>
     public bool SetCues(string path, CuePoints cues) => SetCues(path, cues, null, null);
 
+    public bool TrySetMissingCues(string path, CuePoints cues) => SetCues(path, cues, null, null, missingOnly: true);
+
     internal void SetImportedCues(string path, CuePoints cues, long fileSize, string fileModified) =>
         SetCues(path, cues, fileSize, fileModified);
 
-    bool SetCues(string path, CuePoints cues, long? fileSize, string? fileModified)
+    bool SetCues(string path, CuePoints cues, long? fileSize, string? fileModified, bool missingOnly = false)
     {
         using var c = Connect();
         if (TrackIdByPath(c, path) is not { } id) return false;
-        c.Execute($"""
+        const string noMarkers = "cue_in IS NULL AND intro IS NULL AND intro_2 IS NULL AND intro_3 IS NULL AND outro IS NULL AND mix IS NULL AND cue_out IS NULL";
+        int updated = c.Execute($"""
             UPDATE tracks SET cue_in = @CueIn, intro = @Intro, intro_2 = @Intro2, intro_3 = @Intro3, outro = @Outro,
                 mix = @Mix, cue_out = @CueOut, cues_auto = @auto, cues_auto_size = @size,
                 cues_updated_at = {NowSql}
             WHERE id = @id
-            """ + (cues.Auto ? " AND (cues_auto = 1 OR (cue_in IS NULL AND intro IS NULL AND intro_2 IS NULL AND intro_3 IS NULL AND outro IS NULL AND mix IS NULL AND cue_out IS NULL))" : "")
+            """ + (missingOnly
+                ? $" AND (({noMarkers}) OR (cues_auto = 1 AND file_size > 0 AND cues_auto_size <> file_size))"
+                : cues.Auto ? $" AND (cues_auto = 1 OR ({noMarkers}))" : "")
                 + (fileModified != null ? $" AND {PathIs("path")} AND file_size = @fileSize AND file_modified = @fileModified" : ""),
             new { id, path, fileSize, fileModified, cues.CueIn, cues.Intro, cues.Intro2, cues.Intro3, cues.Outro, cues.Mix, cues.CueOut,
                 auto = cues.Auto ? 1 : 0, size = cues.Auto ? cues.FileSize : null });
-        return true;
+        return !missingOnly || updated > 0;
     }
 
     // ───────────────────────── History ─────────────────────────

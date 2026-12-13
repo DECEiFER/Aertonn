@@ -358,10 +358,17 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
         "single-file imports analyze cue points");
     var pending = Audio.SilentEdges(Path.Combine(pendingFolder, "pending.wav"), seconds: 26);
     LibraryScanner.ScanFile(db, pending, analyzeCues: false);
-    var resumed = LibraryScanner.Scan(db, [pendingFolder]);
-    Check(resumed is { Added: 0, Updated: 0 } &&
-        db.CueChanges(null).Any(c => c.Path == SharedPaths.ToLibrary(pending) && c.Cues is { Auto: true, Intro: null, CueIn: > 0.9 }),
-        "a repeated folder scan completes auto cue for unchanged files already imported");
+    var rescanned = LibraryScanner.Scan(db, [pendingFolder]);
+    Check(rescanned is { Added: 0, Updated: 0 } &&
+        !db.CueChanges(null).Any(c => c.Path == SharedPaths.ToLibrary(pending)),
+        "a routine folder scan leaves unchanged tracks alone even when they have no cues");
+    var bulk = Audio.SilentEdges(Path.Combine(pendingFolder, "bulk.wav"), seconds: 26);
+    Check(LibraryScanner.Scan(db, [pendingFolder], analyzeCues: true).Added == 1 &&
+        db.CueChanges(null).Any(c => c.Path == SharedPaths.ToLibrary(bulk) && c.Cues is { Auto: true, CueIn: > 0.9 }),
+        "an explicit folder import analyzes newly imported files");
+    Check(!db.TrySetMissingCues(SharedPaths.ToLibrary(bulk), new CuePoints(Intro: 5)) &&
+        db.TrySetMissingCues(SharedPaths.ToLibrary(pending), new CuePoints(Intro: 5)),
+        "a no-overwrite cue batch keeps existing automatic cues and can fill missing ones");
     var now = DateTime.UtcNow;
     db.RecordPlay(path, "Artist", "Uncounted playback", now, "playlist", countsForRotation: false);
     Check(db.LastPlayFile()?.Path == path && db.PlaysSince(now.AddMinutes(-1)).Count == 1 &&

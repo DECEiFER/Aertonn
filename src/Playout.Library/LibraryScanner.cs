@@ -33,7 +33,7 @@ public static class LibraryScanner
 
     public static bool IsAudio(string path) => Extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 
-    sealed record Existing(long Id, long FileSize, string? FileModified, bool Missing, bool NeedsCues);
+    sealed record Existing(long Id, long FileSize, string? FileModified, bool Missing);
 
     /// <param name="Path">As the library keeps it (see <see cref="SharedPaths"/>).</param>
     /// <param name="Local">Where it is on this computer, when that is another path.</param>
@@ -46,29 +46,22 @@ public static class LibraryScanner
         double Duration, bool HasTags);
 
     public static ScanResult Scan(LibraryDb db, IEnumerable<string> folders, IProgress<ScanProgress>? progress = null,
-        CancellationToken cancel = default)
+        CancellationToken cancel = default, bool analyzeCues = false)
     {
         var started = DateTime.UtcNow;
         using var c = db.Connect();
         var excluded = c.Query<string>("SELECT path FROM excluded_tracks").ToHashSet(PathComparer);
         // (TryAdd: rows another program added that differ only in case are the same file here; the first one wins.)
         var existing = new Dictionary<string, Existing>(PathComparer);
-        foreach (var r in c.Query<(long Id, string Path, long Size, string? Modified, long Missing, long NeedsCues)>("""
-                     SELECT id, path, file_size, file_modified, missing,
-                            CASE WHEN (cues_auto = 1 AND cues_auto_size IS NOT NULL AND file_size > 0 AND cues_auto_size <> file_size)
-                                   OR (cues_auto = 0 AND cue_in IS NULL AND intro IS NULL AND intro_2 IS NULL
-                                       AND intro_3 IS NULL AND outro IS NULL AND mix IS NULL AND cue_out IS NULL)
-                                 THEN 1 ELSE 0 END
-                     FROM tracks ORDER BY id
-                     """))
-            if (!excluded.Contains(r.Path)) existing.TryAdd(r.Path, new Existing(r.Id, r.Size, r.Modified, r.Missing != 0, r.NeedsCues != 0));
+        foreach (var r in c.Query<(long Id, string Path, long Size, string? Modified, long Missing)>(
+                     "SELECT id, path, file_size, file_modified, missing FROM tracks ORDER BY id"))
+            if (!excluded.Contains(r.Path)) existing.TryAdd(r.Path, new Existing(r.Id, r.Size, r.Modified, r.Missing != 0));
 
         // 1. Walk the folders.
         var roots = new List<string>();
         var skipped = new List<string>();
         var seen = new HashSet<string>(PathComparer);
         var toRead = new List<FileInfoRow>();
-        var cueOnly = new List<FileInfoRow>();
         int unchanged = 0, tooLong = 0;
         foreach (var folder in folders.Select(f => Path.TrimEndingDirectorySeparator(Path.GetFullPath(SharedPaths.ToLocal(f)))).Distinct(PathComparer))
         {
@@ -82,10 +75,7 @@ public static class LibraryScanner
                     if (excluded.Contains(file.Path)) continue;
                     if (file.Path.Length > LibraryDb.MaxPathLength) { tooLong++; continue; }
                     if (existing.TryGetValue(file.Path, out var e) && !e.Missing && e.FileSize == file.Size && e.FileModified == file.Modified)
-                    {
                         unchanged++;
-                        if (e.NeedsCues) cueOnly.Add(file);
-                    }
                     else
                         toRead.Add(file);
                     if (seen.Count % 500 == 0) progress?.Report(new ScanProgress(seen.Count, toRead.Count, 0));
@@ -118,7 +108,7 @@ public static class LibraryScanner
 
         // 2. Read new and changed files, a batch at a time, and write each batch in one transaction.
         int added = 0, updated = 0, moved = 0, noTags = 0, read = 0;
-        int cuesAnalyzed = 0, cuesToAnalyze = toRead.Count + cueOnly.Count;
+        int cuesAnalyzed = 0, cuesToAnalyze = toRead.Count;
         bool cancelled = false;
         try
         {
@@ -157,10 +147,9 @@ public static class LibraryScanner
                 tx.Commit();
                 read += chunk.Length;
                 progress?.Report(new ScanProgress(seen.Count, toRead.Count, read));
-                foreach (var r in results) AnalyzeCues(r.File);
+                if (analyzeCues)
+                    foreach (var r in results) AnalyzeCues(r.File);
             }
-            // After a cancelled scan, the metadata may already have been committed without the cue points.
-            foreach (var file in cueOnly) AnalyzeCues(file);
         }
         catch (OperationCanceledException)
         {

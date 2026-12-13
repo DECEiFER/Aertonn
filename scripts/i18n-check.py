@@ -37,7 +37,7 @@ for f in glob.glob(f'{root}/Playout.App/*.cs') + glob.glob(f'{root}/Playout.App/
 s = open(f'{root}/Playout.App/LibraryService.cs').read()
 for k in re.findall(r'"(Library (?:auto )?scan (?:stopped|done): \{0\})"', s): add(k, 'LibraryService.cs')
 # names translated where they are shown
-for k in ['Red','Orange','Yellow','Green','Teal','Blue','Purple','Pink','Grey','Jingle','Music','Commercial','Microphone','News','Weather','Time','Bell','Effect','Heart',
+for k in ['Red','Orange','Yellow','Green','Teal','Blue','Purple','Pink','Gray','Jingle','Music','Commercial','Microphone','News','Weather','Time','Bell','Effect','Heart',
           'Advert','Stream','Program','playlist','cart','jingle','commercial','other','INTRO','OUTRO']:
     add(k, 'names')
 add("Automatic (this computer's language)", 'Localization.cs')
@@ -57,6 +57,8 @@ for path in files:
     lang = os.path.splitext(os.path.basename(path))[0]
     table = json.load(open(path, encoding='utf-8'))
     for k, where in keys.items():
+        if lang.startswith('en-') and k not in table:
+            continue  # Regional English files only override the default English wording.
         if not table.get(k):
             print(f'{lang}: no translation ({where}): {k!r}'); problems += 1
         elif ph(table[k]) != ph(k):

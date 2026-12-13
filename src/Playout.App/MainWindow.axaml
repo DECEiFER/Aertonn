@@ -407,6 +407,11 @@
 
                     <Panel>
                         <ListBox x:Name="Playlist" SelectionMode="Multiple" DragDrop.AllowDrop="True">
+                            <ListBox.Styles>
+                                <Style Selector="ListBoxItem:selected Border.playlist-selection">
+                                    <Setter Property="IsVisible" Value="True" />
+                                </Style>
+                            </ListBox.Styles>
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="app:PlaylistRow">
                                     <DockPanel>
@@ -434,6 +439,9 @@
                                         <Border Grid.ColumnSpan="9" Classes="row-bg" Background="{Binding OnAirBackground}" IsVisible="{Binding IsPlaying}" />
                                         <c:ProgressFill Grid.ColumnSpan="9" Classes="row-progress" Value="{Binding Progress}"
                                                         IsVisible="{Binding IsPlaying}" />
+                                        <Border Grid.ColumnSpan="9" Classes="playlist-selection" IsHitTestVisible="False"
+                                                Margin="-8,-5" CornerRadius="4" BorderThickness="2" BorderBrush="{StaticResource Accent}"
+                                                Background="#334C8DFF" />
                                         <Border Classes="row-marker" HorizontalAlignment="Left" />
                                         <TextBlock Grid.Column="1" Classes="muted digits" Text="{Binding NumberText}" VerticalAlignment="Center" />
                                         <Panel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">

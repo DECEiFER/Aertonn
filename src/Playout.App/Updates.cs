@@ -195,7 +195,7 @@ static class Updates
         switch (process.ExitCode)
         {
             case 0: return;
-            case 126 or 127: throw new OperationCanceledException(L.T("Installation cancelled (no administrator password given)."));
+            case 126 or 127: throw new OperationCanceledException(L.T("Installation canceled (no administrator password given)."));
             default:
                 string detail = (await errors).Trim().Split('\n').LastOrDefault(l => l.Length > 0) ?? $"exit code {process.ExitCode}";
                 throw new InvalidOperationException(L.F("Installation failed: {0}", detail));

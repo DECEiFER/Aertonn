@@ -45,7 +45,7 @@ static class Localization
         foreach (var file in Files()) codes.Add(Path.GetFileNameWithoutExtension(file));
         codes.Remove("en");
         var found = codes.Where(IsLanguage).Select(c => (Code: c, Name: Name(c))).OrderBy(l => l.Name, StringComparer.CurrentCultureIgnoreCase);
-        return [("", "Automatic (this computer's language)"), ("en", "English"), .. found];
+        return [("", "Automatic (this computer's language)"), ("en", "English (US)"), .. found];
     }
 
     /// <summary>The translation files in the folders (not the built-in ones).</summary>
@@ -65,6 +65,7 @@ static class Localization
     /// <summary>The language's own name for itself ("Deutsch", "Español"), as in the list of languages.</summary>
     static string Name(string code)
     {
+        if (code.Equals("en-GB", StringComparison.OrdinalIgnoreCase)) return "English (Intl.)";
         string name = CultureInfo.GetCultureInfo(code).NativeName;
         return name.Length > 0 ? char.ToUpper(name[0], CultureInfo.GetCultureInfo(code)) + name[1..] : code;
     }
@@ -144,7 +145,7 @@ static class Localization
         L.Use(language, texts);
     }
 
-    /// <summary>The culture for dates and numbers in a language: Portugal's Portuguese, France's French, British English.</summary>
+    /// <summary>The default regional culture for a language without a region.</summary>
     static CultureInfo Specific(string language)
     {
         try
@@ -153,11 +154,11 @@ static class Localization
             {
                 "pt" => CultureInfo.GetCultureInfo("pt-PT"),
                 "fr" => CultureInfo.GetCultureInfo("fr-FR"),
-                "en" => CultureInfo.GetCultureInfo("en-GB"),
+                "en" => CultureInfo.GetCultureInfo("en-US"),
                 _ => CultureInfo.CreateSpecificCulture(language),
             };
         }
-        catch (CultureNotFoundException) { return CultureInfo.GetCultureInfo("en-GB"); }
+        catch (CultureNotFoundException) { return CultureInfo.GetCultureInfo("en-US"); }
     }
 
     /// <summary>

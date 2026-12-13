@@ -1990,7 +1990,7 @@ public partial class MainWindow : Window, IShowsProblems
         try
         {
             // The library's first: another studio's cue points set by hand may not have reached this computer yet.
-            CuePoints Current(string path) => _library.Db?.GetCues(path) is { HasValues: true, Auto: false } shared ? shared : engine.GetCues(path);
+            CuePoints Current(string path) => _library.Db?.GetCues(path, includeAuto: true) is { IsEmpty: false } shared ? shared : engine.GetCues(path);
             await new AutoCueWindow(paths, Current, (path, cues) => { engine.SetCues(path, cues); return Task.CompletedTask; }).ShowDialog(this);
         }
         finally

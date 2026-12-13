@@ -138,7 +138,7 @@ public static class FolderImport
         Make(plan, parentId);
 
         step?.Report("scan");
-        var scan = LibraryScanner.Scan(db, [plan.Folder], progress, cancel);
+        var scan = LibraryScanner.Scan(db, [plan.Folder], progress, cancel, analyzeCues: true);
         if (scan.Cancelled) return new ImportResult(made, scan, 0, true);
 
         step?.Report("assign");

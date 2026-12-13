@@ -10,7 +10,7 @@
             <TextBox x:Name="SearchBox" PlaceholderText="Search all songs: artist, title, album…" FontSize="13" />
             <c:CategoryPicker Grid.Column="1" x:Name="CategoryBox" Width="170" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Stretch" />
             <Button Grid.Column="2" x:Name="EditCategoriesButton" Content="✎" Classes="tool" FontSize="12" Padding="7,3" Margin="4,0,0,0"
-                    ToolTip.Tip="Edit categories: add, rename, colour, order, delete" />
+                    ToolTip.Tip="Edit categories: add, rename, color, order, delete" />
             <Button Grid.Column="3" x:Name="RefreshButton" Content="⟳" Classes="tool" FontSize="12" Padding="7,3" Margin="4,0,0,0"
                     ToolTip.Tip="Read the library again: categories and songs added elsewhere" />
             <Button Grid.Column="4" x:Name="LibraryColumnsButton" Content="Columns" Classes="tool" FontSize="12"

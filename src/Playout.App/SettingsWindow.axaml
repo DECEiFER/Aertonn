@@ -494,7 +494,7 @@
                         <TextBlock Classes="note" Text="The folder voice tracks are recorded into (Daily playlists → Voice track…). Every studio must reach it, like the music (under another path: This computer's paths)." />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="10" Classes="station" IsVisible="False">
-                        <Button x:Name="CategoriesButton" Content="Categories…" ToolTip.Tip="Add, rename and colour categories, and give each its folders" />
+                        <Button x:Name="CategoriesButton" Content="Categories…" ToolTip.Tip="Add, rename and color categories, and give each its folders" />
                         <TextBlock Classes="note" VerticalAlignment="Center" MaxWidth="560"
                                    Text="Each category can have folders: their songs go in it, and new ones put there later too." />
                     </StackPanel>
@@ -939,7 +939,7 @@
                         <TextBlock Classes="label" Text="Playlist backgrounds, by type" />
                         <StackPanel x:Name="ColourRows" Spacing="12" />
                         <TextBlock Classes="note"
-                                   Text="Click a colour, or type one (#RRGGBB). Default puts the original back. Dark colours keep the text easy to read." />
+                                   Text="Click a color, or type one (#RRGGBB). Default puts the original back. Dark colors keep the text easy to read." />
                         <Label Target="{Binding #ColourTypeBox}" Content="Type" />
                         <ComboBox x:Name="ColourTypeBox" MinWidth="190" HorizontalAlignment="Left" />
                         <TextBlock Classes="note" Text="Default uses the matching general playlist color." />

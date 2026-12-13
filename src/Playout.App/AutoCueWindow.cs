@@ -8,15 +8,14 @@ namespace Playout.App;
 
 /// <summary>
 /// Library → Auto cue points…: the selected songs' Cue In, Mix and Cue Out made from their sound (as auto cue does on
-/// air), saved as cue points set by hand, so every studio uses them whether the station has auto cue on or not. Songs
-/// with cue points set by hand keep them unless asked; Intro and Outro always stay. <see cref="Saved"/>: how many
-/// songs got new ones.
+/// air), saved as cue points set by hand, so every studio uses them whether the station has auto cue on or not.
 /// </summary>
 public sealed class AutoCueWindow : Window
 {
     readonly IReadOnlyList<string> _paths;
     readonly Func<string, CuePoints> _getCues;
     readonly Func<string, CuePoints, Task> _saveCues;
+    readonly Func<string, CuePoints, Task<bool>>? _saveMissingCues;
     readonly CheckBox _replace;
     readonly ProgressBar _progress;
     readonly TextBlock _status;
@@ -30,18 +29,20 @@ public sealed class AutoCueWindow : Window
 
     /// <param name="getCues">A file's cue points now (empty if none).</param>
     /// <param name="saveCues">Saves a file's cue points as set by hand (from any thread).</param>
-    public AutoCueWindow(IReadOnlyList<string> paths, Func<string, CuePoints> getCues, Func<string, CuePoints, Task> saveCues)
+    public AutoCueWindow(IReadOnlyList<string> paths, Func<string, CuePoints> getCues, Func<string, CuePoints, Task> saveCues,
+        Func<string, CuePoints, Task<bool>>? saveMissingCues = null)
     {
         _paths = paths;
         _getCues = getCues;
         _saveCues = saveCues;
+        _saveMissingCues = saveMissingCues;
         Title = paths.Count == 1 ? L.T("Auto cue points") : L.F("Auto cue points — {0} songs", paths.Count);
         Width = 480;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        _replace = new CheckBox { Content = L.T("Also redo Cue In, Mix and Cue Out on tracks with manual cues") };
+        _replace = new CheckBox { Content = L.T("Overwrite existing cue points") };
         _progress = new ProgressBar { Minimum = 0, Maximum = paths.Count, Height = 6, IsVisible = false };
         _status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12 };
         _start = new Button { Content = L.T("Make cue points"), IsDefault = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
@@ -79,7 +80,7 @@ public sealed class AutoCueWindow : Window
                     },
                     new TextBlock
                     {
-                        Text = L.T("Finds the first confident vocal for Intro, trims silence, and marks where a fade-out has gone quiet. It keeps existing manual cues unless you choose to redo the cuts. A manually marked Intro and Outro are kept. The results are saved for every studio."),
+                        Text = L.T("Keeps existing cue points by default. Overwriting recalculates Cue In, Intro 1, Mix and Cue Out and clears any other markers. Results are saved for every studio."),
                         TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Muted(),
                     },
                     _replace,
@@ -149,36 +150,20 @@ public sealed class AutoCueWindow : Window
     async Task<Outcome> One(string path, bool replace)
     {
         var current = await Task.Run(() => _getCues(path));
-        // Recompute auto cues. For manually cued files the default only fills a missing Intro.
-        var own = current.Auto ? CuePoints.None : current;
-        bool introOnly = own.HasValues && !replace;
-        if (introOnly && own.Intro != null) return Outcome.Kept;
+        if (!replace && current.HasValues) return Outcome.Kept;
         if (!SharedPaths.FileExists(path)) throw new FileNotFoundException(L.T("The file isn't there"));
-        var load = Task.Run(() => introOnly
-            ? own with { Intro = AudioProbe.FindVocalIntro(path, own.CueIn ?? 0, own.CueOut) }
-            : AudioProbe.AnalyzeCuePoints(path));
+        var load = Task.Run(() => AudioProbe.AnalyzeCuePoints(path));
         // A file on a share that doesn't answer: passed over after a minute.
         bool read = await Task.WhenAny(load, Task.Delay(TimeSpan.FromMinutes(1))) == load;
         if (!read) throw new TimeoutException(L.T("The file couldn't be read within a minute"));
         if (await load is not { } found) throw new InvalidOperationException(L.T("Its sound couldn't be read"));
-        // What the sound shows nothing to cut for keeps the song's own (a Cue In past a count-in, a Mix on a hard ending).
-        double? cueIn = found.CueIn ?? own.CueIn, cueOut = found.CueOut ?? own.CueOut;
-        double? mix = found.Mix ?? own.Mix;
-        // Keep manual talk-up cues and their playable range even if newly proposed cuts cross them.
-        foreach (var marker in new[] { own.Intro, own.Intro2, own.Intro3, own.Outro })
+        var cues = found with { Auto = false, FileSize = null };
+        if (cues == current || (!cues.HasValues && !current.HasValues)) return Outcome.Nothing;
+        if (!replace)
         {
-            if (marker is not { } at) continue;
-            if (cueIn > at) cueIn = own.CueIn;
-            if (cueOut <= at) cueOut = own.CueOut;
+            if (_saveMissingCues != null) return await _saveMissingCues(path, cues) ? Outcome.Saved : Outcome.Kept;
+            if ((await Task.Run(() => _getCues(path))).HasValues) return Outcome.Kept;
         }
-        if (mix is { } overlap && (overlap < (cueIn ?? 0) || cueOut is { } end && overlap > end)) mix = null;
-        double? firstLimit = own.Intro2 ?? own.Intro3 ?? own.Outro ?? cueOut;
-        var cues = own with
-        {
-            CueIn = cueIn, Mix = mix, CueOut = cueOut, Auto = false, FileSize = null,
-            Intro = own.Intro ?? (found.Intro is { } intro && intro >= (cueIn ?? 0) && (firstLimit is not { } outAt || intro < outAt) ? intro : null),
-        };
-        if (cues == own) return Outcome.Nothing; // nothing to cut (and nothing to change)
         await _saveCues(path, cues);
         return Outcome.Saved;
     }

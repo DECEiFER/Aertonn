@@ -15,7 +15,7 @@ static class CartLook
         ("Blue", "#24508F"),
         ("Purple", "#5B3F99"),
         ("Pink", "#8E2D63"),
-        ("Grey", "#4A5263"),
+        ("Gray", "#4A5263"),
     ];
 
     /// <summary>Key (saved in the settings), menu name and path data on a 16×16 grid.</summary>

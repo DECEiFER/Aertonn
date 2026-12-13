@@ -94,6 +94,7 @@ public partial class ScheduleWindow
             SongsView.Attach(_library);
             SongsView.EditTagsRequested += paths => EditSongTags(paths).Report();
             SongsView.AutoCueRequested += paths => AutoCueSongs(paths).Report();
+            AutoCueLibraryButton.Click += (_, _) => AutoCueLibrary().Report();
             SongsView.EditCuesRequested += path => EditSongCues(path).Report();
             // Listening: on this computer's Preview output (Settings → Audio), never on air.
             SongsListening.Settings = _settings;
@@ -525,6 +526,7 @@ public partial class ScheduleWindow
             group.IsVisible = NavPanel.Children.Skip(i + 1).TakeWhile(c => c is Button).Any(c => c.IsVisible);
         }
         SaveButton.IsVisible = MenuSave.IsVisible = May(Permission.Programming) || May(Permission.Traffic);
+        AutoCueLibraryButton.IsVisible = _library != null && May(Permission.Library);
         if (_daily != null)
         {
             _daily.VoiceOnly = !May(Permission.Programming);
@@ -643,8 +645,17 @@ public partial class ScheduleWindow
     /// Songs → Auto cue points…: the songs' cue points made from their sound and saved to the library as if set by hand
     /// (every studio has them, the playout takes them within a minute; the planned hours count the new lengths).
     /// </summary>
+    async Task AutoCueLibrary()
+    {
+        if (!May(Permission.Library) || _library?.Db is not { } db) return;
+        var paths = await Task.Run(() => db.Search(null, CategoryFilter.All, limit: null).Tracks
+            .Where(track => !track.Missing).Select(track => track.Path).ToArray());
+        if (ReferenceEquals(db, _library.Db)) await AutoCueSongs(paths);
+    }
+
     async Task AutoCueSongs(IReadOnlyList<string> paths)
     {
+        if (paths.Count == 0) return;
         if (_tagsOpen) { SavedText.Text = L.T("Another editor is open: close it first."); return; }
         if (_library?.Db is not { } db) { ErrorText.Text = L.T("The library isn't open yet: try again in a moment."); return; }
         double Crossfade(TrackKind kind) =>
@@ -652,15 +663,20 @@ public partial class ScheduleWindow
         _tagsOpen = true;
         try
         {
-            var window = new AutoCueWindow(paths, db.GetCues, (file, edited) => Task.Run(() =>
+            Task<bool> Save(string file, CuePoints edited, bool overwrite) => Task.Run(() =>
             {
                 var cues = edited with { Auto = false, FileSize = null };
-                db.SetCues(file, cues);
+                bool saved = overwrite ? db.SetCues(file, cues) : db.TrySetMissingCues(file, cues);
+                if (!saved) return false;
                 var track = db.GetByPath(file);
                 double length = track?.Duration is > 0 and var d ? d : AudioProbe.Duration(file) ?? 0;
                 if (length > 0) new PlanStore(db).UpdateSeconds(file, DailyPlaylistsView.Plays(cues, length,
                     Crossfade(track?.FileType ?? TrackClassifier.Classify(file))), StationTime.Now.Date.AddHours(StationTime.Now.Hour));
-            }));
+                return true;
+            });
+            var window = new AutoCueWindow(paths, path => db.GetCues(path, includeAuto: true),
+                (file, edited) => Save(file, edited, overwrite: true),
+                (file, edited) => Save(file, edited, overwrite: false));
             await window.ShowDialog(this);
             if (window.Saved > 0)
             {

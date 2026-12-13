@@ -551,7 +551,7 @@ public partial class DailyPlaylistsView : UserControl
     {
         if (_db is not { } db || Owner is not { } owner) return;
         var save = CueSaver(db, path => db.GetByPath(path)?.FileType ?? TrackClassifier.Classify(path));
-        var window = new AutoCueWindow(paths, db.GetCues, save);
+        var window = new AutoCueWindow(paths, path => db.GetCues(path, includeAuto: true), save);
         await window.ShowDialog(owner);
         if (window.Saved == 0) return;
         StatusText.Text = L.T("Cue points saved. The playout takes them within a minute.");
