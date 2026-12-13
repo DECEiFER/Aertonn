@@ -67,5 +67,7 @@
         </StackPanel>
 
         <TextBlock Grid.Row="3" x:Name="StatusText" Classes="muted" FontSize="11" Margin="2,6,0,0" TextTrimming="CharacterEllipsis" />
+        <c:CategoryPicker Grid.Row="2" x:Name="MenuCategoryPicker" Width="0" Height="0"
+                          HorizontalAlignment="Left" VerticalAlignment="Top" />
     </Grid>
 </UserControl>

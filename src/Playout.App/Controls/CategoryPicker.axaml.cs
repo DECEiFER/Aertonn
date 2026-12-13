@@ -15,9 +15,12 @@ namespace Playout.App.Controls;
 public partial class CategoryPicker : UserControl
 {
     const double MinimumPopupWidth = 240;
+    const double MenuPopupWidth = 420;
     (object Item, string Search)[] _options = [];
     object? _selected;
     string _filteredQuery = "";
+    Action<object>? _menuPick;
+    Control? _menuFocus;
 
     public CategoryPicker()
     {
@@ -45,7 +48,12 @@ public partial class CategoryPicker : UserControl
         {
             if (OptionsPopup.IsOpen) CategorySearch.Focus();
         }, DispatcherPriority.Loaded);
-        OptionsPopup.Closed += (_, _) => PickerButton.IsChecked = false;
+        OptionsPopup.Closed += (_, _) =>
+        {
+            PickerButton.IsChecked = false;
+            _menuPick = null;
+            _menuFocus = null;
+        };
         CategorySearch.TextChanged += (_, _) => Filter();
         CategorySearch.AddHandler(KeyDownEvent, ChooseWithKeyboard, RoutingStrategies.Tunnel);
         OptionsList.AddHandler(KeyDownEvent, ChooseWithKeyboard, RoutingStrategies.Tunnel);
@@ -83,6 +91,17 @@ public partial class CategoryPicker : UserControl
 
     internal void Close() => OptionsPopup.IsOpen = false;
 
+    internal void UseAsMenu() => PickerButton.IsVisible = false;
+
+    internal void OpenMenu(Control anchor, Control returnFocus, Action<object> pick)
+    {
+        Close();
+        _menuPick = pick;
+        _menuFocus = returnFocus;
+        OptionsPopup.PlacementTarget = anchor;
+        Open(MenuPopupWidth);
+    }
+
     void LabelSelection()
     {
         SelectedText.Text = SelectedItem?.ToString()?.Trim() ?? L.T("Category");
@@ -90,19 +109,22 @@ public partial class CategoryPicker : UserControl
         AutomationProperties.SetName(PickerButton, L.T("Category") + " · " + SelectedText.Text);
     }
 
-    void Open()
+    void Open(double maxWidth = double.PositiveInfinity)
     {
         if (OptionsPopup.IsOpen) return;
         CategorySearch.PlaceholderText = L.T("Search categories");
         NoMatches.Text = L.T("No matching categories");
         CategorySearch.Text = "";
-        var typeface = new Typeface(OptionsList.FontFamily, OptionsList.FontStyle, OptionsList.FontWeight);
-        double width = Math.Max(MinimumPopupWidth, PickerButton.Bounds.Width);
-        foreach (var (item, _) in _options)
+        double width = double.IsFinite(maxWidth) ? maxWidth : Math.Max(MinimumPopupWidth, PickerButton.Bounds.Width);
+        if (!double.IsFinite(maxWidth))
         {
-            var label = new FormattedText(item.ToString() ?? "", CultureInfo.CurrentUICulture,
-                FlowDirection, typeface, OptionsList.FontSize, Brushes.White);
-            width = Math.Max(width, label.Width + 56);
+            var typeface = new Typeface(OptionsList.FontFamily, OptionsList.FontStyle, OptionsList.FontWeight);
+            foreach (var (item, _) in _options)
+            {
+                var label = new FormattedText(item.ToString() ?? "", CultureInfo.CurrentUICulture,
+                    FlowDirection, typeface, OptionsList.FontSize, Brushes.White);
+                width = Math.Max(width, label.Width + 56);
+            }
         }
         // Capture the width from the complete list before filtering or realizing rows.
         if (TopLevel.GetTopLevel(this)?.Screens?.ScreenFromVisual(this) is { } screen)
@@ -131,13 +153,12 @@ public partial class CategoryPicker : UserControl
             Filter();
         if (e.Key == Key.Escape)
         {
-            Close();
-            PickerButton.Focus();
+            CloseAndFocus();
         }
         else if (e.Key == Key.Enter)
         {
             int count = OptionsList.ItemCount;
-            if (count > 0)
+            if (count > 0 && (_menuPick == null || OptionsList.SelectedIndex >= 0 || !string.IsNullOrWhiteSpace(_filteredQuery)))
                 Choose(OptionsList.Items[Math.Clamp(OptionsList.SelectedIndex, 0, count - 1)]!);
         }
         else if (e.Key is Key.Down or Key.Up && OptionsList.ItemCount > 0 && sender == CategorySearch)
@@ -152,8 +173,16 @@ public partial class CategoryPicker : UserControl
 
     void Choose(object item)
     {
+        var pick = _menuPick;
         SelectedItem = item;
+        CloseAndFocus();
+        pick?.Invoke(item);
+    }
+
+    void CloseAndFocus()
+    {
+        var focus = _menuFocus ?? PickerButton;
         Close();
-        PickerButton.Focus();
+        focus.Focus();
     }
 }

@@ -42,6 +42,7 @@ public partial class TrackLibraryView : UserControl
     {
         InitializeComponent();
         Localization.Apply(this);
+        MenuCategoryPicker.UseAsMenu();
         Loaded += (_, _) => ReadColumns();
         LibraryColumnsButton.Click += (_, _) => ShowColumnChoices();
         _searchDelay = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) =>
@@ -296,31 +297,9 @@ public partial class TrackLibraryView : UserControl
             menu.Items.Add(typeMenu);
         }
 
-        var tree = CategoryTree.Flatten(_categories);
-        var category = new MenuItem { Header = L.T("Category") + many };
-        long? current = rows.Select(r => r.CategoryId).Distinct().Count() == 1 ? rows[0].CategoryId : -1;
-        foreach (var (c, depth) in tree)
-            category.Items.Add(Item(Mark(Indent(c.Name, depth), current == c.Id), () => Edit(db => db.SetCategory(ids, c.Id))));
-        category.Items.Add(new Separator());
-        category.Items.Add(Item(Mark(L.T("None"), current == null), () => Edit(db => db.SetCategory(ids, null))));
-        if (CanEditCategories)
-        {
-            category.Items.Add(new Separator());
-            category.Items.Add(Item(L.T("Edit categories…"), async () => await EditCategories()));
-        }
-        menu.Items.Add(category);
-
-        // Other categories the songs are in too (a song can be in several): ticked when all of them are.
-        var also = new MenuItem { Header = L.T("Also in") + many };
-        foreach (var (c, depth) in tree)
-        {
-            bool all = rows.All(r => r.Track.AlsoIn.Contains(c.Id) || r.CategoryId == c.Id);
-            var targets = rows.Where(r => r.CategoryId != c.Id).Select(r => r.Id).ToList();
-            var item = Item(Mark(Indent(c.Name, depth), all), () => Edit(db => db.SetAlsoIn(targets, c.Id, !all)));
-            item.IsEnabled = targets.Count > 0;
-            also.Items.Add(item);
-        }
-        menu.Items.Add(also);
+        menu.Items.Add(Item(L.T("Category") + many + "…", () => OpenCategoryMenu(rows, ids, additional: false)));
+        menu.Items.Add(Item(L.T("Also in") + many + "…", () => OpenCategoryMenu(rows, ids, additional: true)));
+        if (CanEditCategories) menu.Items.Add(Item(L.T("Edit categories…"), async () => await EditCategories()));
 
         var tempo = new MenuItem { Header = L.T("Tempo") + many };
         string[] tempos = [L.T("1 · Slow"), "2", L.T("3 · Medium"), "4", L.T("5 · Fast")];
@@ -457,7 +436,51 @@ public partial class TrackLibraryView : UserControl
 
     static string Mark(string label, bool on) => on ? $"{label}  ✓" : label;
 
-    static string Indent(string name, int depth) => new string(' ', 4 * depth) + name;
+    void OpenCategoryMenu(IReadOnlyList<LibraryRow> rows, IReadOnlyList<long> ids, bool additional)
+    {
+        if (_service?.Db is not { } db) return;
+        long? current = rows[0].CategoryId;
+        bool sameCategory = rows.All(row => row.CategoryId == current);
+        var choices = CategoryBox.Items.OfType<FilterItem>().Where(item => item.Filter.Id.HasValue)
+            .Select(item => new CategoryChoice(item.Filter.Id, item.Name)).ToList();
+        if (additional)
+        {
+            if (sameCategory) choices.RemoveAll(choice => choice.Id == current);
+            for (int i = 0; i < choices.Count; i++)
+            {
+                var choice = choices[i];
+                long id = choice.Id!.Value;
+                bool included = rows.All(row => row.CategoryId == id || row.Track.AlsoIn.Contains(id));
+                choices[i] = choice with { Included = included };
+            }
+        }
+        else choices.Insert(0, new CategoryChoice(null, L.T("No category")));
+
+        var selected = !additional && sameCategory ? choices.FirstOrDefault(choice => choice.Id == current) : null;
+        var anchor = TrackList.SelectedIndex >= 0 ? TrackList.ContainerFromIndex(TrackList.SelectedIndex) : null;
+        // Let the context menu dismiss first so it doesn't close the new popup or take back focus.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_service?.Db != db || TopLevel.GetTopLevel(this) == null) return;
+            MenuCategoryPicker.SetItems(choices, selected);
+            var target = anchor is { IsEffectivelyVisible: true } ? anchor : TrackList;
+            MenuCategoryPicker.OpenMenu(target, TrackList, item =>
+            {
+                if (_service?.Db != db || item is not CategoryChoice choice) return;
+                if (!additional) Edit(library => library.SetCategory(ids, choice.Id));
+                else if (choice.Id is { } id)
+                {
+                    var targets = rows.Where(row => row.CategoryId != id).Select(row => row.Id).ToList();
+                    Edit(library => library.SetAlsoIn(targets, id, !choice.Included));
+                }
+            });
+        }, DispatcherPriority.Background);
+    }
+
+    sealed record CategoryChoice(long? Id, string Name, bool Included = false)
+    {
+        public override string ToString() => Mark(Name, Included);
+    }
 
     static MenuItem Item(string header, Action click)
     {

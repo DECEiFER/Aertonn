@@ -169,6 +169,8 @@ losing its existing memberships. A duplicate in the selected category shows a no
 - **Double-click** or Enter: the song goes to the end of the playlist and is selected there. Right-click: *Add to
   playlist*, *Play next*, *Category*, *Also in* (a song can be in several categories), *Tempo*, *Energy*, *Voice*,
   *Language…*, *Never pick automatically*, *Edit tags…*, *Edit cue points…*, *Auto cue points…*.
+- **Category…** and **Also in…** open a searchable list for the selected songs. Search using a category name or
+  words from its full path. Choose **No category** to clear the primary category.
 - **Edit tags…** with several songs selected: only the boxes you change are written in each (an album, a genre, a
   year, a cover for all of them); the rest, and each song's title and track number, stay its own.
 - **Auto cue points…** of the selected songs: Cue In past the silence at the start, Cue Out before the silence at the

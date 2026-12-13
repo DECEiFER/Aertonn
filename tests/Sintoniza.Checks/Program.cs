@@ -2346,6 +2346,46 @@ Console.WriteLine("Aertonn Production");
         WaitUi(() => !editor.IsVisible, 5);
         Check(db.GetCues(path).CueIn is { } c && Math.Abs(c - 2) < 0.01, "…and saves them in the library");
     }
+    {
+        long first = db.AddCategory("Picker Eighties", "music", null);
+        long second = db.AddCategory("Picker Nineties", "music", null);
+        long primary = db.AddCategory("Canção", "music", null, first);
+        long additional = db.AddCategory("Canção", "music", null, second);
+        library.NotifyChanged();
+        var filter = songsView.FindControl<Playout.App.Controls.CategoryPicker>("CategoryBox")!;
+        WaitUi(() => filter.Items.Any(item => item.ToString() == "Picker Nineties › Canção"), 5);
+        list.SelectedItems!.Clear();
+        var selected = list.Items.OfType<LibraryRow>().Take(2).ToArray();
+        foreach (var row in selected) list.SelectedItems.Add(row);
+
+        var picker = songsView.FindControl<Playout.App.Controls.CategoryPicker>("MenuCategoryPicker")!;
+        var popup = picker.FindControl<Avalonia.Controls.Primitives.Popup>("OptionsPopup")!;
+        var search = picker.FindControl<TextBox>("CategorySearch")!;
+        bool Pick(string action, string parent)
+        {
+            typeof(TrackLibraryView).GetMethod("BuildMenu", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(songsView, [menu]);
+            var item = menu.Items.OfType<MenuItem>()
+                .FirstOrDefault(item => (item.Header as string)?.StartsWith(action + " (", StringComparison.Ordinal) == true);
+            if (item == null) return false;
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            if (!WaitUi(() => popup.IsOpen, 3)) return false;
+            search.Text = $"CANCAO {parent}";
+            if (!WaitUi(() => picker.DropList.ItemCount == 1, 3)) return false;
+            search.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+            return !popup.IsOpen && picker.FindControl<Border>("OptionsPanel")!.Width <= 420;
+        }
+
+        Check(selected.Length == 2 && Pick("Category", "Eighties") &&
+            WaitUi(() => list.SelectedItems!.OfType<LibraryRow>().Count(row => row.CategoryId == primary) == 2, 5),
+            "a searchable category popup assigns the matching parent path to every selected song");
+        Check(selected.Length == 2 && Pick("Also in", "Nineties") && WaitUi(() =>
+            list.SelectedItems!.OfType<LibraryRow>().Count(row => row.CategoryId == primary && row.Track.AlsoIn.Contains(additional)) == 2, 5),
+            "the searchable Also in popup adds membership without changing the primary category");
+        picker.Close();
+        foreach (var row in selected) db.SetCategory([row.Id], row.CategoryId);
+        foreach (long category in new[] { additional, primary, second, first }) db.DeleteCategory(category);
+        library.NotifyChanged();
+    }
     // Something that goes wrong after a click is said in the status bar (not lost: it used to show nothing at all).
     Task.FromException(new InvalidOperationException("check boom")).Report();
     Check(WaitUi(() => win.FindControl<TextBlock>("ErrorText")?.Text?.Contains("check boom") == true, 5),
