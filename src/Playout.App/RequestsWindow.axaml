@@ -22,15 +22,16 @@
         <ListBox Grid.Row="1" x:Name="SongList" Background="#13161C" Margin="0,8,0,0">
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="app:RequestSong">
-                    <Grid ColumnDefinitions="*,Auto,Auto" ToolTip.Tip="{Binding Path}">
+                    <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto">
                         <StackPanel>
                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                             <TextBlock Text="{Binding Artist}" FontSize="12" Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding Path}" FontSize="11" Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                         <c:BitrateText Grid.Column="1" AudioPath="{Binding Path}" Classes="muted digits" FontSize="11"
                                        VerticalAlignment="Center" Margin="10,0,0,0" />
                         <TextBlock Grid.Column="2" Text="{Binding Length}" Classes="digits" VerticalAlignment="Center" Margin="10,0,0,0" />
+                        <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding Path}" FontSize="11"
+                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
                     </Grid>
                 </DataTemplate>
             </ListBox.ItemTemplate>
