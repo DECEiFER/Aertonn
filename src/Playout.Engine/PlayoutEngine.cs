@@ -943,7 +943,7 @@ public sealed class PlayoutEngine : IDisposable
     });
 
     /// <summary>Adds files at an index, or between surviving neighbours when a drop needed an import dialog first.</summary>
-    public void AddFiles(IEnumerable<string> paths, int insertAt = -1, Guid? before = null, Guid? after = null)
+    public void AddFiles(IEnumerable<string> paths, int insertAt = -1, Guid? before = null, Guid? after = null, bool upcomingOnly = false)
     {
         var list = paths.ToList();
         Post(() =>
@@ -952,7 +952,9 @@ public sealed class PlayoutEngine : IDisposable
             var tracks = list.Select(p => { Volatile.Write(ref _heartbeat, Environment.TickCount64); return SafeProbe(p); }).OfType<Track>().ToList();
             int right = before is { } r ? _playlist.FindIndex(t => t.Id == r) : -1;
             int left = after is { } l ? _playlist.FindIndex(t => t.Id == l) : -1;
-            Insert(tracks, right >= 0 ? right : left >= 0 ? left + 1 : insertAt);
+            int at = right >= 0 ? right : left >= 0 ? left + 1 : insertAt;
+            if (upcomingOnly && at >= 0) at = Math.Max(at, _cursorIndex + 1);
+            Insert(tracks, at);
         });
     }
 
@@ -971,18 +973,11 @@ public sealed class PlayoutEngine : IDisposable
         var selected = ids.ToHashSet();
         var block = new List<Track>();
         var move = new HashSet<Guid>();
-        for (int i = 0; i < _playlist.Count; i++)
+        for (int i = _cursorIndex + 1; i < _playlist.Count; i++)
         {
             var track = _playlist[i];
-            if (!selected.Contains(track.Id) || track.IsPause || _current?.Track.Id == track.Id) continue;
-            if (_played.Contains(track.Id))
-            {
-                // A replay of a historical row does not inherit the original event, lock, or time on air.
-                block.Add(new Track(track.Id, track.Path, track.Artist, track.Title, track.Duration, track.Kind, track.Cues)
-                    { AssignedDeck = deck, UsesLibraryType = track.UsesLibraryType, PlaylistMarker = track.PlaylistMarker });
-                move.Add(track.Id);
-            }
-            else if (track.Lock != ItemLock.Locked && !track.FollowsPrevious)
+            if (!selected.Contains(track.Id) || track.IsPause || track.Id == _current?.Track.Id || _played.Contains(track.Id)) continue;
+            if (track.Lock != ItemLock.Locked && !track.FollowsPrevious)
             {
                 int end = i + 1;
                 while (end < _playlist.Count && _playlist[end].FollowsPrevious) end++;
@@ -998,9 +993,7 @@ public sealed class PlayoutEngine : IDisposable
             }
         }
         if (block.Count == 0) return;
-        _cursorIndex -= _playlist.Take(_cursorIndex + 1).Count(t => move.Contains(t.Id));
         _playlist.RemoveAll(t => move.Contains(t.Id));
-        _played.ExceptWith(move);
         Insert(block, DeckQueueIndex());
     });
 
@@ -1112,11 +1105,16 @@ public sealed class PlayoutEngine : IDisposable
     /// </summary>
     public void Move(IReadOnlyCollection<Guid> ids, int insertAt) => Post(() =>
     {
-        var moving = ids.ToHashSet();
+        int firstUpcoming = _cursorIndex + 1;
+        if (insertAt < firstUpcoming) return;
+        var moving = _playlist.Skip(firstUpcoming)
+            .Where(t => ids.Contains(t.Id) && !_played.Contains(t.Id) && t.Id != _current?.Track.Id)
+            .Select(t => t.Id).ToHashSet();
         // An item's voice track moves with it.
         for (int i = 0; i + 1 < _playlist.Count; i++)
-            if (moving.Contains(_playlist[i].Id) && _playlist[i + 1].FollowsPrevious) moving.Add(_playlist[i + 1].Id);
-        foreach (var locked in _playlist.Where(t => moving.Contains(t.Id) && t.Lock == ItemLock.Locked && !_played.Contains(t.Id)).ToList())
+            if (moving.Contains(_playlist[i].Id) && _playlist[i + 1] is { FollowsPrevious: true } following &&
+                !_played.Contains(following.Id) && following.Id != _current?.Track.Id) moving.Add(following.Id);
+        foreach (var locked in _playlist.Where(t => moving.Contains(t.Id) && t.Lock == ItemLock.Locked).ToList())
         {
             Emit(L.F("{0} can't be moved: the schedule locked it ({1})", locked.Display, locked.Event));
             moving.Remove(locked.Id);
@@ -1125,14 +1123,12 @@ public sealed class PlayoutEngine : IDisposable
         if (block.Count == 0) return;
 
         // Anchor on the first non-moving item at/after the drop point, so indices stay meaningful after removal.
-        var anchor = _playlist.Skip(Math.Max(0, insertAt)).FirstOrDefault(t => !moving.Contains(t.Id));
-        var cursorId = _cursorIndex >= 0 && _cursorIndex < _playlist.Count ? _playlist[_cursorIndex].Id : (Guid?)null;
+        var anchor = _playlist.Skip(insertAt).FirstOrDefault(t => !moving.Contains(t.Id));
 
         _playlist.RemoveAll(t => moving.Contains(t.Id));
         int at = anchor == null ? _playlist.Count : _playlist.IndexOf(anchor);
         _playlist.InsertRange(at, block);
 
-        if (cursorId is { } cid) _cursorIndex = _playlist.FindIndex(x => x.Id == cid);
         PlaylistUpdated();
     });
 

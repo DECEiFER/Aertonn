@@ -48,4 +48,16 @@ public partial class LoginWindow : Window
 
     /// <summary>When it isn't a dialog (a program's first window): who logged in.</summary>
     public event Action<SintonizaUser>? LoggedIn;
+
+    internal LoginWindow WithDatabaseSetup()
+    {
+        DatabaseSetupButton.IsVisible = true;
+        DatabaseSetupButton.Click += async (_, _) =>
+        {
+            if (!await new SettingsWindow(AppSettings.Load(), null, scope: SettingsScope.Connection).ShowDialog<bool>(this)) return;
+            if (ScheduleWindow.RestartPro() is { } problem) Panel.Show(problem);
+            else Close();
+        };
+        return this;
+    }
 }

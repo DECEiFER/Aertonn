@@ -54,16 +54,18 @@ public sealed class RemoteServer : IDisposable
     readonly ConcurrentDictionary<string, DateTime> _sessions = new();
     readonly ConcurrentDictionary<IPAddress, (int Failures, DateTime Until)> _failures = new();
     readonly Action<string> _log;
+    readonly bool _localOnly;
 
     public int Port { get; }
 
-    /// <summary>Starts listening on every network address of this computer.</summary>
-    public RemoteServer(RemoteSettings settings, IRemoteHandler handler, Action<string> log)
+    /// <summary>Starts listening for the configured remote, or only on this computer in single-operator mode.</summary>
+    public RemoteServer(RemoteSettings settings, IRemoteHandler handler, Action<string> log, bool localOnly = false)
     {
         _handler = handler;
         _log = log;
+        _localOnly = localOnly;
         Port = settings.Port;
-        _listener = new TcpListener(IPAddress.Any, Port);
+        _listener = new TcpListener(localOnly ? IPAddress.Loopback : IPAddress.Any, Port);
         _listener.Start();
         _ = Task.Run(AcceptLoop);
     }
@@ -192,10 +194,15 @@ public sealed class RemoteServer : IDisposable
     async Task<(int Status, string Type, byte[] Body, string? Cookie)> Route(Request r, IPAddress from)
     {
         byte[] JsonBody(object o) => JsonSerializer.SerializeToUtf8Bytes(o, Json);
+        if (_localOnly && (!IPAddress.IsLoopback(from) || !r.Headers.TryGetValue("Host", out var host) ||
+            !(host.Equals($"127.0.0.1:{Port}", StringComparison.OrdinalIgnoreCase) ||
+              host.Equals($"localhost:{Port}", StringComparison.OrdinalIgnoreCase) ||
+              Port == 80 && (host == "127.0.0.1" || host.Equals("localhost", StringComparison.OrdinalIgnoreCase)))))
+            return (403, "text/plain", "Forbidden"u8.ToArray(), null);
         if (r.Method == "GET" && (r.Path == "/" || r.Path == "/index.html"))
             return (200, "text/html; charset=utf-8", Page(), null);
 
-        if (r.Method == "POST" && r.Path == "/api/login")
+        if (!_localOnly && r.Method == "POST" && r.Path == "/api/login")
         {
             if (_failures.TryGetValue(from, out var f) && f.Failures >= 5 && DateTime.UtcNow < f.Until)
                 return (429, "application/json", JsonBody(new { error = L.T("Too many wrong passwords: wait a minute.") }), null);
@@ -217,7 +224,7 @@ public sealed class RemoteServer : IDisposable
         }
 
         if (!r.Path.StartsWith("/api/")) return (404, "text/plain", "Not found"u8.ToArray(), null);
-        if (!Signed(r)) return (401, "application/json", JsonBody(new { error = L.T("Log in first.") }), null);
+        if (!_localOnly && !Signed(r)) return (401, "application/json", JsonBody(new { error = L.T("Log in first.") }), null);
 
         switch (r.Method, r.Path)
         {

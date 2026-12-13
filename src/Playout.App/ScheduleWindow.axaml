@@ -116,6 +116,7 @@
                 <MenuItem x:Name="MenuCategories" Header="Categories" />
                 <MenuItem x:Name="MenuImport" Header="Import music" />
                 <MenuItem x:Name="MenuMusicReport" Header="Music report" />
+                <MenuItem x:Name="MenuDatabaseConnection" Header="Database connection…" />
             </MenuItem>
             <MenuItem Header="_Programming">
                 <MenuItem x:Name="MenuTemplates" Header="Hour templates" />

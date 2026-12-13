@@ -24,7 +24,7 @@ sealed class Backups : IDisposable
 {
     public static string DefaultFolder => Path.Combine(AppSettings.DataFolder, "backups");
     const string Prefix = "sintoniza-";
-    static readonly string[] DataFiles = ["settings.json", "schedule-cache.json", "cues.json", "loudness.txt"]; // the schedule itself is in the database
+    static readonly string[] DataFiles = ["settings.json", LibrarySettings.ConnectionFileName, "schedule-cache.json", "cues.json", "loudness.txt"];
 
     readonly Func<BackupSettings> _settings;
     readonly Func<LibraryDb?> _db;

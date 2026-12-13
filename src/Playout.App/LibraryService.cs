@@ -32,6 +32,7 @@ sealed class LibraryService
 
     /// <summary>The open library, or null (not set up yet, opening, or it failed: see <see cref="Error"/>).</summary>
     public LibraryDb? Db { get; private set; }
+    public bool RequiresSignIn { get; private set; } = true;
     public string? Error { get; private set; }
     public bool CanRetryOpen => Db == null && Error != null;
     public bool IsScanning => _scan != null;
@@ -63,8 +64,18 @@ sealed class LibraryService
         var copy = settings.Clone();
         try
         {
-            var db = await Task.Run(() => LibraryDb.Open(copy));
+            var (db, requiresSignIn) = await Task.Run(() =>
+            {
+                var opened = LibraryDb.Open(copy);
+                try { return (opened, new UserStore(opened).RequiresSignIn()); }
+                catch (Exception ex)
+                {
+                    AppLog.Write($"Library sign-in policy couldn't be read: {ex.Message}");
+                    return (opened, true);
+                }
+            });
             if (version != _openVersion) return; // settings changed again meanwhile
+            RequiresSignIn = requiresSignIn;
             Db = db;
             SyncCues();
             _stamp = null;

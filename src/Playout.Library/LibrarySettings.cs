@@ -4,8 +4,8 @@ using System.Text.Json;
 namespace Playout.Library;
 
 /// <summary>
-/// Which library database to use and which folders to scan into it. Kept in the app's settings.json under
-/// "Library", where radio-import also finds it, so both use the same library unless told otherwise.
+/// Which library database to use and which folders to scan into it. The workstation's connection settings
+/// override those in older settings.json files. Broadcast, Production and the command-line import all read them.
 /// </summary>
 public sealed class LibrarySettings
 {
@@ -45,6 +45,34 @@ public sealed class LibrarySettings
 
     public string SqliteFile => string.IsNullOrWhiteSpace(File) ? LibraryDb.DefaultFile : File;
 
+    public const string ConnectionFileName = "library-connection.json";
+    static string ConnectionFile => Path.Combine(Path.GetDirectoryName(LibraryDb.DefaultFile)!, ConnectionFileName);
+
+    /// <summary>The connection is needed before the library can be opened and is saved independently of the live playlist.</summary>
+    public void SaveConnection()
+    {
+        var connection = new LibrarySettings();
+        connection.UseConnection(this);
+        SafeFile.WriteAllText(ConnectionFile, JsonSerializer.Serialize(connection));
+    }
+
+    public void UseSavedConnection()
+    {
+        if (SafeFile.Read(ConnectionFile, json => JsonSerializer.Deserialize<LibrarySettings>(json)) is { } connection)
+            UseConnection(connection);
+    }
+
+    void UseConnection(LibrarySettings source)
+    {
+        Provider = source.Provider;
+        File = source.File;
+        Server = source.Server;
+        Port = source.Port;
+        Database = source.Database;
+        User = source.User;
+        Password = source.Password;
+    }
+
     public LibrarySettings Clone()
     {
         var c = (LibrarySettings)MemberwiseClone();
@@ -57,17 +85,19 @@ public sealed class LibrarySettings
     public static LibrarySettings FromApp()
     {
         string file = Path.Combine(Path.GetDirectoryName(LibraryDb.DefaultFile)!, "settings.json");
+        LibrarySettings settings = new();
         try
         {
             using var json = JsonDocument.Parse(System.IO.File.ReadAllText(file));
             if (json.RootElement.TryGetProperty("Library", out var library))
-                return library.Deserialize<LibrarySettings>() ?? new();
+                settings = library.Deserialize<LibrarySettings>() ?? new();
         }
         catch
         {
             // No app settings (yet): the defaults.
         }
-        return new();
+        settings.UseSavedConnection();
+        return settings;
     }
 }
 

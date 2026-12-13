@@ -61,6 +61,33 @@ public sealed class UserStore(LibraryDb db)
 
     public LibraryDb Db => db;
 
+    public bool RequiresSignIn()
+    {
+        using var c = db.Connect();
+        return c.ExecuteScalar<int?>("SELECT require_sign_in FROM library_access WHERE id = 1") != 0;
+    }
+
+    static bool ManagesLibrary(SintonizaUser user) =>
+        user.Enabled && user.Stations.Count == 0 && user.Can(Permission.Users);
+
+    /// <summary>Changes authentication for the library, including all of its stations.</summary>
+    public bool SetSignInRequired(bool required, long? actorId)
+    {
+        using var c = db.Connect();
+        using var tx = c.BeginTransaction();
+        var current = c.ExecuteScalar<int?>("SELECT require_sign_in FROM library_access WHERE id = 1" + db.ForUpdate, transaction: tx);
+        if (current == null) return false;
+        if ((current != 0) != required)
+        {
+            var admins = c.Query<Row>($"SELECT {Columns} FROM users WHERE enabled = 1" + db.ForUpdate, transaction: tx)
+                .Select(From).Where(ManagesLibrary).ToList();
+            if (required ? admins.Count == 0 : !admins.Any(u => u.Id == actorId)) return false;
+            c.Execute("UPDATE library_access SET require_sign_in = @value WHERE id = 1", new { value = required ? 1 : 0 }, tx);
+        }
+        tx.Commit();
+        return true;
+    }
+
     sealed class Row
     {
         public long Id { get; set; }

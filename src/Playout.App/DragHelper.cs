@@ -16,7 +16,7 @@ static class DragHelper
     /// (the selection is captured in the tunnel phase, before the control collapses it on press).
     /// </summary>
     public static void Attach<T>(Control source, Func<List<T>> selection, Func<List<T>, IDataTransfer> build,
-        DragDropEffects effects = DragDropEffects.Copy) where T : class
+        DragDropEffects effects = DragDropEffects.Copy, Func<T, bool>? canDrag = null) where T : class
     {
         PointerPressedEventArgs? press = null;
         Point start = default;
@@ -28,12 +28,13 @@ static class DragHelper
             press = null;
             if (!e.GetCurrentPoint(source).Properties.IsLeftButtonPressed) return;
             if ((e.Source as Control)?.DataContext is not T item) return; // scrollbars, empty space
+            if (canDrag?.Invoke(item) == false) return;
             // A button on the row (ASSISTED's ▶ and fade-out): a click, never the start of a drag.
             if (e.Source is Avalonia.Visual v && (v is Button || v.FindAncestorOfType<Button>() != null)) return;
             press = e;
             start = e.GetPosition(source);
             pressed = item;
-            before = selection();
+            before = canDrag == null ? selection() : selection().Where(canDrag).ToList();
         }, RoutingStrategies.Tunnel);
 
         source.AddHandler(InputElement.PointerReleasedEvent, (_, _) => press = null, RoutingStrategies.Tunnel);

@@ -13,15 +13,19 @@
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
     </UserControl.Styles>
-    <Grid ColumnDefinitions="260,18,*">
-        <DockPanel>
+    <Grid ColumnDefinitions="260,18,*" RowDefinitions="Auto,*">
+        <StackPanel Grid.ColumnSpan="3" Margin="0,0,0,14" Spacing="6">
+            <Button x:Name="SignInModeButton" IsVisible="False" />
+            <TextBlock x:Name="SignInModeText" Classes="note" />
+        </StackPanel>
+        <DockPanel Grid.Row="1">
             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
                 <Button x:Name="AddButton" Content="New user" Classes="accent" />
                 <Button x:Name="DeleteButton" Content="Delete" />
             </StackPanel>
             <ListBox x:Name="UserList" Background="#13161C" />
         </DockPanel>
-        <ScrollViewer Grid.Column="2">
+        <ScrollViewer Grid.Row="1" Grid.Column="2">
             <StackPanel x:Name="EditPanel" Spacing="14" MaxWidth="760" HorizontalAlignment="Left">
                 <Grid ColumnDefinitions="*,14,*,14,Auto">
                     <StackPanel>

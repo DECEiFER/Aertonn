@@ -100,7 +100,7 @@ public partial class MainWindow : Window, IShowsProblems
         Tracks.Attach(_library);
         Tracks.CategoryFolders = () => CategoryFolders();
         Tracks.CanEditCategories = false; // Aertonn Production edits them
-        Tracks.MayEditTracks = () => _user?.Can(Permission.Library) == true;
+        Tracks.MayEditTracks = () => _singleOperator || _user?.Can(Permission.Library) == true;
         Tracks.AuthorizeDropImport = AuthorizeDropImport;
         _library.Changed += MoveFolderCategories;
         _asRun.Database = () => _library.Db;
@@ -307,21 +307,29 @@ public partial class MainWindow : Window, IShowsProblems
         DragHelper.Attach(Playlist,
             () => Playlist.SelectedItems?.OfType<PlaylistRow>().ToList() ?? new(),
             rows => DragHelper.Data(RowDragFormat, rows.Select(r => r.Id).ToArray(), string.Join("\n", rows.Select(r => r.Track.Display))),
-            DragDropEffects.Move);
+            DragDropEffects.Move, CanMovePlaylistRow);
 
         Playlist.AddHandler(DragDrop.DragOverEvent, (_, e) =>
         {
+            e.Handled = true;
             e.DragEffects = e.DataTransfer.Contains(RowDragFormat) ? DragDropEffects.Move
                 : e.DataTransfer.Contains(AudioFiles.DragFormat) || e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy
                 : DragDropEffects.None;
-            if (e.DragEffects != DragDropEffects.None) ShowDropIndicator(e);
+            DropIndicator.IsVisible = false;
+            if (_locked || e.DragEffects == DragDropEffects.None) { e.DragEffects = DragDropEffects.None; return; }
+            int rowIndex = DropIndex(e);
+            if (EngineIndex(rowIndex) < FirstUpcomingIndex()) e.DragEffects = DragDropEffects.None;
+            else ShowDropIndicator(rowIndex);
+            ScrollPlaylistDrop(e, rowIndex);
             StopFollowing(surely: true); // the list stays still under what is being dropped
         });
         Playlist.AddHandler(DragDrop.DragLeaveEvent, (_, _) => DropIndicator.IsVisible = false);
         Playlist.AddHandler(DragDrop.DropEvent, (_, e) =>
         {
             DropIndicator.IsVisible = false;
+            if (_locked) return;
             int insertAt = EngineIndex(DropIndex(e));
+            if (insertAt < FirstUpcomingIndex()) { e.DragEffects = DragDropEffects.None; e.Handled = true; return; }
 
             if (e.DataTransfer.TryGetValue(RowDragFormat) is { } ids)
             {
@@ -1640,12 +1648,20 @@ public partial class MainWindow : Window, IShowsProblems
     {
         // In the engine's playlist (the schedule's previews aren't in it), all of it (the hour view may hide some).
         var real = _order.Where(r => !r.IsPreview).ToList();
-        var selected = Playlist.SelectedItems?.OfType<PlaylistRow>().Select(r => real.IndexOf(r)).Where(i => i >= 0).Order().ToList();
+        var selected = Playlist.SelectedItems?.OfType<PlaylistRow>().Where(CanMovePlaylistRow)
+            .Select(r => real.IndexOf(r)).Where(i => i >= 0).Order().ToList();
         if (selected is not { Count: > 0 }) return;
         int insertAt = delta < 0 ? selected[0] - 1 : selected[^1] + 2;
-        if (insertAt < 0 || insertAt > real.Count) return;
+        if (insertAt < FirstUpcomingIndex() || insertAt > real.Count) return;
         _engine?.Move(selected.Select(i => real[i].Id).ToList(), insertAt);
     }
+
+    int FirstUpcomingIndex() => _snapshot is not { } snap ? 0
+        : snap.NextId is { } next && _rowsById.TryGetValue(next, out var row) ? row.Number - 1
+        : snap.Items.Count;
+
+    bool CanMovePlaylistRow(PlaylistRow row) =>
+        !_locked && !row.IsPreview && !row.IsPlaying && !row.IsPlayed && row.Number > FirstUpcomingIndex();
 
     /// <summary>Playlist row under the pointer, or null over empty space.</summary>
     ListBoxItem? RowUnder(DragEventArgs e) =>
@@ -1660,9 +1676,8 @@ public partial class MainWindow : Window, IShowsProblems
         return e.GetPosition(item).Y > item.Bounds.Height / 2 ? index + 1 : index;
     }
 
-    void ShowDropIndicator(DragEventArgs e)
+    void ShowDropIndicator(int index)
     {
-        int index = DropIndex(e);
         // Draw the line at the top of the row it goes before, or under the last row.
         var anchor = index < _rows.Count ? Playlist.ContainerFromIndex(index) : _rows.Count > 0 ? Playlist.ContainerFromIndex(_rows.Count - 1) : null;
         if (anchor?.TranslatePoint(new Point(0, index < _rows.Count ? 0 : anchor.Bounds.Height), DropLayer) is not { } pt)
@@ -1674,14 +1689,25 @@ public partial class MainWindow : Window, IShowsProblems
         Canvas.SetTop(DropIndicator, Math.Max(0, pt.Y - 1.5));
         DropIndicator.Width = Math.Max(0, DropLayer.Bounds.Width - 8);
         DropIndicator.IsVisible = true;
+    }
 
-        // Auto-scroll when dragging near the top or bottom edge.
-        if (Playlist.FindDescendantOfType<ScrollViewer>() is { } sv)
+    void ScrollPlaylistDrop(DragEventArgs e, int rowIndex)
+    {
+        if (Playlist.FindDescendantOfType<ScrollViewer>() is not { } scroll) return;
+        double y = e.GetPosition(Playlist).Y;
+        if (y < 28)
         {
-            double y = e.GetPosition(Playlist).Y;
-            if (y < 28) sv.Offset = sv.Offset.WithY(Math.Max(0, sv.Offset.Y - 18));
-            else if (y > Playlist.Bounds.Height - 28) sv.Offset = sv.Offset.WithY(sv.Offset.Y + 18);
+            var boundary = _snapshot?.CurrentId ?? _snapshot?.NextId;
+            int index = boundary is { } id && _rowsById.TryGetValue(id, out var row) ? _rows.IndexOf(row) : -1;
+            if (index < 0 && _snapshot?.NextId is { } next && _rowsById.TryGetValue(next, out var upcoming))
+                index = _rows.IndexOf(upcoming);
+            var anchor = index >= 0 ? Playlist.ContainerFromIndex(index) : null;
+            double up = anchor?.TranslatePoint(default, scroll) is { } top
+                ? Math.Clamp(-top.Y, 0, 18)
+                : EngineIndex(rowIndex) >= FirstUpcomingIndex() ? 18 : 0;
+            scroll.Offset = scroll.Offset.WithY(Math.Max(0, scroll.Offset.Y - up));
         }
+        else if (y > Playlist.Bounds.Height - 28) scroll.Offset = scroll.Offset.WithY(scroll.Offset.Y + 18);
     }
 
     async Task AddFilesFromPicker()
@@ -1911,7 +1937,8 @@ public partial class MainWindow : Window, IShowsProblems
     /// From the library (double-click, Enter, menu): select the new items and scroll to them, as at the end of a long
     /// playlist they would otherwise go unseen; and say so when a file isn't there.
     /// </param>
-    void AddPaths(IReadOnlyList<string> paths, int insertAt, bool reveal = false, bool analyze = false)
+    void AddPaths(IReadOnlyList<string> paths, int insertAt, bool reveal = false, bool analyze = false,
+        Guid? before = null, Guid? after = null, bool upcomingOnly = false)
     {
         if (_engine is not { } engine) return;
         Task.Run(() =>
@@ -1924,7 +1951,7 @@ public partial class MainWindow : Window, IShowsProblems
             }
             // Posted before the engine's own change, which comes after this on the UI thread.
             if (reveal) Dispatcher.UIThread.Post(() => _reveal = (files.ToHashSet(), _rowsById.Keys.ToHashSet(), DateTime.UtcNow));
-            engine.AddFiles(files, insertAt);
+            engine.AddFiles(files, insertAt, before, after, upcomingOnly);
             if (analyze) engine.AnalyzeImportedFiles(files);
         });
     }
@@ -2174,7 +2201,7 @@ public partial class MainWindow : Window, IShowsProblems
     /// </summary>
     async Task<bool> MayOpenSettings()
     {
-        if (_library.Db is not { } db || DateTime.UtcNow < _settingsUnlockedUntil || _user?.Can(Permission.Computer) == true) return true;
+        if (_singleOperator || _library.Db is not { } db || DateTime.UtcNow < _settingsUnlockedUntil || _user?.Can(Permission.Computer) == true) return true;
         var login = new LoginWindow(db, AppInfo.Name, Permission.Computer, L.T("Settings of this computer"), _settings.StationName);
         if (await login.ShowDialog<SintonizaUser?>(this) is not { } user) return false;
         AppLog.Write($"Settings opened by {user.Name}");

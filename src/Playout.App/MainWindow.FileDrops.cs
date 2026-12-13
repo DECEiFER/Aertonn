@@ -11,7 +11,7 @@ public partial class MainWindow
         var db = _library.Db;
         if (!_settings.ImportPlaylistDrops || db == null)
         {
-            AddPaths(paths, index, analyze: true);
+            AddPaths(paths, index, analyze: true, before: before, after: after, upcomingOnly: true);
             return;
         }
         var files = await Task.Run(() => DroppedFiles.Expand(paths));
@@ -35,7 +35,7 @@ public partial class MainWindow
         if (ready.Count > 0)
         {
             var queued = files.Where(ready.Contains).ToArray();
-            engine.AddFiles(queued, index, before, after);
+            engine.AddFiles(queued, index, before, after, upcomingOnly: true);
             engine.AnalyzeImportedFiles(queued);
         }
     }
@@ -43,7 +43,7 @@ public partial class MainWindow
     async Task<bool> AuthorizeDropImport(Window owner, LibraryDb db)
     {
         if (!ReferenceEquals(db, _library.Db)) return false;
-        if (_user?.Can(Permission.Library) == true) return true;
+        if (_singleOperator || _user?.Can(Permission.Library) == true) return true;
         var login = new LoginWindow(db, AppInfo.ImportName, Permission.Library, L.T("Log in to import into the library."), _settings.StationName);
         return await login.ShowDialog<SintonizaUser?>(owner) != null && ReferenceEquals(db, _library.Db);
     }

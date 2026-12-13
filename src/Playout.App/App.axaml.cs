@@ -62,7 +62,7 @@ public partial class App : Application
             }
             desktop.MainWindow = !locked ? SingleInstance.AlreadyRunning(name)
                 : schedule ? WithLogin(desktop, settings, AppInfo.ScheduleName, null, (db, user) => ScheduleProgram(settings, playlists, db, user),
-                    error => new LoginWindow(null, AppInfo.ScheduleName, null, L.F("Library unavailable: {0}", error), settings.StationName))
+                    error => new LoginWindow(null, AppInfo.ScheduleName, null, L.F("Library unavailable: {0}", error), settings.StationName).WithDatabaseSetup())
                 : import ? WithLogin(desktop, settings, AppInfo.ImportName, Permission.Library, (db, user) => new ImportWindow(db, null),
                     error => new ImportWindow(null, error))
                 : rec ? RecProgram()
@@ -106,7 +106,7 @@ public partial class App : Application
     /// there are no users to ask for: <paramref name="offline"/> says why.
     /// </summary>
     static Avalonia.Controls.Window WithLogin(IClassicDesktopStyleApplicationLifetime desktop, AppSettings settings, string program, string? permission,
-        Func<LibraryDb, SintonizaUser, Avalonia.Controls.Window> open, Func<string, Avalonia.Controls.Window> offline)
+        Func<LibraryDb, SintonizaUser?, Avalonia.Controls.Window> open, Func<string, Avalonia.Controls.Window> offline)
     {
         LibraryDb db;
         try { db = LibraryDb.Open(settings.Library); }
@@ -116,6 +116,10 @@ public partial class App : Application
             AppLog.Write($"{program}: database unavailable: {error}");
             return offline(error);
         }
+        bool requiresSignIn = true;
+        try { requiresSignIn = new UserStore(db).RequiresSignIn(); }
+        catch (Exception ex) { AppLog.Write($"{program}: sign-in policy couldn't be read: {ex.Message}"); }
+        if (!requiresSignIn) return open(db, null);
         // An authenticated station switch keeps the existing session.
         if (program == AppInfo.ScheduleName)
         {
@@ -165,7 +169,7 @@ public partial class App : Application
     /// the database can't be reached, the playout's last copy is shown, and it can't be saved until it can.
     /// </summary>
     /// <param name="daily">Open on the daily playlists.</param>
-    static ScheduleWindow ScheduleProgram(AppSettings settings, bool daily, LibraryDb db, SintonizaUser user)
+    static ScheduleWindow ScheduleProgram(AppSettings settings, bool daily, LibraryDb db, SintonizaUser? user)
     {
         string folder = settings.Library.Folders.FirstOrDefault() ?? settings.MusicFolder;
         try
@@ -198,7 +202,7 @@ public partial class App : Application
     }
 
     /// <summary>Without the database: the playout's last copy of the schedule, to look at.</summary>
-    static ScheduleWindow ScheduleOffline(AppSettings settings, string error, SintonizaUser user)
+    static ScheduleWindow ScheduleOffline(AppSettings settings, string error, SintonizaUser? user)
     {
         AppLog.Write($"Schedule program: database unavailable: {error}");
         return new ScheduleWindow(ScheduleSource.LoadLocal(), settings.Library.Folders.FirstOrDefault() ?? settings.MusicFolder, null, 0,

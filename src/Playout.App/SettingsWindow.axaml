@@ -437,10 +437,10 @@
             </TabItem>
 
             <!-- ───────── Library database ───────── -->
-            <TabItem Header="Library">
+            <TabItem Header="Library" x:Name="LibraryTab">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Spacing="12" Margin="0,12,16,0">
-                    <StackPanel Spacing="12" Classes="computer">
+                <StackPanel x:Name="LibraryOptions" Spacing="12" Margin="0,12,16,0">
+                    <StackPanel x:Name="DatabaseConnectionPanel" Spacing="12" Classes="computer">
                     <StackPanel>
                         <TextBlock Classes="label" Text="Library database" />
                         <ComboBox x:Name="LibraryTypeBox" HorizontalAlignment="Stretch">
@@ -653,6 +653,7 @@
                             </StackPanel>
                             <CheckBox Grid.Column="2" x:Name="RdsJinglesBox" Content="Also during jingles, commercials and programs" VerticalAlignment="Bottom" />
                         </Grid>
+                        <CheckBox x:Name="RdsRtPlusBox" Content="Send RT+ (title and artist tags)" />
                         <TextBlock Classes="note"
                                    Text="{}{artist}, {title} and {station} are filled in, and during a live show {show} and {presenter}; up to 64 characters are sent. An empty PS uses the station name. A static PS is the norm: many countries don't allow a scrolling one." />
                         </StackPanel>
@@ -727,7 +728,7 @@
 
                         <StackPanel x:Name="RdsRtPlusPanel" Spacing="6">
                             <Grid ColumnDefinitions="Auto,12,*">
-                                <CheckBox x:Name="RdsRtPlusBox" Content="Send RT+ (title and artist tags)" VerticalAlignment="Center" />
+                                <TextBlock Text="RT+" VerticalAlignment="Center" />
                                 <TextBox Grid.Column="2" x:Name="RdsRtPlusCommandBox" FontFamily="monospace" />
                                 <StackPanel Grid.Column="2" x:Name="RdsRtPlusGroupPanel" Orientation="Horizontal" Spacing="8">
                                     <TextBlock Text="in group" VerticalAlignment="Center" />

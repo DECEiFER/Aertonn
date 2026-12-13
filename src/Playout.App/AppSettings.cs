@@ -281,6 +281,7 @@ public sealed class AppSettings
         var s = SafeFile.Read(FilePath, json => JsonSerializer.Deserialize<AppSettings>(json)) ?? new();
         s.SavedAtUtc = File.Exists(RunningFile) ? File.GetLastWriteTimeUtc(RunningFile) : File.Exists(FilePath) ? File.GetLastWriteTimeUtc(FilePath) : null;
         s.Normalize();
+        s.Library.UseSavedConnection();
         s._saved = JsonSerializer.Serialize(s, Json);
         return s;
     }

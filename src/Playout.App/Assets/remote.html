@@ -361,6 +361,7 @@ async function refresh() {
   let r;
   try { r = await api("/api/status"); } catch (e) { if (e.message !== "login") toast(t("offline")); return; }
   const s = last = r.data;
+  $("logout").classList.toggle("hidden", !!s.singleOperator);
   document.title = (s.station || "Aertonn Broadcast") + " — Aertonn Broadcast";
   $("stationName").textContent = s.station || "";
   $("loginStation").textContent = s.station || "";

@@ -461,6 +461,24 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
 }
 {
     using var engine = NewEngine();
+    engine.AddFiles(songs);
+    engine.Resume(1, play: false).GetAwaiter().GetResult();
+    var before = engine.GetPlaylistItemsAsync().GetAwaiter().GetResult()!;
+    engine.Move([before[0].Id], before.Count);
+    engine.Move([before[3].Id], 1);
+    Check(engine.GetPlaylistItemsAsync().GetAwaiter().GetResult()!.SequenceEqual(before),
+        "playlist reordering leaves history in place and rejects insertion into it");
+    engine.Move([before[0].Id, before[3].Id], 2);
+    var expected = new[] { before[0], before[1], before[3], before[2] };
+    Check(engine.GetPlaylistItemsAsync().GetAwaiter().GetResult()!.SequenceEqual(expected),
+        "a mixed selection moves only its unplayed rows");
+    engine.AddFiles([songs[3]], before: before[0].Id, upcomingOnly: true);
+    var after = engine.GetPlaylistItemsAsync().GetAwaiter().GetResult()!;
+    Check(after.Take(2).SequenceEqual(before.Take(2)) && after[2].Path == songs[3] && after[2].Id != before[3].Id,
+        "a file drop with a stale anchor cannot enter playlist history");
+}
+{
+    using var engine = NewEngine();
     engine.Mode = AutomationMode.Assisted;
     string bed = Audio.Make(Path.Combine(work, "repeat-bed"), 1)[0];
     engine.SetCues(bed, new CuePoints(CueIn: 0.25, Mix: 1.5, CueOut: 2.5));
@@ -1011,6 +1029,20 @@ Console.WriteLine("Settings");
     Check(saved?.Token != null && signIn.TrySignIn(saved, 1) == null && signIn.Read()?.Token == null,
         "Broadcast checks the On air permission each time it uses the saved credential");
     Check(signIn.Save(null, false, null, 1) && signIn.Read() == null, "Broadcast can clear the default account");
+}
+{
+    var library = new LibrarySettings { File = Path.Combine(work, "single-operator.db") };
+    var users = new UserStore(LibraryDb.Open(library));
+    var admin = users.LogIn("admin", "admin")!;
+    var limited = new SintonizaUser { Name = "One station admin", Permissions = [Permission.Users], Stations = [1] };
+    limited.Id = users.Save(limited, "test password");
+    Check(users.RequiresSignIn() && !users.SetSignInRequired(false, null) && !users.SetSignInRequired(false, limited.Id),
+        "database-wide sign-in defaults on and can only be disabled by an all-stations Users administrator");
+    Check(users.SetSignInRequired(false, admin.Id) && !new UserStore(LibraryDb.Open(library)).RequiresSignIn(),
+        "single-operator mode is saved in the library and survives reopening it");
+    Check(users.SetSignInRequired(true, null) && users.RequiresSignIn() && users.LogIn(limited.Name, "test password")?.Id == limited.Id,
+        "sign-in can be restored and existing accounts still work");
+    users.Delete(limited.Id);
 }
 {
     var pro = AppSettings.Load();

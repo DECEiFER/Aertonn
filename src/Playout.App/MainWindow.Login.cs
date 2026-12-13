@@ -11,6 +11,8 @@ public partial class MainWindow
 {
     SintonizaUser? _user;
     bool _locked;
+    bool _singleOperator;
+    internal bool SingleOperator => _singleOperator;
     bool _exitPromptOpen;
     bool _tryStartupSignIn = true;
     LibraryDb? _startupSignInDb;
@@ -118,7 +120,7 @@ public partial class MainWindow
         _locked = false;
         LockOverlay.IsVisible = false;
         Studio.IsEnabled = true;
-        LogoutButton.IsVisible = true;
+        LogoutButton.IsVisible = !_singleOperator;
         SignInPreferencesButton.IsVisible = user != null;
         LogoutText.Text = user != null ? L.F("Log out ({0})", user.Name) : L.T("Log in");
         ToolTip.SetTip(LogoutButton, user != null ? L.T("Lock the screen: on air carries on") : L.T("Nobody is logged in: the library couldn't be reached"));
@@ -139,6 +141,16 @@ public partial class MainWindow
     /// <summary>The users are in the library: log-in waits for it; if it can't be reached, the program opens.</summary>
     void LibraryForLogin()
     {
+        bool singleOperator = !_library.RequiresSignIn;
+        if (_library.Db != null && _singleOperator != singleOperator)
+        {
+            _singleOperator = singleOperator;
+            ApplyRemote();
+            if (_singleOperator) LogIn(null);
+            else Lock();
+            return;
+        }
+        if (_singleOperator) return;
         if (!_locked)
         {
             if (_user == null)

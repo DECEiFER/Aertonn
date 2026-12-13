@@ -6,5 +6,9 @@
         Title="Log in"
         Width="420" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterScreen">
-    <app:LoginPanel x:Name="Panel" Margin="24" />
+    <StackPanel>
+        <app:LoginPanel x:Name="Panel" Margin="24" />
+        <Button x:Name="DatabaseSetupButton" Content="Database connection…" IsVisible="False"
+                HorizontalAlignment="Left" Margin="24,0,24,24" />
+    </StackPanel>
 </Window>

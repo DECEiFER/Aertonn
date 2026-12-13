@@ -144,6 +144,12 @@ public partial class ScheduleWindow
         };
         MenuLogout.IsVisible = store != null && _user != null;
         MenuLogout.Click += async (_, _) => await LogOut(store);
+        MenuDatabaseConnection.Click += async (_, _) =>
+        {
+            if (!May(Permission.Computer)) return;
+            if (await new SettingsWindow(AppSettings.Load(), null, scope: SettingsScope.Connection).ShowDialog<bool>(this))
+                SavedText.Text = L.T("Database connection saved. Restart the Aertonn apps on this computer to use it.");
+        };
         MenuBroadcastSignIn.IsVisible = store != null && _user != null && _settings != null;
         MenuBroadcastSignIn.Click += async (_, _) =>
         {
@@ -206,7 +212,8 @@ public partial class ScheduleWindow
                 // The first passwords (slow to check on purpose): every few minutes.
                 if (DateTime.UtcNow >= _nextPasswordCheck)
                 {
-                    _defaultPasswords = new UserStore(db).WithDefaultPasswords();
+                    var users = new UserStore(db);
+                    _defaultPasswords = users.RequiresSignIn() ? users.WithDefaultPasswords() : [];
                     _nextPasswordCheck = DateTime.UtcNow.AddMinutes(5);
                 }
                 if (DateTime.UtcNow >= _nextMissedCheck)
@@ -517,6 +524,7 @@ public partial class ScheduleWindow
             if (tool != null) tool.IsVisible = allowed;
             if (menu != null) menu.IsVisible = allowed;
         }
+        MenuDatabaseConnection.IsVisible = May(Permission.Computer);
         // Only the menus and groups with something left in them.
         foreach (var top in MainMenu.Items.OfType<MenuItem>())
             if (top.Items.OfType<MenuItem>().Any()) top.IsVisible = top.Items.OfType<MenuItem>().Any(m => m.IsVisible);

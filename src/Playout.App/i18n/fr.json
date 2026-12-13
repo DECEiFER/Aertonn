@@ -3023,5 +3023,16 @@
  "Short date": "Date courte",
  "Custom formats use .NET patterns such as h:mm:ss tt or d MMM yyyy.": "Les formats personnalisés utilisent des modèles .NET comme h:mm:ss tt ou d MMM yyyy.",
  "Enter a valid custom time format.": "Saisissez un format d’heure personnalisé valide.",
- "Enter a valid custom date format.": "Saisissez un format de date personnalisé valide."
+ "Enter a valid custom date format.": "Saisissez un format de date personnalisé valide.",
+ "Database connection": "Connexion à la base de données",
+ "Database connection…": "Connexion à la base de données…",
+ "Database connection saved. Restart the Aertonn apps on this computer to use it.": "Connexion à la base de données enregistrée. Redémarrez les applications Aertonn sur cet ordinateur pour l’utiliser.",
+ "Turn on sign-in": "Activer la connexion",
+ "Turn off sign-in": "Désactiver la connexion",
+ "Sign-in is required for this library.": "La connexion est obligatoire pour cette bibliothèque.",
+ "Single-operator mode is on. Anyone at an Aertonn workstation using this library can operate it. The web remote is available on the Broadcast computer only.": "Le mode mono-opérateur est activé. Toute personne devant un poste Aertonn utilisant cette bibliothèque peut l’utiliser. La télécommande web est accessible uniquement sur l’ordinateur Broadcast.",
+ "Require accounts and permissions again at every Aertonn workstation using this library?": "Rétablir les comptes et les autorisations sur tous les postes Aertonn utilisant cette bibliothèque ?",
+ "Open Aertonn without accounts or permissions on every workstation using this library? The web remote will be limited to the Broadcast computer.": "Ouvrir Aertonn sans comptes ni autorisations sur tous les postes utilisant cette bibliothèque ? La télécommande web sera limitée à l’ordinateur Broadcast.",
+ "An enabled Users administrator with access to all stations is required to change this setting.": "Pour modifier ce réglage, il faut un administrateur des utilisateurs actif ayant accès à toutes les stations.",
+ "The change takes effect when the Aertonn apps are restarted.": "La modification prendra effet au redémarrage des applications Aertonn."
 }

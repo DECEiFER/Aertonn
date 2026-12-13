@@ -33,6 +33,7 @@ public partial class UsersView : UserControl
     readonly Dictionary<string, CheckBox> _boxes = new();
     readonly Dictionary<long, CheckBox> _stationBoxes = new();
     bool _stationsRead;
+    bool _requiresSignIn = true;
     List<SintonizaUser> _users = new();
     /// <summary>Every user (for names already taken, also those not shown here).</summary>
     List<SintonizaUser> _all = new();
@@ -76,6 +77,7 @@ public partial class UsersView : UserControl
         AdminPresetButton.Click += (_, _) => { foreach (var (k, b) in _boxes) b.IsChecked = true; };
         PresenterPresetButton.Click += (_, _) => { foreach (var (k, b) in _boxes) b.IsChecked = Permission.Presenter.Contains(k); };
         AllStationsBox.IsCheckedChanged += (_, _) => StationBoxes.IsEnabled = AllStationsBox.IsChecked != true;
+        SignInModeButton.Click += async (_, _) => await ChangeSignInMode();
         AttachedToVisualTree += async (_, _) => await Load(null);
     }
 
@@ -86,9 +88,15 @@ public partial class UsersView : UserControl
     async Task Load(string? select)
     {
         if (_store is not { } store) return;
-        try { _all = await Task.Run(store.All); }
+        try { (_all, _requiresSignIn) = await Task.Run(() => (store.All(), store.RequiresSignIn())); }
         catch (Exception ex) { MessageText.Text = ex.Message; return; }
         var self = _all.FirstOrDefault(u => u.Id == _meId);
+        SignInModeButton.IsVisible = _requiresSignIn
+            ? self is { Enabled: true, Stations.Count: 0 } && self.Can(Permission.Users)
+            : _meId == null || self is { Enabled: true, Stations.Count: 0 } && self.Can(Permission.Users);
+        SignInModeButton.Content = _requiresSignIn ? L.T("Turn off sign-in") : L.T("Turn on sign-in");
+        SignInModeText.Text = _requiresSignIn ? L.T("Sign-in is required for this library.")
+            : L.T("Single-operator mode is on. Anyone at an Aertonn workstation using this library can operate it. The web remote is available on the Broadcast computer only.");
         if (_meId != null && self == null)
         {
             // Who is logged in isn't a user any more: nothing to manage (never everything).
@@ -119,6 +127,30 @@ public partial class UsersView : UserControl
         UserList.ItemsSource = _users.Select(u => u.Enabled ? u.Name : $"{u.Name}  ({L.T("can't log in")})").ToList();
         int i = _users.FindIndex(u => select != null ? u.Name == select : _editing != null ? u.Id == _editing.Id : IsMe(u));
         UserList.SelectedIndex = Math.Max(0, i);
+    }
+
+    async Task ChangeSignInMode()
+    {
+        if (_store is not { } store || TopLevel.GetTopLevel(this) is not Window owner) return;
+        bool required = !_requiresSignIn;
+        string title = required ? L.T("Turn on sign-in") : L.T("Turn off sign-in");
+        string detail = required
+            ? L.T("Require accounts and permissions again at every Aertonn workstation using this library?")
+            : L.T("Open Aertonn without accounts or permissions on every workstation using this library? The web remote will be limited to the Broadcast computer.");
+        if (!await Dialogs.Confirm(owner, title, detail, title, enterConfirms: false)) return;
+        SignInModeButton.IsEnabled = false;
+        try
+        {
+            if (!await Task.Run(() => store.SetSignInRequired(required, _meId)))
+            {
+                SignInModeText.Text = L.T("An enabled Users administrator with access to all stations is required to change this setting.");
+                return;
+            }
+            await Load(_editing?.Name);
+            SignInModeText.Text += " " + L.T("The change takes effect when the Aertonn apps are restarted.");
+        }
+        catch (Exception ex) { SignInModeText.Text = L.F("Not saved: {0}", ex.Message); }
+        finally { SignInModeButton.IsEnabled = true; }
     }
 
     void ShowUser(SintonizaUser? user = null)

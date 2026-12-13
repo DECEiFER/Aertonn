@@ -12,7 +12,7 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>Which settings the window shows: this computer's (the playout) or the station's (Aertonn Production).</summary>
-public enum SettingsScope { Computer, Station }
+public enum SettingsScope { Computer, Station, Connection }
 
 /// <summary>
 /// Settings. In the playout: this computer's (sound cards, microphone, database, keys…). In Aertonn Production: the
@@ -27,6 +27,7 @@ public partial class SettingsWindow : PageWindow
     readonly Func<AppSettings, string?>? _saveStation;
     readonly PlayoutEngine? _engine;
     readonly MainWindow? _main;
+    readonly bool _editLibraryConnection;
     readonly Func<LibraryDb?>? _database;
 
     /// <summary>The library: the on-air program's, or the one Aertonn Production gave (null: not reachable).</summary>
@@ -76,6 +77,7 @@ public partial class SettingsWindow : PageWindow
         _settings = settings;
         _engine = engine;
         _main = main;
+        _editLibraryConnection = scope == SettingsScope.Connection || scope == SettingsScope.Computer && main?.MusicLibrary.Db == null;
 
         VersionText.Text = Updates.IsDevBuild ? L.T("Development build (built from source)") : L.F("Version {0}", Updates.CurrentText);
         AutoUpdateBox.IsChecked = settings.CheckForUpdates;
@@ -345,7 +347,8 @@ public partial class SettingsWindow : PageWindow
         void ShowRemote()
         {
             RemotePanel.IsEnabled = RemoteBox.IsChecked == true;
-            RemoteAddressText.Text = string.Join("\n", RemoteServer.Addresses((int)(RemotePortBox.Value ?? 8090)));
+            int port = (int)(RemotePortBox.Value ?? 8090);
+            RemoteAddressText.Text = _main?.SingleOperator == true ? $"http://127.0.0.1:{port}" : string.Join("\n", RemoteServer.Addresses(port));
         }
         RemoteBox.IsCheckedChanged += (_, _) => ShowRemote();
         RemotePortBox.ValueChanged += (_, _) => ShowRemote();
@@ -996,23 +999,31 @@ public partial class SettingsWindow : PageWindow
 
     void Save()
     {
-        if (_scope == SettingsScope.Computer && !UpdateClockFormatPreview())
+        if (_scope == SettingsScope.Connection)
+        {
+            if (SaveConnection(LibraryFromUi())) Finish(true);
+            return;
+        }
+        if (_scope == SettingsScope.Station)
+        {
+            SaveStationOptions();
+            return;
+        }
+        if (!UpdateClockFormatPreview())
         {
             ScreenTab.IsSelected = true;
             return;
         }
-        _settings.CheckForUpdates = AutoUpdateBox.IsChecked == true;
-        _settings.StationName = StationNameBox.Text?.Trim() ?? "";
-        if (TimeZoneBox.SelectedIndex >= 0 && TimeZoneBox.SelectedIndex < _zones.Count) _settings.TimeZone = _zones[TimeZoneBox.SelectedIndex].Id;
-        _settings.StationGenre = GenreBox.Text?.Trim() ?? "";
-        _settings.StationUrl = UrlBox.Text?.Trim() ?? "";
-        _settings.CurrencySign = CurrencyBox.Text?.Trim() ?? "";
-        _settings.Language = _languages[Math.Max(0, LanguageBox.SelectedIndex)].Code;
-        if (_stations.Count > 1 && StationBox.SelectedIndex >= 0 && _scope == SettingsScope.Computer)
-            _settings.Station = _stations[StationBox.SelectedIndex].Id;
-        _settings.LogoPath = _logoPath;
+        var library = LibraryFromUi();
+        if (_editLibraryConnection && library.ConnectionKey() != _settings.Library.ConnectionKey() && !SaveConnection(library)) return;
+        library.Folders = _settings.Library.Folders;
+        _settings.Library = library;
 
-        _settings.StationType = StationTypeBox.SelectedIndex == 1 ? StationType.Web : StationType.Fm;
+        _settings.CheckForUpdates = AutoUpdateBox.IsChecked == true;
+        _settings.Language = _languages[Math.Max(0, LanguageBox.SelectedIndex)].Code;
+        if (_stations.Count > 1 && StationBox.SelectedIndex >= 0)
+            _settings.Station = _stations[StationBox.SelectedIndex].Id;
+
         _settings.MicToggle = MicToggleRadio.IsChecked == true;
         var micDevice = SelectedDevice(MicDeviceBox);
         _settings.Mic = new MicSettings(
@@ -1022,28 +1033,19 @@ public partial class SettingsWindow : PageWindow
             (double)(FadeDownBox.Value ?? 0.3m),
             (double)(FadeUpBox.Value ?? 1)) { DeviceId = micDevice.Id };
 
-        _settings.TimeSignal = SignalFromUi();
-        _settings.Takes = TakesFromUi();
-        _settings.FillerGapSeconds = (double)(FillerGapBox.Value ?? 120);
-
-        _settings.Library = LibraryFromUi();
-        _settings.Rds = RdsFromUi();
-        _settings.WebNowPlaying = WebFromUi();
-        _settings.Loudness = LoudnessFromUi();
-        _settings.Silence = new SilenceSettings(SilenceBox.IsChecked == true,
-            (double)(SilenceLevelBox.Value ?? -45), (double)(SilenceSecondsBox.Value ?? 15));
-        _settings.FillSource = FillLibraryRadio.IsChecked == true ? FillSource.Library : FillSource.Folder;
-        _settings.FillEnabled = FillBox.IsChecked == true && (_settings.FillSource == FillSource.Library || _fillFolder.Length > 0);
-        _settings.FillFolder = _fillFolder;
-        _settings.FillCategories = FillCategoriesFromUi();
-        _settings.FillSongHours = (double)(FillSongHoursBox.Value ?? 3);
-        _settings.FillArtistMinutes = (int)(FillArtistMinutesBox.Value ?? 60);
+        var rds = RdsFromUi();
+        rds.Ps = _settings.Rds.Ps;
+        rds.Template = _settings.Rds.Template;
+        rds.DefaultText = _settings.Rds.DefaultText;
+        rds.DefaultForJingles = _settings.Rds.DefaultForJingles;
+        rds.RtPlus = _settings.Rds.RtPlus;
+        _settings.Rds = rds;
         _settings.ResumeOnStart = ResumeBox.IsChecked == true;
         _settings.TakeOver = TakeOverBox.IsChecked == true;
         _settings.TakeOverSeconds = (int)(TakeOverSecondsBox.Value ?? 15);
         _settings.Backup = BackupFromUi();
         _settings.RestartAfterCrash = WatchdogBox.IsChecked == true;
-        if (Autostart.Playout.IsSupported && _scope == SettingsScope.Computer)
+        if (Autostart.Playout.IsSupported)
         {
             try { Autostart.Playout.Set(AutostartBox.IsChecked == true); }
             catch (Exception ex) { AppLog.Write($"Start at login: {ex.Message}"); }
@@ -1051,15 +1053,6 @@ public partial class SettingsWindow : PageWindow
 
         _settings.Shortcuts = _keyBoxes.ToDictionary(kv => kv.Key, kv => kv.Value.Gesture?.ToString() ?? "");
 
-        _settings.Crossfade = (double)(CrossfadeBox.Value ?? 0);
-        _settings.OtherCrossfade = (double)(OtherCrossfadeBox.Value ?? 0);
-        _settings.AutoCue = AutoCueBox.IsChecked == true;
-        _settings.CueThresholds = new CueThresholds
-        {
-            MixPercent = (double)(MixThresholdBox.Value ?? (decimal)CueThresholds.DefaultMixPercent),
-            CueOutDbfs = (double)(CueOutThresholdBox.Value ?? (decimal)CueThresholds.DefaultCueOutDbfs),
-        }.Normalize();
-        _settings.PlaylistColors = _colors;
         _settings.PlaylistNextMinutes = (int)(NextMinutesBox.Value ?? 30);
         _settings.ImportPlaylistDrops = ImportPlaylistDropsBox.IsChecked == true;
         _settings.KeepPlayedOnClear = KeepPlayedOnClearBox.IsChecked == true;
@@ -1069,8 +1062,6 @@ public partial class SettingsWindow : PageWindow
             2 => -1,
             _ => null,
         };
-        _settings.PlanDaysAhead = (int)(PlanDaysBox.Value ?? 2);
-        _settings.Alerts = AlertsFromUi();
         _settings.Gpio = GpioFromUi();
         _settings.Screen = ScreenFromUi();
         _settings.AudioBufferMs = (int)(AudioBufferBox.Value ?? PlayoutEngine.DefaultAudioBufferMs);
@@ -1082,11 +1073,50 @@ public partial class SettingsWindow : PageWindow
         _settings.CartOutput = RouteFrom(CartDeviceBox, CartChannelBox);
         _settings.PreviewOutput = RouteFrom(PreviewDeviceBox, PreviewChannelBox);
 
-        _settings.VoiceTrackFolder = _voiceFolder;
         _settings.Remote = new RemoteSettings
         {
             Enabled = RemoteBox.IsChecked == true, Port = (int)(RemotePortBox.Value ?? 8090), Password = RemotePasswordBox.Text ?? "",
         };
+        _settings.Save();
+        Finish(true);
+    }
+
+    void SaveStationOptions()
+    {
+        _settings.StationName = StationNameBox.Text?.Trim() ?? "";
+        if (TimeZoneBox.SelectedIndex >= 0 && TimeZoneBox.SelectedIndex < _zones.Count) _settings.TimeZone = _zones[TimeZoneBox.SelectedIndex].Id;
+        _settings.StationGenre = GenreBox.Text?.Trim() ?? "";
+        _settings.StationUrl = UrlBox.Text?.Trim() ?? "";
+        _settings.CurrencySign = CurrencyBox.Text?.Trim() ?? "";
+        _settings.LogoPath = _logoPath;
+        _settings.StationType = StationTypeBox.SelectedIndex == 1 ? StationType.Web : StationType.Fm;
+        _settings.TimeSignal = SignalFromUi();
+        _settings.Takes = TakesFromUi();
+        _settings.FillerGapSeconds = (double)(FillerGapBox.Value ?? 120);
+        _settings.Library.Folders = _libraryFolders.ToList();
+        _settings.Rds = RdsFromUi();
+        _settings.WebNowPlaying = WebFromUi();
+        _settings.Loudness = LoudnessFromUi();
+        _settings.Silence = new SilenceSettings(SilenceBox.IsChecked == true,
+            (double)(SilenceLevelBox.Value ?? -45), (double)(SilenceSecondsBox.Value ?? 15));
+        _settings.FillSource = FillLibraryRadio.IsChecked == true ? FillSource.Library : FillSource.Folder;
+        _settings.FillEnabled = FillBox.IsChecked == true && (_settings.FillSource == FillSource.Library || _fillFolder.Length > 0);
+        _settings.FillFolder = _fillFolder;
+        _settings.FillCategories = FillCategoriesFromUi();
+        _settings.FillSongHours = (double)(FillSongHoursBox.Value ?? 3);
+        _settings.FillArtistMinutes = (int)(FillArtistMinutesBox.Value ?? 60);
+        _settings.Crossfade = (double)(CrossfadeBox.Value ?? 0);
+        _settings.OtherCrossfade = (double)(OtherCrossfadeBox.Value ?? 0);
+        _settings.AutoCue = AutoCueBox.IsChecked == true;
+        _settings.CueThresholds = new CueThresholds
+        {
+            MixPercent = (double)(MixThresholdBox.Value ?? (decimal)CueThresholds.DefaultMixPercent),
+            CueOutDbfs = (double)(CueOutThresholdBox.Value ?? (decimal)CueThresholds.DefaultCueOutDbfs),
+        }.Normalize();
+        _settings.PlaylistColors = _colors;
+        _settings.PlanDaysAhead = (int)(PlanDaysBox.Value ?? 2);
+        _settings.Alerts = AlertsFromUi();
+        _settings.VoiceTrackFolder = _voiceFolder;
         _settings.Shoutcast = ServerTypeBox.SelectedIndex == 1;
         _settings.StreamHost = HostBox.Text?.Trim() ?? "";
         _settings.StreamPort = int.TryParse(PortBox.Text, out var port) ? port : _settings.StreamPort;
@@ -1101,18 +1131,18 @@ public partial class SettingsWindow : PageWindow
             Enabled = ListenersBox.IsChecked == true, Server = ListenersServerBox.Text?.Trim() ?? "", Mounts = ListenersMountsBox.Text?.Trim() ?? "",
         };
 
-        if (_scope == SettingsScope.Station)
+        if (_saveStation?.Invoke(_settings) is { } problem)
         {
-            if (_saveStation?.Invoke(_settings) is { } problem)
-            {
-                SaveErrorText.Text = problem;
-                return;
-            }
-            Finish(true);
+            SaveErrorText.Text = problem;
             return;
         }
-        _settings.Save();
         Finish(true);
+    }
+
+    bool SaveConnection(LibrarySettings library)
+    {
+        try { library.SaveConnection(); return true; }
+        catch (Exception ex) { SaveErrorText.Text = L.F("Not saved: {0}", ex.Message); return false; }
     }
 
     /// <summary>Hides the other scope's tabs and parts, and opens on the first tab left.</summary>
@@ -1276,11 +1306,23 @@ public partial class SettingsWindow : PageWindow
 
     void ApplyScope()
     {
+        if (_scope == SettingsScope.Connection)
+        {
+            Title = L.T("Database connection");
+            LibraryTab.Header = Title;
+            foreach (var tab in this.GetLogicalDescendants().OfType<TabItem>())
+                if (tab != LibraryTab) tab.IsVisible = false;
+            foreach (var control in LibraryOptions.Children)
+                if (control != DatabaseConnectionPanel) control.IsVisible = false;
+            LibraryTab.IsSelected = true;
+            return;
+        }
         string hide = _scope == SettingsScope.Station ? "computer" : "station";
         foreach (var c in this.GetLogicalDescendants().OfType<Control>().Where(c => c.Classes.Contains(hide)).ToList())
             c.IsVisible = false;
         if (_scope == SettingsScope.Computer)
         {
+            DatabaseConnectionPanel.IsVisible = _editLibraryConnection;
             StationTab.Header = L.T("General");
             if (LanguageBox.Parent is Control language) Grid.SetColumn(language, 0); // the station's parts beside it are hidden
         }

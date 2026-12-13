@@ -10,16 +10,18 @@ public partial class MainWindow : IRemoteHandler
 {
     RemoteServer? _remote;
     RemoteSettings? _remoteRunning;
+    bool _remoteLocalOnly;
 
     /// <summary>Starts, restarts or stops the web remote as the settings say.</summary>
     void ApplyRemote()
     {
         var wanted = _settings.Remote;
         if (_remote != null && _remoteRunning is { } running && running.Enabled == wanted.Enabled && running.Port == wanted.Port
-            && running.Password == wanted.Password) return;
+            && running.Password == wanted.Password && _remoteLocalOnly == _singleOperator) return;
         _remote?.Dispose();
         _remote = null;
         _remoteRunning = new RemoteSettings { Enabled = wanted.Enabled, Port = wanted.Port, Password = wanted.Password };
+        _remoteLocalOnly = _singleOperator;
         if (!wanted.Enabled) return;
         try
         {
@@ -27,7 +29,7 @@ public partial class MainWindow : IRemoteHandler
             {
                 AppLog.Write(message);
                 Dispatcher.UIThread.Post(() => LastLog.Text = message);
-            });
+            }, localOnly: _remoteLocalOnly);
             AppLog.Write($"Web remote on port {wanted.Port}");
         }
         catch (Exception ex)
@@ -83,6 +85,7 @@ public partial class MainWindow : IRemoteHandler
             topOfHour = TopOfHourText.Text,
             playlistEnds = PlaylistEndsText.Text,
             playedToday = PlayedTodayText.Text,
+            singleOperator = _remoteLocalOnly,
             streamTime = StreamTimePanel.IsVisible ? StreamTimeText.Text : null,
             nextEvent = NextEventPanel.IsVisible ? NextEventText.Text : null,
             state = st.State switch { PlayerState.Playing => "playing", PlayerState.Paused => "paused", _ => "stopped" },
