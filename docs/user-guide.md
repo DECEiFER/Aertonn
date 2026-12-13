@@ -17,13 +17,12 @@ Each has its own entry in the app menu (Linux), the Start menu and desktop (Wind
 copy of each runs on a computer. With a MySQL / MariaDB library, Production and Import can run on other computers (the
 commercial department, a music office): the studio sees their changes within seconds.
 
-The **on-air program's Settings** only has what belongs to that computer (sound cards,
-microphone, the database, keys); **everything about the station is set in Aertonn Production**, once for every
-studio.
+Broadcast **Settings** covers the computer's sound cards, microphone, shortcuts, and display. Set station-wide
+options in **Aertonn Production**. The database connection is configured in Production on each computer.
 
 The screens follow the language chosen in the on-air program's Settings → General (English, Português, Français).
 
-**Users.** Every program asks for a **user and password** — the on-air program, Production, Import, the on-air program's
+**Users.** By default, Aertonn asks for a **user and password** — the on-air program, Production, Import, the on-air program's
 Settings and the web remote — the station's users, the same in every studio (see
 [Users and permissions](#users-and-permissions)). A new library has two: **admin** / **admin** (may do everything)
 and **dj** / **dj** (a presenter: on air, voice tracks and the web remote). Change those passwords first (Production →
@@ -33,13 +32,12 @@ Station → Users); until then Production's Home reminds you.
 
 ## First setup
 
-On each studio computer, in the on-air program's **Settings** (the button bottom left, or Ctrl/Cmd+,; once the
-library is set up it asks for a user with *This computer's settings*, e.g. admin):
+On each studio computer:
 
-1. **Library** → where the library lives: *SQLite* (a file on this computer) or *MySQL / MariaDB* (a server several
-   studios share). Click **Test**.
-2. **Audio** → the sound card and channel pair for **Music**, **Cartwall** and **Preview** (Test plays a short tone on
-   each). Preview is for listening before air: headphones or the desk's PFL/cue, never an on-air output.
+1. In Production, open **Library → Database connection**. Choose SQLite for a file on this computer, or
+   MySQL / MariaDB for a server several studios share. Click **Test** and restart the Aertonn apps after saving.
+2. In Broadcast **Settings → Audio**, choose the sound card and channel pair for **Music**, **Cartwall** and **Preview**. Test plays a short tone on
+   each. Use headphones or the desk's PFL/cue for Preview.
 3. **Safety** → *Carry on playing when the app starts, if it is in AUTO*, *Start the app again if it crashes*, *Start
    the app when I log in*, and the daily backups.
 
@@ -386,7 +384,12 @@ computer is on air and which are standby.
 
 ### Users and permissions
 
-Production requires a station user to sign in. **File → Broadcast sign-in preferences…** sets the startup account
+For a single operator, an administrator with **Users** permission and access to all stations can choose
+**Station → Users → Turn off sign-in**. Restart the Aertonn apps to use the new mode. Existing accounts are kept and
+**Turn on sign-in** restores their permissions. While sign-in is off, the web remote is available only on the Broadcast
+computer.
+
+By default, Production requires a station user to sign in. **File → Broadcast sign-in preferences…** sets the startup account
 for Broadcast on this computer. Enter that DJ's password to enable automatic sign-in, or choose **No default account**
 to clear the preference.
 

@@ -1,7 +1,9 @@
 # Library database
 
 The station's database: an SQLite file on the studio computer, or a MySQL / MariaDB server that several studios
-(and the schedule program on another computer) share (Settings → Library). It holds the music library, the
+(and Aertonn Production on another computer) share. Set the connection under Production → Library → Database
+connection. Each workstation keeps its connection locally so it can open the database. Restart the Aertonn apps
+on that workstation after changing it. The database holds the music library, the
 schedule and advertising traffic, the folders of each category, and the as-run log. The app reads and edits it, and
 `aertonn-import` fills the library from the music folders. Other programs may read it and write to it too. This page
 is the contract they rely on.
@@ -9,7 +11,7 @@ is the contract they rely on.
 What stays on each computer: its settings (audio devices, the database login…), and, so the station keeps playing
 when the database can't be reached, the playout's playlist and a copy of the last schedule it read.
 
-Schema version **36**. The scripts that create the tables are
+Schema version **38**. The scripts that create the tables are
 [`sqlite-1.sql`](../src/Playout.Library/Schema/sqlite-1.sql) and
 [`mysql-1.sql`](../src/Playout.Library/Schema/mysql-1.sql), then
 [`sqlite-2.sql`](../src/Playout.Library/Schema/sqlite-2.sql) and
@@ -48,7 +50,9 @@ settings), then [`sqlite-10.sql`](../src/Playout.Library/Schema/sqlite-10.sql) a
 [`sqlite-18.sql`](../src/Playout.Library/Schema/sqlite-18.sql) and
 [`mysql-18.sql`](../src/Playout.Library/Schema/mysql-18.sql) (a client's sector, a break's longest length), then
 [`sqlite-19.sql`](../src/Playout.Library/Schema/sqlite-19.sql) and
-[`mysql-19.sql`](../src/Playout.Library/Schema/mysql-19.sql) (live shows). The app creates the tables itself the
+[`mysql-19.sql`](../src/Playout.Library/Schema/mysql-19.sql) (live shows), followed by later migrations through
+[`sqlite-38.sql`](../src/Playout.Library/Schema/sqlite-38.sql) and
+[`mysql-38.sql`](../src/Playout.Library/Schema/mysql-38.sql) (the library-wide sign-in setting). The app creates the tables itself the
 first time it opens an empty database, and upgrades an older one, so only the database and a user with rights to
 create and alter tables are needed:
 
@@ -62,7 +66,8 @@ For other computers to reach it, MariaDB / MySQL must listen on the network, not
 Debian and Ubuntu, and put back by some package updates): `bind-address = 0.0.0.0` in
 `/etc/mysql/mariadb.conf.d/50-server.cnf`, then `sudo systemctl restart mariadb`; and port 3306 open in the
 server's firewall. A user made for `'localhost'` only works on the server itself (`'%'` is any computer). When it can't
-connect, Settings → Library → Test says which of these it is.
+connect, use Test in Production → Library → Database connection. This editor is also available on Production's
+login screen when the database is unavailable.
 
 ## Conventions
 
