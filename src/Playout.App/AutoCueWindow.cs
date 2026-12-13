@@ -104,7 +104,7 @@ public sealed class AutoCueWindow : Window
         _next = _done = _kept = _nothing = Saved = 0;
         _failed.Clear();
         _progress.Value = 0;
-        // A couple of waveform reads at a time. The vocal model uses one CPU thread across the workers.
+        // Waveform reads can overlap. Vocal model inference is shared across the workers.
         int workers = Math.Clamp(Environment.ProcessorCount / 4, 1, 3);
         await Task.WhenAll(Enumerable.Range(0, workers).Select(_ => Worker()));
         _running = false;

@@ -32,7 +32,10 @@ static class VocalIntro
             if (resource == null) return null;
             var weights = new byte[resource.Length];
             resource.ReadExactly(weights);
-            using var options = new SessionOptions { IntraOpNumThreads = 1, InterOpNumThreads = 1 };
+            // Convolutions benefit from two threads. Keep one inference in flight and
+            // leave smaller machines on one thread so playout has CPU time.
+            int threads = Environment.ProcessorCount >= 4 ? 2 : 1;
+            using var options = new SessionOptions { IntraOpNumThreads = threads, InterOpNumThreads = 1 };
             options.AddSessionConfigEntry("session.intra_op.allow_spinning", "0");
             return new InferenceSession(weights, options);
         }

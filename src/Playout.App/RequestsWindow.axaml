@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:app="using:Playout.App"
+        xmlns:c="using:Playout.App.Controls"
         x:Class="Playout.App.RequestsWindow"
         Icon="/Assets/icon.ico"
         Title="Requests"
@@ -21,12 +22,15 @@
         <ListBox Grid.Row="1" x:Name="SongList" Background="#13161C" Margin="0,8,0,0">
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="app:RequestSong">
-                    <Grid ColumnDefinitions="*,Auto">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ToolTip.Tip="{Binding Path}">
                         <StackPanel>
                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                             <TextBlock Text="{Binding Artist}" FontSize="12" Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Path}" FontSize="11" Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                        <TextBlock Grid.Column="1" Text="{Binding Length}" Classes="digits" VerticalAlignment="Center" Margin="10,0,0,0" />
+                        <c:BitrateText Grid.Column="1" AudioPath="{Binding Path}" Classes="muted digits" FontSize="11"
+                                       VerticalAlignment="Center" Margin="10,0,0,0" />
+                        <TextBlock Grid.Column="2" Text="{Binding Length}" Classes="digits" VerticalAlignment="Center" Margin="10,0,0,0" />
                     </Grid>
                 </DataTemplate>
             </ListBox.ItemTemplate>
