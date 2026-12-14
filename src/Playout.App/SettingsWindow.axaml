@@ -528,13 +528,15 @@
 
                     <StackPanel Spacing="6" Classes="computer">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <CheckBox x:Name="AutoScanBox" Content="Scan automatically every" />
+                            <CheckBox x:Name="AutoScanBox" Content="Scan music folders every" />
                             <NumericUpDown x:Name="AutoScanMinutesBox" Minimum="5" Maximum="1440" Increment="5" FormatString="0" Width="120" />
                             <TextBlock Text="minutes" VerticalAlignment="Center" />
                         </StackPanel>
-                        <CheckBox x:Name="WatchFoldersBox" Content="Also scan shortly after files in the music folders are added, changed or deleted" />
+                        <CheckBox x:Name="WatchFoldersBox" Content="Watch music folders for changes" />
                         <TextBlock Classes="note"
-                                   Text="Scan (above the library) does it now. A scan only reads new and changed files; moved files keep their category, cue points and history. Network shares don't always report changes, so keep the schedule on for them. radio-import does the same from the command line, using these settings. With a shared MySQL library, one studio scanning is enough; a studio that sees the music under another path says where in This computer's paths." />
+                                   Text="Watching folders triggers a scan shortly after files are added, changed, or deleted. Scheduled scans catch changes that network shares may miss." />
+                        <TextBlock Classes="note"
+                                   Text="To scan now, click Scan in Broadcast's Library pane. Scans generate cue points only for tracks newly added to the library." />
                     </StackPanel>
                 </StackPanel>
                 </ScrollViewer>
