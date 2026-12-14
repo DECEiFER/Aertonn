@@ -237,7 +237,7 @@ public partial class MainWindow : Window, IShowsProblems
 
         Playlist.DoubleTapped += (_, e) =>
         {
-            if (_locked || (e.Source as Control)?.DataContext is not PlaylistRow row) return;
+            if (_locked || (e.Source as Control)?.DataContext is not PlaylistRow { IsPlayed: false, IsPreview: false } row) return;
             // The row's own buttons already handled the gesture.
             if (e.Source is Visual v && (v is Button || v.FindAncestorOfType<Button>() != null)) return;
             if (_settings.Mode == AutomationMode.Manual)
@@ -257,17 +257,17 @@ public partial class MainWindow : Window, IShowsProblems
         var marker = new MenuItem { Header = L.T("Playlist marker…") };
         marker.Click += async (_, _) =>
         {
-            if (_locked || _engine is not { } engine || Playlist.SelectedItem is not PlaylistRow { IsPreview: false } row) return;
+            if (_locked || _engine is not { } engine || Playlist.SelectedItem is not PlaylistRow { IsPreview: false, IsPlayed: false } row) return;
             var label = await Dialogs.AskText(this, L.T("Playlist marker…"),
                 L.T("Add a visual reminder before this item. Leave it empty to remove the marker."),
                 row.PlaylistMarker ?? "", _ => null);
-            if (label != null) engine.SetPlaylistMarker(row.Id, label);
+            if (label != null && !row.IsPlayed) engine.SetPlaylistMarker(row.Id, label);
         };
         Guid? markerToMove = null;
         var moveMarker = new MenuItem { Header = L.T("Move marker…") };
         moveMarker.Click += (_, _) =>
         {
-            if (_locked || Playlist.SelectedItem is not PlaylistRow { IsPreview: false, HasPlaylistMarker: true } row) return;
+            if (_locked || Playlist.SelectedItem is not PlaylistRow { IsPreview: false, IsPlayed: false, HasPlaylistMarker: true } row) return;
             markerToMove = row.Id;
             LastLog.Text = L.T("Right-click the destination track and choose Place marker here.");
         };
@@ -275,7 +275,8 @@ public partial class MainWindow : Window, IShowsProblems
         placeMarker.Click += (_, _) =>
         {
             if (_locked || _engine is not { } engine || markerToMove is not { } source ||
-                Playlist.SelectedItem is not PlaylistRow { IsPreview: false, HasPlaylistMarker: false } row) return;
+                Playlist.SelectedItem is not PlaylistRow { IsPreview: false, IsPlayed: false, HasPlaylistMarker: false } row ||
+                !_rowsById.TryGetValue(source, out var from) || from.IsPlayed) return;
             engine.MovePlaylistMarker(source, row.Id);
             markerToMove = null;
         };
@@ -287,14 +288,17 @@ public partial class MainWindow : Window, IShowsProblems
             // Only what can be done to the row: a scheduled one still to come is changed in Aertonn Production; a stream has no file.
             var row = Playlist.SelectedItem as PlaylistRow;
             bool file = row is { IsPreview: false, Track.IsStream: false };
-            editCues.IsEnabled = editSegue.IsEnabled = editTags.IsEnabled = file;
+            bool history = row?.IsPlayed == true;
+            editCues.IsEnabled = editTags.IsEnabled = file;
+            editSegue.IsVisible = marker.IsVisible = !history;
+            editSegue.IsEnabled = file && !history;
             remove.IsEnabled = Playlist.SelectedItems?.OfType<PlaylistRow>().Any(r => !r.IsPreview) == true;
-            editPause.IsVisible = row is { IsPause: true };
+            editPause.IsVisible = row is { IsPause: true, IsPlayed: false };
             editPause.IsEnabled = row is { IsPause: true, IsPlaying: false, IsPlayed: false, IsPreview: false };
-            marker.IsEnabled = !_locked && row is { IsPreview: false };
+            marker.IsEnabled = !_locked && row is { IsPreview: false, IsPlayed: false };
             moveMarker.IsVisible = marker.IsEnabled && row is { HasPlaylistMarker: true };
             placeMarker.IsVisible = marker.IsEnabled && row is { HasPlaylistMarker: false } &&
-                markerToMove is { } source && _rowsById.TryGetValue(source, out var from) && from.HasPlaylistMarker;
+                markerToMove is { } source && _rowsById.TryGetValue(source, out var from) && from.HasPlaylistMarker && !from.IsPlayed;
         };
 
         Playlist.KeyDown += (_, e) =>
@@ -646,7 +650,8 @@ public partial class MainWindow : Window, IShowsProblems
 
     async Task PlayNow(PlaylistRow row, bool restartCurrent = true)
     {
-        if (await MayCutAdvert(L.T("Play now"), L.F("Cut it and put \"{0}\" on air now?", row.Track.Display)))
+        if (row.IsPlayed || row.IsPreview) return;
+        if (await MayCutAdvert(L.T("Play now"), L.F("Cut it and put \"{0}\" on air now?", row.Track.Display)) && !row.IsPlayed)
             _engine?.Play(row.Id, restartCurrent);
     }
 
@@ -774,9 +779,9 @@ public partial class MainWindow : Window, IShowsProblems
 
             (OnAirText.Text, OnAirBadge.Background) = st.State switch
             {
-                PlayerState.Playing => (L.T("ON AIR"), (IBrush)this.FindResource("OnAir")!),
-                PlayerState.Paused => (L.T("PAUSED"), (IBrush)this.FindResource("NextUp")!),
-                _ => (L.T("STOPPED"), new SolidColorBrush(Color.Parse("#3A3F4B"))),
+                PlayerState.Playing => (L.T("ON AIR"), DeckLook.OnAir),
+                PlayerState.Paused => (L.T("PAUSED"), DeckLook.Paused),
+                _ => (L.T("STOPPED"), DeckLook.Stopped),
             };
         });
         Part("carts", UpdateCarts);
@@ -1583,8 +1588,8 @@ public partial class MainWindow : Window, IShowsProblems
             row.IsPlaying = t.Id == snap.CurrentId;
             row.IsNext = t.Id == snap.NextId;
             row.IsPlayed = !row.IsPlaying && snap.Played.Contains(t.Id);
-            int liveDeck = Array.IndexOf(_liveDeckRows, (Guid?)t.Id);
-            row.Deck = !_settings.DeckMode ? null : liveDeck >= 0 ? liveDeck : t.AssignedDeck;
+            int shownDeck = Array.IndexOf(_displayedDeckRows, (Guid?)t.Id);
+            row.Deck = !_settings.DeckMode ? null : shownDeck >= 0 ? shownDeck : row.IsPlayed ? null : t.AssignedDeck;
             desired.Add(row);
         }
         foreach (var dead in _rowsById.Keys.Where(k => !alive.Contains(k)).ToList()) _rowsById.Remove(dead);
@@ -2036,7 +2041,7 @@ public partial class MainWindow : Window, IShowsProblems
     /// <summary>The segue editor for the selected item and the one after it in the playlist.</summary>
     async Task EditSelectedSegue(PlaylistRow? clicked = null)
     {
-        if (_engine is not { } engine) return;
+        if (_engine is not { } engine || (clicked ?? Playlist.SelectedItem as PlaylistRow)?.IsPlayed == true) return;
         if (_editorOpen) { LastLog.Text = L.T("Another editor is open: close it first."); return; }
         if (FileRow(clicked) is not { } row) return;
         var after = _rows.Skip(_rows.IndexOf(row) + 1).FirstOrDefault(r => !r.IsPreview);

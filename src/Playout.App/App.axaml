@@ -537,6 +537,24 @@
             <Setter Property="BorderBrush" Value="White" />
             <Setter Property="BorderThickness" Value="2" />
         </Style>
+        <Style Selector="Button.cart.paused /template/ ContentPresenter">
+            <Setter Property="BorderBrush" Value="#F6AA37" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Button.cart-tool">
+            <Setter Property="Height" Value="20" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="MinWidth" Value="21" />
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.cart-tool.active /template/ ContentPresenter">
+            <Setter Property="Background" Value="#775616" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
         <!-- Played part of a playing cart: lightens whatever colour is under it -->
         <Style Selector="Border.cart-progress">
             <Setter Property="Background" Value="#38FFFFFF" />

@@ -96,6 +96,7 @@ public partial class MainWindow
         _user = null;
         _locked = true;
         LibraryListenBar.Stop();
+        StopCartCue();
         _settingsUnlockedUntil = default;
         _keysDown.Clear(); // a held microphone key closes
         _micKeyHeld = false;

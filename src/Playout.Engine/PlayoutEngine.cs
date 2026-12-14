@@ -81,7 +81,7 @@ public sealed class PlayoutEngine : IDisposable
     readonly List<int> _playingOut = new(); // decks past their Mix marker, finishing under the next item
     readonly HashSet<int> _fading = new();  // decks fading out before they are freed
     readonly HashSet<string> _tagWriting = new(); // files whose tags are being written: not opened ahead of time meanwhile
-    readonly ConcurrentDictionary<int, (long Start, long End)> _carts = new();
+    readonly ConcurrentDictionary<int, (long Start, long End, long? PausedPosition)> _carts = new();
     TimeSignalSettings _timeSignal = new();
     (DateTime Hour, double Seconds)? _signalLead; // where the hour falls in that hour's signal (seconds)
     DateTime? _signalHour;   // the next top of the hour that gets the signal (local time)
@@ -1101,7 +1101,7 @@ public sealed class PlayoutEngine : IDisposable
     public void SetPlaylistMarker(Guid id, string? text) => Post(() =>
     {
         int index = _playlist.FindIndex(t => t.Id == id);
-        if (index < 0) return;
+        if (index < 0 || (_played.Contains(id) && _current?.Track.Id != id)) return;
         var marker = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
         if (_playlist[index].PlaylistMarker == marker) return;
         _playlist[index] = _playlist[index] with { PlaylistMarker = marker };
@@ -1113,7 +1113,9 @@ public sealed class PlayoutEngine : IDisposable
         int source = _playlist.FindIndex(t => t.Id == from);
         int destination = _playlist.FindIndex(t => t.Id == to);
         if (source < 0 || destination < 0 || _playlist[source].PlaylistMarker is not { } marker ||
-            _playlist[destination].PlaylistMarker != null) return;
+            _playlist[destination].PlaylistMarker != null ||
+            (_played.Contains(from) && _current?.Track.Id != from) ||
+            (_played.Contains(to) && _current?.Track.Id != to)) return;
         _playlist[source] = _playlist[source] with { PlaylistMarker = null };
         _playlist[destination] = _playlist[destination] with { PlaylistMarker = marker };
         PublishPlaylist();
@@ -1323,16 +1325,32 @@ public sealed class PlayoutEngine : IDisposable
             Bass.StreamFree(h);
             return 0;
         }
-        _carts[h] = (start, end);
+        _carts[h] = (start, end, null);
         return h;
     }
 
     public void StopCart(int handle)
     {
         if (handle == 0) return;
-        _carts.TryRemove(handle, out _);
+        if (!_carts.TryRemove(handle, out var span)) return;
+        if (span.PausedPosition != null)
+        {
+            Bass.StreamFree(handle);
+            return;
+        }
         Bass.ChannelSlideAttribute(handle, ChannelAttribute.Volume, 0, (int)(CartStopFadeSeconds * 1000));
         Post(() => After(CartStopFadeSeconds + 0.2, () => Bass.StreamFree(handle)));
+    }
+
+    /// <summary>Pauses or resumes only this cart's source. The mixer and microphone keep running.</summary>
+    public bool SetCartPaused(int handle, bool paused)
+    {
+        if (!_carts.TryGetValue(handle, out var span)) return false;
+        if (paused == (span.PausedPosition != null)) return true;
+        var flags = BassMix.ChannelFlags(handle, paused ? BassFlags.MixerChanPause : BassFlags.Default, BassFlags.MixerChanPause);
+        if (unchecked((int)flags) == -1) return false;
+        long? position = paused ? BassMix.ChannelGetPosition(handle, PositionFlags.Bytes, _graph.CartDelay) : null;
+        return _carts.TryUpdate(handle, (span.Start, span.End, position), span);
     }
 
     /// <summary>Seconds left on a cart and how much of it has played (0–1), or null when it has finished.</summary>
@@ -1346,7 +1364,7 @@ public sealed class PlayoutEngine : IDisposable
         }
         if (span.End <= span.Start) return (0, 0);
         // Until the mixer has rendered the first block there is no position yet.
-        long pos = Math.Clamp(BassMix.ChannelGetPosition(handle, PositionFlags.Bytes, _graph.CartDelay), span.Start, span.End);
+        long pos = Math.Clamp(span.PausedPosition ?? BassMix.ChannelGetPosition(handle, PositionFlags.Bytes, _graph.CartDelay), span.Start, span.End);
         return (Bass.ChannelBytes2Seconds(handle, span.End - pos), (double)(pos - span.Start) / (span.End - span.Start));
     }
 

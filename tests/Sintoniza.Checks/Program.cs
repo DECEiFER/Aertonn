@@ -312,6 +312,11 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     int handle = engine.FireCart(cart, start, end);
     var progress = engine.CartProgress(handle);
     Check(handle != 0 && progress is { Left: > 0.8 and <= 1.01, Played: < 0.2 }, "cart progress counts only the trimmed region");
+    bool paused = Wait(() => engine.CartProgress(handle) is { Played: > 0.15 }, 1) && engine.SetCartPaused(handle, true);
+    var held = engine.CartProgress(handle);
+    bool keptPlaying = Wait(() => engine.CartProgress(handle) != held, 1.2);
+    Check(paused && held is { Left: > 0 } && !keptPlaying && engine.SetCartPaused(handle, false),
+        "a paused cart holds its position past the original finish time and can resume");
     Check(Wait(() => engine.CartProgress(handle) == null, 2), "cart stops at Cue Out before the trailing silence");
 }
 {
@@ -323,11 +328,15 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     Check(changed && row.Intro == 32.5.ToString("0.#"), "playlist intro updates in seconds when cue points change");
     row.Number = 12;
     row.Deck = 1;
-    Check(row.NumberText == "12 B", "a track's deck appears beside its playlist number");
+    Check(row.NumberText == "12 B" && row.RowNumberText == "12" && row.DeckLetter == "B" &&
+        ReferenceEquals(row.DeckBackground, DeckLook.Deck(1)), "a track's deck badge matches the deck beside its playlist number");
     row.Track = row.Track with { Artist = "Test artist" };
     row.ApplyTextLayout(new ScreenSettings { PlaylistArtistFirst = true, PlaylistArtistFontSize = 19, PlaylistBoldArtist = true });
     Check(row.PrimaryText == "Test artist" && row.SecondaryText == "Intro check" && row.PrimaryFontSize == 19 &&
         row.PrimaryFontWeight == Avalonia.Media.FontWeight.Bold, "the playlist can swap and enlarge the artist line");
+    row.ApplyTextLayout(new ScreenSettings { PlaylistArtistFirst = true, PlaylistTitleFontSize = 21, PlaylistBoldTitle = true });
+    Check(row.SecondaryFontSize == 21 && row.SecondaryFontWeight == Avalonia.Media.FontWeight.Bold,
+        "title size and bold follow the title when artist is above it");
 }
 {
     var db = LibraryDb.Open(new LibrarySettings { File = Path.Combine(work, "file-drops.db") });
@@ -1470,9 +1479,13 @@ Console.WriteLine("The on-air program (a library of its own)");
         Check(WaitUi(() =>
         {
             updateWaveforms.Invoke(win, [engine.GetStatus()]);
+            var displayed = rows.Items.OfType<PlaylistRow>().Where(row => row.HasDeck).ToArray();
             return deckB.FindControl<TextBlock>("StateLabel")!.Text == "NEXT"
-                && deckC.FindControl<TextBlock>("StateLabel")!.Text == "QUEUED";
-        }, 3), "Deck mode previews both upcoming tracks on the free decks without a manual assignment");
+                && deckC.FindControl<TextBlock>("StateLabel")!.Text == "QUEUED"
+                && displayed.Length == 3 && current.DeckLetter == "A"
+                && displayed.Any(row => row.DeckLetter == "B" && row.IsNext && row.Track.Path == previewTracks[1])
+                && displayed.Any(row => row.DeckLetter == "C" && row.Track.Path == previewTracks[2]);
+        }, 3), "current, next and queued tracks all show their deck letters without manual assignments");
         liveSettings.DeckMode = false;
         liveSettings.Screen.ReduceWaveformMotion = false;
         engine.ApplyRouting(liveSettings.Routing);
@@ -1495,7 +1508,8 @@ Console.WriteLine("The on-air program (a library of its own)");
     {
         var pro = new StationStore(LibraryDb.Open(settings.Library));
         var (station, version) = pro.Load();
-        var tile = (Button)win.FindControl<Avalonia.Controls.Primitives.UniformGrid>("Cartwall")!.Children[0];
+        var cartTile = (Panel)win.FindControl<Avalonia.Controls.Primitives.UniformGrid>("Cartwall")!.Children[0];
+        var tile = cartTile.Children.OfType<Button>().Single();
         station ??= StationSettings.From(settings);
         AppSettings carts = new();
         station.ApplyTo(carts);
@@ -1522,13 +1536,24 @@ Console.WriteLine("The on-air program (a library of its own)");
             ProTile() is { } proTile && Equals(ToolTip.GetTip(proTile), songs[1]), 5),
             "a Broadcast cart assignment updates the open Pro editor before its recovery check");
         var wall = (CartwallPage)pageField.GetValue(win)!;
+        var marker = win.SetCartMarker(wall, 0, songs[1], null, "Caller Sam");
+        Check(WaitUi(() => marker.IsCompletedSuccessfully && (ToolTip.GetTip(tile) as string)?.StartsWith("Caller Sam\n") == true &&
+            pro.Load().Settings?.Cartwalls.FirstOrDefault(p => p.Name == wall.Name)?.Carts[0].Marker == "Caller Sam" &&
+            ProTile()?.GetLogicalDescendants().OfType<TextBlock>().Any(label => label.Text == "Caller Sam") == true, 5),
+            "a Broadcast cart marker persists and appears in the open Production cartwall editor");
+        var cue = cartTile.Children.OfType<StackPanel>().Single().Children.OfType<Button>().Single(b => Equals(b.Content, "CUE"));
+        cue.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(engine.PreviewIsOnAir && !cue.Classes.Contains("active") &&
+            win.FindControl<TextBlock>("LastLog")!.Text!.Contains("Choose a separate Preview output"),
+            "cart CUE also blocks the shared on-air output");
         tile.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         var playing = (Dictionary<(string, int, string), int>)typeof(MainWindow)
             .GetField("_playingCarts", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(win)!;
         bool started = playing.TryGetValue((wall.Name, 0, songs[1]), out int cart) && engine.CartProgress(cart) != null;
         var cleared = win.SetCartFile(wall, 0, null);
         Check(started && WaitUi(() => cleared.IsCompletedSuccessfully && ToolTip.GetTip(tile) == null, 3) &&
-            !playing.ContainsKey((wall.Name, 0, songs[1])) && engine.CartProgress(cart) == null,
+            !playing.ContainsKey((wall.Name, 0, songs[1])) && engine.CartProgress(cart) == null &&
+            pro.Load().Settings?.Cartwalls.FirstOrDefault(p => p.Name == wall.Name)?.Carts[0].Marker == null,
             "clearing an on-air cart in Broadcast stops that cart");
         proWindow.Close();
     }

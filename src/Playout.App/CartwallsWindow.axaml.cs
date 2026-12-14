@@ -79,14 +79,14 @@ public partial class CartwallsWindow : PageWindow
 
     internal void ShowExternalChange() => ErrorText.Text = L.T("Cartwalls changed in another window. Your unsaved edits are still here.");
 
-    /// <summary>Applies pushed file changes alongside unsaved edits if those edits do not affect the same paths.</summary>
+    /// <summary>Applies pushed changes to cart assignments alongside unrelated unsaved edits.</summary>
     internal bool RefreshFiles(IEnumerable<CartwallPage> pages, Func<List<CartwallPage>, string?> save)
     {
         var saved = JsonSerializer.Deserialize<List<CartwallPage>>(_original)!;
         var incoming = CopyPages(pages);
         if (!saved.Select(p => p.Name).SequenceEqual(incoming.Select(p => p.Name))) return false;
 
-        var updates = new List<(CartItem Item, string? Path)>();
+        var updates = new List<(CartItem Item, string? Path, string? Marker)>();
         foreach (var (oldPage, newPage) in saved.Zip(incoming))
         {
             var edited = _pages.FirstOrDefault(p => p.Name == oldPage.Name);
@@ -95,13 +95,17 @@ public partial class CartwallsWindow : PageWindow
                 var previous = oldPage.Carts[i];
                 var next = newPage.Carts[i];
                 if (previous.Color != next.Color || previous.Icon != next.Icon) return false;
-                if (previous.Path == next.Path) continue;
-                if (edited?.Carts[i] is not { } cart || (cart.Path != previous.Path && cart.Path != next.Path)) return false;
-                updates.Add((cart, next.Path));
+                var previousAssignment = (previous.Path, previous.Marker);
+                var nextAssignment = (next.Path, next.Marker);
+                if (previousAssignment == nextAssignment) continue;
+                if (edited?.Carts[i] is not { } cart) return false;
+                var localAssignment = (cart.Path, cart.Marker);
+                if (localAssignment != previousAssignment && localAssignment != nextAssignment) return false;
+                updates.Add((cart, next.Path, next.Marker));
             }
         }
 
-        foreach (var (item, path) in updates) item.Path = path;
+        foreach (var (item, path, marker) in updates) (item.Path, item.Marker) = (path, marker);
         _original = JsonSerializer.Serialize(incoming);
         _save = save;
         ErrorText.Text = "";
@@ -115,7 +119,9 @@ public partial class CartwallsWindow : PageWindow
         {
             Name = p.Name,
             Carts = Enumerable.Range(0, AppSettings.CartCount)
-                .Select(i => p.Carts.ElementAtOrDefault(i) is { } c ? new CartItem { Path = c.Path, Color = c.Color, Icon = c.Icon } : new CartItem()).ToList(),
+                .Select(i => p.Carts.ElementAtOrDefault(i) is { } c
+                    ? new CartItem { Path = c.Path, Marker = c.Marker, Color = c.Color, Icon = c.Icon }
+                    : new CartItem()).ToList(),
         }).ToList();
         if (copy.Count == 0) copy.Add(NewPage(L.T("Default")));
         return copy;
@@ -220,7 +226,7 @@ public partial class CartwallsWindow : PageWindow
             var item = _page?.Carts.ElementAtOrDefault(i) ?? new CartItem();
             var name = new TextBlock
             {
-                Text = item.Path == null ? "" : Path.GetFileNameWithoutExtension(item.Path), TextWrapping = TextWrapping.Wrap, FontSize = 13,
+                Text = item.Path == null ? "" : item.Marker ?? Path.GetFileNameWithoutExtension(item.Path), TextWrapping = TextWrapping.Wrap, FontSize = 13,
                 FontWeight = FontWeight.SemiBold, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis,
             };
             var icon = new PathIcon { Width = 14, Height = 14, Margin = new Thickness(0, 2, 6, 0), VerticalAlignment = VerticalAlignment.Top, Data = CartLook.Icon(item.Icon) };
@@ -284,7 +290,9 @@ public partial class CartwallsWindow : PageWindow
     void ChangeCart(Action<CartItem> change)
     {
         if (SelectedCart is not { } item) return;
+        string? before = item.Path;
         change(item);
+        if (item.Path != before) item.Marker = null;
         ErrorText.Text = "";
         ShowCarts();
     }

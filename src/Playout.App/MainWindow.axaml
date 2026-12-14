@@ -255,8 +255,10 @@
 
                     <StackPanel Grid.Row="5" Margin="0,10,0,0" Spacing="8">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock Classes="caption" Text="NEXT" VerticalAlignment="Center" Foreground="{StaticResource NextUp}" />
-                            <TextBlock x:Name="NextTitle" Text="—" TextTrimming="CharacterEllipsis" />
+                            <Border x:Name="NextTrackBadge" Classes="badge" VerticalAlignment="Center">
+                                <TextBlock Text="NEXT" />
+                            </Border>
+                            <TextBlock x:Name="NextTitle" Text="—" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         </StackPanel>
                         <!-- The presenter's notes from the daily playlists: the item on air's, then the next one's -->
                         <Border x:Name="NoteBox" IsVisible="False" Background="#2A2412" BorderBrush="#F5A524" BorderThickness="3,0,0,0"
@@ -399,7 +401,7 @@
                         </WrapPanel>
                     </Grid>
 
-                    <Grid x:Name="PlaylistHeader" DockPanel.Dock="Top" ColumnDefinitions="10,48,28,*,104,72,70,78,105" Margin="8,0,8,4">
+                    <Grid x:Name="PlaylistHeader" DockPanel.Dock="Top" ColumnDefinitions="10,54,28,*,104,72,70,78,105" Margin="8,0,8,4">
                         <TextBlock Grid.Column="1" Classes="caption" Text="#" />
                         <TextBlock Grid.Column="3" Classes="caption" Text="TITLE" />
                         <TextBlock Grid.Column="4" Classes="caption" Text="START" HorizontalAlignment="Right" />
@@ -433,7 +435,7 @@
                                                    ToolTip.Tip="{Binding PlaylistMarker}" Margin="0,0,8,0" VerticalAlignment="Center" />
                                         <Border Grid.Column="1" Classes="hour-line" />
                                     </Grid>
-                                    <Grid ColumnDefinitions="10,48,28,*,104,72,70,78,105" Classes="playlist-row" Loaded="PlaylistRowLayout_Loaded"
+                                    <Grid ColumnDefinitions="10,54,28,*,104,72,70,78,105" Classes="playlist-row" Loaded="PlaylistRowLayout_Loaded"
                                           Classes.playing="{Binding IsPlaying}"
                                           Classes.next="{Binding IsNext}"
                                           Classes.played="{Binding IsPlayed}"
@@ -448,7 +450,13 @@
                                                 Margin="-8,-5" CornerRadius="4" BorderThickness="2" BorderBrush="{StaticResource Accent}"
                                                 Background="#334C8DFF" />
                                         <Border Classes="row-marker" HorizontalAlignment="Left" />
-                                        <TextBlock Grid.Column="1" Classes="muted digits" Text="{Binding NumberText}" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+                                            <TextBlock Classes="muted digits" Text="{Binding RowNumberText}" VerticalAlignment="Center" />
+                                            <Border IsVisible="{Binding HasDeck}" Background="{Binding DeckBackground}"
+                                                    MinWidth="14" Padding="2,1" CornerRadius="3">
+                                                <TextBlock Text="{Binding DeckLetter}" FontSize="10" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
+                                            </Border>
+                                        </StackPanel>
                                         <Panel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
                                             <PathIcon Classes="kind music" Data="{StaticResource IconMusic}" IsVisible="{Binding ShowMusicIcon}" ToolTip.Tip="{x:Static app:Strings.Music}" />
                                             <!-- MANUAL: put this song on air now; the song on air fades out -->

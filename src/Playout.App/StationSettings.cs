@@ -199,15 +199,31 @@ public sealed class StationStore(LibraryDb db, long? station = null)
     }
 
     /// <summary>Edits one cart file, preserving concurrent edits to other slots and station settings.</summary>
-    public bool SetCartFile(string wall, int index, string? before, string? path, StationSettings fallback, string by)
+    public bool SetCartFile(string wall, int index, string? before, string? path, StationSettings fallback, string by) =>
+        UpdateCart(wall, index, fallback, by, cart =>
+        {
+            if (cart.Path != before) return false;
+            cart.Path = path;
+            cart.Marker = null;
+            return true;
+        });
+
+    public bool SetCartMarker(string wall, int index, string path, string? before, string? marker, StationSettings fallback, string by) =>
+        UpdateCart(wall, index, fallback, by, cart =>
+        {
+            if (cart.Path != path || cart.Marker != before) return false;
+            cart.Marker = marker;
+            return true;
+        });
+
+    bool UpdateCart(string wall, int index, StationSettings fallback, string by, Func<CartItem, bool> update)
     {
         for (int attempt = 0; attempt < 3; attempt++)
         {
             var (settings, version) = Load();
             settings ??= fallback.Clone();
             var cart = settings.Cartwalls.FirstOrDefault(p => p.Name == wall)?.Carts.ElementAtOrDefault(index);
-            if (cart == null || cart.Path != before) return false;
-            cart.Path = path;
+            if (cart == null || !update(cart)) return false;
             try { Save(settings, version, by); return true; }
             catch (ScheduleStore.ChangedException) { /* Reload before retrying against the newer version. */ }
         }

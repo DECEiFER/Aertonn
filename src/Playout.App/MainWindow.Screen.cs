@@ -35,12 +35,16 @@ public sealed class ScreenSettings
     public bool PlaylistArtistFirst { get; set; }
     public int PlaylistArtistFontSize { get; set; } = 12;
     public bool PlaylistBoldArtist { get; set; }
+    public int PlaylistTitleFontSize { get; set; } = 14;
+    public bool PlaylistBoldTitle { get; set; }
     public bool HidePlaylistStart { get; set; }
     public bool HidePlaylistEta { get; set; }
     public bool HidePlaylistLength { get; set; }
     public bool HidePlaylistIntro { get; set; }
     public bool HidePlaylistBitrate { get; set; }
     public int DeckEndWarningSeconds { get; set; }
+    public int DeckUrgentEndWarningSeconds { get; set; }
+    public int DeckEndWarningMinLengthSeconds { get; set; }
     public int DeckIntroWarningSeconds { get; set; }
     /// <summary>A red ON AIR / MIC LIVE sign while the mic is open or a live show or input is on air.</summary>
     public bool OnAirSign { get; set; } = true;
@@ -155,15 +159,20 @@ public partial class MainWindow
     {
         var screen = _settings.Screen;
         if (status.State != PlayerState.Playing || status.Current is not { IsOpenEnded: false } track) return null;
-        // A low-frequency pulse, with a solid outline when reduced motion is selected.
-        if (!screen.ReduceWaveformMotion && Environment.TickCount64 / 500 % 2 != 0) return null;
-        double end = Math.Min(track.End, status.Length);
+        double end = status.EffectiveEnd;
         double remaining = end - status.Position;
-        if (remaining > 0 && remaining <= screen.DeckEndWarningSeconds) return DeckEndWarning;
+        if (remaining > 0 && end - track.Start >= screen.DeckEndWarningMinLengthSeconds)
+        {
+            if (remaining <= screen.DeckUrgentEndWarningSeconds) return Pulse(250, DeckEndWarning);
+            if (remaining <= screen.DeckEndWarningSeconds) return Pulse(500, DeckEndWarning);
+        }
         if (track.Cues?.NextIntro(status.Position, end) is { } intro &&
             intro.At - status.Position <= screen.DeckIntroWarningSeconds)
-            return Controls.WaveformView.IntroBrush(intro.Number);
+            return Pulse(500, Controls.WaveformView.IntroBrush(intro.Number));
         return null;
+
+        IBrush? Pulse(int milliseconds, IBrush brush) =>
+            screen.ReduceWaveformMotion || Environment.TickCount64 / milliseconds % 2 == 0 ? brush : null;
     }
 
     void SetDeckWaveformWindow(double seconds)

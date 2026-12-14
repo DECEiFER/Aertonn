@@ -924,6 +924,11 @@
                                 <Label Target="{Binding #PlaylistArtistSizeBox}" Content="Artist font size" VerticalAlignment="Center" />
                                 <NumericUpDown x:Name="PlaylistArtistSizeBox" Minimum="10" Maximum="22" Increment="1" FormatString="0" Width="100" />
                             </WrapPanel>
+                            <CheckBox x:Name="PlaylistTitleBoldBox" Content="Bold title" />
+                            <WrapPanel ItemSpacing="8" LineSpacing="6">
+                                <Label Target="{Binding #PlaylistTitleSizeBox}" Content="Title font size" VerticalAlignment="Center" />
+                                <NumericUpDown x:Name="PlaylistTitleSizeBox" Minimum="10" Maximum="22" Increment="1" FormatString="0" Width="100" />
+                            </WrapPanel>
                         </StackPanel>
                         <StackPanel Classes="station">
                             <TextBlock Classes="label" Text="Daily playlists" />
@@ -1012,13 +1017,17 @@
                             <NumericUpDown x:Name="DeckWaveformWindowBox" Grid.Row="1" Grid.Column="1" Increment="1" FormatString="0" />
                         </Grid>
                         <CheckBox x:Name="StatusPanelBox" Content="Status lamps as a panel under the deck, each with what it is doing (off: small lights in the status bar, as usual)" />
-                        <Grid ColumnDefinitions="Auto,128" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="6">
-                            <Label Target="{Binding #DeckEndWarningBox}" Content="Ending outline warning (seconds)" VerticalAlignment="Center" />
+                        <Grid ColumnDefinitions="Auto,128" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="6">
+                            <Label Target="{Binding #DeckEndWarningBox}" Content="First ending warning (seconds remaining)" VerticalAlignment="Center" />
                             <NumericUpDown Grid.Column="1" x:Name="DeckEndWarningBox" Minimum="0" Maximum="300" Increment="1" FormatString="0" />
-                            <Label Grid.Row="1" Target="{Binding #DeckIntroWarningBox}" Content="Intro outline warning (seconds)" VerticalAlignment="Center" />
-                            <NumericUpDown Grid.Row="1" Grid.Column="1" x:Name="DeckIntroWarningBox" Minimum="0" Maximum="300" Increment="1" FormatString="0" />
+                            <Label Grid.Row="1" Target="{Binding #DeckUrgentEndWarningBox}" Content="Fast ending warning (seconds remaining)" VerticalAlignment="Center" />
+                            <NumericUpDown Grid.Row="1" Grid.Column="1" x:Name="DeckUrgentEndWarningBox" Minimum="0" Maximum="300" Increment="1" FormatString="0" />
+                            <Label Grid.Row="2" Target="{Binding #DeckWarningMinimumBox}" Content="Minimum track length for ending warnings (seconds)" VerticalAlignment="Center" />
+                            <NumericUpDown Grid.Row="2" Grid.Column="1" x:Name="DeckWarningMinimumBox" Minimum="0" Maximum="3600" Increment="1" FormatString="0" />
+                            <Label Grid.Row="3" Target="{Binding #DeckIntroWarningBox}" Content="Intro outline warning (seconds)" VerticalAlignment="Center" />
+                            <NumericUpDown Grid.Row="3" Grid.Column="1" x:Name="DeckIntroWarningBox" Minimum="0" Maximum="300" Increment="1" FormatString="0" />
                         </Grid>
-                        <TextBlock Classes="note" Text="Zero turns off the warning. Reduce waveform motion keeps the warning outline steady." />
+                        <TextBlock Classes="note" Text="Set a warning to 0 to turn it off. A minimum length of 0 includes every track. Reduce waveform motion keeps the outline steady." />
                         <StackPanel>
                             <TextBlock Classes="label" Text="Lamps shown" />
                             <WrapPanel x:Name="LampBoxes" ItemSpacing="14" LineSpacing="6" />

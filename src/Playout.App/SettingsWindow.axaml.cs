@@ -1182,12 +1182,16 @@ public partial class SettingsWindow : PageWindow
         PlaylistArtistFirstBox.IsChecked = screen.PlaylistArtistFirst;
         PlaylistArtistBoldBox.IsChecked = screen.PlaylistBoldArtist;
         PlaylistArtistSizeBox.Value = Math.Clamp(screen.PlaylistArtistFontSize, 10, 22);
+        PlaylistTitleBoldBox.IsChecked = screen.PlaylistBoldTitle;
+        PlaylistTitleSizeBox.Value = Math.Clamp(screen.PlaylistTitleFontSize, 10, 22);
         PlaylistStartBox.IsChecked = !screen.HidePlaylistStart;
         PlaylistEtaBox.IsChecked = !screen.HidePlaylistEta;
         PlaylistLengthBox.IsChecked = !screen.HidePlaylistLength;
         PlaylistIntroBox.IsChecked = !screen.HidePlaylistIntro;
         PlaylistBitrateBox.IsChecked = !screen.HidePlaylistBitrate;
         DeckEndWarningBox.Value = Math.Clamp(screen.DeckEndWarningSeconds, 0, 300);
+        DeckUrgentEndWarningBox.Value = Math.Clamp(screen.DeckUrgentEndWarningSeconds, 0, 300);
+        DeckWarningMinimumBox.Value = Math.Clamp(screen.DeckEndWarningMinLengthSeconds, 0, 3600);
         DeckIntroWarningBox.Value = Math.Clamp(screen.DeckIntroWarningSeconds, 0, 300);
         foreach (var (id, name) in MainWindow.LampIds)
         {
@@ -1210,12 +1214,16 @@ public partial class SettingsWindow : PageWindow
         PlaylistArtistFirst = PlaylistArtistFirstBox.IsChecked == true,
         PlaylistBoldArtist = PlaylistArtistBoldBox.IsChecked == true,
         PlaylistArtistFontSize = (int)(PlaylistArtistSizeBox.Value ?? 12),
+        PlaylistBoldTitle = PlaylistTitleBoldBox.IsChecked == true,
+        PlaylistTitleFontSize = (int)(PlaylistTitleSizeBox.Value ?? 14),
         HidePlaylistStart = PlaylistStartBox.IsChecked != true,
         HidePlaylistEta = PlaylistEtaBox.IsChecked != true,
         HidePlaylistLength = PlaylistLengthBox.IsChecked != true,
         HidePlaylistIntro = PlaylistIntroBox.IsChecked != true,
         HidePlaylistBitrate = PlaylistBitrateBox.IsChecked != true,
         DeckEndWarningSeconds = (int)(DeckEndWarningBox.Value ?? 0),
+        DeckUrgentEndWarningSeconds = (int)(DeckUrgentEndWarningBox.Value ?? 0),
+        DeckEndWarningMinLengthSeconds = (int)(DeckWarningMinimumBox.Value ?? 0),
         DeckIntroWarningSeconds = (int)(DeckIntroWarningBox.Value ?? 0),
         HiddenLamps = _lampBoxes.Where(b => b.Value.IsChecked != true).Select(b => b.Key).ToList(),
     };

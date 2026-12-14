@@ -481,6 +481,7 @@ public sealed class CartwallPage
 public sealed class CartItem
 {
     public string? Path { get; set; }
+    public string? Marker { get; set; }
     public string? Color { get; set; }
     public string? Icon { get; set; }
 }

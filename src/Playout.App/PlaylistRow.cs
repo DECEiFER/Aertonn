@@ -67,23 +67,25 @@ public sealed class PlaylistRow : INotifyPropertyChanged
     public IBrush? OnAirBackground { get => _onAirBackground; internal set => Set(ref _onAirBackground, value); }
     IBrush? _playlistBackground;
     public IBrush? PlaylistBackground { get => _playlistBackground; internal set => Set(ref _playlistBackground, value); }
-    bool _artistFirst, _boldArtist;
-    int _artistSize = 12;
+    bool _artistFirst, _boldArtist, _boldTitle;
+    int _artistSize = 12, _titleSize = 14;
     bool ArtistOnTop => _artistFirst && !IsPreview && !IsTimed && !IsCommercial && !Track.IsStream &&
         !string.IsNullOrWhiteSpace(Track.Artist);
     public string PrimaryText => ArtistOnTop ? Track.Artist : Title;
     public string SecondaryText => ArtistOnTop ? Title : Artist;
     public bool HasSecondaryText => !string.IsNullOrWhiteSpace(SecondaryText);
-    public double PrimaryFontSize => ArtistOnTop ? _artistSize : 14;
-    public double SecondaryFontSize => ArtistOnTop ? 14 : _artistSize;
-    public FontWeight PrimaryFontWeight => ArtistOnTop && _boldArtist ? FontWeight.Bold : IsPlaying ? FontWeight.SemiBold : FontWeight.Normal;
-    public FontWeight SecondaryFontWeight => !ArtistOnTop && _boldArtist ? FontWeight.Bold : FontWeight.Normal;
+    public double PrimaryFontSize => ArtistOnTop ? _artistSize : _titleSize;
+    public double SecondaryFontSize => ArtistOnTop ? _titleSize : _artistSize;
+    public FontWeight PrimaryFontWeight => (ArtistOnTop ? _boldArtist : _boldTitle)
+        ? FontWeight.Bold : IsPlaying ? FontWeight.SemiBold : FontWeight.Normal;
+    public FontWeight SecondaryFontWeight => (ArtistOnTop ? _boldTitle : _boldArtist) ? FontWeight.Bold : FontWeight.Normal;
 
     internal void ApplyTextLayout(ScreenSettings settings)
     {
-        int size = Math.Clamp(settings.PlaylistArtistFontSize, 10, 22);
-        if (_artistFirst == settings.PlaylistArtistFirst && _boldArtist == settings.PlaylistBoldArtist && _artistSize == size) return;
-        (_artistFirst, _boldArtist, _artistSize) = (settings.PlaylistArtistFirst, settings.PlaylistBoldArtist, size);
+        var layout = (settings.PlaylistArtistFirst, settings.PlaylistBoldArtist, settings.PlaylistBoldTitle,
+            Math.Clamp(settings.PlaylistArtistFontSize, 10, 22), Math.Clamp(settings.PlaylistTitleFontSize, 10, 22));
+        if ((_artistFirst, _boldArtist, _boldTitle, _artistSize, _titleSize) == layout) return;
+        (_artistFirst, _boldArtist, _boldTitle, _artistSize, _titleSize) = layout;
         TextLayoutChanged();
     }
 
@@ -156,10 +158,15 @@ public sealed class PlaylistRow : INotifyPropertyChanged
             if (_number == value) return;
             Set(ref _number, value);
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NumberText)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RowNumberText)));
         }
     }
     /// <summary>The number shown: none for a scheduled preview (it isn't in the playlist yet).</summary>
     public string NumberText => IsPreview ? "" : _deck is { } deck ? $"{_number} {(char)('A' + deck)}" : _number.ToString();
+    public string RowNumberText => IsPreview ? "" : _number.ToString();
+    public string DeckLetter => _deck is { } deck ? ((char)('A' + deck)).ToString() : "";
+    public bool HasDeck => !IsPreview && _deck != null;
+    public IBrush? DeckBackground => _deck is { } deck ? DeckLook.Deck(deck) : null;
 
     int? _deck;
     public int? Deck
@@ -169,7 +176,8 @@ public sealed class PlaylistRow : INotifyPropertyChanged
         {
             if (_deck == value) return;
             _deck = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NumberText)));
+            foreach (var name in new[] { nameof(NumberText), nameof(DeckLetter), nameof(HasDeck), nameof(DeckBackground) })
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }
     }
 

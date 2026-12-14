@@ -23,7 +23,12 @@ public partial class DeckPlayerView : UserControl
         OverviewWave.SeekRequested += Seek;
     }
 
-    internal void SetLabel(string label) => DeckLabel.Text = label;
+    internal void SetLabel(int deck)
+    {
+        DeckLabel.Text = ((char)('A' + deck)).ToString();
+        DeckBadge.Background = DeckLook.Deck(deck);
+        ToolTip.SetTip(DeckBadge, L.F("DECK {0}", DeckLabel.Text));
+    }
 
     internal double WaveformWindowSeconds { set => ScrollingWave.WindowSeconds = value; }
 
@@ -78,14 +83,18 @@ public partial class DeckPlayerView : UserControl
 
         _isCurrent = status?.IsCurrent == true;
         _warning = _isCurrent ? warning : null;
-        StateLabel.Text = status switch
+        (string label, IBrush? badge) = status switch
         {
-            { State: PlayerState.Paused } => L.T("PAUSED"),
-            { IsCurrent: true } => L.T("ON AIR"),
-            not null => L.T("PLAYING OUT"),
-            _ when queued != null => next ? L.T("NEXT") : L.T("QUEUED"),
-            _ => "",
+            { State: PlayerState.Paused } => (L.T("PAUSED"), DeckLook.Paused),
+            { IsCurrent: true } => (L.T("ON AIR"), DeckLook.OnAir),
+            not null => (L.T("PLAYING OUT"), DeckLook.PlayingOut),
+            _ when queued != null && next => (L.T("NEXT"), DeckLook.Next),
+            _ when queued != null => (L.T("QUEUED"), DeckLook.Queued),
+            _ => ("", null),
         };
+        StateLabel.Text = label;
+        StateBadge.Background = badge;
+        StateBadge.IsVisible = badge != null;
         UpdateBorder();
         TrackTitle.Text = track?.Title ?? L.T("Empty deck");
         TrackArtist.Text = string.IsNullOrWhiteSpace(track?.Artist) ? " " : track.Artist;

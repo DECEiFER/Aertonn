@@ -6,8 +6,13 @@
     <Border x:Name="Frame" Background="Transparent" BorderBrush="#343A46" BorderThickness="1" CornerRadius="6" Padding="8,6">
         <Grid x:Name="DeckLayout" RowDefinitions="Auto,Auto,Auto,74,20" RowSpacing="4" ClipToBounds="True">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
-                <TextBlock x:Name="DeckLabel" Classes="caption" FontWeight="Bold" />
-                <TextBlock Grid.Column="1" x:Name="StateLabel" Classes="caption" TextTrimming="CharacterEllipsis" />
+                <Border x:Name="DeckBadge" CornerRadius="3" Padding="6,2" VerticalAlignment="Center">
+                    <TextBlock x:Name="DeckLabel" FontSize="11" FontWeight="Bold" Foreground="White" />
+                </Border>
+                <Border Grid.Column="1" x:Name="StateBadge" CornerRadius="3" Padding="6,2"
+                        VerticalAlignment="Center" HorizontalAlignment="Left">
+                    <TextBlock x:Name="StateLabel" FontSize="11" FontWeight="Bold" Foreground="White" TextTrimming="CharacterEllipsis" />
+                </Border>
                 <TextBlock Grid.Column="2" x:Name="TimeLabel" Classes="digits" FontWeight="SemiBold" />
             </Grid>
             <TextBlock Grid.Row="1" x:Name="TrackTitle" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
