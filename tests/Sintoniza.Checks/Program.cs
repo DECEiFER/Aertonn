@@ -375,6 +375,23 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     Check(LibraryScanner.Scan(db, [pendingFolder], analyzeCues: true).Added == 1 &&
         db.CueChanges(null).Any(c => c.Path == SharedPaths.ToLibrary(bulk) && c.Cues is { Auto: true, CueIn: > 0.9 }),
         "an explicit folder import analyzes newly imported files");
+    var changed = Audio.SilentEdges(Path.Combine(pendingFolder, "changed.wav"), seconds: 26);
+    LibraryScanner.ScanFile(db, changed, analyzeCues: false);
+    File.SetLastWriteTimeUtc(changed, File.GetLastWriteTimeUtc(changed).AddSeconds(10));
+    var renamed = Audio.SilentEdges(Path.Combine(pendingFolder, "moved.wav"), seconds: 26);
+    LibraryScanner.ScanFile(db, renamed, analyzeCues: false);
+    var moved = Path.Combine(Directory.CreateDirectory(Path.Combine(pendingFolder, "subfolder")).FullName, Path.GetFileName(renamed));
+    File.Move(renamed, moved);
+    var hot = Audio.SilentEdges(Path.Combine(pendingFolder, "hot-folder.wav"), seconds: 26);
+    var saved = new CuePoints(CueIn: 0.4, Mix: 19, CueOut: 23);
+    db.SetCues(SharedPaths.ToLibrary(single), saved);
+    File.SetLastWriteTimeUtc(single, File.GetLastWriteTimeUtc(single).AddSeconds(10));
+    var watched = LibraryScanner.Scan(db, [pendingFolder], analyzeCues: true, cueNewTracksOnly: true);
+    Check(watched is { Added: 1, Updated: 2, Moved: 1 } &&
+        db.GetCues(SharedPaths.ToLibrary(hot), includeAuto: true) is { Auto: true, CueIn: > 0.9 and < 1.1 } &&
+        db.GetCues(SharedPaths.ToLibrary(single), includeAuto: true) == saved &&
+        new[] { pending, changed, moved }.All(file => db.GetCues(SharedPaths.ToLibrary(file), includeAuto: true).IsEmpty),
+        "hot-folder scans cue newly inserted tracks and preserve existing cues or blanks, even after an edit or move");
     Check(!db.TrySetMissingCues(SharedPaths.ToLibrary(bulk), new CuePoints(Intro: 5)) &&
         db.TrySetMissingCues(SharedPaths.ToLibrary(pending), new CuePoints(Intro: 5)),
         "a no-overwrite cue batch keeps existing automatic cues and can fill missing ones");

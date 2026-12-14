@@ -326,7 +326,8 @@ sealed class LibraryService
         });
         try
         {
-            var r = await Task.Run(() => LibraryScanner.Scan(db, folders, progress, token));
+            var r = await Task.Run(() => LibraryScanner.Scan(db, folders, progress, token,
+                analyzeCues: true, cueNewTracksOnly: true));
             // Folders given a category: the songs found there that have none yet get it. The deepest folders first, so
             // Music/80s gives its songs 80s before Music gives the rest of them Music.
             int recategorised = await Task.Run(() =>

@@ -45,8 +45,9 @@ public static class LibraryScanner
     sealed record Read(FileInfoRow File, string Title, string Artist, string Album, string Genre, int? Year, string? Isrc,
         double Duration, bool HasTags);
 
+    /// <param name="cueNewTracksOnly">When analyzing cues, only analyze tracks inserted by this scan.</param>
     public static ScanResult Scan(LibraryDb db, IEnumerable<string> folders, IProgress<ScanProgress>? progress = null,
-        CancellationToken cancel = default, bool analyzeCues = false)
+        CancellationToken cancel = default, bool analyzeCues = false, bool cueNewTracksOnly = false)
     {
         var started = DateTime.UtcNow;
         using var c = db.Connect();
@@ -108,8 +109,8 @@ public static class LibraryScanner
 
         // 2. Read new and changed files, a batch at a time, and write each batch in one transaction.
         int added = 0, updated = 0, moved = 0, noTags = 0, read = 0;
-        int cuesAnalyzed = 0, cuesToAnalyze = toRead.Count;
-        var cueThresholds = analyzeCues && cuesToAnalyze > 0 ? db.GetCueThresholds() : null;
+        int cuesAnalyzed = 0;
+        var cueThresholds = analyzeCues && toRead.Count > 0 ? db.GetCueThresholds() : null;
         bool cancelled = false;
         try
         {
@@ -120,6 +121,7 @@ public static class LibraryScanner
                 Parallel.For(0, chunk.Length, new ParallelOptions { MaxDegreeOfParallelism = Readers, CancellationToken = cancel },
                     i => results[i] = ReadFile(chunk[i]));
 
+                var newTracks = analyzeCues && cueNewTracksOnly ? new List<FileInfoRow>() : null;
                 using var tx = c.BeginTransaction();
                 foreach (var r in results)
                 {
@@ -136,20 +138,33 @@ public static class LibraryScanner
                     }
                     else
                     {
-                        Insert(db, c, tx, r, TrackClassifier.Classify(r.File.Path) switch
+                        bool inserted = Insert(db, c, tx, r, TrackClassifier.Classify(r.File.Path) switch
                         {
                             TrackKind.Jingle => jingles,
                             TrackKind.Commercial => ads,
                             _ => null,
                         });
-                        added++;
+                        if (inserted)
+                        {
+                            added++;
+                            newTracks?.Add(r.File);
+                        }
                     }
                 }
                 tx.Commit();
                 read += chunk.Length;
                 progress?.Report(new ScanProgress(seen.Count, toRead.Count, read));
-                if (analyzeCues)
-                    foreach (var r in results) AnalyzeCues(r.File);
+                if (!analyzeCues || newTracks is { Count: 0 }) continue;
+                IEnumerable<FileInfoRow> cueFiles = newTracks is { } insertedTracks ? insertedTracks : results.Select(r => r.File);
+                int cuesToAnalyze = newTracks == null ? toRead.Count : cuesAnalyzed + newTracks.Count;
+                progress?.Report(new ScanProgress(seen.Count, toRead.Count, read, cuesToAnalyze, cuesAnalyzed));
+                foreach (var file in cueFiles)
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    AnalyzeImportedCues(db, file, cueThresholds);
+                    cuesAnalyzed++;
+                    progress?.Report(new ScanProgress(seen.Count, toRead.Count, read, cuesToAnalyze, cuesAnalyzed));
+                }
             }
         }
         catch (OperationCanceledException)
@@ -178,15 +193,6 @@ public static class LibraryScanner
         }
 
         return new ScanResult(added, updated, moved, removed, unchanged, noTags, tooLong, skipped, DateTime.UtcNow - started, cancelled);
-
-        void AnalyzeCues(FileInfoRow file)
-        {
-            cancel.ThrowIfCancellationRequested();
-            if (cuesAnalyzed == 0) progress?.Report(new ScanProgress(seen.Count, toRead.Count, read, cuesToAnalyze));
-            AnalyzeImportedCues(db, file, cueThresholds);
-            cuesAnalyzed++;
-            progress?.Report(new ScanProgress(seen.Count, toRead.Count, read, cuesToAnalyze, cuesAnalyzed));
-        }
 
         // A new file that is a vanished one moved or renamed: same size and file name, or same size, artist and title.
         long? TakeMoved(Read r)
@@ -340,16 +346,16 @@ public static class LibraryScanner
     }
 
     /// <summary>Adds a file. If another studio's scan added it a moment ago (a shared library), theirs is kept.</summary>
-    static void Insert(LibraryDb db, DbConnection c, DbTransaction tx, Read r, long? categoryId)
+    static bool Insert(LibraryDb db, DbConnection c, DbTransaction tx, Read r, long? categoryId)
     {
         string now = LibraryDb.Now();
-        c.Execute($"""
+        return c.Execute($"""
             {(db.IsMySql ? "INSERT IGNORE" : "INSERT OR IGNORE")} INTO tracks (path, file_size, file_modified, title, artist, album, genre, year, isrc, duration,
                                 category_id, added_at, updated_at, search)
             SELECT @Path, @Size, @Modified, @Title, @Artist, @Album, @Genre, @Year, @Isrc, @Duration,
                    @categoryId, @now, @now, @search
             WHERE NOT EXISTS (SELECT 1 FROM excluded_tracks WHERE {db.PathIs("path", "@Path")})
-            """, Args(r, now, new { categoryId }), tx);
+            """, Args(r, now, new { categoryId }), tx) == 1;
     }
 
     /// <summary>New file details and tags; category, attributes and history stay.</summary>
