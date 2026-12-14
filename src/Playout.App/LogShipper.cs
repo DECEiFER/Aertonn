@@ -160,6 +160,9 @@ sealed class LogShipper : IDisposable
             "Could not connect to {0} ({1}); check host, port, mount and password", "Encoder start failed: {0}", "Cart failed: {0} ({1})",
             "Skipped {0}: {1}", "Stream: no sound from the sound card; the stream goes on without it",
             "Download failed: {0}: {1}",
+            "Audio buffer underrun on source: {0}", "Audio buffer underrun on output: {0}",
+            "Audio buffer underrun feeding the stream ({0})", "Audio buffer overrun feeding the stream: {0:0} ms dropped",
+            "Audio output device stopped unexpectedly: {0}",
         ];
         static string Before(string text) => text.IndexOf('{') is var i and > 0 ? text[..i] : text;
         return literal.Concat(keys.Select(Before)).Concat(keys.Select(k => Before(L.T(k)))).Where(m => m.Trim().Length > 3).Distinct().ToArray();

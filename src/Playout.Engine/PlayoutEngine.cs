@@ -48,6 +48,7 @@ public sealed class PlayoutEngine : IDisposable
     readonly SyncProcedure _crossfadeSync;
     readonly SyncProcedure _endSync;
     readonly SyncProcedure _cueOutSync;
+    readonly SyncProcedure _sourceStallSync;
     readonly DSPProcedure _gainDsp;
 
     readonly AudioGraph _graph;
@@ -218,7 +219,7 @@ public sealed class PlayoutEngine : IDisposable
         AudioGraph.ConfigurePlaybackBuffer(audioBufferMs);
         _cues = cues;
         _loudnessStore = loudness ?? new LoudnessStore(Path.Combine(Path.GetTempPath(), "radio-playout-loudness.txt"));
-        _graph = new AudioGraph(forceDevice);
+        _graph = new AudioGraph(forceDevice, (device, kind) => Post(() => ReportOutputEvent(device, kind)));
         try { _graph.Apply(routing); }
         catch
         {
@@ -232,6 +233,12 @@ public sealed class PlayoutEngine : IDisposable
         _crossfadeSync = (sync, channel, _, _) => Post(() => OnCrossfadePoint(channel, sync));
         _endSync = (_, channel, _, _) => Post(() => OnTrackEnd(channel));
         _cueOutSync = (sync, channel, _, _) => Post(() => OnCueOut(channel, sync));
+        _sourceStallSync = (_, channel, data, _) => Post(() =>
+        {
+            if (_current is not { } deck || deck.Handle != channel) return;
+            Emit(data == 0 ? L.F("Audio buffer underrun on source: {0}", deck.Track.Display)
+                : L.F("Audio source resumed: {0}", deck.Track.Display));
+        });
         _gainDsp = ApplyGain;
 
         _thread = new Thread(Run) { Name = "PlayoutEngine", IsBackground = true, Priority = ThreadPriority.AboveNormal };
@@ -240,6 +247,18 @@ public sealed class PlayoutEngine : IDisposable
 
     public static IReadOnlyList<AudioDevice> GetOutputDeviceChoices() => AudioDevice.Enumerate(false).Select(choice => choice.Device).ToArray();
     public static IReadOnlyList<string> GetOutputDevices() => AudioGraph.DeviceNames();
+
+    void ReportOutputEvent(int device, AudioOutputEvent kind)
+    {
+        string name = Bass.GetDeviceInfo(device, out var info) ? info.Name : device.ToString();
+        Emit(kind switch
+        {
+            AudioOutputEvent.Stalled => L.F("Audio buffer underrun on output: {0}", name),
+            AudioOutputEvent.Resumed => L.F("Audio output resumed: {0}", name),
+            AudioOutputEvent.DeviceLost => L.F("Audio output device stopped unexpectedly: {0}", name),
+            _ => L.F("Audio output format changed: {0}", name),
+        });
+    }
 
     readonly object _previewRouting = new();
     PreviewPlayer? _offAirPreview;
@@ -1977,6 +1996,7 @@ public sealed class PlayoutEngine : IDisposable
 
         // For a stream, End means the connection dropped.
         BassMix.ChannelSetSync(handle, SyncFlags.End | SyncFlags.Mixtime, 0, _endSync);
+        if (!track.IsPause) BassMix.ChannelSetSync(handle, SyncFlags.Stalled | SyncFlags.Mixtime, 0, _sourceStallSync);
         double gainDb = GainFor(track.Path, track.IsStream);
         SetGain(handle, gainDb);
         var deck = (track.IsStream ? ArmStream(handle, track) : new Deck(handle, track, length, 0, 0, null)) with

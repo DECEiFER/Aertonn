@@ -34,6 +34,9 @@ sealed class StreamKeeper : IDisposable
     readonly int _dspHandle;
     long _lastFed = Environment.TickCount64; // when the card last sent sound (Volatile)
     bool _starved = true;                 // waiting for the buffer to fill (at the start, and after a stall)
+    int _underruns;
+    long _discardedFrames;
+    long _nextBufferReport;
     float[] _scratch = new float[Rate];   // the card's block (card thread, under _lock)
     float[] _block = new float[Rate];     // what the encoder gets (keeper thread)
     float[] _rest = new float[Rate];      // from the fallback file (keeper thread)
@@ -232,6 +235,8 @@ sealed class StreamKeeper : IDisposable
                 if (_scratch.Length < frames * 2) _scratch = new float[frames * 2];
                 Marshal.Copy(buffer, _scratch, 0, frames * 2);
                 int skip = Math.Max(0, frames - Frames); // more than the buffer holds at once: only its end
+                int discarded = skip + Math.Max(0, _count + frames - skip - Frames);
+                if (discarded > 0) Interlocked.Add(ref _discardedFrames, discarded);
                 for (int i = skip; i < frames; i++)
                 {
                     if (_count == Frames) { _read = (_read + 1) % Frames; _count--; } // full: the oldest goes
@@ -266,7 +271,11 @@ sealed class StreamKeeper : IDisposable
                 }
                 _read = (_read + take) % Frames;
                 _count -= take;
-                if (take < frames) _starved = true;
+                if (take < frames && !_starved)
+                {
+                    Interlocked.Increment(ref _underruns);
+                    _starved = true;
+                }
             }
             Array.Clear(_block, take * 2, (frames - take) * 2);
             bool fallback = false;
@@ -325,6 +334,19 @@ sealed class StreamKeeper : IDisposable
     /// <summary>A stall said in the log once, when it starts and when the card plays again (only while streaming).</summary>
     void Report()
     {
+        long now = Environment.TickCount64;
+        if (now >= _nextBufferReport)
+        {
+            _nextBufferReport = now + 1000;
+            int underruns = Interlocked.Exchange(ref _underruns, 0);
+            long discarded = Interlocked.Exchange(ref _discardedFrames, 0);
+            if (_streaming())
+            {
+                if (underruns > 0) _log(L.F("Audio buffer underrun feeding the stream ({0})", underruns));
+                if (discarded > 0) _log(L.F("Audio buffer overrun feeding the stream: {0:0} ms dropped", discarded * 1000.0 / Rate));
+            }
+        }
+
         double stalled = Stalled;
         if (stalled > 0 && _stalledSince == 0)
         {

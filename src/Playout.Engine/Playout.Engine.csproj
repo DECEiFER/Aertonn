@@ -13,6 +13,7 @@
     <PackageReference Include="TagLibSharp" Version="2.3.0" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Sintoniza.Checks" />
     <EmbeddedResource Include="Models/vocal-intro.onnx" LogicalName="Aertonn.VocalIntro.onnx" />
     <None Update="Models/SVAD-LICENSE.txt;Models/SVAD-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

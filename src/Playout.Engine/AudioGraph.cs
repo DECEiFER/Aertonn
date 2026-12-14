@@ -24,6 +24,8 @@ public sealed record AudioRouting(OutputRoute Music, OutputRoute Carts, OutputRo
     public static AudioRouting Default => new(new OutputRoute(), new OutputRoute(), new OutputRoute());
 }
 
+internal enum AudioOutputEvent { Stalled, Resumed, DeviceLost, FormatChanged }
+
 /// <summary>
 /// The mixing graph:
 /// <code>
@@ -59,6 +61,10 @@ sealed class AudioGraph
     readonly MusicChannel?[] _music = new MusicChannel?[DeckOutputs.Count + 1];
     readonly int _cartOut, _cartProg;
     readonly int? _forcedDevice;
+    // ManagedBass 4.0.2 does not name these native BASS sync types.
+    const SyncFlags DeviceFailSync = (SyncFlags)14;
+    const SyncFlags DeviceFormatSync = (SyncFlags)15;
+    readonly SyncProcedure? _outputStall, _outputFail, _outputFormat;
 
     // One stable mixer per physical device, shared by every route on that device.
     readonly Dictionary<int, (int Mixer, int Channels)> _outputs = new();
@@ -83,9 +89,16 @@ sealed class AudioGraph
         Bass.Configure(Configuration.PlaybackBufferLength, buffer);
     }
 
-    public AudioGraph(int? forcedDevice)
+    public AudioGraph(int? forcedDevice, Action<int, AudioOutputEvent>? reportOutputEvent = null)
     {
         _forcedDevice = forcedDevice;
+        if (reportOutputEvent != null)
+        {
+            _outputStall = (_, _, data, user) => reportOutputEvent(user.ToInt32(),
+                data == 0 ? AudioOutputEvent.Stalled : AudioOutputEvent.Resumed);
+            _outputFail = (_, _, _, user) => reportOutputEvent(user.ToInt32(), AudioOutputEvent.DeviceLost);
+            _outputFormat = (_, _, _, user) => reportOutputEvent(user.ToInt32(), AudioOutputEvent.FormatChanged);
+        }
         EnsureInit(0); // the "no sound" device: lets decode channels exist before any card is opened
         Bass.CurrentDevice = 0;
         Bass.Configure(Configuration.SplitBufferLength, SplitBufferMs);
@@ -283,6 +296,13 @@ sealed class AudioGraph
         int channels = ChannelCount(device);
         Bass.CurrentDevice = device;
         int mixer = Check(BassMix.CreateMixerStream(SampleRate, channels, BassFlags.Float | BassFlags.MixerNonStop), $"output mixer on device {device}");
+        if (device != 0 && _outputStall != null)
+        {
+            var user = new IntPtr(device);
+            Bass.ChannelSetSync(mixer, SyncFlags.Stalled, 0, _outputStall, user);
+            Bass.ChannelSetSync(mixer, DeviceFailSync, 0, _outputFail!, user);
+            Bass.ChannelSetSync(mixer, DeviceFormatSync, 0, _outputFormat!, user);
+        }
         Bass.ChannelPlay(mixer);
         return _outputs[device] = (mixer, channels);
     }

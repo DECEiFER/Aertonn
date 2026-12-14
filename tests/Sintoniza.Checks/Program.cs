@@ -1533,6 +1533,7 @@ Console.WriteLine("The on-air program (a library of its own)");
         proWindow.Close();
     }
     {
+        var rows = win.FindControl<ListBox>("Playlist")!;
         engine.Clear();
         engine.AddFiles([songs[0], songs[1]]);
         if (WaitUi(() => rows.Items.OfType<PlaylistRow>().Any(r => r.Track.Path == songs[0]) &&
@@ -1633,12 +1634,13 @@ Console.WriteLine("The on-air program (a library of its own)");
         double initial = engine.GetStatus().Position;
 
         var scrolling = win.FindControl<Playout.App.Controls.WaveformView>("WaveMain")!;
+        double beforeZoom = scrolling.WindowSeconds;
         var wavePoint = scrolling.TranslatePoint(new Point(scrolling.Bounds.Width / 2, scrolling.Bounds.Height / 2), win)!.Value;
         win.MouseWheel(wavePoint, new Vector(0, -1), RawInputModifiers.None);
-        Check(scrolling.WindowSeconds == 15 && Math.Abs(engine.GetStatus().Position - initial) < 0.1,
+        Check(beforeZoom == 10 && scrolling.WindowSeconds == 12 && Math.Abs(engine.GetStatus().Position - initial) < 0.1,
             "scrolling down zooms out on the Solo waveform without moving playback");
         win.MouseWheel(wavePoint, new Vector(0, 1), RawInputModifiers.None);
-        Check(scrolling.WindowSeconds == 12, "scrolling up zooms back in");
+        Check(scrolling.WindowSeconds == 10, "scrolling up returns to the default Solo window");
 
         void ClickWave(double fraction)
         {
@@ -3075,6 +3077,24 @@ Console.WriteLine("Aertonn Tempo (the studio clock)");
 }
 
 Console.WriteLine("The studios' logs in Aertonn Production, and what is risky in a setup");
+{
+    using var engine = NewEngine();
+    var lines = new System.Collections.Concurrent.ConcurrentQueue<string>();
+    using var keeper = new StreamKeeper(0, lines.Enqueue, () => true);
+    // Five seconds into a four-second buffer, then stop supplying audio and let the buffer drain.
+    byte[] samples = new byte[44100 * 2 * sizeof(float) * 5];
+    var buffer = System.Runtime.InteropServices.GCHandle.Alloc(samples, System.Runtime.InteropServices.GCHandleType.Pinned);
+    try { keeper.Feed(buffer.AddrOfPinnedObject(), samples.Length); }
+    finally { buffer.Free(); }
+    Check(Wait(() => lines.Any(line => line == "Audio buffer overrun feeding the stream: 1000 ms dropped" &&
+        LogShipper.IsProblem(line)), 5), "the stream reports how much audio an overrun dropped as a Studio problem");
+    Check(Wait(() => lines.Any(line => line.StartsWith("Audio buffer underrun feeding the stream") &&
+        LogShipper.IsProblem(line)), 7), "a running stream reports a drained buffer as a Studio problem");
+    Check(LogShipper.IsProblem("Audio buffer underrun on source: Test") &&
+        LogShipper.IsProblem("Audio buffer underrun on output: Test") &&
+        LogShipper.IsProblem("Audio output device stopped unexpectedly: Test") &&
+        !LogShipper.IsProblem("Audio output resumed: Test"), "Studio problem filtering distinguishes native audio faults from recovery");
+}
 {
     var ldb = LibraryDb.Open(new LibrarySettings { File = Path.Combine(work, "studio-log.db") });
     Directory.CreateDirectory(AppLog.Folder);
