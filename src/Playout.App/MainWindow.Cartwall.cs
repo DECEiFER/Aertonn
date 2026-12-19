@@ -31,7 +31,7 @@ public partial class MainWindow
     (string Page, int Index, string Path)? _cartPreviewKey;
     double? _cartPreviewEnd;
 
-    sealed record CartRun(string Path, DateTime Started, double PausedSeconds = 0, DateTime? PausedAt = null);
+    sealed record CartRun(string Path, DateTime Started, bool OnAir, double PausedSeconds = 0, DateTime? PausedAt = null);
 
     CartwallPage _page = null!;
     bool _fillingPicker;
@@ -110,6 +110,7 @@ public partial class MainWindow
             progress.Children.Add(fill);
 
             var waveform = new CartWaveform { IsHitTestVisible = false };
+            waveform.ApplyAppearance(_settings.Screen);
             var button = new Button { Content = new Panel { Children = { color, waveform, progress, content } }, MinHeight = 80 };
             button.Classes.Add("cart");
             button.Click += (_, _) => ToggleCart(index);
@@ -173,8 +174,16 @@ public partial class MainWindow
         menu.Items.Clear();
         var assign = new MenuItem { Header = L.T("Assign file…") };
         assign.Click += (_, _) => AssignCart(index).Report();
-        var clear = new MenuItem { Header = L.T("Clear"), IsEnabled = _page.Carts[index].Path != null };
-        clear.Click += (_, _) => SetCartFile(_page, index, null).Report();
+        string wall = _page.Name;
+        string? path = _page.Carts[index].Path;
+        long station = CurrentStation.Id;
+        var clear = new MenuItem { Header = L.T("Clear"), IsEnabled = path != null };
+        clear.Click += (_, _) =>
+        {
+            if (CurrentStation.Id == station && path != null &&
+                _settings.Cartwalls.FirstOrDefault(page => page.Name == wall && page.Carts[index].Path == path) is { } current)
+                SetCartFile(current, index, null).Report();
+        };
         var marker = new MenuItem
         {
             Header = _page.Carts[index].Marker == null ? L.T("Add cart marker…") : L.T("Edit cart marker…"),
@@ -195,9 +204,30 @@ public partial class MainWindow
         string? before = icon ? cart.Icon : cart.Color;
         var submenu = new MenuItem { Header = icon ? L.T("Icon") : L.T("Color") };
         var choices = icon ? CartLook.Icons.Select(i => (i.Name, i.Key)) : CartLook.Colors.Select(c => (c.Name, c.Hex));
-        AddChoice(L.T("None"), null);
+        AddChoice(icon ? L.T("None") : L.T("Default"), null);
         foreach (var (name, value) in choices) AddChoice(L.T(name), value);
+        if (!icon)
+        {
+            var custom = new MenuItem { Header = L.T("Custom color…") };
+            custom.Click += async (_, _) =>
+            {
+                var editor = new ColorEditor(L.T("Color"), () => "#00000000", showLabel: false);
+                editor.Show(before);
+                var save = new Button { Content = L.T("Save"), IsDefault = true };
+                save.Classes.Add("accent");
+                var cancel = new Button { Content = L.T("Cancel"), IsCancel = true };
+                var dialog = Dialogs.Create(this, L.T("Custom color…"), editor, Dialogs.Buttons(cancel, save));
+                save.Click += (_, _) => { if (editor.IsValid) dialog.Close(true); };
+                cancel.Click += (_, _) => dialog.Close(false);
+                if (await dialog.ShowDialog<bool>(this)) await Save(editor.Value);
+            };
+            submenu.Items.Add(custom);
+        }
         return submenu;
+
+        Task Save(string? value) => SaveCartEdit(page, index, item => (icon ? item.Icon : item.Color) == before,
+            item => { if (icon) item.Icon = value; else item.Color = value; },
+            (store, fallback, by) => store.SetCartAppearance(page.Name, index, icon, before, value, fallback, by));
 
         void AddChoice(string name, string? value)
         {
@@ -205,9 +235,7 @@ public partial class MainWindow
             if (value != null)
                 choice.Icon = icon ? new PathIcon { Data = CartLook.Icon(value), Width = 14, Height = 14 }
                     : new Border { Background = CartLook.Brush(value), Width = 13, Height = 13, CornerRadius = new CornerRadius(2) };
-            choice.Click += (_, _) => SaveCartEdit(page, index, item => (icon ? item.Icon : item.Color) == before,
-                item => { if (icon) item.Icon = value; else item.Color = value; },
-                (store, fallback, by) => store.SetCartAppearance(page.Name, index, icon, before, value, fallback, by)).Report();
+            choice.Click += (_, _) => Save(value).Report();
             submenu.Items.Add(choice);
         }
     }
@@ -346,7 +374,7 @@ public partial class MainWindow
     {
         slot.Path = path;
         slot.Audio = null;
-        slot.Waveform.SetPeaks(ReadOnlyMemory<float>.Empty);
+        slot.Waveform.SetWave(ReadOnlyMemory<float>.Empty, ReadOnlyMemory<float>.Empty);
         if (path == null || _engine is not { } engine) return;
         var load = slot.Audio = ReadCartAudio(engine, path);
         try
@@ -354,7 +382,7 @@ public partial class MainWindow
             if (await load is not { } audio || slot.Audio != load) return;
             int first = (int)Math.Round(audio.Start * audio.Wave.PointsPerSecond);
             int last = (int)Math.Round(audio.End * audio.Wave.PointsPerSecond);
-            slot.Waveform.SetPeaks(audio.Wave.Peak.AsMemory(first, last - first));
+            slot.Waveform.SetWave(audio.Wave.Peak.AsMemory(first, last - first), audio.Wave.Rms.AsMemory(first, last - first));
         }
         catch (Exception ex) { AppLog.Write($"Cart waveform: {ex.Message}"); }
     }
@@ -407,8 +435,9 @@ public partial class MainWindow
         if (_engine.FireCart(path, audio?.Start ?? 0, end) is var h && h != 0)
         {
             _playingCarts[key] = h;
-            _cartsOnAir[h] = new CartRun(path, DateTime.UtcNow);
-            if (!IsStandby) _library.RecordPlay(path, "", Path.GetFileNameWithoutExtension(path), "cart"); // standby: not on air
+            bool onAir = LiveStudio;
+            _cartsOnAir[h] = new CartRun(path, DateTime.UtcNow, onAir);
+            if (onAir) _library.RecordPlay(path, "", Path.GetFileNameWithoutExtension(path), "cart");
             UpdateCarts();
         }
     }
@@ -499,7 +528,7 @@ public partial class MainWindow
     /// <summary>A cart finished or was stopped: into the as-run log, with how long it played.</summary>
     void LogCart(int handle)
     {
-        if (!_cartsOnAir.Remove(handle, out var cart)) return;
+        if (!_cartsOnAir.Remove(handle, out var cart) || !cart.OnAir) return;
         double played = ((cart.PausedAt ?? DateTime.UtcNow) - cart.Started).TotalSeconds - cart.PausedSeconds;
         _asRun.Cart(cart.Path, cart.Started, Math.Max(0, played));
     }

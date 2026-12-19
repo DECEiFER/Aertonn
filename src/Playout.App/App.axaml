@@ -30,6 +30,7 @@
                 <ColorPaletteResources x:Key="Dark" Accent="#4C8DFF" RegionColor="#111318" />
             </FluentTheme.Palettes>
         </FluentTheme>
+        <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml" />
 
         <Style Selector="Window">
             <Setter Property="Background" Value="{StaticResource WindowBg}" />

@@ -26,7 +26,9 @@ public sealed class PlaylistRow : INotifyPropertyChanged
             {
                 foreach (var name in new[] { nameof(IsMusic), nameof(IsJingle), nameof(IsCommercial), nameof(IsStream) })
                     PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
-                ButtonsChanged();
+                foreach (var name in new[] { nameof(TrackTypeName), nameof(MusicGlyph), nameof(JingleGlyph), nameof(CommercialGlyph),
+                    nameof(StreamGlyph), nameof(VoiceGlyph), nameof(PauseGlyph), nameof(AudioGlyph) })
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
             }
             TextLayoutChanged();
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PlaylistMarker)));
@@ -225,16 +227,21 @@ public sealed class PlaylistRow : INotifyPropertyChanged
     public bool ShowPlayButton => _assisted && !_isPlaying && !_isPlayed && !IsPreview && !IsEmptyBreak;
     /// <summary>ASSISTED: the song on air fades out.</summary>
     public bool ShowFadeButton => _assisted && _isPlaying;
-    public bool ShowTypeIcon => !ShowPlayButton && !ShowFadeButton;
-    /// <summary>The music icon, where neither button is.</summary>
-    public bool ShowMusicIcon => IsMusic && !ShowPlayButton && !ShowFadeButton;
+    public string TrackTypeName => LibraryRow.TypeName(Track.Kind);
+    public bool MusicGlyph => Track.Kind is TrackKind.Music or TrackKind.Request or TrackKind.Instrumental;
+    public bool JingleGlyph => Track.Kind is TrackKind.Jingle or TrackKind.Sweeper or TrackKind.Teaser or TrackKind.Trailer
+        or TrackKind.Promo or TrackKind.Drop or TrackKind.StationId;
+    public bool CommercialGlyph => Track.Kind is TrackKind.Commercial or TrackKind.Sponsor;
+    public bool StreamGlyph => IsStream;
+    public bool VoiceGlyph => Track.Kind is TrackKind.Programme or TrackKind.Voice or TrackKind.Podcast or TrackKind.News
+        or TrackKind.Weather or TrackKind.Traffic or TrackKind.Package or TrackKind.Show or TrackKind.Comedy;
+    public bool PauseGlyph => IsPause;
+    public bool AudioGlyph => !MusicGlyph && !JingleGlyph && !CommercialGlyph && !StreamGlyph && !VoiceGlyph && !PauseGlyph;
 
     void ButtonsChanged()
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowPlayButton)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowFadeButton)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowMusicIcon)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowTypeIcon)));
     }
     public bool IsNext { get => _isNext; set => Set(ref _isNext, value); }
     public bool IsPlayed

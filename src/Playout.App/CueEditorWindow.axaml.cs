@@ -62,8 +62,8 @@ public partial class CueEditorWindow : Window
         InitializeComponent();
         Localization.Apply(this);
         display ??= AppSettings.Load().Screen;
-        WaveZoom.ApplyAppearance(display);
-        WaveFull.ApplyAppearance(display);
+        WaveZoom.ApplyAppearance(display, cueEditor: true);
+        WaveFull.ApplyAppearance(display, cueEditor: true);
         _host = host;
         _path = path;
         _thresholds = thresholds;

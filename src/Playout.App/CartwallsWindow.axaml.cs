@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Playout.App.Controls;
 using Playout.Engine;
 using System.Text.Json;
 
@@ -23,6 +24,7 @@ public partial class CartwallsWindow : PageWindow
     readonly int _audioBufferMs;
     readonly Button[] _buttons = new Button[AppSettings.CartCount];
     readonly Dictionary<string, double> _lengths = new();
+    readonly ColorEditor _colorEditor;
     CartwallPage? _page;
     int _cart = -1;
     PreviewDeck? _deck;
@@ -44,6 +46,9 @@ public partial class CartwallsWindow : PageWindow
         _audioBufferMs = audioBufferMs;
         _save = save;
 
+        _colorEditor = new ColorEditor(L.T("Color"), () => "#00000000", showLabel: false);
+        _colorEditor.Changed += value => ChangeCart(c => c.Color = value);
+        ColorChoices.Children.Insert(1, _colorEditor);
         BuildCarts();
         BuildLooks();
         PageList.SelectionChanged += (_, _) => ShowPage();
@@ -283,6 +288,7 @@ public partial class CartwallsWindow : PageWindow
         CartTitle.Text = item == null ? "" : L.F("Cart {0}", _cart + 1);
         CartFileText.Text = item?.Path ?? L.T("No sound: drop a file on the cart, or choose one.");
         ListenButton.IsEnabled = ClearButton.IsEnabled = item?.Path != null;
+        if (_colorEditor.Value != item?.Color || !_colorEditor.IsValid) _colorEditor.Show(item?.Color);
         foreach (var b in ColorPanel.Children.OfType<Button>()) b.Classes.Set("selected", Equals(b.Tag, item?.Color));
         foreach (var b in IconPanel.Children.OfType<Button>()) b.Classes.Set("selected", Equals(b.Tag, item?.Icon));
     }

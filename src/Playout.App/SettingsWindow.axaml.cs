@@ -6,6 +6,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
+using Playout.App.Controls;
 using Playout.Engine;
 using Playout.Library;
 
@@ -828,9 +829,11 @@ public partial class SettingsWindow : PageWindow
             if ((uint)ColourTypeBox.SelectedIndex >= (uint)_themeTypes.Length) return;
             var type = _themeTypes[ColourTypeBox.SelectedIndex];
             refreshNormal = AddRow(OnAirColourRows, L.T("Playlist background"), () => _colors.ByType.GetValueOrDefault(type),
-                () => PlaylistLook.DefaultRow(_colors, type), value => SetTypeColor(_colors.ByType, type, value));
+                () => PlaylistLook.DefaultRow(_colors, type), value => SetTypeColor(_colors.ByType, type, value),
+                factory: PlaylistLook.DefaultRow(new PlaylistColors(), type));
             refreshOnAir = AddRow(OnAirColourRows, L.T("On-air background"), () => _colors.OnAirByType.GetValueOrDefault(type),
-                () => _colors.OnAir ?? PlaylistLook.DefaultOnAir, value => SetTypeColor(_colors.OnAirByType, type, value));
+                () => _colors.OnAir ?? PlaylistLook.DefaultOnAir, value => SetTypeColor(_colors.OnAirByType, type, value),
+                factory: PlaylistLook.DefaultOnAir);
         }
 
         static void SetTypeColor(Dictionary<TrackKind, string> colors, TrackKind type, string? value)
@@ -839,51 +842,76 @@ public partial class SettingsWindow : PageWindow
             else colors[type] = value;
         }
 
-        Action AddRow(Panel host, string labelText, Func<string?> get, Func<string> fallback, Action<string?> set)
+        Action AddRow(Panel host, string labelText, Func<string?> get, Func<string> fallback, Action<string?> set, string? factory = null)
         {
-            var swatch = new Border { Width = 34, Height = 24, CornerRadius = new CornerRadius(4), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) };
-            var hex = new TextBox { Width = 110 };
-            bool updating = false;
-            void Show()
-            {
-                string value = get() ?? fallback();
-                swatch.Background = new SolidColorBrush(PlaylistLook.Parse(value) ?? Colors.Transparent);
-                if (hex.Text == value) return;
-                updating = true;
-                hex.Text = value;
-                updating = false;
-            }
-            hex.TextChanged += (_, _) =>
-            {
-                if (updating || PlaylistLook.Parse(hex.Text) is not { }) return;
-                set(hex.Text!.Trim());
-                Show();
-            };
+            var editor = new ColorEditor(labelText, fallback, factory);
+            editor.Changed += set;
             var presets = new WrapPanel { ItemSpacing = 4, LineSpacing = 4 };
             foreach (var tint in Tints)
             {
                 var b = new Button { Width = 22, Height = 22, Padding = new Thickness(0), Background = new SolidColorBrush(Color.Parse(tint)),
                     BorderBrush = Brushes.DimGray, BorderThickness = new Thickness(1) };
                 ToolTip.SetTip(b, tint == "#00000000" ? L.T("None") : tint);
-                b.Click += (_, _) => { set(tint); Show(); };
+                b.Click += (_, _) => editor.Commit(tint);
                 presets.Children.Add(b);
             }
-            var reset = new Button { Content = L.T("Default") };
-            reset.Click += (_, _) => { set(null); Show(); };
-            var line = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8 };
-            line.Children.Add(swatch);
-            line.Children.Add(hex);
-            line.Children.Add(reset);
-            line.Children.Add(presets);
-            var row = new StackPanel { Spacing = 4 };
-            var label = new TextBlock { Text = labelText };
-            label.Classes.Add("label");
-            row.Children.Add(label);
-            row.Children.Add(line);
-            host.Children.Add(row);
-            Show();
-            return Show;
+            editor.Children.Add(presets);
+            host.Children.Add(editor);
+            editor.Show(get());
+            return () => editor.Show(get());
         }
+    }
+
+    readonly List<(ColorEditor Editor, Action<ScreenSettings, string> Set)> _waveformEditors = [];
+
+    void BuildWaveformColors(ScreenSettings screen)
+    {
+        _waveformEditors.Clear();
+        WaveformColorRows.Children.Clear();
+        var (played, unplayed) = screen.WaveformColors(overview: false);
+        var (overviewPlayed, overviewUnplayed) = screen.WaveformColors(overview: true);
+        AddPair(L.T("Player waveform colors"), played, unplayed, overview: false,
+            (s, v) => s.WaveformPlayedColor = v, (s, v) => s.WaveformUnplayedColor = v);
+        AddPair(L.T("Player overview colors"), overviewPlayed, overviewUnplayed, overview: true,
+            (s, v) => s.WaveformOverviewPlayedColor = v, (s, v) => s.WaveformOverviewUnplayedColor = v);
+        var segue = Group(L.T("Segue waveform colors"));
+        Add(segue, L.T("Outgoing track color"), screen.WaveformSegueOutgoingColor, WaveformAppearance.Outgoing,
+            (s, v) => s.WaveformSegueOutgoingColor = v);
+        Add(segue, L.T("Incoming track color"), screen.WaveformSegueIncomingColor, WaveformAppearance.Incoming,
+            (s, v) => s.WaveformSegueIncomingColor = v);
+
+        void AddPair(string title, string playedColor, string unplayedColor, bool overview,
+            Action<ScreenSettings, string> setPlayed, Action<ScreenSettings, string> setUnplayed)
+        {
+            var group = Group(title);
+            Add(group, L.T("Played waveform color"), playedColor,
+                overview ? WaveformAppearance.OverviewPlayed : WaveformAppearance.Played, setPlayed);
+            Add(group, L.T("Unplayed waveform color"), unplayedColor,
+                overview ? WaveformAppearance.OverviewUnplayed : WaveformAppearance.Unplayed, setUnplayed);
+        }
+
+        WrapPanel Group(string title)
+        {
+            var heading = new TextBlock { Text = title };
+            heading.Classes.Add("label");
+            var panel = new WrapPanel { ItemSpacing = 16, LineSpacing = 6 };
+            WaveformColorRows.Children.Add(new StackPanel { Spacing = 4, Children = { heading, panel } });
+            return panel;
+        }
+
+        void Add(Panel panel, string label, string value, string factory, Action<ScreenSettings, string> set)
+        {
+            var editor = new ColorEditor(label, () => factory);
+            editor.Show(value);
+            _waveformEditors.Add((editor, set));
+            panel.Children.Add(editor);
+        }
+    }
+
+    ScreenSettings WithWaveformColors(ScreenSettings screen)
+    {
+        foreach (var (editor, set) in _waveformEditors) set(screen, editor.Value ?? "");
+        return screen;
     }
 
     string _backupFolder = "";
@@ -1008,13 +1036,6 @@ public partial class SettingsWindow : PageWindow
         if (_scope == SettingsScope.Station)
         {
             SaveStationOptions();
-            return;
-        }
-        bool ValidWaveformColor(TextBox box) => string.IsNullOrWhiteSpace(box.Text) || Color.TryParse(box.Text.Trim(), out _);
-        WaveformColorError.IsVisible = !ValidWaveformColor(PlayedWaveformColorBox) || !ValidWaveformColor(UnplayedWaveformColorBox);
-        if (WaveformColorError.IsVisible)
-        {
-            ScreenTab.IsSelected = true;
             return;
         }
         if (!UpdateClockFormatPreview())
@@ -1186,9 +1207,8 @@ public partial class SettingsWindow : PageWindow
         }
         SoloWaveformWindowBox.Value = ScreenSettings.ClampWaveformWindow(screen.SoloWaveformWindowSeconds);
         DeckWaveformWindowBox.Value = ScreenSettings.ClampWaveformWindow(screen.DeckWaveformWindowSeconds);
-        SolidWaveformBox.IsChecked = screen.SolidWaveform;
-        PlayedWaveformColorBox.Text = screen.WaveformPlayedColor;
-        UnplayedWaveformColorBox.Text = screen.WaveformUnplayedColor;
+        WaveformStyleBox.SelectedIndex = (int)screen.Fill;
+        BuildWaveformColors(screen);
         PlaylistArtistFirstBox.IsChecked = screen.PlaylistArtistFirst;
         PlaylistArtistBoldBox.IsChecked = screen.PlaylistBoldArtist;
         PlaylistArtistSizeBox.Value = Math.Clamp(screen.PlaylistArtistFontSize, 10, 22);
@@ -1218,7 +1238,7 @@ public partial class SettingsWindow : PageWindow
         }
     }
 
-    ScreenSettings ScreenFromUi() => new()
+    ScreenSettings ScreenFromUi() => WithWaveformColors(new()
     {
         ClockFormats = ClockFormatsFromUi(),
         LampsAsPanel = StatusPanelBox.IsChecked == true,
@@ -1226,9 +1246,7 @@ public partial class SettingsWindow : PageWindow
         OnAirSign = OnAirSignBox.IsChecked == true,
         BlendWaveforms = BlendWaveformsBox.IsChecked == true,
         ReduceWaveformMotion = ReduceWaveformMotionBox.IsChecked == true,
-        SolidWaveform = SolidWaveformBox.IsChecked == true,
-        WaveformPlayedColor = PlayedWaveformColorBox.Text?.Trim() ?? "",
-        WaveformUnplayedColor = UnplayedWaveformColorBox.Text?.Trim() ?? "",
+        WaveformStyle = (WaveformFill)WaveformStyleBox.SelectedIndex,
         SoloWaveformWindowSeconds = ScreenSettings.ClampWaveformWindow((double)(SoloWaveformWindowBox.Value ?? ScreenSettings.DefaultSoloWaveformWindowSeconds)),
         DeckWaveformWindowSeconds = ScreenSettings.ClampWaveformWindow((double)(DeckWaveformWindowBox.Value ?? ScreenSettings.DefaultDeckWaveformWindowSeconds)),
         PlaylistArtistFirst = PlaylistArtistFirstBox.IsChecked == true,
@@ -1253,7 +1271,7 @@ public partial class SettingsWindow : PageWindow
         PlayerBoldArtist = PlayerArtistBoldBox.IsChecked == true,
         PlayerArtistFontSize = (int)(PlayerArtistSizeBox.Value ?? 0),
         HiddenLamps = _lampBoxes.Where(b => b.Value.IsChecked != true).Select(b => b.Key).ToList(),
-    };
+    });
 
     static void SelectDateFormat(ComboBox box, ClockDateFormat format)
     {

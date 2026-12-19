@@ -57,6 +57,7 @@
         <StreamGeometry x:Key="IconAssisted">M5,4 A3,3 0 1 0 11,4 A3,3 0 1 0 5,4 Z M2,15.5 C2,11 4.7,9 8,9 C11.3,9 14,11 14,15.5 Z</StreamGeometry>
         <StreamGeometry x:Key="IconMusic">M5.5,2.2 L15,0 V11.3 A2.6,2.2 0 1 1 13.4,9.3 V3.4 L7.1,4.9 V13.3 A2.6,2.2 0 1 1 5.5,11.3 Z</StreamGeometry>
         <StreamGeometry x:Key="IconJingle">M8,0 L9.9,6.1 L16,8 L9.9,9.9 L8,16 L6.1,9.9 L0,8 L6.1,6.1 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconAudio">M0,6 H2 V10 H0 Z M3.5,3 H5.5 V13 H3.5 Z M7,0 H9 V16 H7 Z M10.5,4 H12.5 V12 H10.5 Z M14,6 H16 V10 H14 Z</StreamGeometry>
         <StreamGeometry x:Key="IconCommercial">M0,5 H3 L12,0 V16 L3,11 H0 Z M13.5,6 H16 V10 H13.5 Z</StreamGeometry>
         <StreamGeometry x:Key="IconMic">M8,0 A3,3 0 0 1 11,3 V8 A3,3 0 0 1 5,8 V3 A3,3 0 0 1 8,0 Z M2.5,7 H4 A4,4 0 0 0 12,7 H13.5 A5.5,5.5 0 0 1 8.75,12.45 V14.5 H11 V16 H5 V14.5 H7.25 V12.45 A5.5,5.5 0 0 1 2.5,7 Z</StreamGeometry>
         <StreamGeometry x:Key="IconLock">M2,7 V5 A6,6 0 0 1 14,5 V7 H16 V18 H0 V7 Z M5,7 H11 V5 A3,3 0 0 0 5,5 Z</StreamGeometry>
@@ -139,7 +140,7 @@
                                 <TextBlock x:Name="CueTime" Classes="digits" FontSize="22" MinWidth="44" TextAlignment="Center" VerticalAlignment="Center" />
                             </StackPanel>
                         </Border>
-                        <Grid Grid.Column="2" ColumnDefinitions="*,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+                        <Grid Grid.Column="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" VerticalAlignment="Center">
                         <!-- The next ad break, when it is near -->
                         <Border x:Name="BreakBadge" Classes="badge cue break" HorizontalAlignment="Right" IsVisible="False">
                             <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="6">
@@ -165,6 +166,8 @@
                                 </StackPanel>
                             </Panel>
                         </Button>
+                        <Button Grid.Column="2" x:Name="ProductionModeButton" Classes="tool" Content="Live"
+                                ToolTip.Tip="Switch between Live and Production mode" />
                         </Grid>
                     </Grid>
 
@@ -460,23 +463,25 @@
                                                 <TextBlock Text="{Binding DeckLetter}" FontSize="10" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
                                             </Border>
                                         </Grid>
-                                        <Panel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
-                                            <!-- MANUAL: put this song on air now; the song on air fades out -->
-                                            <Button Classes="row-play" Focusable="False" IsVisible="{Binding ShowPlayButton}" Click="RowPlay_Click" ToolTip.Tip="{x:Static app:Strings.PlayThisNow}">
-                                                <PathIcon Width="12" Height="13" Margin="2,0,0,0" Data="{StaticResource IconPlay}" />
-                                            </Button>
-                                            <Button Classes="row-fade" Focusable="False" IsVisible="{Binding ShowFadeButton}" Click="RowFade_Click" ToolTip.Tip="{x:Static app:Strings.FadeItOut}">
-                                                <PathIcon Width="13" Height="13" Data="{StaticResource IconFadeOut}" />
-                                            </Button>
-                                            <Panel IsVisible="{Binding ShowTypeIcon}">
-                                            <PathIcon Classes="kind music" Data="{StaticResource IconMusic}" IsVisible="{Binding ShowMusicIcon}" ToolTip.Tip="{x:Static app:Strings.Music}" />
-                                            <PathIcon Classes="kind jingle" Data="{StaticResource IconJingle}" IsVisible="{Binding IsJingle}" ToolTip.Tip="{x:Static app:Strings.Jingle}" />
-                                            <TextBlock Classes="kind-currency" Text="{Binding CurrencySign}" IsVisible="{Binding IsCommercial}" ToolTip.Tip="{x:Static app:Strings.Commercial}" />
-                                            <PathIcon Classes="kind stream" Data="{StaticResource IconStream}" IsVisible="{Binding IsStream}" ToolTip.Tip="{x:Static app:Strings.InternetStream}" />
-                                            <PathIcon Classes="kind programme" Data="{StaticResource IconMic}" IsVisible="{Binding IsProgramme}" ToolTip.Tip="{x:Static app:Strings.Programme}" />
-                                            <PathIcon Classes="kind programme" Data="{StaticResource IconPause}" IsVisible="{Binding IsPause}" ToolTip.Tip="{x:Static app:Strings.PauseItem}" />
+                                        <Grid Grid.Column="2" ColumnDefinitions="28,*" VerticalAlignment="Center">
+                                            <Panel HorizontalAlignment="Left" ToolTip.Tip="{Binding TrackTypeName}">
+                                                <PathIcon Classes="kind music" Data="{StaticResource IconMusic}" IsVisible="{Binding MusicGlyph}" />
+                                                <PathIcon Classes="kind jingle" Data="{StaticResource IconJingle}" IsVisible="{Binding JingleGlyph}" />
+                                                <TextBlock Classes="kind-currency" Text="{Binding CurrencySign}" IsVisible="{Binding CommercialGlyph}" />
+                                                <PathIcon Classes="kind stream" Data="{StaticResource IconStream}" IsVisible="{Binding StreamGlyph}" />
+                                                <PathIcon Classes="kind programme" Data="{StaticResource IconMic}" IsVisible="{Binding VoiceGlyph}" />
+                                                <PathIcon Classes="kind programme" Data="{StaticResource IconPause}" IsVisible="{Binding PauseGlyph}" />
+                                                <PathIcon Classes="kind programme" Data="{StaticResource IconAudio}" IsVisible="{Binding AudioGlyph}" />
                                             </Panel>
-                                        </Panel>
+                                            <Panel Grid.Column="1" HorizontalAlignment="Left">
+                                                <Button Classes="row-play" Focusable="False" IsVisible="{Binding ShowPlayButton}" Click="RowPlay_Click" ToolTip.Tip="{x:Static app:Strings.PlayThisNow}">
+                                                    <PathIcon Width="12" Height="13" Margin="2,0,0,0" Data="{StaticResource IconPlay}" />
+                                                </Button>
+                                                <Button Classes="row-fade" Focusable="False" IsVisible="{Binding ShowFadeButton}" Click="RowFade_Click" ToolTip.Tip="{x:Static app:Strings.FadeItOut}">
+                                                    <PathIcon Width="13" Height="13" Data="{StaticResource IconFadeOut}" />
+                                                </Button>
+                                            </Panel>
+                                        </Grid>
                                         <StackPanel Grid.Column="3" VerticalAlignment="Center">
                                             <DockPanel>
                                                 <StackPanel DockPanel.Dock="Right" Margin="6,0,0,0" Spacing="2" IsVisible="{Binding CanPreviewEnd}">

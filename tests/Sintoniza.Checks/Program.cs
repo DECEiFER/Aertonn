@@ -1576,9 +1576,12 @@ Console.WriteLine("The on-air program (a library of its own)");
             .GetField("_playingCarts", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(win)!;
         bool started = playing.TryGetValue((wall.Name, 0, songs[1]), out int cart) && engine.CartProgress(cart) != null;
         Check(started && !cue.IsEnabled, "cart PFL is disabled while that cart is on air");
-        var cleared = win.SetCartFile(wall, 0, null);
-        Check(started && WaitUi(() => cleared.IsCompletedSuccessfully && ToolTip.GetTip(tile) == null, 3) &&
-            !playing.ContainsKey((wall.Name, 0, songs[1])) && engine.CartProgress(cart) == null &&
+        var menu = new ContextMenu();
+        typeof(MainWindow).GetMethod("FillCartMenu", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(win, [menu, 0]);
+        menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Clear")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Check(started && WaitUi(() => ToolTip.GetTip(tile) == null &&
+            !playing.ContainsKey((wall.Name, 0, songs[1])) && engine.CartProgress(cart) == null, 3) &&
             pro.Load().Settings?.Cartwalls.FirstOrDefault(p => p.Name == wall.Name)?.Carts[0].Marker == null,
             "clearing an on-air cart in Broadcast stops that cart");
         proWindow.Close();

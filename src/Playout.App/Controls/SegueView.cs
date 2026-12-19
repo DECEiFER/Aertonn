@@ -20,8 +20,8 @@ public sealed class SegueView : Control
     static readonly IBrush LaneBack = new ImmutableSolidColorBrush(Color.Parse("#1A1D24"));
     static readonly IBrush Tick = new ImmutableSolidColorBrush(Color.Parse("#2A2F3A"));
     static readonly IBrush TickText = new ImmutableSolidColorBrush(Color.Parse("#7D8594"));
-    static readonly IBrush FirstWave = new ImmutableSolidColorBrush(Color.Parse("#3E8EDE"));
-    static readonly IBrush NextWave = new ImmutableSolidColorBrush(Color.Parse("#2FA37A"));
+    static readonly ImmutableSolidColorBrush FirstWave = new(Color.Parse(WaveformAppearance.Outgoing));
+    static readonly ImmutableSolidColorBrush NextWave = new(Color.Parse(WaveformAppearance.Incoming));
     static readonly IBrush Silent = new ImmutableSolidColorBrush(Color.Parse("#B013161C"));
     static readonly IBrush JoinLine = new ImmutableSolidColorBrush(Color.Parse("#F5A524"));
     static readonly IBrush OutLine = new ImmutableSolidColorBrush(Color.Parse("#E7E9EE"));
@@ -32,6 +32,16 @@ public sealed class SegueView : Control
 
     Waveform? _first, _next;
     double _firstLength, _nextLength;
+    WaveformFill _fill;
+    ISolidColorBrush _firstColor = FirstWave, _nextColor = NextWave;
+
+    internal void ApplyAppearance(ScreenSettings settings)
+    {
+        _fill = settings.Fill;
+        _firstColor = WaveformAppearance.Brush(settings.WaveformSegueOutgoingColor) ?? FirstWave;
+        _nextColor = WaveformAppearance.Brush(settings.WaveformSegueIncomingColor) ?? NextWave;
+        InvalidateVisual();
+    }
 
     /// <summary>Where the next item starts, in the first one's file (seconds).</summary>
     public double Mix { get; private set; }
@@ -104,7 +114,7 @@ public sealed class SegueView : Control
         ctx.FillRectangle(LaneBack, top, 4);
         ctx.FillRectangle(LaneBack, bottom, 4);
         // The first one: its file at Mix + t; silent past its Cue Out.
-        Lane(ctx, top, _first, _firstLength, t => Mix + t, FirstWave, pxPerSec);
+        Lane(ctx, top, _first, _firstLength, Mix, _firstColor, pxPerSec);
         double outX = X(FirstEnd - Mix);
         if (outX < b.Width) ctx.FillRectangle(Silent, new Rect(Math.Max(0, outX), top.Y, b.Width - Math.Max(0, outX), top.Height));
         if (outX >= 0 && outX <= b.Width) Marker(ctx, top, outX, OutLine, "OUT");
@@ -126,7 +136,7 @@ public sealed class SegueView : Control
         ctx.DrawGeometry(null, FadePen, envelope);
 
         // The next one: its file at Cue In + t; nothing before the join.
-        Lane(ctx, bottom, _next, _nextLength, t => NextStart + t, NextWave, pxPerSec);
+        Lane(ctx, bottom, _next, _nextLength, NextStart, _nextColor, pxPerSec);
         ctx.FillRectangle(Silent, new Rect(0, bottom.Y, X(0), bottom.Height));
         if (NextIntro is { } intro && intro > NextStart) Marker(ctx, bottom, X(intro - NextStart), IntroLine, WaveformView.IntroLabel(1));
 
@@ -136,25 +146,38 @@ public sealed class SegueView : Control
             ctx.FillRectangle(Playhead, new Rect(Math.Round(px) - 1, Ruler, 2, b.Height - Ruler));
     }
 
-    static void Lane(DrawingContext ctx, Rect lane, Waveform? wave, double length, Func<double, double> fileTime, IBrush brush, double pxPerSec)
+    void Lane(DrawingContext ctx, Rect lane, Waveform? wave, double length, double joinAt, ISolidColorBrush brush, double pxPerSec)
     {
         double mid = lane.Y + lane.Height / 2, amp = lane.Height / 2 - 4;
-        if (wave == null || length <= 0)
+        if (wave is not { Peak.Length: > 0 } || length <= 0)
         {
             ctx.FillRectangle(brush, new Rect(0, mid - 0.5, lane.Width, 1));
             return;
         }
         const double step = 3, bar = 2;
+        double origin = lane.Width / 2 - joinAt * pxPerSec;
+        List<WaveformAppearance.PointAt>? envelope = _fill == WaveformFill.Bars ? null : new((int)Math.Ceiling(lane.Width / step) + 2);
         for (double x = 0; x < lane.Width; x += step)
         {
-            double t0 = fileTime((x - lane.Width / 2) / pxPerSec), t1 = t0 + step / pxPerSec;
+            double t0 = (x - origin) / pxPerSec, t1 = t0 + step / pxPerSec;
             if (t1 <= 0 || t0 >= length) continue;
             int i0 = Math.Clamp((int)(t0 * wave.PointsPerSecond), 0, wave.Peak.Length - 1);
             int i1 = Math.Clamp((int)Math.Ceiling(t1 * wave.PointsPerSecond), i0 + 1, wave.Peak.Length);
-            float peak = 0;
-            for (int i = i0; i < i1; i++) peak = Math.Max(peak, wave.Peak[i]);
+            float peak = 0, rms = 0;
+            for (int i = i0; i < i1; i++)
+            {
+                peak = Math.Max(peak, wave.Peak[i]);
+                if (envelope != null) rms = Math.Max(rms, wave.Rms[i]);
+            }
             double h = Math.Max(0.5, peak * amp);
-            ctx.FillRectangle(brush, new Rect(x, mid - h, bar, h * 2));
+            if (envelope == null) ctx.FillRectangle(brush, new Rect(x, mid - h, bar, h * 2));
+            else envelope.Add(new(Math.Max(origin, x), h, Math.Max(0.5, rms * amp)));
+        }
+        if (envelope is { Count: > 0 })
+        {
+            double end = Math.Min(lane.Width, origin + length * pxPerSec);
+            if (end > envelope[^1].X) envelope.Add(envelope[^1] with { X = end });
+            WaveformAppearance.DrawFill(ctx, envelope, mid, _fill, brush);
         }
     }
 

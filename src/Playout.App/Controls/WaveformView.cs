@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Playout.Engine;
+using static Playout.App.Controls.WaveformAppearance;
 
 namespace Playout.App.Controls;
 
@@ -37,13 +38,13 @@ public sealed class WaveformView : Control
     static readonly IBrush UpcomingBackdrop = new ImmutableSolidColorBrush(Color.Parse("#13161C"), 0.65);
     static readonly IBrush CenterLine = new ImmutableSolidColorBrush(Color.Parse("#262B35"));
     static readonly IBrush UpcomingPeak = new ImmutableSolidColorBrush(Color.Parse("#34507F"));
-    static readonly IBrush UpcomingRms = new ImmutableSolidColorBrush(Color.Parse("#78A2F5"));
+    static readonly IBrush UpcomingRms = new ImmutableSolidColorBrush(Color.Parse(Unplayed));
     static readonly IBrush PlayedPeak = new ImmutableSolidColorBrush(Color.Parse("#4A2428"));
-    static readonly IBrush PlayedRms = new ImmutableSolidColorBrush(Color.Parse("#B9464B"));
-    static readonly IBrush OverviewRest = new ImmutableSolidColorBrush(Color.Parse("#4A5263"));
-    static readonly IBrush OverviewPlayed = new ImmutableSolidColorBrush(Color.Parse("#E5484D"));
-    static readonly IBrush OverviewRestPeak = new ImmutableSolidColorBrush(Color.Parse("#4A5263"), 0.4);
-    static readonly IBrush OverviewPlayedPeak = new ImmutableSolidColorBrush(Color.Parse("#E5484D"), 0.4);
+    static readonly IBrush PlayedRms = new ImmutableSolidColorBrush(Color.Parse(Played));
+    static readonly IBrush OverviewRest = new ImmutableSolidColorBrush(Color.Parse(OverviewUnplayed));
+    static readonly IBrush OverviewPlayed = new ImmutableSolidColorBrush(Color.Parse(WaveformAppearance.OverviewPlayed));
+    static readonly IBrush OverviewRestPeak = new ImmutableSolidColorBrush(Color.Parse(OverviewUnplayed), 0.4);
+    static readonly IBrush OverviewPlayedPeak = new ImmutableSolidColorBrush(Color.Parse(WaveformAppearance.OverviewPlayed), 0.4);
     static readonly IBrush MixZone = new ImmutableSolidColorBrush(Color.Parse("#F5A524"), 0.16);
     static readonly IBrush MixLine = new ImmutableSolidColorBrush(Color.Parse("#F5A524"));
     static readonly IBrush Playhead = new ImmutableSolidColorBrush(Colors.White);
@@ -73,23 +74,17 @@ public sealed class WaveformView : Control
     bool _playing;
     bool _animating;
     bool _aligningHandoff;
-    bool _solidFill;
+    WaveformFill _fill;
     IBrush? _playedColor, _unplayedColor, _playedOuter, _unplayedOuter;
 
-    internal void ApplyAppearance(ScreenSettings settings)
+    internal void ApplyAppearance(ScreenSettings settings, bool cueEditor = false)
     {
-        _solidFill = settings.SolidWaveform;
-        (_playedColor, _playedOuter) = Brushes(settings.WaveformPlayedColor);
-        (_unplayedColor, _unplayedOuter) = Brushes(settings.WaveformUnplayedColor);
+        _fill = settings.Fill;
+        (string? played, string? unplayed) = cueEditor ? (null, null) : settings.WaveformColors(Mode == WaveformMode.Overview);
+        (_playedColor, _playedOuter) = (Brush(played), Brush(played, 0.48));
+        (_unplayedColor, _unplayedOuter) = (Brush(unplayed), Brush(unplayed, 0.48));
         InvalidateVisual();
-
-        static (IBrush? Inner, IBrush? Outer) Brushes(string? color) =>
-            !string.IsNullOrWhiteSpace(color) && Color.TryParse(color, out var value)
-                ? (new ImmutableSolidColorBrush(value), new ImmutableSolidColorBrush(value, 0.48))
-                : (null, null);
     }
-
-    readonly record struct EnvelopePoint(double X, double Peak, double Rms);
 
     // Overview column cache (rebuilt when the width or waveform changes).
     OverviewColumns? _columns;
@@ -362,7 +357,7 @@ public sealed class WaveformView : Control
         // Align bars to absolute time so they don't shimmer as the view moves.
         double secPerStep = step / pxPerSec;
         double firstT = Math.Max(Math.Floor((start - origin / pxPerSec) / secPerStep) * secPerStep, start - secPerStep);
-        List<EnvelopePoint>? envelope = _solidFill ? new((int)Math.Ceiling(b.Width / step) + 2) : null;
+        List<PointAt>? envelope = _fill == WaveformFill.Bars ? null : new((int)Math.Ceiling(b.Width / step) + 2);
         for (double t = firstT; t < end; t += secPerStep)
         {
             double x = origin + (t - start) * pxPerSec;
@@ -379,9 +374,13 @@ public sealed class WaveformView : Control
                 ctx.FillRectangle(played ? _playedColor ?? PlayedRms : _unplayedColor ?? UpcomingRms, new Rect(x, mid - hr, bar, hr * 2));
             }
         }
-        if (envelope != null)
+        if (envelope is { Count: > 0 })
+        {
+            double right = Math.Min(b.Width, origin + (end - start) * pxPerSec);
+            if (right > envelope[^1].X) envelope.Add(envelope[^1] with { X = right });
             RenderEnvelope(ctx, b, mid, envelope, origin + (pos - start) * pxPerSec,
                 _playedOuter ?? PlayedPeak, _unplayedOuter ?? UpcomingPeak, _playedColor ?? PlayedRms, _unplayedColor ?? UpcomingRms);
+        }
     }
 
     void RenderOverview(DrawingContext ctx, Rect b, double mid, Waveform wave, double duration, double pos,
@@ -403,7 +402,7 @@ public sealed class WaveformView : Control
         DrawZones(ctx, b, X, markers);
 
         double amp = DisplayAmplitude(mid);
-        List<EnvelopePoint>? envelope = _solidFill ? new(cols + 1) : null;
+        List<PointAt>? envelope = _fill == WaveformFill.Bars ? null : new(cols + 1);
         for (int c = 0; c < columns.Values.Length; c++)
         {
             double x = c * step;
@@ -428,35 +427,21 @@ public sealed class WaveformView : Control
         ctx.FillRectangle(Playhead, new Rect(Math.Min(b.Width - 2, playX), 0, 2, b.Height));
     }
 
-    static void RenderEnvelope(DrawingContext ctx, Rect bounds, double mid, List<EnvelopePoint> points, double playX,
+    void RenderEnvelope(DrawingContext ctx, Rect bounds, double mid, List<PointAt> points, double playX,
         IBrush playedPeak, IBrush unplayedPeak, IBrush playedRms, IBrush unplayedRms)
     {
         if (points.Count < 2) return;
         playX = Math.Clamp(playX, 0, bounds.Width);
-        var peak = Shape(rms: false);
-        var rms = Shape(rms: true);
+        var peak = Envelope(points, mid);
+        var rms = _fill == WaveformFill.Layered ? Envelope(points, mid, rms: true) : null;
         if (playX > 0) Draw(0, playX, playedPeak, playedRms);
         if (playX < bounds.Width) Draw(playX, bounds.Width - playX, unplayedPeak, unplayedRms);
 
         void Draw(double x, double width, IBrush outer, IBrush inner)
         {
             using var clip = ctx.PushClip(new Rect(x, 0, width, bounds.Height));
-            ctx.DrawGeometry(outer, null, peak);
-            ctx.DrawGeometry(inner, null, rms);
-        }
-
-        StreamGeometry Shape(bool rms)
-        {
-            var geometry = new StreamGeometry();
-            using var path = geometry.Open();
-            double Height(EnvelopePoint point) => rms ? point.Rms : point.Peak;
-            path.BeginFigure(new Point(points[0].X, mid - Height(points[0])), isFilled: true);
-            for (int i = 1; i < points.Count; i++)
-                path.LineTo(new Point(points[i].X, mid - Height(points[i])));
-            for (int i = points.Count - 1; i >= 0; i--)
-                path.LineTo(new Point(points[i].X, mid + Height(points[i])));
-            path.EndFigure(isClosed: true);
-            return geometry;
+            ctx.DrawGeometry(rms == null ? inner : outer, null, peak);
+            if (rms != null) ctx.DrawGeometry(inner, null, rms);
         }
     }
 

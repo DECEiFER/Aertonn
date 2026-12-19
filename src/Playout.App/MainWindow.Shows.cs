@@ -41,7 +41,8 @@ public partial class MainWindow
     void FollowShow(DateTime now)
     {
         if (_engine is not { } engine || _scheduler is not { } scheduler) return;
-        var show = IsStandby ? null : scheduler.ShowAt(now);
+        if (_productionMode) return;
+        var show = !LiveStudio ? null : scheduler.ShowAt(now);
         // The same show going on (its next time starting as one ends): not a new one.
         if (show is { } same && _showOn is { } followed && same.Show.Id == followed.Id) show = (same.Show, followed.Start, same.End);
         _show = show;

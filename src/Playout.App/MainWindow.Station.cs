@@ -122,7 +122,7 @@ public partial class MainWindow
 
     void StartHeldStream()
     {
-        if (!_streamHeld || !StationCopyIsOurs || IsStandby || _engine is not { } engine) return;
+        if (!_streamHeld || !StationCopyIsOurs || !LiveStudio || _engine is not { } engine) return;
         _streamHeld = false;
         if (_settings.StreamingOn && _settings.UsesStreaming && !string.IsNullOrWhiteSpace(_settings.StreamHost)
             && engine.GetStatus().Stream is StreamState.Off or StreamState.Failed) ToggleStreaming();

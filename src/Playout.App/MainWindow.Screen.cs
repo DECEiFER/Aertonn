@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Playout.App.Controls;
 using Playout.Engine;
 using Playout.Library;
 
@@ -29,9 +30,21 @@ public sealed class ScreenSettings
     public bool BigCounters { get; set; }
     public bool BlendWaveforms { get; set; }
     public bool ReduceWaveformMotion { get; set; }
+    // Older settings saved a checked solid-fill box for the two-layer style.
     public bool SolidWaveform { get; set; }
+    public WaveformFill? WaveformStyle { get; set; }
+    internal WaveformFill Fill => WaveformStyle is { } fill && Enum.IsDefined(fill)
+        ? fill : SolidWaveform ? WaveformFill.Layered : WaveformFill.Bars;
     public string WaveformPlayedColor { get; set; } = "";
     public string WaveformUnplayedColor { get; set; } = "";
+    public string? WaveformOverviewPlayedColor { get; set; }
+    public string? WaveformOverviewUnplayedColor { get; set; }
+    public string WaveformSegueOutgoingColor { get; set; } = "";
+    public string WaveformSegueIncomingColor { get; set; } = "";
+
+    internal (string Played, string Unplayed) WaveformColors(bool overview) => overview
+        ? (WaveformOverviewPlayedColor ?? WaveformPlayedColor, WaveformOverviewUnplayedColor ?? WaveformUnplayedColor)
+        : (WaveformPlayedColor, WaveformUnplayedColor);
     public ClockFormats ClockFormats { get; set; } = new();
     public int SoloWaveformWindowSeconds { get; set; } = DefaultSoloWaveformWindowSeconds;
     public int DeckWaveformWindowSeconds { get; set; } = DefaultDeckWaveformWindowSeconds;
@@ -106,6 +119,7 @@ public partial class MainWindow
         WaveMain.AnimatePlayhead = WaveOverview.AnimatePlayhead = !reduced;
         WaveMain.ApplyAppearance(s);
         WaveOverview.ApplyAppearance(s);
+        foreach (var cart in _carts) cart.Waveform.ApplyAppearance(s);
         WaveOverview.IsVisible = !reduced;
         Grid.SetRow(NowTitle, s.PlayerArtistFirst ? 1 : 0);
         Grid.SetRow(NowArtist, s.PlayerArtistFirst ? 0 : 1);
@@ -155,8 +169,11 @@ public partial class MainWindow
         if (sender is Grid grid) ApplyPlaylistColumns(grid);
     }
 
+    void ApplyPlaylistActionColumn(Grid grid) => grid.ColumnDefinitions[2].Width = new GridLength(RowButtonsOn ? 64 : 28);
+
     void ApplyPlaylistColumns(Grid grid)
     {
+        ApplyPlaylistActionColumn(grid);
         var s = _settings.Screen;
         (int Width, bool Hidden)[] columns =
         [
@@ -364,7 +381,9 @@ public partial class MainWindow
         var setup = _setup;
         string Risky(string text) => setup.Count == 0 ? text : text + "\n\n" + string.Join("\n", setup.Select(w => "⚠ " + w.Text));
         string riskyShort = string.Join(", ", setup.Select(w => w.Short).Distinct());
-        if (IsStandby)
+        if (_productionMode)
+            Show(new Lamp("studio", L.T("STUDIO"), LampState.Off, L.T("Production mode"), L.T("Playback in Production uses the separate Preview output.")));
+        else if (IsStandby)
             Show(new Lamp("studio", L.T("STUDIO"), LampState.Warn, L.T("Standby"), Risky(L.T("Another computer is on air. This one plays nothing until it goes on air."))));
         else if (_role?.Studios is { } studios)
         {
@@ -453,7 +472,7 @@ public partial class MainWindow
     void UpdateOnAirSign(PlayerStatus? st = null)
     {
         string? text = null;
-        if (!IsStandby)
+        if (LiveStudio)
         {
             var current = st is { State: PlayerState.Playing } playing ? playing.Current : null;
             if (_micOn || _deskMic) text = L.T("MIC LIVE");

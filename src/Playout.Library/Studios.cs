@@ -1,4 +1,7 @@
 using Dapper;
+using System.Data.Common;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Playout.Library;
 
@@ -17,8 +20,44 @@ public sealed record StudioList(List<Studio> Studios, DateTime Now)
     public TimeSpan Silent(Studio s) => Now - s.SeenAt;
 }
 
+/// <summary>One cooperating Broadcast process can hold a station's live audio lock.</summary>
+public sealed class StudioAudioLock(DbConnection connection, string name) : IDisposable
+{
+    public bool Held() => connection.ExecuteScalar<int?>("SELECT IS_USED_LOCK(@name) = CONNECTION_ID()", new { name }) == 1;
+
+    public void Dispose()
+    {
+        try { connection.ExecuteScalar<int?>("SELECT RELEASE_LOCK(@name)", new { name }); }
+        finally { connection.Dispose(); }
+    }
+}
+
 public sealed partial class LibraryDb
 {
+    public StudioAudioLock? TryLockStudioAudio(long station)
+    {
+        var connection = ConnectStudios();
+        try
+        {
+            string name = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"Aertonn:{connection.Database}:{station}")));
+            if (connection.ExecuteScalar<int?>("SELECT GET_LOCK(@name, 0)", new { name }) == 1)
+                return new StudioAudioLock(connection, name);
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+        connection.Dispose();
+        return null;
+    }
+
+    public void ReleaseOnAir(long station, string computer)
+    {
+        using var c = ConnectStudios();
+        c.Execute("UPDATE studios SET on_air = 0, since = NULL, playing = '', streaming = 0 WHERE station_id = @station AND computer = @computer",
+            new { station, computer });
+    }
     /// <summary>
     /// This studio is running (every few seconds): its row is written with the database's time, what it is playing and
     /// its version. Studios not seen for 30 days are taken out.

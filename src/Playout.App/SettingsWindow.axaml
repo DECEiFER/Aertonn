@@ -1011,16 +1011,15 @@
                         </StackPanel>
                         <CheckBox x:Name="BlendWaveformsBox" Content="Blend deck waveforms during track mixes" />
                         <CheckBox x:Name="ReduceWaveformMotionBox" Content="Reduce waveform motion (fixed waveform with a moving playhead)" />
-                        <CheckBox x:Name="SolidWaveformBox" Content="Solid-fill waveforms in players and Cue Points" />
-                        <WrapPanel ItemSpacing="8" LineSpacing="6">
-                            <Label Target="{Binding #PlayedWaveformColorBox}" Content="Played waveform color" VerticalAlignment="Center" />
-                            <TextBox x:Name="PlayedWaveformColorBox" Width="110" />
-                            <Label Target="{Binding #UnplayedWaveformColorBox}" Content="Unplayed waveform color" VerticalAlignment="Center" />
-                            <TextBox x:Name="UnplayedWaveformColorBox" Width="110" />
-                        </WrapPanel>
-                        <TextBlock Classes="note" Text="Enter a hex color such as #B9464B, or leave it blank for the default." />
-                        <TextBlock x:Name="WaveformColorError" Classes="note" Foreground="{StaticResource OnAir}" IsVisible="False"
-                                   Text="Enter a valid waveform color or clear the field." />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Label Target="{Binding #WaveformStyleBox}" Content="Waveform style" VerticalAlignment="Center" />
+                            <ComboBox x:Name="WaveformStyleBox">
+                                <ComboBoxItem Content="Bars" />
+                                <ComboBoxItem Content="Layered fill" />
+                                <ComboBoxItem Content="Solid fill" />
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel x:Name="WaveformColorRows" Spacing="10" />
                         <Grid x:Name="WaveformZoomPanel" ColumnDefinitions="Auto,110" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="6"
                               ToolTip.Tip="Show more seconds to slow the waveform's movement.">
                             <Label Target="{Binding #SoloWaveformWindowBox}" Content="Solo waveform window (seconds)" VerticalAlignment="Center" />

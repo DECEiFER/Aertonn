@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Threading;
 using Playout.Engine;
 
@@ -12,9 +13,14 @@ public partial class MainWindow
     /// <summary>Streaming (or trying to), for the studios' check (written by the screen): -1 not known yet (starting), 0 no, 1 yes.</summary>
     volatile int _streamingNow = -1;
     bool _tookOnAir; // Take on air was pressed here: the playlist made here is kept
+    volatile bool _productionMode, _changingStudioMode;
+    bool _returningFromProduction;
 
     /// <summary>Another computer is on air: nothing goes on air from this one.</summary>
-    bool IsStandby => _role?.Standby ?? _settings.Library.IsMySql;
+    bool IsStandby => !_productionMode && _settings.Library.IsMySql &&
+        (_role?.Standby != false || _role.LivePermitted != true);
+    bool LiveStudio => !_productionMode && !_changingStudioMode &&
+        (!_settings.Library.IsMySql || _role?.LivePermitted == true && !IsStandby);
 
     /// <summary>A shared-library studio starts in standby until the database confirms its on-air role.</summary>
     void StartStudioRole()
@@ -24,11 +30,12 @@ public partial class MainWindow
             () => _playingText, // kept by the screen each second: the check never waits on the engine
             () => (_settings.TakeOver, _settings.TakeOverSeconds),
             () => _streamingNow < 0 ? null : _streamingNow == 1,
-            () => string.Join("\n", _setup.Select(w => w.Text)));
+            () => string.Join("\n", _setup.Select(w => w.Text)),
+            () => _productionMode);
         // How this computer is set up for being on air (Wi-Fi, battery…): every minute, off the screen.
         _setupTimer = new Timer(_ => CheckSetup(), null, TimeSpan.FromSeconds(5), TimeSpan.FromMinutes(1));
         Closed += (_, _) => _setupTimer.Dispose();
-        SetStandby(_role.Standby);
+        SetStandby(IsStandby);
         _role.Changed += (standby, why) => Dispatcher.UIThread.Post(() => ApplyRole(standby, why));
         _role.Seen += () => Dispatcher.UIThread.Post(ShowStudios);
         TakeOnAirButton.Click += async (_, _) => await AskTakeOnAir();
@@ -40,12 +47,13 @@ public partial class MainWindow
     void SetStandby(bool standby)
     {
         if (_engine is { } engine) engine.Standby = standby;
-        if (_plan != null) _plan.Standby = standby;
-        if (_scheduler != null) _scheduler.Standby = standby;
+        if (_plan != null) _plan.Standby = standby || _productionMode;
+        if (_scheduler != null) _scheduler.Standby = standby || _productionMode;
         ApplyRds();
         ApplyWebNowPlaying();
         ApplyListeners();
         ShowRowButtons();
+        ShowStudioMode();
     }
 
     /// <summary>
@@ -54,13 +62,15 @@ public partial class MainWindow
     /// </summary>
     async Task WaitForRole()
     {
-        if (_role is { } role && _settings.Library.IsMySql) await Task.WhenAny(role.Known, Task.Delay(TimeSpan.FromSeconds(8)));
+        if (_role is { } role && _settings.Library.IsMySql && !_productionMode)
+            await Task.WhenAny(role.Known, Task.Delay(TimeSpan.FromSeconds(18)));
     }
 
     /// <summary>This computer went on air or standby.</summary>
     void ApplyRole(bool standby, string why)
     {
         if (_engine is not { } engine) return;
+        if (_productionMode || standby != IsStandby) { SetStandby(IsStandby); ShowStudios(); return; }
         if (why.Length > 0)
         {
             AppLog.Write(why);
@@ -76,12 +86,59 @@ public partial class MainWindow
         else
         {
             // At start the saved playlist is being put back: that carries on (CarryOn), not this.
-            if (_restored) GoOnAir(_tookOnAir).Report();
+            bool resume = !_returningFromProduction;
+            _returningFromProduction = false;
+            if (_restored && resume) GoOnAir(_tookOnAir).Report();
             _tookOnAir = false;
-            if (_settings.StreamingOn && _settings.UsesStreaming && !string.IsNullOrWhiteSpace(_settings.StreamHost) && MayStream()
+            if (resume && _settings.StreamingOn && _settings.UsesStreaming && !string.IsNullOrWhiteSpace(_settings.StreamHost) && MayStream()
                 && engine.GetStatus().Stream is StreamState.Off or StreamState.Failed) ToggleStreaming();
         }
         ShowStudios();
+    }
+
+    void ShowStudioMode()
+    {
+        ProductionModeButton.Content = _productionMode ? L.T("Production mode") : L.T("Live");
+        ProductionModeButton.IsEnabled = _engine != null && !_changingStudioMode;
+        StreamToggle.IsEnabled = LiveStudio;
+        ToolTip.SetTip(ProductionModeButton, _productionMode && _engine?.ProductionMonitorMuted == true
+            ? L.T("Production is silent until Preview is routed to a separate output.")
+            : L.T("Switch between Live and Production mode"));
+    }
+
+    async Task SwitchStudioMode()
+    {
+        if (_locked || _editorOpen || _changingStudioMode || _engine is not { } engine) return;
+        bool production = !_productionMode;
+        if (!await Dialogs.Confirm(this, L.T("Switch studio mode"), production
+                ? L.T("Switch to Production? The current playback and stream stop. Playback in Production uses the separate Preview output.")
+                : L.T("Return to Live? Production playback stops. Press Play when the live playlist is ready."),
+            production ? L.T("Production mode") : L.T("Live"))) return;
+
+        _changingStudioMode = true;
+        SetStandby(IsStandby);
+        StopCartCue();
+        LibraryListenBar.Stop();
+        _streamHeld = false;
+        try
+        {
+            await engine.ConfigureProductionMode(production, _settings.Routing);
+            _productionMode = production;
+            _settings.ProductionMode = production;
+            _returningFromProduction = !production;
+            _settings.Save();
+        }
+        catch (Exception ex)
+        {
+            LastLog.Text = L.F("Can't switch studio mode: {0}", ex.Message);
+            AppLog.Write(LastLog.Text);
+        }
+        finally
+        {
+            _changingStudioMode = false;
+            SetStandby(IsStandby);
+            ShowStudios();
+        }
     }
 
     /// <summary>
@@ -126,6 +183,13 @@ public partial class MainWindow
         var list = _role?.Studios;
         StandbyBanner.IsVisible = IsStandby;
         if (!IsStandby) return;
+        bool waiting = list?.OnAir?.Computer == StudioRole.Me;
+        TakeOnAirButton.IsEnabled = !waiting && !_changingStudioMode;
+        if (waiting)
+        {
+            StandbyText.Text = L.T("Waiting for this studio's live audio to be confirmed.");
+            return;
+        }
         // The stream as the computer on air has it: on when this one goes on air in its place if it was on there. Not
         // while it doesn't say (starting, an older version), nor in its first seconds on air (its stream is starting).
         if (list?.OnAir is { Streaming: { } streaming } master && master.Computer != StudioRole.Me

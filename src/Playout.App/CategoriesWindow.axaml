@@ -87,7 +87,7 @@
                     <TextBlock Classes="note" Margin="0,4,0,0"
                                Text="Fill music picks from music categories unless you choose others in Station settings → Safety. A scan puts new files from jingle and ad folders in the first Jingle and Commercial category." />
                 </StackPanel>
-                <StackPanel>
+                <StackPanel x:Name="ColorChoices" Spacing="6">
                     <TextBlock Classes="label" Text="Colour" />
                     <WrapPanel x:Name="Swatches" ItemSpacing="6" LineSpacing="6" />
                 </StackPanel>

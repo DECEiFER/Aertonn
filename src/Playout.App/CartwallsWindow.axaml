@@ -62,7 +62,7 @@
                         <Button x:Name="ClearButton" Content="Clear" />
                     </WrapPanel>
                 </StackPanel>
-                <StackPanel Spacing="6">
+                <StackPanel x:Name="ColorChoices" Spacing="6">
                     <TextBlock Classes="label" Text="Colour" />
                     <WrapPanel x:Name="ColorPanel" ItemSpacing="6" LineSpacing="6" />
                 </StackPanel>

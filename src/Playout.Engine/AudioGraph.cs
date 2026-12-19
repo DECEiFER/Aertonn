@@ -24,7 +24,7 @@ public sealed record AudioRouting(OutputRoute Music, OutputRoute Carts, OutputRo
     public static AudioRouting Default => new(new OutputRoute(), new OutputRoute(), new OutputRoute());
 }
 
-internal enum AudioOutputEvent { Stalled, Resumed, DeviceLost, FormatChanged }
+internal enum AudioOutputEvent { Opening, Stalled, Resumed, DeviceLost, FormatChanged }
 
 /// <summary>
 /// The mixing graph:
@@ -65,6 +65,11 @@ sealed class AudioGraph
     const SyncFlags DeviceFailSync = (SyncFlags)14;
     const SyncFlags DeviceFormatSync = (SyncFlags)15;
     readonly SyncProcedure? _outputStall, _outputFail, _outputFormat;
+    readonly Action<int, AudioOutputEvent>? _reportOutputEvent;
+    readonly DSPProcedure _programGate;
+    internal volatile Func<bool>? MayOutputProgram;
+    volatile bool _routingReady = true;
+    bool _production;
 
     // One stable mixer per physical device, shared by every route on that device.
     readonly Dictionary<int, (int Mixer, int Channels)> _outputs = new();
@@ -92,6 +97,8 @@ sealed class AudioGraph
     public AudioGraph(int? forcedDevice, Action<int, AudioOutputEvent>? reportOutputEvent = null)
     {
         _forcedDevice = forcedDevice;
+        _reportOutputEvent = reportOutputEvent;
+        _programGate = GateProgram;
         if (reportOutputEvent != null)
         {
             _outputStall = (_, _, data, user) => reportOutputEvent(user.ToInt32(),
@@ -110,6 +117,19 @@ sealed class AudioGraph
         _cartOut = Check(BassMix.CreateSplitStream(CartBus, BassFlags.Decode, null), "cart split");
         _cartProg = Check(BassMix.CreateSplitStream(CartBus, BassFlags.Decode, null), "cart program split");
         BassMix.MixerAddChannel(Program, _cartProg, BassFlags.Default);
+        AddProgramGate(_cartOut);
+        AddProgramGate(Program);
+        AddProgramGate(PreviewBus);
+    }
+
+    void AddProgramGate(int channel) => Check(Bass.ChannelSetDSP(channel, _programGate, IntPtr.Zero, -100), "studio audio gate");
+
+    unsafe void GateProgram(int _, int channel, IntPtr buffer, int length, IntPtr user)
+    {
+        if (length <= 0) return;
+        bool needsLiveOutput = channel != PreviewBus || _previewOnAir;
+        if (!_routingReady || (needsLiveOutput && MayOutputProgram is { } may && !may()))
+            new Span<byte>((void*)buffer, length).Clear();
     }
 
     MusicChannel CreateMusicChannel()
@@ -119,6 +139,7 @@ sealed class AudioGraph
         int bus = Check(BassMix.CreateMixerStream(SampleRate, 2, BusFlags), "music bus");
         int output = Check(BassMix.CreateSplitStream(bus, BassFlags.Decode, null), "music split");
         int program = Check(BassMix.CreateSplitStream(bus, BassFlags.Decode, null), "music program split");
+        AddProgramGate(output);
         var duck = Bass.ChannelGetAttribute(_cartOut, ChannelAttribute.Volume);
         Bass.ChannelSetAttribute(output, ChannelAttribute.Volume, duck);
         Bass.ChannelSetAttribute(program, ChannelAttribute.Volume, duck);
@@ -130,13 +151,21 @@ sealed class AudioGraph
     public int PrimaryOutput => _primaryOutput;
 
     /// <summary>Updates the configured routes while leaving the other mode's sources and device mixers connected.</summary>
-    public void Apply(AudioRouting routing)
+    public void Apply(AudioRouting routing, bool production = false)
     {
-        var cart = ResolveOutput(routing.Carts);
+        var liveRoutes = routing.Decks is { } decks ? new[] { decks.A, decks.B, decks.C } : new[] { routing.Music };
+        int previewIndex = Resolve(routing.Preview);
         var preview = ResolveOutput(routing.Preview);
-        var outputs = routing.Decks is { } decks
-            ? new[] { ResolveOutput(decks.A), ResolveOutput(decks.B), ResolveOutput(decks.C) }
-            : new[] { ResolveOutput(routing.Music) };
+        bool previewFeedsProgram = liveRoutes.Append(routing.Music).Append(routing.Carts).Any(route =>
+            SamePair(previewIndex, routing.Preview, Resolve(route), route, preview.Channels));
+        if (production && previewFeedsProgram)
+        {
+            var (muted, channels) = OutputFor(0);
+            preview = new DeviceOutput(muted, channels, 0);
+        }
+        var cart = production ? preview : ResolveOutput(routing.Carts);
+        var outputs = liveRoutes.Select(route => production ? preview : ResolveOutput(route)).ToArray();
+        _routingReady = false;
         int primary = routing.Decks == null ? SoloOutput : 0;
         var oldPrimary = _music[primary]?.Device;
         for (int i = 0; i < outputs.Length; i++)
@@ -149,7 +178,7 @@ sealed class AudioGraph
         Route(PreviewBus, _previewDevice, preview);
 
         // Keep the stream clock through a mode switch. Move it only if its device is explicitly rerouted.
-        if (_programClock == null || (primary == _primaryOutput && oldPrimary is { } previous &&
+        if (_programClock == null || production != _production || (primary == _primaryOutput && oldPrimary is { } previous &&
             previous.Mixer == _programClock.Mixer && previous.Mixer != outputs[0].Mixer))
         {
             if (_programClock != null) BassMix.MixerRemoveChannel(Program);
@@ -161,7 +190,9 @@ sealed class AudioGraph
         _primaryOutput = primary;
         _cartDevice = cart;
         _previewDevice = preview;
-        _previewOnAir = preview == cart || outputs.Contains(preview);
+        _previewOnAir = production ? previewFeedsProgram : preview == cart || _music.Any(music => music?.Device == preview);
+        _production = production;
+        _routingReady = true;
     }
 
     /// <summary>
@@ -184,7 +215,8 @@ sealed class AudioGraph
         deviceA == deviceB && Math.Clamp(a.FirstChannel & ~1, 0, channels - 2) == Math.Clamp(b.FirstChannel & ~1, 0, channels - 2);
 
     /// <summary>True when Preview comes out of the same card and pair as Music or Cartwall, i.e. it would be heard on air.</summary>
-    public bool PreviewOnAir => _previewOnAir || (_previewDevice is { } preview && _music.Any(music =>
+    public bool ProductionMonitorMuted => _production && _previewOnAir;
+    public bool PreviewOnAir => _previewOnAir || (!_production && _previewDevice is { } preview && _music.Any(music =>
         music != null && music.Device == preview && BassMix.MixerGetChannels(music.Bus) is { Length: > 0 }));
 
     /// <summary>Bytes (in bus format) still queued on the music card, for latency-corrected positions.</summary>
@@ -302,6 +334,7 @@ sealed class AudioGraph
             Bass.ChannelSetSync(mixer, SyncFlags.Stalled, 0, _outputStall, user);
             Bass.ChannelSetSync(mixer, DeviceFailSync, 0, _outputFail!, user);
             Bass.ChannelSetSync(mixer, DeviceFormatSync, 0, _outputFormat!, user);
+            _reportOutputEvent?.Invoke(device, AudioOutputEvent.Opening);
         }
         Bass.ChannelPlay(mixer);
         return _outputs[device] = (mixer, channels);
@@ -320,12 +353,13 @@ sealed class AudioGraph
         {
             if (previous != null) BassMix.MixerRemoveChannel(source);
             // ChanBuffer keeps recent data so levels can be measured on the source.
-            BassMix.MixerAddChannel(next.Mixer, source, BassFlags.MixerChanMatrix | BassFlags.MixerChanBuffer);
+            Check(BassMix.MixerAddChannel(next.Mixer, source, BassFlags.MixerChanMatrix | BassFlags.MixerChanBuffer) ? source : 0,
+                "audio output route");
         }
         var matrix = new float[next.Channels, 2];
         matrix[next.FirstChannel, 0] = 1;
         matrix[next.FirstChannel + 1, 1] = 1;
-        BassMix.ChannelSetMatrix(source, matrix);
+        Check(BassMix.ChannelSetMatrix(source, matrix) ? source : 0, "audio output channel pair");
     }
 
     static int Delay(int deviceMixer, int deviceChannels)

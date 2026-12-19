@@ -55,10 +55,12 @@ public partial class SegueEditorWindow : Window
     // Parameterless constructor for the XAML previewer.
     public SegueEditorWindow() => InitializeComponent();
 
-    public SegueEditorWindow(SegueHost host, SegueItem first, SegueItem next, bool playOnOpen = false, Action<bool>? savePlayOnOpen = null)
+    public SegueEditorWindow(SegueHost host, SegueItem first, SegueItem next, bool playOnOpen = false,
+        Action<bool>? savePlayOnOpen = null, ScreenSettings? display = null)
     {
         InitializeComponent();
         Localization.Apply(this);
+        Join.ApplyAppearance(display ?? AppSettings.Load().Screen);
         _host = host;
         _first = first;
         _next = next;

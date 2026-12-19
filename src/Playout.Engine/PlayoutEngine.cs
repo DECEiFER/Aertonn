@@ -82,6 +82,7 @@ public sealed class PlayoutEngine : IDisposable
     readonly HashSet<int> _fading = new();  // decks fading out before they are freed
     readonly HashSet<string> _tagWriting = new(); // files whose tags are being written: not opened ahead of time meanwhile
     readonly ConcurrentDictionary<int, (long Start, long End, long? PausedPosition)> _carts = new();
+    readonly HashSet<int> _fadingCarts = new();
     TimeSignalSettings _timeSignal = new();
     (DateTime Hour, double Seconds)? _signalLead; // where the hour falls in that hour's signal (seconds)
     DateTime? _signalHour;   // the next top of the hour that gets the signal (local time)
@@ -213,14 +214,19 @@ public sealed class PlayoutEngine : IDisposable
     /// <param name="loudness">Measured loudness per file (loudness levelling); null = kept in the temp folder.</param>
     /// <param name="audioBufferMs">BASS playback buffer, in milliseconds, for newly created playback channels.</param>
     public PlayoutEngine(AudioRouting routing, CueStore cues, int? forceDevice = null, LoudnessStore? loudness = null,
-        int audioBufferMs = DefaultAudioBufferMs)
+        int audioBufferMs = DefaultAudioBufferMs, bool production = false)
     {
         LoadPlugins();
         AudioGraph.ConfigurePlaybackBuffer(audioBufferMs);
         _cues = cues;
         _loudnessStore = loudness ?? new LoudnessStore(Path.Combine(Path.GetTempPath(), "radio-playout-loudness.txt"));
-        _graph = new AudioGraph(forceDevice, (device, kind) => Post(() => ReportOutputEvent(device, kind)));
-        try { _graph.Apply(routing); }
+        _graph = new AudioGraph(forceDevice, (device, kind) =>
+        {
+            long at = Environment.TickCount64;
+            Post(() => ReportOutputEvent(device, kind, at));
+        });
+        _production = production;
+        try { _graph.Apply(routing, production); }
         catch
         {
             _graph.Free(keepNoSound: true);
@@ -248,20 +254,67 @@ public sealed class PlayoutEngine : IDisposable
     public static IReadOnlyList<AudioDevice> GetOutputDeviceChoices() => AudioDevice.Enumerate(false).Select(choice => choice.Device).ToArray();
     public static IReadOnlyList<string> GetOutputDevices() => AudioGraph.DeviceNames();
 
-    void ReportOutputEvent(int device, AudioOutputEvent kind)
+    const int OutputPrimingMs = 250;
+    readonly Dictionary<int, long> _outputOpened = new();
+    readonly Dictionary<int, long> _outputStalled = new();
+    readonly Dictionary<int, long> _outputPriming = new();
+
+    void ReportOutputEvent(int device, AudioOutputEvent kind, long at)
     {
-        string name = Bass.GetDeviceInfo(device, out var info) ? info.Name : device.ToString();
-        Emit(kind switch
+        if (kind == AudioOutputEvent.Opening)
         {
-            AudioOutputEvent.Stalled => L.F("Audio buffer underrun on output: {0}", name),
-            AudioOutputEvent.Resumed => L.F("Audio output resumed: {0}", name),
-            AudioOutputEvent.DeviceLost => L.F("Audio output device stopped unexpectedly: {0}", name),
-            _ => L.F("Audio output format changed: {0}", name),
-        });
+            _outputOpened[device] = at;
+            return;
+        }
+        string name = Bass.GetDeviceInfo(device, out var info) ? info.Name : device.ToString();
+        switch (kind)
+        {
+            case AudioOutputEvent.Stalled:
+                _outputStalled[device] = at;
+                if (_outputOpened.Remove(device, out long opened) && at - opened <= OutputPrimingMs)
+                {
+                    _outputPriming[device] = at;
+                    After(OutputPrimingMs / 1000.0, () =>
+                    {
+                        if (_outputPriming.TryGetValue(device, out long start) && start == at)
+                        {
+                            _outputPriming.Remove(device);
+                            Emit(L.F("Audio buffer underrun on output: {0}", name));
+                        }
+                    });
+                }
+                else Emit(L.F("Audio buffer underrun on output: {0}", name));
+                break;
+            case AudioOutputEvent.Resumed:
+                if (!_outputStalled.Remove(device, out long stalled))
+                {
+                    _outputOpened.Remove(device);
+                    break;
+                }
+                bool priming = _outputPriming.Remove(device);
+                if (priming && at - stalled <= OutputPrimingMs)
+                    Emit(L.F("Audio output startup buffer primed: {0} ({1} ms)", name, at - stalled));
+                else
+                {
+                    if (priming) Emit(L.F("Audio buffer underrun on output: {0}", name));
+                    Emit(L.F("Audio output resumed: {0} ({1} ms stalled)", name, at - stalled));
+                }
+                break;
+            case AudioOutputEvent.DeviceLost:
+                Emit(L.F("Audio output device stopped unexpectedly: {0}", name));
+                break;
+            case AudioOutputEvent.FormatChanged:
+                Emit(L.F("Audio output format changed: {0}", name));
+                break;
+        }
     }
 
     readonly object _previewRouting = new();
     PreviewPlayer? _offAirPreview;
+    volatile bool _production;
+
+    public bool ProductionMonitorMuted => _graph.ProductionMonitorMuted;
+    public void GuardStudioAudio(Func<bool> mayOutput) => _graph.MayOutputProgram = mayOutput;
 
     /// <summary>How many output channels a sound card has (2 for plain stereo cards).</summary>
     public int GetOutputChannelCount(string device) => GetOutputChannelCount(new OutputRoute(device));
@@ -274,12 +327,38 @@ public sealed class PlayoutEngine : IDisposable
         {
             _offAirPreview?.Dispose();
             _offAirPreview = null;
-            _graph.Apply(routing);
+            _graph.Apply(routing, _production);
         }
         _deckMode = routing.Decks != null;
         _nextDeck = _current is { } deck ? (deck.DisplayDeck + 1) % DeckOutputs.Count : 0;
         Emit(L.T("Audio outputs updated"));
     });
+
+    public Task ConfigureProductionMode(bool production, AudioRouting routing)
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!TryPost(() =>
+        {
+            try
+            {
+                StopStreaming();
+                StopInternal(0);
+                _mic.Set(false);
+                StopCartsImmediately();
+                foreach (int handle in _fading.ToArray()) FadeOutAndFree(handle, 0);
+                lock (_previewRouting)
+                {
+                    _offAirPreview?.Dispose();
+                    _offAirPreview = null;
+                    _graph.Apply(routing, production);
+                }
+                _production = production;
+                done.SetResult();
+            }
+            catch (Exception ex) { done.SetException(ex); }
+        })) done.SetException(new ObjectDisposedException(nameof(PlayoutEngine)));
+        return done.Task;
+    }
 
     public static IReadOnlyList<AudioDevice> GetInputDeviceChoices() => AudioDevice.Enumerate(true).Select(choice => choice.Device).ToArray();
     public static IReadOnlyList<string> GetInputDevices() => Microphone.DeviceNames();
@@ -288,7 +367,7 @@ public sealed class PlayoutEngine : IDisposable
     public void ConfigureMic(MicSettings? settings) => Post(() => _mic.Configure(settings));
 
     /// <summary>Opens (on air, music ducked) or closes the microphone.</summary>
-    public void SetMic(bool on) => Post(() => _mic.Set(on));
+    public void SetMic(bool on) => Post(() => _mic.Set(on && !_production && !Standby));
 
     /// <summary>True while the microphone is open.</summary>
     public bool MicLive => _mic.IsLive;
@@ -339,7 +418,10 @@ public sealed class PlayoutEngine : IDisposable
     }
 
     /// <summary>Short 1 kHz tone on a card/channel pair, to find the right desk fader.</summary>
-    public void PlayTestTone(OutputRoute route) => _graph.TestTone(route);
+    public void PlayTestTone(OutputRoute route)
+    {
+        if (!_production && !Standby) _graph.TestTone(route);
+    }
 
     /// <summary>True when the Preview output is the same card and pair as Music or Cartwall, so pre-listening would be heard on air.</summary>
     public bool PreviewIsOnAir => _graph.PreviewOnAir;
@@ -554,7 +636,7 @@ public sealed class PlayoutEngine : IDisposable
 
     /// <summary>
     /// Another computer is on air (a standby studio): nothing goes on air from this one, neither the playlist, fill
-    /// music nor the time signal; what is playing stops. The carts and listening (Preview) still work.
+    /// music, carts or the time signal. Listening remains available on a separate Preview output.
     /// </summary>
     public bool Standby
     {
@@ -563,7 +645,12 @@ public sealed class PlayoutEngine : IDisposable
         {
             if (_standby == value) return;
             _standby = value;
-            if (value) Post(() => { if (_current != null || _state != (int)PlayerState.Stopped) StopInternal(); });
+            if (value) Post(() =>
+            {
+                if (_current != null || _state != (int)PlayerState.Stopped) StopInternal();
+                StopCartsImmediately();
+                _mic.Set(false);
+            });
         }
     }
 
@@ -1319,6 +1406,7 @@ public sealed class PlayoutEngine : IDisposable
     /// <summary>Fire a cart (jingle/ID) over whatever is on air. Returns a handle for <see cref="StopCart"/>.</summary>
     public int FireCart(string path, double cueIn = 0, double? cueOut = null)
     {
+        if (Standby) return 0;
         int h = OpenStream(path, prescan: false);
         if (h == 0) { Emit(L.F("Cart failed: {0} ({1})", Path.GetFileName(path), Bass.LastError)); return 0; }
 
@@ -1343,14 +1431,29 @@ public sealed class PlayoutEngine : IDisposable
     public void StopCart(int handle)
     {
         if (handle == 0) return;
-        if (!_carts.TryRemove(handle, out var span)) return;
-        if (span.PausedPosition != null)
+        Post(() =>
         {
-            Bass.StreamFree(handle);
-            return;
-        }
-        Bass.ChannelSlideAttribute(handle, ChannelAttribute.Volume, 0, CartStopFadeMilliseconds);
-        Post(() => After(CartStopFadeMilliseconds / 1000.0 + 0.2, () => Bass.StreamFree(handle)));
+            if (!_carts.TryRemove(handle, out var span)) return;
+            if (span.PausedPosition != null) { Bass.StreamFree(handle); return; }
+            if (!Bass.ChannelSlideAttribute(handle, ChannelAttribute.Volume, 0, CartStopFadeMilliseconds))
+            {
+                Bass.StreamFree(handle);
+                return;
+            }
+            _fadingCarts.Add(handle);
+            After(CartStopFadeMilliseconds / 1000.0 + 0.2, () =>
+            {
+                if (_fadingCarts.Remove(handle)) Bass.StreamFree(handle);
+            });
+        });
+    }
+
+    void StopCartsImmediately()
+    {
+        foreach (int cart in _carts.Keys)
+            if (_carts.TryRemove(cart, out _)) Bass.StreamFree(cart);
+        foreach (int cart in _fadingCarts) Bass.StreamFree(cart);
+        _fadingCarts.Clear();
     }
 
     /// <summary>Pauses or resumes only this cart's source. The mixer and microphone keep running.</summary>
@@ -1457,6 +1560,7 @@ public sealed class PlayoutEngine : IDisposable
     /// <summary>Connects to the streaming server. Until <see cref="StopStreaming"/>, a lost or failed connection is retried.</summary>
     public void StartStreaming(StreamSettings s)
     {
+        if (_production || Standby) return;
         StopStreaming();
         lock (_streamLock)
         {
@@ -2220,12 +2324,12 @@ public sealed class PlayoutEngine : IDisposable
 
     void FadeOutAndFree(int handle, double seconds)
     {
-        if (seconds <= 0) { Bass.StreamFree(handle); ClearOutgoingDeck(handle); return; }
+        if (seconds <= 0) { _fading.Remove(handle); Bass.StreamFree(handle); ClearOutgoingDeck(handle); return; }
         Bass.ChannelSlideAttribute(handle, ChannelAttribute.Volume, 0, (int)(seconds * 1000));
         _fading.Add(handle);
         After(seconds + 0.2, () =>
         {
-            _fading.Remove(handle);
+            if (!_fading.Remove(handle)) return;
             Bass.StreamFree(handle);
             ClearOutgoingDeck(handle);
         });
@@ -2784,6 +2888,7 @@ public sealed class PlayoutEngine : IDisposable
     /// <summary>Shortly before each top of the hour, schedules the time signal so the hour falls exactly on the hour.</summary>
     void CheckTimeSignal()
     {
+        if (_production) return;
         if (_timeSignal.Mode == TimeSignalMode.Off || _standby) return;
         var now = StationTime.Now;
         // The first hour that still leaves time to prepare (switched on at 59:58, it starts with the next hour). How

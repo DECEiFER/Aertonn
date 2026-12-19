@@ -54,6 +54,7 @@ public partial class MainWindow : Window, IShowsProblems
     {
         CurrentStation.Id = _settings.Station;
         _asRun = new(AsRunLog.DefaultFolder);
+        _productionMode = _settings.ProductionMode;
         InitializeComponent();
         WindowPlacement.Remember(this, Path.Combine(AppSettings.DataFolder, "broadcast-window.json"));
         Problems.Watch(this);
@@ -65,7 +66,9 @@ public partial class MainWindow : Window, IShowsProblems
             _settings.RefreshAudioDeviceIdentities();
             var cues = new CueStore(Path.Combine(AppSettings.DataFolder, "cues.json"));
             _engine = new PlayoutEngine(_settings.Routing, cues, forcedDevice,
-                new LoudnessStore(Path.Combine(AppSettings.DataFolder, "loudness.txt")), _settings.AudioBufferMs);
+                new LoudnessStore(Path.Combine(AppSettings.DataFolder, "loudness.txt")), _settings.AudioBufferMs,
+                production: _productionMode);
+            _engine.GuardStudioAudio(() => !_changingStudioMode && (_productionMode || LiveStudio));
             _engine.Log += msg =>
             {
                 AppLog.Write(msg);
@@ -74,9 +77,20 @@ public partial class MainWindow : Window, IShowsProblems
             Watchdog.Watch(_engine);
             var engine = _engine;
             _library.SetTrackTypes = engine.SetFileTypes;
-            _engine.OnAir += track => _library.RecordPlay(track, "playlist");
-            _engine.OnAir += track => _asRun.Started(track, DateTime.UtcNow);
-            _engine.OffAir += (track, started, ended) => _asRun.Ended(track, started, ended);
+            Guid? loggedTrack = null;
+            _engine.OnAir += track =>
+            {
+                if (!LiveStudio) return;
+                loggedTrack = track.Id;
+                _library.RecordPlay(track, "playlist");
+                _asRun.Started(track, DateTime.UtcNow);
+            };
+            _engine.OffAir += (track, started, ended) =>
+            {
+                if (loggedTrack != track.Id) return;
+                loggedTrack = null;
+                _asRun.Ended(track, started, ended);
+            };
             _library.AttachCues(cues, paths => engine.ReloadCues(paths));
             _engine.PlaylistChanged += snap => Dispatcher.UIThread.Post(() =>
             {
@@ -144,7 +158,7 @@ public partial class MainWindow : Window, IShowsProblems
             AddEntries(_settings.PlaylistItems);
             StartStudioRole();
             CarryOn().Report();
-            _scheduler = new Scheduler(_engine, ScheduleSource.LoadLocal(), new ScheduleSource(() => _library.Db)) { Standby = IsStandby };
+            _scheduler = new Scheduler(_engine, ScheduleSource.LoadLocal(), new ScheduleSource(() => _library.Db)) { Standby = !LiveStudio };
             _scheduler.Message += message =>
             {
                 AppLog.Write(message);
@@ -155,7 +169,7 @@ public partial class MainWindow : Window, IShowsProblems
             var scheduler = _scheduler;
             // The daily playlists: made ahead, put in the playlist as their hours come.
             _plan = new PlanPlayer(_engine, _library, () => scheduler.Current, PlanOptions, () => Math.Clamp(_settings.PlanDaysAhead, 0, 14));
-            _plan.Standby = IsStandby;
+            _plan.Standby = !LiveStudio;
             _scheduler.Reloaded += () => _plan.ScheduleChanged();
             _plan.Message += message =>
             {
@@ -410,6 +424,8 @@ public partial class MainWindow : Window, IShowsProblems
         SettingsButton.Click += async (_, _) => await OpenSettings();
         ProductionButton.Click += (_, _) => OpenProduction();
         ReportsButton.Click += (_, _) => OpenReports();
+        ProductionModeButton.Click += (_, _) => SwitchStudioMode().Report();
+        ShowStudioMode();
 
         // Tunnel: the operator's shortcuts come before whatever control has focus (Space on a button, keys in the playlist).
         AddHandler(KeyDownEvent, OnShortcutKeyDown, RoutingStrategies.Tunnel);
@@ -646,6 +662,9 @@ public partial class MainWindow : Window, IShowsProblems
     {
         bool on = RowButtonsOn;
         foreach (var row in _rowsById.Values) row.Assisted = on;
+        ApplyPlaylistActionColumn(PlaylistHeader);
+        foreach (var grid in Playlist.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("playlist-row")))
+            ApplyPlaylistActionColumn(grid);
     }
 
     async Task PlayNow(PlaylistRow row, bool restartCurrent = true)
@@ -690,7 +709,7 @@ public partial class MainWindow : Window, IShowsProblems
     /// </summary>
     void UpdateMic()
     {
-        bool on = MicButton.IsVisible && (_settings.MicToggle ? _micLatched : MicButton.IsPressed || _micKeyHeld);
+        bool on = LiveStudio && MicButton.IsVisible && (_settings.MicToggle ? _micLatched : MicButton.IsPressed || _micKeyHeld);
         if (on == _micOn) return;
         _micOn = on;
         _engine?.SetMic(on);
@@ -724,7 +743,7 @@ public partial class MainWindow : Window, IShowsProblems
             return;
         }
         // Each part on its own: one that fails (a file, a platform quirk) doesn't stop the rest of the deck.
-        Part("rds", () => _rds?.Update(st.State == PlayerState.Stopped ? null : st.Current, ShowNow));
+        Part("rds", () => { if (LiveStudio) _rds?.Update(st.State == PlayerState.Stopped ? null : st.Current, ShowNow); });
         Part("meters", () =>
         {
             MeterL.Push(st.LevelLeft);
@@ -779,6 +798,7 @@ public partial class MainWindow : Window, IShowsProblems
 
             (OnAirText.Text, OnAirBadge.Background) = st.State switch
             {
+                PlayerState.Playing when _productionMode => (L.T("PREVIEW"), DeckLook.Queued),
                 PlayerState.Playing => (L.T("ON AIR"), DeckLook.OnAir),
                 PlayerState.Paused => (L.T("PAUSED"), DeckLook.Paused),
                 _ => (L.T("STOPPED"), DeckLook.Stopped),
@@ -789,7 +809,7 @@ public partial class MainWindow : Window, IShowsProblems
         Part("break countdown", () => UpdateBreakCountdown(now));
         Part("stream", () => UpdateStreamStatus(st));
         Part("on-air sign", () => UpdateOnAirSign(st));
-        _playingText = st.State == PlayerState.Playing && st.Current is { } playing ? playing.Display : "";
+        _playingText = LiveStudio && st.State == PlayerState.Playing && st.Current is { } playing ? playing.Display : "";
         // Not known until it has started (the playlist back, the stream started if it was on): a standby keeps its own.
         _streamingNow = !_restored || _streamHeld ? -1 : st.Stream != StreamState.Off ? 1 : 0;
         Part("gpio", () => ShowGpio(st));
@@ -805,7 +825,7 @@ public partial class MainWindow : Window, IShowsProblems
         Part("station", () => UpdateStationInfo(now));
         Part("show", () => FollowShow(now));
         Part("station settings", () => SyncStationSettings(DateTime.UtcNow));
-        Part("website", () => _web?.Update(st.State == PlayerState.Stopped ? null : st.Current, NextItem(), ShowNow));
+        Part("website", () => { if (LiveStudio) _web?.Update(st.State == PlayerState.Stopped ? null : st.Current, NextItem(), ShowNow); });
     }
 
     double _lastPosition = -1;
@@ -887,6 +907,7 @@ public partial class MainWindow : Window, IShowsProblems
     }
 
     Guid? _upcomingWaveTrackId;
+    readonly (Guid Track, string Path, Task<Waveform?> Load)?[] _upcomingWaveLoads = new (Guid, string, Task<Waveform?>)?[5];
 
     void UpdateWaveforms(PlayerStatus st)
     {
@@ -931,11 +952,12 @@ public partial class MainWindow : Window, IShowsProblems
                     if (wave != null) _remoteWave = (id, wave);
                     if (solo && !_settings.DeckMode)
                     {
-                        WaveMain.SetTrack(wave, length);
-                        WaveOverview.SetTrack(wave, length);
+                        WaveMain.SetTrack(wave ?? handoff?.Wave, length);
+                        WaveOverview.SetTrack(wave ?? handoff?.Wave, length);
                     }
                 }
-                if (blend && loading.IsCompletedSuccessfully) ShowWave(loading.Result);
+                if (handoff is { } ready) ShowWave(ready.Wave);
+                if (loading.IsCompletedSuccessfully) ShowWave(loading.Result);
                 else loading.ContinueWith(t =>
                 {
                     if (t.IsCompletedSuccessfully) Dispatcher.UIThread.Post(() => ShowWave(t.Result));
@@ -954,7 +976,8 @@ public partial class MainWindow : Window, IShowsProblems
 
         if (!blend) WaveMain.ClearPrevious();
 
-        ClearUpcomingWaves();
+        bool showUpcoming = blend && (st.RepeatCurrent || _engine?.AutoAdvance == true);
+        ClearUpcomingWaves(clearLoads: !showUpcoming);
         if (blend && _engine is { } engine && (st.RepeatCurrent || engine.AutoAdvance)
             && st.Current is { IsStream: false } onAir && next is { IsStream: false, IsTake: false }
             && (st.RepeatCurrent || next.Id != onAir.Id))
@@ -974,11 +997,12 @@ public partial class MainWindow : Window, IShowsProblems
         WaveOverview.UpdatePosition(st.Position, playing, changed);
     }
 
-    void ClearUpcomingWaves()
+    void ClearUpcomingWaves(bool clearLoads = true)
     {
         WaveMain.Upcoming = null;
         WaveMain.LaterUpcoming = [];
         _upcomingWaveTrackId = null;
+        if (clearLoads) Array.Clear(_upcomingWaveLoads);
     }
 
     void ShowUpcomingWaves(PlayoutEngine engine, PlayerStatus status, Track first, double startsAt)
@@ -989,10 +1013,12 @@ public partial class MainWindow : Window, IShowsProblems
         var track = first;
         List<WaveformView.UpcomingWave>? later = null;
         double horizon = status.Position + WaveMain.WindowSeconds * 0.75 + 3;
-        for (int count = 0; count < 5; count++)
+        for (int count = 0; count < _upcomingWaveLoads.Length; count++)
         {
             var following = haveQueue && items is not null && ++index < items.Count ? items[index] : null;
-            var loading = engine.LoadWaveformAsync(track.Path);
+            if (_upcomingWaveLoads[count] is not { } entry || entry.Track != track.Id || entry.Path != track.Path)
+                _upcomingWaveLoads[count] = entry = (track.Id, track.Path, engine.LoadWaveformAsync(track.Path));
+            var loading = entry.Load;
             var wave = loading.IsCompletedSuccessfully ? loading.Result : null;
             double end = status.RepeatCurrent ? status.EffectiveEnd : PlayoutEngine.PlannedEnd(track, following);
             if (wave != null) end = Math.Min(end, wave.Duration);
@@ -2081,7 +2107,8 @@ public partial class MainWindow : Window, IShowsProblems
         {
             await new SegueEditorWindow(SegueHost.For(engine), new SegueItem(row.Track.Path, row.Track.Display, row.Track.Kind),
                 new SegueItem(after.Track.Path, after.Track.Display, after.Track.Kind), _settings.PlayPlaylistSegueEditorOnOpen,
-                enabled => { _settings.PlayPlaylistSegueEditorOnOpen = enabled; _settings.Save(); }).ShowDialog<bool>(this);
+                enabled => { _settings.PlayPlaylistSegueEditorOnOpen = enabled; _settings.Save(); },
+                display: _settings.Screen).ShowDialog<bool>(this);
         }
         finally
         {
@@ -2157,7 +2184,7 @@ public partial class MainWindow : Window, IShowsProblems
 
     void ToggleStreaming()
     {
-        if (_engine == null) return;
+        if (_engine == null || !LiveStudio) return;
         if (_engine.GetStatus().Stream is StreamState.OnAir or StreamState.Connecting)
         {
             _engine.StopStreaming();
@@ -2403,7 +2430,7 @@ public partial class MainWindow : Window, IShowsProblems
                 else if (snap.Played.Contains(items[i].Id)) onAir = i;
             _settings.OnAirIndex = onAir;
             // Standby: as when it was last on air (for when it goes on air again).
-            if (!IsStandby)
+            if (LiveStudio)
             {
                 _settings.WasPlaying = _engine.State == PlayerState.Playing && _engine.AutoAdvance;
                 _settings.StreamingOn = _engine.GetStatus().Stream != StreamState.Off;
@@ -2434,7 +2461,7 @@ public partial class MainWindow : Window, IShowsProblems
         {
             _health = new HealthMonitor(_engine, _library, () => _settings)
             {
-                Schedule = () => _scheduler?.Current, PlanOptions = PlanOptions, Standby = () => IsStandby,
+                Schedule = () => _scheduler?.Current, PlanOptions = PlanOptions, Standby = () => !LiveStudio,
             };
             _health.Message += message =>
             {
@@ -2442,7 +2469,7 @@ public partial class MainWindow : Window, IShowsProblems
                 Dispatcher.UIThread.Post(() => LastLog.Text = message);
             };
             // The station's downloads (the news), fetched by the computer on air; too old, passed over on air.
-            _downloader = new Downloader(() => _settings, () => !IsStandby, _engine, (kind, text) => _health?.Report(kind, text));
+            _downloader = new Downloader(() => _settings, () => LiveStudio, _engine, (kind, text) => _health?.Report(kind, text));
             _engine.Veto = _downloader.Stale;
             Closed += (_, _) => _downloader?.Dispose();
         }
@@ -2594,7 +2621,7 @@ public partial class MainWindow : Window, IShowsProblems
         bool play = _settings.ResumeOnStart && _settings.Mode != AutomationMode.Manual && (_settings.WasPlaying || _settings.PlaylistItems.Count > 0);
         await _engine!.Resume(index, play || _playWhenRestored);
         _restored = true;
-        if (!IsStandby && _settings.ResumeOnStart && _settings.StreamingOn && _settings.UsesStreaming && !string.IsNullOrWhiteSpace(_settings.StreamHost)
+        if (LiveStudio && _settings.ResumeOnStart && _settings.StreamingOn && _settings.UsesStreaming && !string.IsNullOrWhiteSpace(_settings.StreamHost)
             && _engine.GetStatus().Stream is StreamState.Off or StreamState.Failed && MayStream()) ToggleStreaming(); // (not if going on air started it)
     }
 
@@ -2639,7 +2666,7 @@ public partial class MainWindow : Window, IShowsProblems
     {
         _rds?.Dispose();
         _rds = null;
-        if (_settings.Rds is not { Enabled: true } settings || IsStandby) return; // standby: the one on air sends
+        if (_settings.Rds is not { Enabled: true } settings || !LiveStudio) return;
         string station = string.IsNullOrWhiteSpace(_settings.StationName) ? AppInfo.Name : _settings.StationName;
         var rds = new RdsOutput(settings, station);
         rds.StatusChanged += error => Dispatcher.UIThread.Post(() =>
@@ -2793,17 +2820,17 @@ public partial class MainWindow : Window, IShowsProblems
         string station = string.IsNullOrWhiteSpace(_settings.StationName) ? AppInfo.Name : _settings.StationName;
         // Any station setting saved in Pro comes here: started again only for its own, so changes held back by the
         // delay aren't lost.
-        string key = IsStandby ? "" : $"{CurrentStation.Id}|{_settings.Library.IsMySql}|{station}|" +
+        string key = !LiveStudio ? "" : $"{CurrentStation.Id}|{_settings.Library.IsMySql}|{station}|" +
             System.Text.Json.JsonSerializer.Serialize(_settings.WebNowPlaying);
         if (key == _webKey) return;
         _webKey = key;
         _web?.Dispose();
         _web = null;
-        if (_settings.WebNowPlaying is not { Enabled: true } settings || IsStandby) return; // standby: the one on air sends
+        if (_settings.WebNowPlaying is not { Enabled: true } settings || !LiveStudio) return;
         long stationId = CurrentStation.Id;
         var web = new WebNowPlaying(settings, station, path => _library.Db?.IsNotForWeb(path) ?? false,
             sendAsOnAir: _settings.Library.IsMySql ? (send, cancel) =>
-                _library.Db is { IsMySql: true } db && CurrentStation.Id == stationId
+                _library.Db is { IsMySql: true } db && CurrentStation.Id == stationId && LiveStudio
                     ? db.SendAsOnAirStudio(stationId, StudioRole.Me, send, cancel)
                     : Task.FromResult(false) : null);
         web.StatusChanged += error => Dispatcher.UIThread.Post(() =>
@@ -2824,7 +2851,7 @@ public partial class MainWindow : Window, IShowsProblems
     {
         var s = _settings;
         // Not with another station's settings still here (the station was just changed): its counts would be kept as this one's.
-        string key = IsStandby || !s.Listeners.Enabled || !StationCopyIsOurs ? ""
+        string key = !LiveStudio || !s.Listeners.Enabled || !StationCopyIsOurs ? ""
             : $"{CurrentStation.Id}|{s.Listeners.Server}|{s.Listeners.Mounts}|{s.StreamHost}|{s.StreamPort}|{s.StreamMount}|{s.Shoutcast}";
         if (key == _listenersKey) return;
         _listenersKey = key;

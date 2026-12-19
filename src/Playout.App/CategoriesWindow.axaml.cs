@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Playout.App.Controls;
 using Playout.Library;
 
 namespace Playout.App;
@@ -25,6 +26,7 @@ public partial class CategoriesWindow : PageWindow
     List<CategoryRow> _rows = new();
     string _color = Palette[0];
     readonly Dictionary<string, Button> _swatches = new();
+    readonly ColorEditor _colorEditor;
 
     // Parameterless constructor for the XAML previewer.
     public CategoriesWindow() : this(null, null) { }
@@ -41,6 +43,9 @@ public partial class CategoriesWindow : PageWindow
         FolderList.SelectionChanged += (_, _) => RemoveFolderButton.IsEnabled = FolderList.SelectedItem != null;
         ScanFoldersButton.Click += async (_, _) => await ScanFolders();
 
+        _colorEditor = new ColorEditor(L.T("Color"), () => Palette[0], showLabel: false);
+        _colorEditor.Changed += value => ShowColor(value ?? Palette[0], updateEditor: false);
+        ColorChoices.Children.Insert(1, _colorEditor);
         foreach (var color in Palette)
         {
             var swatch = new Button { Background = new SolidColorBrush(Color.Parse(color)) };
@@ -276,9 +281,10 @@ public partial class CategoriesWindow : PageWindow
 
     static string Plural(int n, string one, string many) => L.F(n == 1 ? one : many, n);
 
-    void ShowColor(string color)
+    void ShowColor(string color, bool updateEditor = true)
     {
         _color = color;
+        if (updateEditor) _colorEditor.Show(color);
         foreach (var (c, swatch) in _swatches) swatch.Classes.Set("chosen", c.Equals(color, StringComparison.OrdinalIgnoreCase));
     }
 
