@@ -60,6 +60,7 @@ public sealed class WaveformView : Control
     static readonly IBrush Trimmed = new ImmutableSolidColorBrush(Color.Parse("#0B0D11"), 0.72);
 
     const double PlayheadFraction = 0.25;
+    const double ClockCorrectionSeconds = 0.1;
 
     Waveform? _wave;
     double _duration;
@@ -155,7 +156,7 @@ public sealed class WaveformView : Control
     {
         long now = Stopwatch.GetTimestamp();
         double elapsed = Stopwatch.GetElapsedTime(_anchorTicks, now).TotalSeconds;
-        double predicted = _playing && AnimatePlayhead ? _anchorPos + elapsed * _playheadRate : _anchorPos;
+        double predicted = PositionSinceAnchor(elapsed);
         double error = reported - predicted;
         // Jumps (new track, seek, pause/resume) snap; small errors are blended out over a few updates.
         double next;
@@ -198,8 +199,15 @@ public sealed class WaveformView : Control
         if (playing && AnimatePlayhead) StartAnimating();
     }
 
-    double DisplayPosition() =>
-        _playing && AnimatePlayhead ? _anchorPos + Stopwatch.GetElapsedTime(_anchorTicks).TotalSeconds * _playheadRate : _anchorPos;
+    double PositionSinceAnchor(double elapsed)
+    {
+        if (!_playing || !AnimatePlayhead) return _anchorPos;
+        // A rate correction is meant for the next few ticks. If the window stops getting frames, keep tracking
+        // real time without accumulating a position error that snaps back when the window returns to focus.
+        return _anchorPos + elapsed + Math.Min(elapsed, ClockCorrectionSeconds) * (_playheadRate - 1);
+    }
+
+    double DisplayPosition() => PositionSinceAnchor(Stopwatch.GetElapsedTime(_anchorTicks).TotalSeconds);
 
     internal double? HandoffPosition(UpcomingWave upcoming)
     {
