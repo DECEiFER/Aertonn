@@ -1,14 +1,14 @@
 # Now playing on the station's website
 
-Aertonn can send what is on air to your website (Settings → **Website**). Whenever the item on air (or the next
+Aertonn can send what is on air to your website (Production → Station settings → **Website**). Whenever the item on air (or the next
 one) changes, the app sends a `POST` to the address you set, with this JSON body:
 
 ```json
 {
   "station": "Rádio Exemplo",
   "updated": "2026-10-15T10:31:07Z",
-  "now":  { "artist": "Dulce Pontes", "title": "Canção do Mar", "type": "music", "duration": 212.4, "started": "2026-10-15T10:31:06Z" },
-  "next": { "artist": "Xutos & Pontapés", "title": "A Minha Casinha", "type": "music", "duration": 185, "started": null },
+  "now":  { "artist": "Dulce Pontes", "title": "Canção do Mar", "album": "Lágrimas", "type": "music", "duration": 212.4, "started": "2026-10-15T10:31:06Z" },
+  "next": { "artist": "Xutos & Pontapés", "title": "A Minha Casinha", "album": "", "type": "music", "duration": 185, "started": null },
   "show": { "name": "Manhãs", "presenter": "Rita", "ends": "2026-10-15T11:00:00Z" }
 }
 ```
@@ -24,6 +24,7 @@ one) changes, the app sends a `POST` to the address you set, with this JSON body
   the website changes when listeners hear the song.
 
 - `now` and `next` are `null` when there is nothing (the player is stopped, or the playlist ends).
+- `album` comes from the library or the audio file's tags. It is an empty string when unavailable.
 - `type` is `music`, `jingle`, `advert`, `stream` or `programme` (news and shows from the schedule). With **Songs
   only** ticked (the default), nothing is sent during jingles, adverts and programs, so the website keeps showing
   the last song.
@@ -38,8 +39,9 @@ Under **Files and FTP**, each output is written whenever now playing changes (af
 songs only, nothing marked *Not on the website*):
 
 - **A text** from a template: one line (`{artist} - {title}`) for the website or a streaming encoder that reads a
-  file, or a whole XML or HTML page, on several lines. The fields are `{artist}`, `{title}`, `{type}`, `{duration}`
-  (m:ss), `{started}` (local hh:mm), `{next_artist}`, `{next_title}`, `{station}`, `{show}` and `{presenter}`. With
+  file, or a whole XML or HTML page, on several lines. The fields are `{artist}`, `{title}`, `{album}`, `{type}`, `{duration}`
+  (m:ss, or h:mm:ss), `{started}` (station time, HH:mm), `{next_artist}`, `{next_title}`, `{next_album}`, `{station}`, `{show}` and `{presenter}`.
+  Try `{artist} - {album} - {title}` or `{title} - {artist}`. With
   nothing on air, `{title}` is the station's name. In a file ending in `.xml`, `.html`/`.htm` or `.json` the fields
   are escaped for it (`&` becomes `&amp;`…); in other files a line loses the separators an empty field leaves
   (`{artist} - {title}` with no artist gives just the title). Text is UTF-8.

@@ -31,7 +31,8 @@ public partial class MainWindow
             () => (_settings.TakeOver, _settings.TakeOverSeconds),
             () => _streamingNow < 0 ? null : _streamingNow == 1,
             () => string.Join("\n", _setup.Select(w => w.Text)),
-            () => _productionMode);
+            () => _productionMode,
+            engine.WaitForStudioAudioDrain);
         // How this computer is set up for being on air (Wi-Fi, battery…): every minute, off the screen.
         _setupTimer = new Timer(_ => CheckSetup(), null, TimeSpan.FromSeconds(5), TimeSpan.FromMinutes(1));
         Closed += (_, _) => _setupTimer.Dispose();
@@ -125,7 +126,8 @@ public partial class MainWindow
             await engine.ConfigureProductionMode(production, _settings.Routing);
             _productionMode = production;
             _settings.ProductionMode = production;
-            _returningFromProduction = !production;
+            _returningFromProduction = !production && _settings.Library.IsMySql && _role?.LivePermitted != true;
+            _role?.Recheck();
             _settings.Save();
         }
         catch (Exception ex)

@@ -67,9 +67,10 @@ sealed class AudioGraph
     readonly SyncProcedure? _outputStall, _outputFail, _outputFormat;
     readonly Action<int, AudioOutputEvent>? _reportOutputEvent;
     readonly DSPProcedure _programGate;
+    readonly DSPProcedure _testToneGate;
     internal volatile Func<bool>? MayOutputProgram;
     volatile bool _routingReady = true;
-    bool _production;
+    volatile bool _production;
 
     // One stable mixer per physical device, shared by every route on that device.
     readonly Dictionary<int, (int Mixer, int Channels)> _outputs = new();
@@ -99,6 +100,7 @@ sealed class AudioGraph
         _forcedDevice = forcedDevice;
         _reportOutputEvent = reportOutputEvent;
         _programGate = GateProgram;
+        _testToneGate = GateTestTone;
         if (reportOutputEvent != null)
         {
             _outputStall = (_, _, data, user) => reportOutputEvent(user.ToInt32(),
@@ -130,6 +132,13 @@ sealed class AudioGraph
         bool needsLiveOutput = channel != PreviewBus || _previewOnAir;
         if (!_routingReady || (needsLiveOutput && MayOutputProgram is { } may && !may()))
             new Span<byte>((void*)buffer, length).Clear();
+    }
+
+    unsafe void GateTestTone(int _, int channel, IntPtr buffer, int length, IntPtr user)
+    {
+        if (length <= 0) return;
+        if (_production) new Span<byte>((void*)buffer, length).Clear();
+        else GateProgram(_, channel, buffer, length, user);
     }
 
     MusicChannel CreateMusicChannel()
@@ -371,13 +380,40 @@ sealed class AudioGraph
         return frames * 2 * sizeof(float);
     }
 
+    /// <summary>After the live gate closes, wait for the already-rendered samples on each device.</summary>
+    internal TimeSpan LiveOutputDrain()
+    {
+        double milliseconds = 0;
+        int previous = Bass.CurrentDevice;
+        try
+        {
+            foreach (var (device, (mixer, channels)) in _outputs)
+            {
+                if (device == 0) continue;
+                Bass.CurrentDevice = device;
+                Check(Bass.ChannelLock(mixer, true) ? mixer : 0, "locked audio output");
+                try
+                {
+                    int queued = Bass.ChannelGetData(mixer, IntPtr.Zero, (int)DataFlags.Available);
+                    bool found = Bass.GetInfo(out var info);
+                    Check(queued >= 0 && found ? mixer : 0, "audio output buffer");
+                    double buffered = 1000.0 * queued / (SampleRate * channels * sizeof(float));
+                    milliseconds = Math.Max(milliseconds, Math.Max(buffered, info.Latency) + 2 * Bass.UpdatePeriod);
+                }
+                finally { Bass.ChannelLock(mixer, false); }
+            }
+        }
+        finally { Bass.CurrentDevice = previous; }
+        return TimeSpan.FromMilliseconds(Math.Ceiling(milliseconds));
+    }
+
     // ───────────────────────── Test tone ─────────────────────────
 
     /// <summary>One second of 1 kHz at -12 dBFS on the given card and channel pair, independent of the buses.</summary>
     public void TestTone(OutputRoute route)
     {
         int device = Resolve(route);
-        int channels = ChannelCount(device);
+        var (mixer, channels) = OutputFor(device);
         Bass.CurrentDevice = device;
         int first = Math.Clamp(route.FirstChannel & ~1, 0, channels - 2);
 
@@ -391,10 +427,11 @@ sealed class AudioGraph
             data[i * channels + first + 1] = v;
         }
 
-        int h = Bass.CreateStream(SampleRate, channels, BassFlags.Float | BassFlags.AutoFree, StreamProcedureType.Push);
+        int h = Bass.CreateStream(SampleRate, channels, BassFlags.Float | BassFlags.Decode, StreamProcedureType.Push);
         if (h == 0) return;
+        if (Bass.ChannelSetDSP(h, _testToneGate, IntPtr.Zero, -100) == 0) { Bass.StreamFree(h); return; }
         Bass.StreamPutData(h, data, (data.Length * sizeof(float)) | unchecked((int)0x80000000)); // last block: end of stream
-        Bass.ChannelPlay(h);
+        if (!BassMix.MixerAddChannel(mixer, h, BassFlags.AutoFree)) Bass.StreamFree(h);
     }
 
     static int Check(int handle, string what) =>

@@ -4,7 +4,7 @@
  * (Settings → Website) and keeps it in three files next to this page:
  *
  *   nowplaying.txt   one line: "Artist - Title" (the station name when nothing is on air)
- *   nowplaying.json  everything that was sent: station, now and next (artist, title, type, duration, started),
+ *   nowplaying.json  everything that was sent: station, now and next (artist, title, album, type, duration, started),
  *                    the live show, and "cover": the address of cover.jpg / cover.png when the app sends covers
  *   history.json     the last songs, newest first
  *

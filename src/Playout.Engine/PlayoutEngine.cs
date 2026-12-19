@@ -418,9 +418,26 @@ public sealed class PlayoutEngine : IDisposable
     }
 
     /// <summary>Short 1 kHz tone on a card/channel pair, to find the right desk fader.</summary>
-    public void PlayTestTone(OutputRoute route)
+    public void PlayTestTone(OutputRoute route) => Post(() =>
     {
         if (!_production && !Standby) _graph.TestTone(route);
+    });
+
+    /// <summary>Called after the studio's live gate has been revoked, before releasing the station's lock.</summary>
+    public Task WaitForStudioAudioDrain()
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!TryPost(() =>
+        {
+            try
+            {
+                StopStreaming();
+                var drain = _graph.LiveOutputDrain();
+                Task.Delay(drain).ContinueWith(_ => done.TrySetResult(), TaskScheduler.Default);
+            }
+            catch (Exception ex) { done.TrySetException(ex); }
+        })) done.TrySetException(new ObjectDisposedException(nameof(PlayoutEngine)));
+        return done.Task;
     }
 
     /// <summary>True when the Preview output is the same card and pair as Music or Cartwall, so pre-listening would be heard on air.</summary>

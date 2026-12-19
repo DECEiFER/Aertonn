@@ -439,8 +439,21 @@ public partial class MainWindow : Window, IShowsProblems
             _micKeyHeld = false;
             UpdateMic();
         };
-        Closing += (_, _) =>
+        bool drainingStudio = false, studioDrained = false;
+        Closing += async (_, e) =>
         {
+            if (!studioDrained && (drainingStudio || _settings.Library.IsMySql && LiveStudio && _role != null))
+            {
+                e.Cancel = true;
+                if (drainingStudio) return;
+                drainingStudio = true;
+                _changingStudioMode = true;
+                try { await _role!.StopAsync().WaitAsync(TimeSpan.FromSeconds(9)); }
+                catch (TimeoutException) { /* Another studio will use the unconfirmed failover path. */ }
+                studioDrained = true;
+                Close();
+                return;
+            }
             double playlist = Body.ColumnDefinitions[0].ActualWidth, side = Body.ColumnDefinitions[2].ActualWidth;
             if (playlist + side > 0) _settings.SideShare = Math.Round(side / (playlist + side), 3);
             SaveSettings();
@@ -2832,7 +2845,8 @@ public partial class MainWindow : Window, IShowsProblems
             sendAsOnAir: _settings.Library.IsMySql ? (send, cancel) =>
                 _library.Db is { IsMySql: true } db && CurrentStation.Id == stationId && LiveStudio
                     ? db.SendAsOnAirStudio(stationId, StudioRole.Me, send, cancel)
-                    : Task.FromResult(false) : null);
+                    : Task.FromResult(false) : null,
+            libraryAlbum: path => _library.Db?.GetByPath(path)?.Album);
         web.StatusChanged += error => Dispatcher.UIThread.Post(() =>
         {
             if (web != _web) return;

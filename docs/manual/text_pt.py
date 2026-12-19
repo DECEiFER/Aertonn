@@ -503,7 +503,7 @@ CHAPTERS = [
         ("AddWebCoverButton", "<b>Juntar a capa</b>: a imagem da capa da música, ou o logótipo da estação quando a música não tem capa."),
     ]),
     ("p", "Num modelo de texto escreve o que quer e põe campos entre chavetas, que são substituídos na hora: {artist} e "
-          "{title} para o que está no ar, {next_artist} e {next_title} para o que vem a seguir, {station} para o nome da "
+          "{title} e {album} para o que está no ar, {next_artist}, {next_title} e {next_album} para o que vem a seguir, {station} para o nome da "
           "estação, {show} e {presenter} durante um programa em direto, e ainda {type}, {duration} e {started}. Por exemplo, "
           "<i>Agora: {artist} - {title}</i>. Quando não há nada no ar, {title} dá o nome da estação. Num ficheiro .xml, .html "
           "ou .json, os campos são escritos de forma segura para esse formato."),

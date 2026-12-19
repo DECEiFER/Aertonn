@@ -2887,6 +2887,18 @@ Console.WriteLine("Now playing for the website (templates, files, the delay, son
     Check(db.IsNotForWeb(songs[1]) && !db.IsNotForWeb(songs[0]) && db.GetByIds([hidden.Id])[0].NotForWeb, "a song is marked Not on the website in the library");
 
     var info = new NowPlayingInfo("Rádio Check", "", new NowPlayingItem("", "Só título", "music", 185, null), null, new ShowInfo("Manhãs", "Rita", ""));
+    var albums = info with
+    {
+        Now = info.Now! with { Artist = "Luna Vale", Title = "Gravity", Album = "Lift & Land" },
+        Next = new NowPlayingItem("Check 2", "Tone 2", "music", 4, null, "Next record"),
+    };
+    Check(MetadataTemplate.Fill("{artist} - {album} - {title}", albums) == "Luna Vale - Lift & Land - Gravity" &&
+        MetadataTemplate.Fill("{artist} - {album} - {title}", albums with { Now = albums.Now! with { Album = "" } }) == "Luna Vale - Gravity" &&
+        MetadataTemplate.Fill("<album>{album}</album><next>{next_album}</next>", albums, "albums.xml") ==
+            "<album>Lift &amp; Land</album><next>Next record</next>", "a template inserts the albums, omits missing albums and escapes XML");
+    using (var json = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(albums)))
+        Check(json.RootElement.GetProperty("now").GetProperty("album").GetString() == "Lift & Land" &&
+            json.RootElement.GetProperty("next").GetProperty("album").GetString() == "Next record", "the Website JSON includes both albums");
     Check(MetadataTemplate.Fill("{artist} - {title} | {presenter}", info) == "Só título | Rita", "a template: an empty artist leaves no separator");
     Check(MetadataTemplate.Fill("<now>{title} &amp; {duration}</now>", info with { Now = info.Now! with { Title = "Rock & Roll" } }, "now.xml") == "<now>Rock &amp; Roll &amp; 3:05</now>",
         "…escaped in an XML file");

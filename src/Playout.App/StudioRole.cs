@@ -13,9 +13,10 @@ namespace Playout.App;
 sealed class StudioRole : IDisposable
 {
     static readonly TimeSpan Every = TimeSpan.FromSeconds(2);
+    static readonly TimeSpan ClaimInterval = TimeSpan.FromMilliseconds(100);
     const int LeaseMs = 5000;
     // If a server connection dropped, allow the old studio's local lease and its maximum output buffer to expire.
-    const int EntryDelayMs = LeaseMs + Playout.Engine.PlayoutEngine.MaxAudioBufferMs + 500;
+    const int UnconfirmedDrainMs = LeaseMs + Playout.Engine.PlayoutEngine.MaxAudioBufferMs + 500;
 
     readonly LibraryService _library;
     readonly Func<string> _playing;
@@ -23,9 +24,14 @@ sealed class StudioRole : IDisposable
     readonly Func<string> _warnings;
     readonly Func<(bool Auto, int Seconds)> _takeOver;
     readonly Func<bool> _production;
+    readonly Func<Task> _drainAudio;
+    readonly SemaphoreSlim _wake = new(0, 1);
+    readonly TaskCompletionSource _finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
     StudioAudioLock? _audioLock;
     LibraryDb? _leaseDb;
     long _leaseStation, _readyAfter, _liveUntil;
+    bool _armed, _claiming;
+    (long Station, long At)? _lastHeartbeat;
     (LibraryDb Db, long Station)? _releaseSelection;
     Thread? _thread;
     volatile bool _stopped;
@@ -39,7 +45,7 @@ sealed class StudioRole : IDisposable
     readonly TaskCompletionSource _known = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public StudioRole(LibraryService library, bool standby, Func<string> playing, Func<(bool Auto, int Seconds)> takeOver, Func<bool?>? streaming = null,
-        Func<string>? warnings = null, Func<bool>? production = null)
+        Func<string>? warnings = null, Func<bool>? production = null, Func<Task>? drainAudio = null)
     {
         _warnings = warnings ?? (() => "");
         _library = library;
@@ -48,6 +54,7 @@ sealed class StudioRole : IDisposable
         _streaming = streaming ?? (() => null);
         _takeOver = takeOver;
         _production = production ?? (() => false);
+        _drainAudio = drainAudio ?? (() => Task.FromException(new InvalidOperationException()));
     }
 
     /// <summary>
@@ -64,13 +71,19 @@ sealed class StudioRole : IDisposable
             {
                 while (!_stopped)
                 {
-                    var started = DateTime.UtcNow;
+                    long started = Environment.TickCount64;
                     Check();
-                    var wait = Every - (DateTime.UtcNow - started);
-                    if (wait > TimeSpan.Zero) Thread.Sleep(wait);
+                    var wait = (_claiming ? ClaimInterval : Every) - TimeSpan.FromMilliseconds(Environment.TickCount64 - started);
+                    if (_audioLock != null && Environment.TickCount64 < _readyAfter)
+                        wait = TimeSpan.FromMilliseconds(Math.Clamp(_readyAfter - Environment.TickCount64, 0, (long)Every.TotalMilliseconds));
+                    if (!_stopped && wait > TimeSpan.Zero) _wake.Wait(wait);
                 }
             }
-            finally { lock (_gate) DropLease(); }
+            finally
+            {
+                lock (_gate) DropLease(clean: true);
+                _finished.TrySetResult();
+            }
         })
         { IsBackground = true, Name = "Studios", Priority = ThreadPriority.AboveNormal };
         _thread.Start();
@@ -128,6 +141,7 @@ sealed class StudioRole : IDisposable
             db.TakeOnAir(station, Me);
             Set(true, "");
             Read(db, station);
+            Recheck();
         }
     });
 
@@ -137,19 +151,17 @@ sealed class StudioRole : IDisposable
         try
         {
             if (_stopped) return;
+            _claiming = false;
             long station = StationStore.Station;
             if (_production())
             {
                 if (_audioLock != null && _leaseDb is { } previous) _releaseSelection = (previous, _leaseStation);
-                try
+                DropLease(clean: true);
+                if (_releaseSelection is { } selected)
                 {
-                    if (_releaseSelection is { } selected)
-                    {
-                        selected.Db.ReleaseOnAir(selected.Station, Me);
-                        _releaseSelection = null;
-                    }
+                    selected.Db.ReleaseOnAir(selected.Station, Me);
+                    _releaseSelection = null;
                 }
-                finally { DropLease(); }
                 Set(true, "");
                 _known.TrySetResult();
                 return;
@@ -160,7 +172,7 @@ sealed class StudioRole : IDisposable
                 // A local library has one studio. A shared library gets the remaining time on its confirmed lease.
                 if (_library.Db is { IsMySql: false })
                 {
-                    DropLease();
+                    DropLease(clean: true);
                     Studios = null;
                     Set(false, "");
                     _known.TrySetResult();
@@ -169,16 +181,20 @@ sealed class StudioRole : IDisposable
                 return;
             }
             if (_audioLock != null && (!ReferenceEquals(db, _leaseDb) || station != _leaseStation))
-                DropLease();
+                DropLease(clean: true);
             var started = DateTime.UtcNow;
             long checkedAt = Environment.TickCount64;
-            try { db.StudioSeen(station, Me, _playing(), Updates.CurrentText, _streaming(), _warnings()); }
-            catch (Exception ex)
+            if (_lastHeartbeat is not { } last || last.Station != station || checkedAt - last.At >= Every.TotalMilliseconds)
             {
-                Note(ex.Message, DateTime.UtcNow - started);
-                throw;
+                try { db.StudioSeen(station, Me, _playing(), Updates.CurrentText, _streaming(), _warnings()); }
+                catch (Exception ex)
+                {
+                    Note(ex.Message, DateTime.UtcNow - started);
+                    throw;
+                }
+                _lastHeartbeat = (station, checkedAt);
+                Note(null, DateTime.UtcNow - started);
             }
-            Note(null, DateTime.UtcNow - started);
             var list = Read(db, station);
             var onAir = list.OnAir;
             var (auto, seconds) = _takeOver();
@@ -193,7 +209,7 @@ sealed class StudioRole : IDisposable
             }
             if (!wantsLive)
             {
-                DropLease();
+                DropLease(clean: true);
                 // Put standby here by another computer while this one was on air: say how long this one had been silent.
                 // A long gap: it took over because this one went silent. Otherwise someone put it on air there.
                 Set(true, onAir == null ? "" : Standby ? L.F("Standby: {0} is on air", onAir.Computer)
@@ -205,19 +221,27 @@ sealed class StudioRole : IDisposable
             if (_audioLock == null)
             {
                 Set(true, "");
+                _claiming = true;
                 _audioLock = db.TryLockStudioAudio(station);
                 if (_audioLock == null) return;
                 _leaseDb = db;
                 _leaseStation = station;
-                _readyAfter = Environment.TickCount64 + EntryDelayMs;
+                _readyAfter = _audioLock.NeedsDrain() ? Environment.TickCount64 + UnconfirmedDrainMs : 0;
             }
             if (!_audioLock.Held()) { DropLease(); Set(true, ""); return; }
             long now = Environment.TickCount64;
             if (_stopped || _production() || station != StationStore.Station || now < _readyAfter || now >= checkedAt + LeaseMs)
             {
+                _claiming = !_stopped && !_production();
                 Set(true, "");
                 return;
             }
+            if (!_armed)
+            {
+                if (!_audioLock.SetNeedsDrain(true)) { DropLease(); Set(true, ""); return; }
+                _armed = true;
+            }
+            if (Environment.TickCount64 >= checkedAt + LeaseMs) { Set(true, ""); return; }
             Interlocked.Exchange(ref _liveUntil, checkedAt + LeaseMs);
             Set(false, L.T("This computer was put on air"));
             _known.TrySetResult();
@@ -232,14 +256,29 @@ sealed class StudioRole : IDisposable
         }
     }
 
-    void DropLease()
+    void DropLease(bool clean = false)
     {
         Interlocked.Exchange(ref _liveUntil, 0);
         var lease = _audioLock;
+        bool armed = _armed;
         _audioLock = null;
         _leaseDb = null;
-        try { lease?.Dispose(); }
-        catch { /* The disconnected session releases its lock on the server. */ }
+        _armed = false;
+        if (lease == null) return;
+        try
+        {
+            if (clean && armed && lease.Held())
+            {
+                _drainAudio().WaitAsync(TimeSpan.FromSeconds(7)).GetAwaiter().GetResult();
+                lease.SetNeedsDrain(false);
+            }
+        }
+        catch { /* The next owner keeps the failover wait if the drain or its confirmation fails. */ }
+        finally
+        {
+            try { lease.Dispose(); }
+            catch { /* The disconnected session releases its lock on the server. */ }
+        }
     }
 
     StudioList Read(LibraryDb db, long station)
@@ -257,9 +296,19 @@ sealed class StudioRole : IDisposable
         Changed?.Invoke(standby, why);
     }
 
-    public void Dispose()
+    public void Recheck()
+    {
+        try { _wake.Release(); }
+        catch (SemaphoreFullException) { }
+    }
+
+    public Task StopAsync()
     {
         _stopped = true;
         Interlocked.Exchange(ref _liveUntil, 0);
+        Recheck();
+        return _thread == null ? Task.CompletedTask : _finished.Task;
     }
+
+    public void Dispose() => _ = StopAsync();
 }

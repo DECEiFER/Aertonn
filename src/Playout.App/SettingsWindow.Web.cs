@@ -20,11 +20,17 @@ public partial class SettingsWindow
 
     /// <summary>For the Test buttons in Aertonn Production: whether the song with this file is kept off the website.</summary>
     internal Func<string, bool>? NotForWebForTest { get; set; }
+    internal Func<string, string?>? LibraryAlbumForTest { get; set; }
 
-    const string WebFields = "{artist} {title} {type} {duration} {started} {next_artist} {next_title} {station} {show} {presenter}";
+    const string WebFields = "{artist} {title} {album} {type} {duration} {started} {next_artist} {next_title} {next_album} {station} {show} {presenter}";
 
     void LoadWeb(WebNowPlayingSettings web)
     {
+        WebJsonFields.Text = L.F("JSON fields: {0}", "station, updated, now, next, show, cover");
+        WebJsonDetails.Text = L.F("Track fields under now and next: {0}. Show fields: {1}. Times are UTC and duration is in seconds.",
+            "artist, title, album, type, duration, started", "name, presenter, ends");
+        WebTemplateFields.Text = L.F("Text template fields: {0}", WebFields);
+        WebTemplateExamples.Text = L.F("Example templates: {0}", "{artist} - {title}   •   {artist} - {album} - {title}   •   {title} - {artist}");
         WebBox.IsChecked = web.Enabled;
         WebUrlBox.Text = web.Url;
         WebKeyBox.Text = web.Key;
@@ -76,7 +82,8 @@ public partial class SettingsWindow
         web.DelaySeconds = 0;
         var now = await TestNow();
         Func<string, bool>? notForWeb = _main != null ? path => _main.MusicLibrary.Db?.IsNotForWeb(path) ?? false : NotForWebForTest;
-        using var output = new WebNowPlaying(web, TestStation(), notForWeb, background: false);
+        Func<string, string?>? album = _main != null ? path => _main.MusicLibrary.Db?.GetByPath(path)?.Album : LibraryAlbumForTest;
+        using var output = new WebNowPlaying(web, TestStation(), notForWeb, background: false, libraryAlbum: album);
         output.Update(now?.OnAir, now?.Next, now?.Show, now?.Started);
         string? said = await Task.Run(output.SendNowAsync);
         if (output.Error != null) return (false, L.F("✗ Failed: {0}", output.Error));
@@ -221,7 +228,7 @@ public partial class SettingsWindow
                 panel.Children.Add(new TextBlock
                 {
                     Classes = { "note" }, TextWrapping = TextWrapping.Wrap,
-                    Text = L.F("Fields: {0}. Nothing on air: {1} is the station's name. In a .xml, .html or .json file they are escaped for it.", WebFields, "{title}"),
+                    Text = L.F("When nothing is on air, {0} gives the station name. Fields are escaped in XML, HTML, and JSON files.", "{title}"),
                 });
             }
             else
@@ -284,7 +291,8 @@ public partial class SettingsWindow
         var onAir = status is { State: not PlayerState.Stopped } st ? st.Current : null;
         WebTestButton.IsEnabled = false;
         WebTestText.Text = L.T("Sending…");
-        using var output = new WebNowPlaying(web, station, path => _main?.MusicLibrary.Db?.IsNotForWeb(path) ?? false);
+        using var output = new WebNowPlaying(web, station, path => _main?.MusicLibrary.Db?.IsNotForWeb(path) ?? false,
+            libraryAlbum: path => _main?.MusicLibrary.Db?.GetByPath(path)?.Album);
         output.Update(onAir, null);
         string? error = await output.SendNowAsync();
         WebTestText.Text = error == null ? L.F("Sent: {0}", (onAir == null ? L.T("nothing on air") : onAir.Display)) : L.F("Failed: {0}", error);

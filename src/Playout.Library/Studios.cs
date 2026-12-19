@@ -21,9 +21,26 @@ public sealed record StudioList(List<Studio> Studios, DateTime Now)
 }
 
 /// <summary>One cooperating Broadcast process can hold a station's live audio lock.</summary>
-public sealed class StudioAudioLock(DbConnection connection, string name) : IDisposable
+public sealed class StudioAudioLock(DbConnection connection, string name, long station) : IDisposable
 {
     public bool Held() => connection.ExecuteScalar<int?>("SELECT IS_USED_LOCK(@name) = CONNECTION_ID()", new { name }) == 1;
+
+    /// <summary>A previous owner enabled its output and left without confirming that it drained.</summary>
+    public bool NeedsDrain() => connection.ExecuteScalar<int?>("""
+        SELECT COALESCE((SELECT needs_drain FROM studio_audio_guard WHERE station_id = @station), 0)
+        WHERE IS_USED_LOCK(@name) = CONNECTION_ID()
+        """, new { name, station }) != 0;
+
+    /// <summary>The owning connection is the only one that can arm the guard or acknowledge a clean release.</summary>
+    public bool SetNeedsDrain(bool value)
+    {
+        connection.Execute("""
+            INSERT INTO studio_audio_guard (station_id, needs_drain)
+            SELECT @station, @needsDrain WHERE IS_USED_LOCK(@name) = CONNECTION_ID()
+            ON DUPLICATE KEY UPDATE needs_drain = VALUES(needs_drain)
+            """, new { name, station, needsDrain = value ? 1 : 0 });
+        return Held();
+    }
 
     public void Dispose()
     {
@@ -40,8 +57,10 @@ public sealed partial class LibraryDb
         try
         {
             string name = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"Aertonn:{connection.Database}:{station}")));
+            // A disconnected holder stops checking this separate session. Bound how long the server keeps its lock.
+            connection.Execute("SET SESSION wait_timeout = 7");
             if (connection.ExecuteScalar<int?>("SELECT GET_LOCK(@name, 0)", new { name }) == 1)
-                return new StudioAudioLock(connection, name);
+                return new StudioAudioLock(connection, name, station);
         }
         catch
         {

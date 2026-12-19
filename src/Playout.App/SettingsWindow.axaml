@@ -788,6 +788,8 @@
                                 <TextBox x:Name="WebUrlBox" PlaceholderText="https://www.example.com/nowplaying/nowplaying.php" />
                             </DockPanel>
                             <TextBlock x:Name="WebPostTestText" Classes="note" Margin="0,4,0,0" IsVisible="False" />
+                            <SelectableTextBlock x:Name="WebJsonFields" Classes="note" Margin="0,6,0,0" TextWrapping="Wrap" />
+                            <SelectableTextBlock x:Name="WebJsonDetails" Classes="note" TextWrapping="Wrap" />
                         </StackPanel>
                         <StackPanel>
                             <TextBlock Classes="label" Text="Key (the page only accepts posts with it)" />
@@ -803,6 +805,10 @@
                         <TextBlock Classes="label" Text="FILES AND FTP" FontWeight="SemiBold" Margin="0,8,0,0" />
                         <TextBlock Classes="note"
                                    Text="Each one is written when now playing changes: a text from a template (a line for the website or a streaming encoder, an XML or HTML page), or the cover picture. To a file (on this computer or a share), by FTP (ftp://server/folder/file.txt, or ftps:// for FTP over TLS), or to a web page that takes it in an HTTP PUT (https://…/nowplaying.php?file=song.txt, the example PHP page does; the password box is its key)." />
+                        <StackPanel Spacing="4">
+                            <SelectableTextBlock x:Name="WebTemplateFields" Classes="note" TextWrapping="Wrap" />
+                            <SelectableTextBlock x:Name="WebTemplateExamples" Classes="note" TextWrapping="Wrap" />
+                        </StackPanel>
                         <StackPanel x:Name="WebOutputsPanel" Spacing="10" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button x:Name="AddWebTextButton" Content="Add a text" />
@@ -813,7 +819,7 @@
                             <TextBlock x:Name="WebTestText" Classes="note" VerticalAlignment="Center" MaxWidth="560" />
                         </StackPanel>
                         <TextBlock Classes="note"
-                                   Text="When what is on air (or next) changes, the app sends it as JSON (station, now, next: artist, title, type, duration, start time; the live show) in a POST, with the key in the X-Api-Key header. If the website or a file can't be reached it tries again every 30 seconds. Songs marked Not on the website in the library (right-click) are never sent: the website keeps what it had. The docs/now-playing folder of the project (on GitHub) has an example PHP page that keeps it in nowplaying.txt and nowplaying.json for the website to show." />
+                                   Text="The app posts JSON with the key in the X-Api-Key header. It retries an unreachable website or file every 30 seconds. When a song marked Not on the website plays, the website keeps showing the previous song." />
                     </StackPanel>
                 </StackPanel>
                 </ScrollViewer>

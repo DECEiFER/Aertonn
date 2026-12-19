@@ -52,7 +52,9 @@ settings), then [`sqlite-10.sql`](../src/Playout.Library/Schema/sqlite-10.sql) a
 [`sqlite-19.sql`](../src/Playout.Library/Schema/sqlite-19.sql) and
 [`mysql-19.sql`](../src/Playout.Library/Schema/mysql-19.sql) (live shows), followed by later migrations through
 [`sqlite-38.sql`](../src/Playout.Library/Schema/sqlite-38.sql) and
-[`mysql-38.sql`](../src/Playout.Library/Schema/mysql-38.sql) (the library-wide sign-in setting). The app creates the tables itself the
+[`mysql-38.sql`](../src/Playout.Library/Schema/mysql-38.sql) (the library-wide sign-in setting), then
+[`sqlite-39.sql`](../src/Playout.Library/Schema/sqlite-39.sql) and
+[`mysql-39.sql`](../src/Playout.Library/Schema/mysql-39.sql) (the shared studio audio handoff guard). The app creates the tables itself the
 first time it opens an empty database, and upgrades an older one, so only the database and a user with rights to
 create and alter tables are needed:
 

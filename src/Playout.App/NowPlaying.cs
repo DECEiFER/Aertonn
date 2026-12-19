@@ -160,16 +160,17 @@ public sealed record NowPlayingItem(
     [property: JsonPropertyName("title")] string Title,
     [property: JsonPropertyName("type")] string Type,
     [property: JsonPropertyName("duration")] double Duration,
-    [property: JsonPropertyName("started")] string? Started)
+    [property: JsonPropertyName("started")] string? Started,
+    [property: JsonPropertyName("album")] string Album = "")
 {
-    public static NowPlayingItem From(Track t, DateTime? startedUtc) =>
+    public static NowPlayingItem From(Track t, DateTime? startedUtc, string album = "") =>
         new(t.Artist, t.Title, AsRunLog.TypeName(t.Kind).ToLowerInvariant(), Math.Round(t.IsOpenEnded ? 0 : t.PlayLength, 1),
-            startedUtc?.ToString("yyyy-MM-ddTHH:mm:ssZ"));
+            startedUtc?.ToString("yyyy-MM-ddTHH:mm:ssZ"), album);
 }
 
 /// <summary>
-/// The texts of the outputs: {artist}, {title}, {type}, {duration} (m:ss), {started} (local hh:mm), {next_artist},
-/// {next_title}, {station}, {show}, {presenter}. Nothing on air: {title} is the station's name. In a .xml, .html or
+/// The texts of the outputs: {artist}, {title}, {album}, {type}, {duration} (m:ss), {started} (local hh:mm), {next_artist},
+/// {next_title}, {next_album}, {station}, {show}, {presenter}. Nothing on air: {title} is the station's name. In a .xml, .html or
 /// .json file the fields are escaped for it. In other files, a line loses the separators an empty field leaves.
 /// </summary>
 public static class MetadataTemplate
@@ -220,11 +221,13 @@ public static class MetadataTemplate
         {
             ["artist"] = now?.Artist ?? "",
             ["title"] = now?.Title ?? info.Station,
+            ["album"] = now?.Album ?? "",
             ["type"] = now?.Type ?? "",
             ["duration"] = now is { Duration: > 0 } ? TimeSpan.FromSeconds(Math.Round(now.Duration)).ToString(now.Duration >= 3600 ? @"h\:mm\:ss" : @"m\:ss") : "",
             ["started"] = started,
             ["next_artist"] = info.Next?.Artist ?? "",
             ["next_title"] = info.Next?.Title ?? "",
+            ["next_album"] = info.Next?.Album ?? "",
             ["station"] = info.Station,
             ["show"] = info.Show?.Name ?? "",
             ["presenter"] = info.Show?.Presenter ?? "",
@@ -273,6 +276,7 @@ public sealed class WebNowPlaying : IDisposable
     readonly WebNowPlayingSettings _s;
     readonly string _station;
     readonly Func<string, bool>? _notForWeb;
+    readonly Func<string, string?>? _libraryAlbum;
     readonly Func<Func<Task>, CancellationToken, Task<bool>>? _sendAsOnAir;
     readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(10) };
     readonly SemaphoreSlim _wake = new(0);
@@ -297,11 +301,12 @@ public sealed class WebNowPlaying : IDisposable
     /// <param name="notForWeb">Whether the song with this file is kept off the website (asked in the background).</param>
     /// <param name="background">False: nothing is sent by itself, only with <see cref="SendNowAsync"/> (a test, once).</param>
     public WebNowPlaying(WebNowPlayingSettings settings, string station, Func<string, bool>? notForWeb = null, bool background = true,
-        Func<Func<Task>, CancellationToken, Task<bool>>? sendAsOnAir = null)
+        Func<Func<Task>, CancellationToken, Task<bool>>? sendAsOnAir = null, Func<string, string?>? libraryAlbum = null)
     {
         _s = settings.Clone();
         _station = station;
         _notForWeb = notForWeb;
+        _libraryAlbum = libraryAlbum;
         _sendAsOnAir = sendAsOnAir;
         _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("RadioPlayout", Updates.CurrentText));
         if (_s.Url.Trim().Length > 0 || _s.Outputs.All(o => !o.Enabled)) _targets.Add(new Target(L.T("website"), null));
@@ -409,9 +414,23 @@ public sealed class WebNowPlaying : IDisposable
         }
         string? coverUrl = _s.SendCover && cover != null ? $"data:{(IsPng(cover) ? "image/png" : "image/jpeg")};base64,{Convert.ToBase64String(cover)}" : null;
         var info = new NowPlayingInfo(_station, Stamp(DateTime.UtcNow),
-            c.OnAir == null ? null : NowPlayingItem.From(c.OnAir, c.Started), next == null ? null : NowPlayingItem.From(next, null), c.Show, coverUrl);
+            Describe(c.OnAir, c.Started), Describe(next, null), c.Show, coverUrl);
         if (_current != null && Same(_current.Info, info)) return;
         _current = new Prepared(info, cover);
+    }
+
+    NowPlayingItem? Describe(Track? track, DateTime? startedUtc)
+    {
+        if (track == null) return null;
+        string album = "";
+        if (!track.IsStream && !track.IsPause && !track.IsTake && !PlayoutEngine.IsUrl(track.Path) && !LiveInput.Is(track.Path))
+        {
+            string path = SharedPaths.ToLibrary(track.Path);
+            try { album = _libraryAlbum?.Invoke(path)?.Trim() ?? ""; }
+            catch { /* A missing library connection must not prevent the file metadata from being sent. */ }
+            if (album.Length == 0) album = Tags.ReadDetails(SharedPaths.ToLocal(path)).Album;
+        }
+        return NowPlayingItem.From(track, startedUtc, album);
     }
 
     static bool Same(NowPlayingInfo a, NowPlayingInfo b) => a with { Updated = "" } == b with { Updated = "" };

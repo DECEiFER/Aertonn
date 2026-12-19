@@ -602,7 +602,7 @@ CHAPTERS = [
     ]),
     ("p", "<b>A text</b> is built from a template that you write, with fields that are filled in each time. For example, "
           "<code>{artist} - {title}</code> gives a line such as <i>Luna Vale - Gravity</i> for the website or a streaming "
-          "encoder. The fields are {artist}, {title}, {type}, {duration}, {started}, {next_artist}, {next_title}, {station}, "
+          "encoder. The fields are {artist}, {title}, {album}, {type}, {duration}, {started}, {next_artist}, {next_title}, {next_album}, {station}, "
           "{show} and {presenter}. You can also write a whole XML or HTML page, and the fields are made safe for it. When "
           "nothing is on air, {title} is the station's name."),
     ("p", "<b>The cover picture</b> is written as a picture file. For songs with no cover, choose a picture to send instead, "

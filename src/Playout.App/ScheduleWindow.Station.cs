@@ -125,6 +125,7 @@ public partial class ScheduleWindow
             return new WebTestNow(new Playout.Engine.Track(Guid.NewGuid(), last.Path, last.Artist, last.Title, seconds, kind), last.At, null, null, Partial: true);
         };
         window.NotForWebForTest = path => store.Db.IsNotForWeb(path);
+        window.LibraryAlbumForTest = path => store.Db.GetByPath(path)?.Album;
         Show(StationSettingsTab, window);
         if (window.FindControl<Button>("CancelButton") is { } cancel) cancel.Content = L.T("Undo changes");
     }
