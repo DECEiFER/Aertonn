@@ -48,6 +48,16 @@ public partial class DeckPlayerView : UserControl
         DeckLayout.RowDefinitions[4].Height = new GridLength(reduced ? 0 : 20);
     }
 
+    internal void SetTextLayout(ScreenSettings settings)
+    {
+        Grid.SetRow(TrackTitle, settings.PlayerArtistFirst ? 2 : 1);
+        Grid.SetRow(TrackArtist, settings.PlayerArtistFirst ? 1 : 2);
+        TrackTitle.FontSize = settings.PlayerTitleFontSize > 0 ? settings.PlayerTitleFontSize : 15;
+        TrackArtist.FontSize = settings.PlayerArtistFontSize > 0 ? settings.PlayerArtistFontSize : 12;
+        TrackTitle.FontWeight = settings.PlayerBoldTitle ? FontWeight.Bold : FontWeight.Normal;
+        TrackArtist.FontWeight = settings.PlayerBoldArtist ? FontWeight.Bold : FontWeight.Normal;
+    }
+
     internal event Action<Guid, double>? SeekRequested;
 
     void Seek(double position)

@@ -8,6 +8,8 @@ namespace Playout.App;
 /// <summary>Persisted UI state: carts, stream settings and the playlist (so a restart picks up where it left off).</summary>
 public sealed class AppSettings
 {
+    public bool PlayPlaylistCueEditorOnOpen { get; set; }
+    public bool PlayPlaylistSegueEditorOnOpen { get; set; }
     public const int CartCount = 12;
 
     public string StationName { get; set; } = "";

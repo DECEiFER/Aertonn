@@ -32,6 +32,7 @@
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Spacing="2">
             <TextBlock x:Name="FirstTitle" FontSize="18" FontWeight="SemiBold" Foreground="#6FB1F0" TextTrimming="CharacterEllipsis" />
             <TextBlock x:Name="NextTitle" FontSize="18" FontWeight="SemiBold" Foreground="#5CCB9F" TextTrimming="CharacterEllipsis" />
+            <CheckBox x:Name="PlayOnOpenBox" Content="Play automatically when opened from the playlist" IsVisible="False" />
         </StackPanel>
 
         <Border DockPanel.Dock="Top" x:Name="OnAirWarning" IsVisible="False" Background="#4A3510" BorderBrush="#F5A524"

@@ -23,9 +23,9 @@ public sealed class SegueHost
     public bool PreviewIsOnAir { get; init; }
 
     /// <summary>The playout's: its Preview output, and cue points saved to the library through it.</summary>
-    public static SegueHost For(PlayoutEngine engine) => new()
+    public static SegueHost For(PlayoutEngine engine, bool offAir = false) => new()
     {
-        Open = engine.OpenPreview,
+        Open = offAir ? engine.OpenOffAirPreview : engine.OpenPreview,
         GetCues = engine.GetCues,
         SaveCues = (path, cues) => { engine.SetCues(path, cues); return Task.CompletedTask; },
         LoadWaveform = engine.LoadWaveformAsync,
@@ -55,7 +55,7 @@ public partial class SegueEditorWindow : Window
     // Parameterless constructor for the XAML previewer.
     public SegueEditorWindow() => InitializeComponent();
 
-    public SegueEditorWindow(SegueHost host, SegueItem first, SegueItem next)
+    public SegueEditorWindow(SegueHost host, SegueItem first, SegueItem next, bool playOnOpen = false, Action<bool>? savePlayOnOpen = null)
     {
         InitializeComponent();
         Localization.Apply(this);
@@ -68,6 +68,10 @@ public partial class SegueEditorWindow : Window
         FirstCaption.Text = L.F("THE END OF {0}", first.Title.ToUpperInvariant());
         NextCaption.Text = L.F("THE START OF {0}", next.Title.ToUpperInvariant());
         OnAirWarning.IsVisible = host.PreviewIsOnAir;
+        PlayOnOpenBox.IsVisible = savePlayOnOpen != null;
+        PlayOnOpenBox.IsChecked = playOnOpen;
+        PlayOnOpenBox.IsCheckedChanged += (_, _) => savePlayOnOpen?.Invoke(PlayOnOpenBox.IsChecked == true);
+        Opened += (_, _) => { if (playOnOpen && !host.PreviewIsOnAir) PlayJoin(); };
 
         _firstCues = _firstSaved = host.GetCues(first.Path);
         _nextCues = _nextSaved = host.GetCues(next.Path);

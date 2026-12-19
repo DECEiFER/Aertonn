@@ -1,3 +1,6 @@
+using System.Text.Json;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Playout.Engine;
 using Playout.Library;
 
@@ -7,15 +10,23 @@ namespace Playout.App;
 public sealed record SongRequest(Guid Id, string Path, string Title, string Artist, string Listener, string Message, string TakenBy, DateTime At)
 {
     public string Display => string.IsNullOrWhiteSpace(Artist) ? Title : $"{Artist} - {Title}";
+    public string Dedication => Note.Dedication();
+    internal RequestNote Note => new(Listener, Message);
+}
 
-    /// <summary>Who it is for and what they said, for the presenter (the item's note on air).</summary>
-    public string Dedication => (Listener.Trim(), Message.Trim()) switch
+internal sealed record RequestNote(string Listener, string Message)
+{
+    internal const string PlaylistTag = "request:";
+    internal string Dedication() => (Listener.Trim(), Message.Trim()) switch
     {
         ({ Length: > 0 } who, { Length: > 0 } what) => L.F("Request from {0}: {1}", who, what),
         ({ Length: > 0 } who, _) => L.F("Request from {0}", who),
         (_, { Length: > 0 } what) => L.F("Request: {0}", what),
         _ => L.T("A listener's request"),
     };
+
+    internal string ToPlaylistTag() => PlaylistTag + JsonSerializer.Serialize(this);
+    internal string Label() => Listener.Length > 0 ? L.F("Request: {0}", Listener) : L.T("Request");
 }
 
 /// <summary>
@@ -56,11 +67,45 @@ public partial class MainWindow
     {
         if (_engine is not { } engine || _requests.FirstOrDefault(r => r.Id == id) is not { } request) return;
         _requests.Remove(request);
-        string label = request.Listener.Length > 0 ? L.F("Request: {0}", request.Listener) : L.T("Request");
-        engine.AddScheduled(label, [new ScheduledItem(request.Path, Note: request.Dedication)], NextInsertIndex());
+        engine.AddScheduled(request.Note.Label(),
+            [new ScheduledItem(request.Path, Tag: request.Note.ToPlaylistTag(), Note: request.Dedication)], NextInsertIndex());
         ShowMessage(L.F("Request plays next: {0}", request.Display));
         RequestsChanged?.Invoke();
         ShowRequestCount();
+    }
+
+    void PlaylistRequestClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: PlaylistRow { CanEditRequest: true } row })
+            EditPlaylistRequest(row).Report();
+    }
+
+    async Task EditPlaylistRequest(PlaylistRow row)
+    {
+        if (_locked || row.IsPlayed || _engine is not { } engine || row.Track.Tag is not { } tag) return;
+        RequestNote? request;
+        try { request = JsonSerializer.Deserialize<RequestNote>(tag[RequestNote.PlaylistTag.Length..]); }
+        catch (JsonException) { return; }
+        if (request == null) return;
+
+        var listener = new TextBox { Text = request.Listener, MaxLength = 200 };
+        var message = new TextBox { Text = request.Message, MaxLength = 1000, AcceptsReturn = true, MinHeight = 66,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        var save = new Button { Content = L.T("Save"), Classes = { "accent" }, IsDefault = true };
+        var cancel = new Button { Content = L.T("Cancel"), IsCancel = true };
+        var body = new StackPanel
+        {
+            Spacing = 6,
+            Children = { new Label { Content = L.T("Listener"), Target = listener }, listener,
+                new Label { Content = L.T("Message"), Target = message }, message },
+        };
+        var dialog = Dialogs.Create(this, L.T("Edit listener request"), body, Dialogs.Buttons(cancel, save));
+        save.Click += (_, _) => dialog.Close(true);
+        cancel.Click += (_, _) => dialog.Close(false);
+        dialog.Opened += (_, _) => listener.Focus();
+        if (!await dialog.ShowDialog<bool>(this) || _locked) return;
+        var edit = request with { Listener = listener.Text?.Trim() ?? "", Message = message.Text?.Trim() ?? "" };
+        engine.UpdatePlaylistNote(row.Id, tag, edit.ToPlaylistTag(), edit.Label(), edit.Dedication());
     }
 
     public void DeclineRequest(Guid id)

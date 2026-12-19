@@ -65,7 +65,8 @@
                             ToolTip.Tip="Drag a cue line to move it. Click the waveform to seek." />
 
             <!-- Pre-listen transport -->
-            <Grid Grid.Row="4" ColumnDefinitions="Auto,16,Auto,*">
+            <StackPanel Grid.Row="4" Spacing="6">
+            <Grid ColumnDefinitions="Auto,16,Auto,*">
                 <StackPanel Orientation="Horizontal" Spacing="4">
                     <Button x:Name="Back5Button" Classes="small" Content="−5 s" />
                     <Button x:Name="Back1Button" Classes="small" Content="−1 s" />
@@ -74,9 +75,11 @@
                             AutomationProperties.Name="Return to the beginning">
                         <PathIcon Width="13" Height="13" Data="{StaticResource IconRewind}" />
                     </Button>
+                    <Button x:Name="PreviousMarkerButton" Classes="small" Content="|◀" ToolTip.Tip="Previous cue marker" AutomationProperties.Name="Previous cue marker" />
                     <Button x:Name="PlayButton" Classes="small" Width="56" ToolTip.Tip="Play / pause (Space)">
                         <PathIcon x:Name="PlayIcon" Width="13" Height="13" Data="{StaticResource IconPlay}" />
                     </Button>
+                    <Button x:Name="NextMarkerButton" Classes="small" Content="▶|" ToolTip.Tip="Next cue marker" AutomationProperties.Name="Next cue marker" />
                     <Button x:Name="FwdFineButton" Classes="small" Content="+0.01 s" ToolTip.Tip="Forward 0.01 seconds (Ctrl+Right)" />
                     <Button x:Name="Fwd1Button" Classes="small" Content="+1 s" />
                     <Button x:Name="Fwd5Button" Classes="small" Content="+5 s" />
@@ -88,6 +91,8 @@
                     <Button x:Name="ZoomInButton" Classes="small" Content="+" ToolTip.Tip="Zoom in" AutomationProperties.Name="Zoom in" />
                 </StackPanel>
             </Grid>
+            <CheckBox x:Name="PlayOnOpenBox" Content="Play automatically when opened from the playlist" IsVisible="False" />
+            </StackPanel>
 
             <!-- One row per marker, built in code -->
             <ScrollViewer Grid.Row="6" HorizontalScrollBarVisibility="Disabled">

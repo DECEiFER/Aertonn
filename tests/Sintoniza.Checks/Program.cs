@@ -1558,15 +1558,17 @@ Console.WriteLine("The on-air program (a library of its own)");
             pro.Load().Settings?.Cartwalls.FirstOrDefault(p => p.Name == wall.Name)?.Carts[0].Marker == "Caller Sam" &&
             ProTile()?.GetLogicalDescendants().OfType<TextBlock>().Any(label => label.Text == "Caller Sam") == true, 5),
             "a Broadcast cart marker persists and appears in the open Production cartwall editor");
-        var cue = cartTile.Children.OfType<StackPanel>().Single().Children.OfType<Button>().Single(b => Equals(b.Content, "CUE"));
+        var cue = cartTile.Children.OfType<StackPanel>().Single().Children.OfType<Button>().Single(b => Equals(b.Content, "PFL"));
+        Check(WaitUi(() => cue.IsEnabled, 4), "the assigned cart finishes preparing its trim before playback");
         cue.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Check(engine.PreviewIsOnAir && !cue.Classes.Contains("active") &&
             win.FindControl<TextBlock>("LastLog")!.Text!.Contains("Choose a separate Preview output"),
-            "cart CUE also blocks the shared on-air output");
+            "cart PFL also blocks the shared on-air output");
         tile.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         var playing = (Dictionary<(string, int, string), int>)typeof(MainWindow)
             .GetField("_playingCarts", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(win)!;
         bool started = playing.TryGetValue((wall.Name, 0, songs[1]), out int cart) && engine.CartProgress(cart) != null;
+        Check(started && !cue.IsEnabled, "cart PFL is disabled while that cart is on air");
         var cleared = win.SetCartFile(wall, 0, null);
         Check(started && WaitUi(() => cleared.IsCompletedSuccessfully && ToolTip.GetTip(tile) == null, 3) &&
             !playing.ContainsKey((wall.Name, 0, songs[1])) && engine.CartProgress(cart) == null &&
@@ -2001,6 +2003,9 @@ Console.WriteLine("The on-air program (a library of its own)");
     showRows.Invoke(win, [new List<PlaylistRow> { after }]);
     Check(markedWithoutEstimates && after.HasHourMark && firstOfHour.HourMark == after.HourMark,
         "planned hour dividers survive without ETAs and move to the next row if the first row is removed");
+    after.Track = after.Track with { Tag = PlanPlayer.Tag(upcomingHour.AddHours(-2), false) };
+    showRows.Invoke(win, [new List<PlaylistRow> { after }]);
+    Check(!after.HasHourMark, "a playlist divider is removed after its hour has passed");
 
     var handleClosing = typeof(Window).GetMethod("HandleClosing", flags)!;
     bool CloseFromTitleBar() => (bool)handleClosing.Invoke(win, [WindowCloseReason.WindowClosing])!;

@@ -46,6 +46,13 @@ public sealed class ScreenSettings
     public int DeckUrgentEndWarningSeconds { get; set; }
     public int DeckEndWarningMinLengthSeconds { get; set; }
     public int DeckIntroWarningSeconds { get; set; }
+    public int CartEndWarningSeconds { get; set; }
+    public int TrackEndPreviewSeconds { get; set; } = 20;
+    public bool PlayerArtistFirst { get; set; }
+    public int PlayerTitleFontSize { get; set; }
+    public int PlayerArtistFontSize { get; set; }
+    public bool PlayerBoldTitle { get; set; } = true;
+    public bool PlayerBoldArtist { get; set; }
     /// <summary>A red ON AIR / MIC LIVE sign while the mic is open or a live show or input is on air.</summary>
     public bool OnAirSign { get; set; } = true;
 }
@@ -95,10 +102,22 @@ public partial class MainWindow
         SetDeckWaveformWindow(s.DeckWaveformWindowSeconds);
         WaveMain.AnimatePlayhead = WaveOverview.AnimatePlayhead = !reduced;
         WaveOverview.IsVisible = !reduced;
+        Grid.SetRow(NowTitle, s.PlayerArtistFirst ? 1 : 0);
+        Grid.SetRow(NowArtist, s.PlayerArtistFirst ? 0 : 1);
+        NowTitle.Margin = new Thickness(0, 0, 0, s.PlayerArtistFirst ? 10 : 0);
+        NowArtist.Margin = new Thickness(0, 0, 0, s.PlayerArtistFirst ? 0 : 10);
+        NowTitle.FontSize = s.PlayerTitleFontSize > 0 ? s.PlayerTitleFontSize : 26;
+        NowArtist.FontSize = s.PlayerArtistFontSize > 0 ? s.PlayerArtistFontSize : 16;
+        NowTitle.FontWeight = s.PlayerBoldTitle ? FontWeight.Bold : FontWeight.Normal;
+        NowArtist.FontWeight = s.PlayerBoldArtist ? FontWeight.Bold : FontWeight.Normal;
         SoloWaveforms.RowDefinitions[0].Height = new GridLength(reduced ? 104 : 78);
         SoloWaveforms.RowDefinitions[1].Height = new GridLength(reduced ? 0 : 4);
         SoloWaveforms.RowDefinitions[2].Height = new GridLength(reduced ? 0 : 22);
-        foreach (var deck in new[] { DeckA, DeckB, DeckC }) deck.SetReducedMotion(reduced);
+        foreach (var deck in new[] { DeckA, DeckB, DeckC })
+        {
+            deck.SetReducedMotion(reduced);
+            deck.SetTextLayout(s);
+        }
         if (reduced)
         {
             WaveMain.ClearPrevious();

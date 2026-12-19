@@ -20,7 +20,7 @@ public sealed class PlaylistRow : INotifyPropertyChanged
             if (Equals(_track, value)) return;
             bool kindChanged = _track.Kind != value.Kind;
             _track = value;
-            foreach (var name in new[] { nameof(Track), nameof(Title), nameof(Artist), nameof(HasArtist), nameof(Length), nameof(Intro), nameof(BitratePath), nameof(HasCues), nameof(ShowCueEditor), nameof(HasEvent), nameof(EventTag), nameof(EventTip), nameof(IsLocked), nameof(LockTip), nameof(IsTimed), nameof(TimedTip), nameof(IsAdBreak), nameof(IsJingleRow), nameof(IsProgramme), nameof(IsStreamRow), nameof(IsPause) })
+            foreach (var name in new[] { nameof(Track), nameof(Title), nameof(Artist), nameof(HasArtist), nameof(Length), nameof(Intro), nameof(BitratePath), nameof(HasCues), nameof(ShowCueEditor), nameof(CanPreviewEnd), nameof(CanEditRequest), nameof(ShowEventTag), nameof(HasEvent), nameof(EventTag), nameof(EventTip), nameof(IsLocked), nameof(LockTip), nameof(IsTimed), nameof(TimedTip), nameof(IsAdBreak), nameof(IsJingleRow), nameof(IsProgramme), nameof(IsStreamRow), nameof(IsPause) })
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
             if (kindChanged)
             {
@@ -101,6 +101,9 @@ public sealed class PlaylistRow : INotifyPropertyChanged
     public string? BitratePath => Track.IsStream || Track.IsTake ? null : Track.Path;
     public bool HasCues => Track.Cues != null;
     public bool ShowCueEditor => HasCues && !IsPreview && !Track.IsStream;
+    public bool CanPreviewEnd => !IsPreview && !Track.IsStream && !Track.IsPause && !Track.IsTake;
+    public bool CanEditRequest => !IsPreview && Track.Tag?.StartsWith(RequestNote.PlaylistTag, StringComparison.Ordinal) == true;
+    public bool ShowEventTag => HasEvent && !CanEditRequest;
     /// <summary>Put in the playlist by a scheduled event or ad break: its name and time, shown on the row.</summary>
     public bool HasEvent => Track.Event != null;
     public string EventTag => Track.Event?.ToUpperInvariant() ?? "";

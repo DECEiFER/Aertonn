@@ -1193,6 +1193,13 @@ public partial class SettingsWindow : PageWindow
         DeckUrgentEndWarningBox.Value = Math.Clamp(screen.DeckUrgentEndWarningSeconds, 0, 300);
         DeckWarningMinimumBox.Value = Math.Clamp(screen.DeckEndWarningMinLengthSeconds, 0, 3600);
         DeckIntroWarningBox.Value = Math.Clamp(screen.DeckIntroWarningSeconds, 0, 300);
+        CartEndWarningBox.Value = Math.Clamp(screen.CartEndWarningSeconds, 0, 300);
+        TrackEndPreviewBox.Value = Math.Clamp(screen.TrackEndPreviewSeconds, 1, 120);
+        PlayerArtistFirstBox.IsChecked = screen.PlayerArtistFirst;
+        PlayerTitleBoldBox.IsChecked = screen.PlayerBoldTitle;
+        PlayerTitleSizeBox.Value = Math.Clamp(screen.PlayerTitleFontSize, 0, 36);
+        PlayerArtistBoldBox.IsChecked = screen.PlayerBoldArtist;
+        PlayerArtistSizeBox.Value = Math.Clamp(screen.PlayerArtistFontSize, 0, 36);
         foreach (var (id, name) in MainWindow.LampIds)
         {
             var box = new CheckBox { Content = name, IsChecked = !screen.HiddenLamps.Contains(id) };
@@ -1225,6 +1232,13 @@ public partial class SettingsWindow : PageWindow
         DeckUrgentEndWarningSeconds = (int)(DeckUrgentEndWarningBox.Value ?? 0),
         DeckEndWarningMinLengthSeconds = (int)(DeckWarningMinimumBox.Value ?? 0),
         DeckIntroWarningSeconds = (int)(DeckIntroWarningBox.Value ?? 0),
+        CartEndWarningSeconds = (int)(CartEndWarningBox.Value ?? 0),
+        TrackEndPreviewSeconds = (int)(TrackEndPreviewBox.Value ?? 20),
+        PlayerArtistFirst = PlayerArtistFirstBox.IsChecked == true,
+        PlayerBoldTitle = PlayerTitleBoldBox.IsChecked == true,
+        PlayerTitleFontSize = (int)(PlayerTitleSizeBox.Value ?? 0),
+        PlayerBoldArtist = PlayerArtistBoldBox.IsChecked == true,
+        PlayerArtistFontSize = (int)(PlayerArtistSizeBox.Value ?? 0),
         HiddenLamps = _lampBoxes.Where(b => b.Value.IsChecked != true).Select(b => b.Key).ToList(),
     };
 

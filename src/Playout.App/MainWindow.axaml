@@ -351,6 +351,8 @@
                     <TextBlock Text="Settings" />
                 </StackPanel>
             </Button>
+            <Button Grid.Column="1" x:Name="ProductionButton" Classes="tool" Content="Production" Margin="8,0,0,0"
+                    ToolTip.Tip="Open Aertonn Production" />
             <Button Grid.Column="2" x:Name="ReportsButton" Classes="tool" Content="Reports" Margin="8,0,0,0"
                     ToolTip.Tip="Music played (royalties) and proof of broadcast for advertisers" />
             <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
@@ -450,13 +452,13 @@
                                                 Margin="-8,-5" CornerRadius="4" BorderThickness="2" BorderBrush="{StaticResource Accent}"
                                                 Background="#334C8DFF" />
                                         <Border Classes="row-marker" HorizontalAlignment="Left" />
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+                                        <Grid Grid.Column="1" ColumnDefinitions="*,24" ColumnSpacing="3" VerticalAlignment="Center">
                                             <TextBlock Classes="muted digits" Text="{Binding RowNumberText}" VerticalAlignment="Center" />
-                                            <Border IsVisible="{Binding HasDeck}" Background="{Binding DeckBackground}"
-                                                    MinWidth="14" Padding="2,1" CornerRadius="3">
+                                            <Border Grid.Column="1" IsVisible="{Binding HasDeck}" Background="{Binding DeckBackground}"
+                                                    HorizontalAlignment="Center" MinWidth="14" Padding="2,1" CornerRadius="3">
                                                 <TextBlock Text="{Binding DeckLetter}" FontSize="10" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
                                             </Border>
-                                        </StackPanel>
+                                        </Grid>
                                         <Panel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
                                             <PathIcon Classes="kind music" Data="{StaticResource IconMusic}" IsVisible="{Binding ShowMusicIcon}" ToolTip.Tip="{x:Static app:Strings.Music}" />
                                             <!-- MANUAL: put this song on air now; the song on air fades out -->
@@ -474,11 +476,16 @@
                                         </Panel>
                                         <StackPanel Grid.Column="3" VerticalAlignment="Center">
                                             <DockPanel>
-                                                <Button DockPanel.Dock="Right" Classes="cue-tag" Margin="6,0,0,0" IsVisible="{Binding ShowCueEditor}"
-                                                        Click="PlaylistCueClicked" ToolTip.Tip="{x:Static app:Strings.EditCues}"
-                                                        AutomationProperties.Name="{x:Static app:Strings.EditCues}">
-                                                    <TextBlock Text="{x:Static app:Strings.Cue}" />
-                                                </Button>
+                                                <StackPanel DockPanel.Dock="Right" Margin="6,0,0,0" Spacing="2" IsVisible="{Binding CanPreviewEnd}">
+                                                    <Button Classes="cue-tag" Click="PlaylistCueClicked" IsVisible="{Binding ShowCueEditor}" ToolTip.Tip="{x:Static app:Strings.EditCues}"
+                                                            AutomationProperties.Name="{x:Static app:Strings.EditCues}">
+                                                        <TextBlock Text="{x:Static app:Strings.Cue}" />
+                                                    </Button>
+                                                    <Button Classes="cue-tag" Click="PlaylistEndClicked" ToolTip.Tip="Preview track ending off air"
+                                                            AutomationProperties.Name="Preview track ending off air">
+                                                        <TextBlock Text="END" />
+                                                    </Button>
+                                                </StackPanel>
                                                 <Border DockPanel.Dock="Right" Classes="preview-tag" Margin="6,0,0,0" IsVisible="{Binding IsPreview}"
                                                         ToolTip.Tip="{x:Static app:Strings.ScheduledTip}">
                                                     <TextBlock Text="{x:Static app:Strings.Scheduled}" />
@@ -489,7 +496,11 @@
                                                         ToolTip.Tip="{Binding OverHourTip}">
                                                     <TextBlock Text="{x:Static app:Strings.WontPlay}" />
                                                 </Border>
-                                                <Border DockPanel.Dock="Right" Classes="event-tag" Margin="6,0,0,0" IsVisible="{Binding HasEvent}"
+                                                <Button DockPanel.Dock="Right" Classes="cue-tag" Margin="6,0,0,0" IsVisible="{Binding CanEditRequest}" IsEnabled="{Binding !IsPlayed}"
+                                                        Click="PlaylistRequestClicked" ToolTip.Tip="Edit listener request">
+                                                    <TextBlock Text="{Binding EventTag}" MaxWidth="150" TextTrimming="CharacterEllipsis" />
+                                                </Button>
+                                                <Border DockPanel.Dock="Right" Classes="event-tag" Margin="6,0,0,0" IsVisible="{Binding ShowEventTag}"
                                                         ToolTip.Tip="{Binding EventTip}">
                                                     <TextBlock Text="{Binding EventTag}" />
                                                 </Border>

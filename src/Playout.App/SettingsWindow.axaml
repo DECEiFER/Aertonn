@@ -1019,7 +1019,7 @@
                             <NumericUpDown x:Name="DeckWaveformWindowBox" Grid.Row="1" Grid.Column="1" Increment="1" FormatString="0" />
                         </Grid>
                         <CheckBox x:Name="StatusPanelBox" Content="Status lamps as a panel under the deck, each with what it is doing (off: small lights in the status bar, as usual)" />
-                        <Grid ColumnDefinitions="Auto,128" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="6">
+                        <Grid ColumnDefinitions="Auto,128" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="6">
                             <Label Target="{Binding #DeckEndWarningBox}" Content="First ending warning (seconds remaining)" VerticalAlignment="Center" />
                             <NumericUpDown Grid.Column="1" x:Name="DeckEndWarningBox" Minimum="0" Maximum="300" Increment="1" FormatString="0" />
                             <Label Grid.Row="1" Target="{Binding #DeckUrgentEndWarningBox}" Content="Fast ending warning (seconds remaining)" VerticalAlignment="Center" />
@@ -1028,8 +1028,25 @@
                             <NumericUpDown Grid.Row="2" Grid.Column="1" x:Name="DeckWarningMinimumBox" Minimum="0" Maximum="3600" Increment="1" FormatString="0" />
                             <Label Grid.Row="3" Target="{Binding #DeckIntroWarningBox}" Content="Intro outline warning (seconds)" VerticalAlignment="Center" />
                             <NumericUpDown Grid.Row="3" Grid.Column="1" x:Name="DeckIntroWarningBox" Minimum="0" Maximum="300" Increment="1" FormatString="0" />
+                            <Label Grid.Row="4" Target="{Binding #CartEndWarningBox}" Content="Cart ending warning (seconds remaining)" VerticalAlignment="Center" />
+                            <NumericUpDown Grid.Row="4" Grid.Column="1" x:Name="CartEndWarningBox" Minimum="0" Maximum="300" Increment="1" FormatString="0" />
                         </Grid>
                         <TextBlock Classes="note" Text="Set a warning to 0 to turn it off. A minimum length of 0 includes every track. Reduce waveform motion keeps the outline steady." />
+                        <TextBlock Classes="label" Text="Player titles and artists" />
+                        <CheckBox x:Name="PlayerArtistFirstBox" Content="Show artist above title" />
+                        <WrapPanel ItemSpacing="8" LineSpacing="6">
+                            <CheckBox x:Name="PlayerTitleBoldBox" Content="Bold title" />
+                            <Label Target="{Binding #PlayerTitleSizeBox}" Content="Title font size" VerticalAlignment="Center" />
+                            <NumericUpDown x:Name="PlayerTitleSizeBox" Minimum="0" Maximum="36" Increment="1" FormatString="0" Width="100" />
+                            <CheckBox x:Name="PlayerArtistBoldBox" Content="Bold artist name" />
+                            <Label Target="{Binding #PlayerArtistSizeBox}" Content="Artist font size" VerticalAlignment="Center" />
+                            <NumericUpDown x:Name="PlayerArtistSizeBox" Minimum="0" Maximum="36" Increment="1" FormatString="0" Width="100" />
+                        </WrapPanel>
+                        <TextBlock Classes="note" Text="A font size of 0 uses the player's default size." />
+                        <WrapPanel ItemSpacing="8" LineSpacing="6">
+                            <Label Target="{Binding #TrackEndPreviewBox}" Content="Track ending preview (seconds)" VerticalAlignment="Center" />
+                            <NumericUpDown x:Name="TrackEndPreviewBox" Minimum="1" Maximum="120" Increment="1" FormatString="0" Width="100" />
+                        </WrapPanel>
                         <StackPanel>
                             <TextBlock Classes="label" Text="Lamps shown" />
                             <WrapPanel x:Name="LampBoxes" ItemSpacing="14" LineSpacing="6" />

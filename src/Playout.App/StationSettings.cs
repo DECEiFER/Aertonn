@@ -216,6 +216,15 @@ public sealed class StationStore(LibraryDb db, long? station = null)
             return true;
         });
 
+    public bool SetCartAppearance(string wall, int index, bool icon, string? before, string? value, StationSettings fallback, string by) =>
+        UpdateCart(wall, index, fallback, by, cart =>
+        {
+            if ((icon ? cart.Icon : cart.Color) != before) return false;
+            if (icon) cart.Icon = value;
+            else cart.Color = value;
+            return true;
+        });
+
     bool UpdateCart(string wall, int index, StationSettings fallback, string by, Func<CartItem, bool> update)
     {
         for (int attempt = 0; attempt < 3; attempt++)

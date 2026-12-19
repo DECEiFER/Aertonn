@@ -68,6 +68,7 @@ public sealed class WaveformView : Control
     // Smoothed playhead.
     double _anchorPos;
     long _anchorTicks = Stopwatch.GetTimestamp();
+    double _playheadRate = 1;
     bool _playing;
     bool _animating;
     bool _aligningHandoff;
@@ -154,10 +155,11 @@ public sealed class WaveformView : Control
     {
         long now = Stopwatch.GetTimestamp();
         double elapsed = Stopwatch.GetElapsedTime(_anchorTicks, now).TotalSeconds;
-        double predicted = _playing ? _anchorPos + elapsed : _anchorPos;
+        double predicted = _playing && AnimatePlayhead ? _anchorPos + elapsed * _playheadRate : _anchorPos;
         double error = reported - predicted;
         // Jumps (new track, seek, pause/resume) snap; small errors are blended out over a few updates.
         double next;
+        double rate = 1;
         if (continuousPosition is { } aligned)
         {
             next = aligned;
@@ -172,11 +174,19 @@ public sealed class WaveformView : Control
         else
         {
             _aligningHandoff = false;
-            next = trackChanged || !playing || !_playing || Math.Abs(error) > 0.25 ? reported : predicted + error * 0.15;
+            if (trackChanged || !playing || !_playing || !AnimatePlayhead || Math.Abs(error) > 0.25)
+                next = reported;
+            else
+            {
+                // Change speed slightly to meet the audio clock without stepping the drawn waveform every tick.
+                next = predicted;
+                rate = 1 + Math.Clamp(error * 3, -0.15, 0.15);
+            }
         }
 
         _anchorPos = next;
         _anchorTicks = now;
+        _playheadRate = rate;
         _playing = playing;
         if (_previous is { } past &&
             past.MixAt + next - past.IncomingStart - WindowSeconds * PlayheadFraction >= Math.Min(past.Duration, past.Markers?.CueOut ?? past.Duration))
@@ -189,7 +199,7 @@ public sealed class WaveformView : Control
     }
 
     double DisplayPosition() =>
-        _playing && AnimatePlayhead ? _anchorPos + Stopwatch.GetElapsedTime(_anchorTicks).TotalSeconds : _anchorPos;
+        _playing && AnimatePlayhead ? _anchorPos + Stopwatch.GetElapsedTime(_anchorTicks).TotalSeconds * _playheadRate : _anchorPos;
 
     internal double? HandoffPosition(UpcomingWave upcoming)
     {
@@ -199,21 +209,25 @@ public sealed class WaveformView : Control
 
     void StartAnimating()
     {
-        // Animating, unless its last frame is long gone (a frame asked for and never given): then asked again.
+        // A delayed callback can arrive after focus returns. Only its replacement may continue the animation.
         if (_animating && Stopwatch.GetElapsedTime(_lastFrame).TotalMilliseconds < 500) return;
+        if (TopLevel.GetTopLevel(this) is not { } top) return;
         _animating = true;
         _lastFrame = Stopwatch.GetTimestamp();
-        TopLevel.GetTopLevel(this)?.RequestAnimationFrame(OnFrame);
+        int generation = ++_frameGeneration;
+        top.RequestAnimationFrame(_ => OnFrame(generation));
     }
 
     long _lastFrame;
+    int _frameGeneration;
 
-    void OnFrame(TimeSpan _)
+    void OnFrame(int generation)
     {
+        if (generation != _frameGeneration) return;
         _lastFrame = Stopwatch.GetTimestamp();
         InvalidateVisual();
-        if (_playing && AnimatePlayhead && TopLevel.GetTopLevel(this) is { } top) top.RequestAnimationFrame(OnFrame);
-        else _animating = false;
+        _animating = false;
+        if (_playing && AnimatePlayhead) StartAnimating();
     }
 
     public override void Render(DrawingContext ctx)

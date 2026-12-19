@@ -36,9 +36,12 @@ public partial class CueEditorWindow : Window
     readonly double _length;
     readonly double?[] _values = new double?[Rows.Length];
     readonly TextBox[] _boxes = new TextBox[Rows.Length];
+    readonly List<(Marker Marker, Button Button)> _markerDetectButtons = [];
     readonly DispatcherTimer? _timer;
     bool _formattingTimes;
     bool _saving;
+    bool _detectingMarker;
+    CueThresholds? _thresholds;
     Waveform? _wave;
     double? _pausedPosition;
     double PlayheadPosition => _pausedPosition ?? _preview?.Position ?? 0;
@@ -53,12 +56,14 @@ public partial class CueEditorWindow : Window
         : this(SegueHost.For(engine), path, title, thresholds) { }
 
     /// <summary>With what opens, reads and saves the file's cue points: the playout's, or Aertonn Production's (the library).</summary>
-    public CueEditorWindow(SegueHost host, string path, string title, CueThresholds? thresholds = null)
+    public CueEditorWindow(SegueHost host, string path, string title, CueThresholds? thresholds = null,
+        bool playOnOpen = false, Action<bool>? savePlayOnOpen = null, double? endingSeconds = null)
     {
         InitializeComponent();
         Localization.Apply(this);
         _host = host;
         _path = path;
+        _thresholds = thresholds;
         Title = L.F("Cue points — {0}", title);
         TitleText.Text = title;
         PathText.Text = path;
@@ -81,6 +86,8 @@ public partial class CueEditorWindow : Window
             WaveZoom.SetTrack(_wave, _length);
             WaveFull.SetTrack(_wave, _length);
             AutoButton.IsEnabled = _wave != null;
+            foreach (var (marker, button) in _markerDetectButtons)
+                button.IsEnabled = _wave != null && (marker != Marker.Intro || _thresholds?.DetectIntro != false);
         }));
 
         foreach (var waveform in new[] { WaveZoom, WaveFull })
@@ -96,6 +103,8 @@ public partial class CueEditorWindow : Window
         }
         PlayButton.Click += (_, _) => TogglePlay();
         RewindButton.Click += (_, _) => Seek(0);
+        PreviousMarkerButton.Click += (_, _) => JumpMarker(forward: false);
+        NextMarkerButton.Click += (_, _) => JumpMarker(forward: true);
         Back5Button.Click += (_, _) => Nudge(-5);
         Back1Button.Click += (_, _) => Nudge(-1);
         BackFineButton.Click += (_, _) => Nudge(-0.01);
@@ -105,10 +114,19 @@ public partial class CueEditorWindow : Window
         ZoomOutButton.Click += (_, _) => WaveZoom.WindowSeconds *= 2;
         ZoomResetButton.Click += (_, _) => WaveZoom.WindowSeconds = 10;
         ZoomInButton.Click += (_, _) => WaveZoom.WindowSeconds /= 2;
+        PlayOnOpenBox.IsVisible = savePlayOnOpen != null;
+        PlayOnOpenBox.IsChecked = playOnOpen;
+        PlayOnOpenBox.IsCheckedChanged += (_, _) => savePlayOnOpen?.Invoke(PlayOnOpenBox.IsChecked == true);
+        Opened += (_, _) =>
+        {
+            if (host.PreviewIsOnAir || !playOnOpen && endingSeconds == null || _preview == null) return;
+            double start = endingSeconds is { } tail ? Math.Max(0, _length - tail) : Current().CueIn ?? 0;
+            if (_preview.PlayFrom(start)) ShowSeek(start);
+        };
 
         AutoButton.Click += async (_, _) =>
         {
-            if (_wave is not { } wave) return;
+            if (_detectingMarker || _wave is not { } wave) return;
             CommitFocusedBox();
             var cues = CueDetector.Detect(wave, Current(), thresholds);
             if (cues.Intro == null && thresholds?.DetectIntro != false)
@@ -197,7 +215,7 @@ public partial class CueEditorWindow : Window
             var (_, name, color, help) = Rows[index];
             var brush = new SolidColorBrush(Color.Parse(color));
 
-            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("14,80,100,8,Auto,6,Auto,6,Auto,16,*") };
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("14,80,100,8,Auto,6,Auto,6,Auto,6,100,10,*") };
             Add(grid, 0, new Ellipse { Width = 9, Height = 9, Fill = brush, VerticalAlignment = VerticalAlignment.Center });
             Add(grid, 1, new TextBlock { Text = name, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
 
@@ -252,7 +270,15 @@ public partial class CueEditorWindow : Window
             };
             Add(grid, 8, clear);
 
-            Add(grid, 10, new TextBlock { Text = help, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Classes = { "note" } });
+            if (marker is Marker.CueIn or Marker.Intro or Marker.Mix or Marker.CueOut)
+            {
+                var detect = SmallButton(L.T("Auto detect"), L.F("Auto detect {0}", name));
+                detect.IsEnabled = false;
+                detect.Click += (_, _) => DetectMarker(marker).Report();
+                _markerDetectButtons.Add((marker, detect));
+                Add(grid, 10, detect);
+            }
+            Add(grid, 12, new TextBlock { Text = help, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Classes = { "note" } });
             MarkerRows.Children.Add(grid);
         }
 
@@ -269,6 +295,53 @@ public partial class CueEditorWindow : Window
             ToolTip.SetTip(b, tip);
             return b;
         }
+    }
+
+    async Task DetectMarker(Marker marker)
+    {
+        if (_detectingMarker || !AutoButton.IsEnabled || _wave is not { } wave) return;
+        CommitFocusedBox();
+        int index = (int)marker;
+        double? before = _values[index];
+        double? at;
+        if (marker == Marker.Intro)
+        {
+            if (_thresholds?.DetectIntro == false) return;
+            _detectingMarker = true;
+            try
+            {
+                var cues = Current();
+                at = await Task.Run(() => AudioProbe.FindVocalIntro(_path, cues.CueIn ?? 0, cues.CueOut ?? wave.Duration));
+            }
+            finally { _detectingMarker = false; }
+        }
+        else
+        {
+            var cues = CueDetector.Detect(wave, CuePoints.None, _thresholds);
+            at = marker switch { Marker.CueIn => cues.CueIn, Marker.Mix => cues.Mix, _ => cues.CueOut };
+        }
+        if (!IsVisible || _values[index] != before) return;
+        if (at == null)
+        {
+            ErrorText.Text = L.T("No cue point was detected.");
+            return;
+        }
+        _values[index] = at;
+        var error = Validate();
+        if (error != null) _values[index] = before;
+        Refresh();
+        if (error != null) ErrorText.Text = error;
+    }
+
+    void JumpMarker(bool forward)
+    {
+        double position = PlayheadPosition;
+        double tolerance = _preview?.IsPlaying == true ? 0.025 : 0;
+        var markers = _values.OfType<double>().Where(at => at >= 0 && at <= _length);
+        double target = forward
+            ? markers.Where(at => at > position + tolerance).DefaultIfEmpty(_length).Min()
+            : markers.Where(at => at < position - tolerance).DefaultIfEmpty(0).Max();
+        Seek(target);
     }
 
     /// <summary>Takes a typed time; an empty box clears the marker, anything unreadable puts the old value back.</summary>

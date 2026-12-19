@@ -20,7 +20,7 @@ public sealed class PlayoutEngine : IDisposable
     public const int MaxAudioBufferMs = 5000;
 
     const double StopFadeSeconds = 0.4;
-    const double CartStopFadeSeconds = 0.25;
+    public const int CartStopFadeMilliseconds = 250;
     const double CueOutFadeSeconds = 0.05; // just enough to avoid a click when cutting at Cue Out
     const double StreamConnectLeadSeconds = 10; // connect to a stream this long before it is due, so connecting never means dead air
     const double SignalPrepSeconds = 3;    // schedule the time signal this long before it starts
@@ -1108,6 +1108,16 @@ public sealed class PlayoutEngine : IDisposable
         PublishPlaylist();
     });
 
+    public void UpdatePlaylistNote(Guid id, string expectedTag, string tag, string label, string note) => Post(() =>
+    {
+        int index = _playlist.FindIndex(t => t.Id == id && t.Tag == expectedTag);
+        if (index < 0 || (_played.Contains(id) && _current?.Track.Id != id)) return;
+        _playlist[index] = _playlist[index] with { Tag = tag, Event = label, Note = note };
+        if (_current is { } current && current.Track.Id == id)
+            _current = current with { Track = current.Track with { Tag = tag, Event = label, Note = note } };
+        PublishPlaylist();
+    });
+
     public void MovePlaylistMarker(Guid from, Guid to) => Post(() =>
     {
         int source = _playlist.FindIndex(t => t.Id == from);
@@ -1338,8 +1348,8 @@ public sealed class PlayoutEngine : IDisposable
             Bass.StreamFree(handle);
             return;
         }
-        Bass.ChannelSlideAttribute(handle, ChannelAttribute.Volume, 0, (int)(CartStopFadeSeconds * 1000));
-        Post(() => After(CartStopFadeSeconds + 0.2, () => Bass.StreamFree(handle)));
+        Bass.ChannelSlideAttribute(handle, ChannelAttribute.Volume, 0, CartStopFadeMilliseconds);
+        Post(() => After(CartStopFadeMilliseconds / 1000.0 + 0.2, () => Bass.StreamFree(handle)));
     }
 
     /// <summary>Pauses or resumes only this cart's source. The mixer and microphone keep running.</summary>

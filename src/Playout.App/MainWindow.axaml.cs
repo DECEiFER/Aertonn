@@ -41,6 +41,7 @@ public partial class MainWindow : Window, IShowsProblems
     DateTime _playedDay = StationTime.Today;
     int _playedToday;
     bool _settingsOpen;
+    Window? _settingsDialog;
     DateTime? _playlistEnds;
     bool _micKeyHeld;
     List<(string Id, KeyGesture? Gesture)> _shortcuts = new();
@@ -411,6 +412,7 @@ public partial class MainWindow : Window, IShowsProblems
         };
         StreamToggle.ContextMenu = streamMenu;
         SettingsButton.Click += async (_, _) => await OpenSettings();
+        ProductionButton.Click += (_, _) => OpenProduction();
         ReportsButton.Click += (_, _) => OpenReports();
 
         // Tunnel: the operator's shortcuts come before whatever control has focus (Space on a button, keys in the playlist).
@@ -829,7 +831,10 @@ public partial class MainWindow : Window, IShowsProblems
             _watchedState = st.State;
         }
         bool sound = Math.Max(st.LevelLeft, st.LevelRight) > 0.05f;
-        _soundSince = sound && st.State != PlayerState.Playing ? (_soundSince == 0 ? now : _soundSince) : 0;
+        // The meters also show carts and the microphone, which run independently of playlist playback.
+        bool independentAudio = _cartsOnAir.Values.Any(cart => cart.PausedAt == null) ||
+            _cartFadeUntil.Count != 0 || _engine?.MicLive == true;
+        _soundSince = sound && st.State != PlayerState.Playing && !independentAudio ? (_soundSince == 0 ? now : _soundSince) : 0;
         string? problem = st.State == PlayerState.Playing && st.Current is { IsOpenEnded: false } && now - _positionSince > 3000 ? "the position isn't moving"
             : _soundSince != 0 && now - _soundSince > 3000 ? "sound is coming out but the player isn't playing"
             : null;
@@ -1383,10 +1388,10 @@ public partial class MainWindow : Window, IShowsProblems
         _order = order;
         var visible = Visible(order);
         DateTime? lastHour = null;
-        var today = StationTime.Today;
+        var now = StationTime.Now;
         foreach (var row in visible)
         {
-            row.HourMark = FormatHourMark(row, today, ref lastHour);
+            row.HourMark = FormatHourMark(row, now, ref lastHour);
             row.ApplyTextLayout(_settings.Screen);
             row.PlaylistBackground = PlaylistLook.RowBrush(row.Track.Kind, row.IsAdBreak);
             if (row.IsPlaying) row.OnAirBackground = PlaylistLook.OnAirBrush(row.Track.Kind);
@@ -1401,14 +1406,16 @@ public partial class MainWindow : Window, IShowsProblems
         if (_follow) ScrollToPlaying();
     }
 
-    string FormatHourMark(PlaylistRow row, DateTime today, ref DateTime? lastHour)
+    string FormatHourMark(PlaylistRow row, DateTime now, ref DateTime? lastHour)
     {
         // A daily playlist belongs to its planned hour even when the player is paused and start estimates are blank.
         var start = PlanPlayer.ReadTag(row.Track.Tag)?.Hour ?? (row.CutBy == null ? row.StartAt : null);
-        if (start is not { } at || (lastHour is { } last && at.Date == last.Date && at.Hour == last.Hour)) return "";
-        lastHour = at;
-        string hour = _settings.Screen.ClockFormats.Time(at.Date.AddHours(at.Hour), seconds: false);
-        return at.Date == today ? hour : hour + "  " + at.ToString("ddd");
+        if (start is not { } at) return "";
+        var hour = at.Date.AddHours(at.Hour);
+        if (hour < now.Date.AddHours(now.Hour) || lastHour == hour) return "";
+        lastHour = hour;
+        string label = _settings.Screen.ClockFormats.Time(hour, seconds: false);
+        return hour.Date == now.Date ? label : label + "  " + hour.ToString("ddd");
     }
 
     /// <summary>Puts the playlist's rows in this order, moving as few as it can (keeps the scroll position and selection).</summary>
@@ -1994,24 +2001,38 @@ public partial class MainWindow : Window, IShowsProblems
     void PlaylistCueClicked(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: PlaylistRow { IsPreview: false, Track.IsStream: false } row })
-            EditCues(row.Track.Path, row.Track.Display).Report();
+            EditCues(row.Track.Path, row.Track.Display, fromPlaylist: true).Report();
+    }
+
+    void PlaylistEndClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: PlaylistRow { IsPreview: false, Track.IsStream: false } row })
+            EditCues(row.Track.Path, row.Track.Display, endingSeconds: Math.Clamp(_settings.Screen.TrackEndPreviewSeconds, 1, 120)).Report();
     }
 
     async Task EditSelectedCues()
     {
-        if (FileRow() is { } row) await EditCues(row.Track.Path, row.Track.Display);
+        if (FileRow() is { } row) await EditCues(row.Track.Path, row.Track.Display, fromPlaylist: true);
     }
 
     bool _editorOpen;
 
-    async Task EditCues(string path, string title)
+    async Task EditCues(string path, string title, bool fromPlaylist = false, double? endingSeconds = null)
     {
-        if (_engine == null) return;
+        if (_engine is not { } engine) return;
+        if (endingSeconds != null && engine.PreviewIsOnAir)
+        {
+            LastLog.Text = L.T("Choose a separate Preview output in Settings → Audio to listen off air.");
+            return;
+        }
         if (_editorOpen) { LastLog.Text = L.T("Another editor is open: close it first."); return; }
         _editorOpen = true;
         try
         {
-            await new CueEditorWindow(_engine, path, title, _settings.CueThresholds).ShowDialog(this);
+            await new CueEditorWindow(SegueHost.For(engine, offAir: endingSeconds != null), path, title, _settings.CueThresholds,
+                playOnOpen: fromPlaylist && _settings.PlayPlaylistCueEditorOnOpen,
+                savePlayOnOpen: fromPlaylist ? enabled => { _settings.PlayPlaylistCueEditorOnOpen = enabled; _settings.Save(); } : null,
+                endingSeconds: endingSeconds).ShowDialog(this);
         }
         finally
         {
@@ -2054,7 +2075,8 @@ public partial class MainWindow : Window, IShowsProblems
         try
         {
             await new SegueEditorWindow(SegueHost.For(engine), new SegueItem(row.Track.Path, row.Track.Display, row.Track.Kind),
-                new SegueItem(after.Track.Path, after.Track.Display, after.Track.Kind)).ShowDialog<bool>(this);
+                new SegueItem(after.Track.Path, after.Track.Display, after.Track.Kind), _settings.PlayPlaylistSegueEditorOnOpen,
+                enabled => { _settings.PlayPlaylistSegueEditorOnOpen = enabled; _settings.Save(); }).ShowDialog<bool>(this);
         }
         finally
         {
@@ -2207,7 +2229,9 @@ public partial class MainWindow : Window, IShowsProblems
     async Task<bool> MayOpenSettings()
     {
         if (_singleOperator || _library.Db is not { } db || DateTime.UtcNow < _settingsUnlockedUntil || _user?.Can(Permission.Computer) == true) return true;
-        var login = new LoginWindow(db, AppInfo.Name, Permission.Computer, L.T("Settings of this computer"), _settings.StationName);
+        var login = new LoginWindow(db, AppInfo.Name, Permission.Computer, L.T("Settings of this computer"), _settings.StationName)
+            { WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        _settingsDialog = login;
         if (await login.ShowDialog<SintonizaUser?>(this) is not { } user) return false;
         AppLog.Write($"Settings opened by {user.Name}");
         _settingsUnlockedUntil = DateTime.UtcNow.AddMinutes(5);
@@ -2217,7 +2241,11 @@ public partial class MainWindow : Window, IShowsProblems
     /// <param name="tab">The tab it opens at (its English name, e.g. "RDS"); null: the first.</param>
     async Task OpenSettings(string? tab = null)
     {
-        if (_settingsOpen) return;
+        if (_settingsOpen)
+        {
+            if (_settingsDialog is { IsVisible: true } open) Front(open);
+            return;
+        }
         _settingsOpen = true;
         try
         {
@@ -2226,6 +2254,7 @@ public partial class MainWindow : Window, IShowsProblems
             string libraryBefore = _settings.Library.ConnectionKey();
             var micBefore = _settings.ActiveMic;
             var settingsWindow = new SettingsWindow(_settings, _engine, this);
+            _settingsDialog = settingsWindow;
             if (tab != null) settingsWindow.ShowTab(tab);
             // Its GPIO test opens the port: let go of it meanwhile.
             settingsWindow.GpioTestRequested += testing => { if (testing) StopGpio(); else ApplyGpio(); };
@@ -2254,6 +2283,7 @@ public partial class MainWindow : Window, IShowsProblems
         }
         finally
         {
+            _settingsDialog = null;
             _settingsOpen = false;
         }
     }
@@ -2725,10 +2755,27 @@ public partial class MainWindow : Window, IShowsProblems
     void OpenReports()
     {
         if (_reports != null) { Front(_reports); return; }
-        _reports = new ReportsWindow(AsRunLog.DefaultFolder, _settings.StationName, _settings.Screen.ClockFormats)
+        var reports = new ReportsWindow(AsRunLog.DefaultFolder, _settings.StationName, _settings.Screen.ClockFormats)
             { Database = () => _library.Db };
-        _reports.Closed += (_, _) => _reports = null;
-        _reports.Show(this);
+        reports.Closed += (_, _) => _reports = null;
+        reports.Show(this);
+        _reports = reports;
+        Front(reports);
+    }
+
+    void OpenProduction()
+    {
+        string executable = AppInfo.ScheduleWmClass + (OperatingSystem.IsWindows() ? ".exe" : "");
+        string path = Path.Combine(AppContext.BaseDirectory, executable);
+        if (!File.Exists(path) && !OperatingSystem.IsWindows())
+            path = "/usr/bin/aertonn-production";
+        if (!File.Exists(path))
+        {
+            LastLog.Text = L.T("Aertonn Production could not be found beside Broadcast.");
+            return;
+        }
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = false })?.Dispose(); }
+        catch (Exception ex) { LastLog.Text = L.F("Could not open Aertonn Production: {0}", ex.Message); }
     }
 
     /// <summary>The item after the one on air, for the website.</summary>

@@ -541,6 +541,13 @@
             <Setter Property="BorderBrush" Value="#F6AA37" />
             <Setter Property="BorderThickness" Value="2" />
         </Style>
+        <Style Selector="Button.cart.ending /template/ ContentPresenter">
+            <Setter Property="BorderBrush" Value="#E5484D" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Button.cart.ending.end-flash /template/ ContentPresenter">
+            <Setter Property="BorderBrush" Value="White" />
+        </Style>
         <Style Selector="Button.cart-tool">
             <Setter Property="Height" Value="20" />
             <Setter Property="MinHeight" Value="0" />
