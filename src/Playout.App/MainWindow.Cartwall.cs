@@ -59,7 +59,7 @@ public partial class MainWindow
         public CartAudio? Ready => Audio is { IsCompletedSuccessfully: true } task ? task.Result : null;
     }
 
-    sealed record CartAudio(Waveform Wave, double Start, double End)
+    sealed record CartAudio(Waveform Wave, double Start, double End, WaveformLoader.FileVersion Version)
     {
         public double Length => End - Start;
     }
@@ -251,7 +251,15 @@ public partial class MainWindow
     internal Task SetCartFile(CartwallPage page, int index, string? path)
     {
         string? before = page.Carts[index].Path;
-        if (path == before) return Task.CompletedTask;
+        if (path == before)
+        {
+            if (!_locked && path != null && ReferenceEquals(page, _page))
+            {
+                _engine?.InvalidateWaveform(path);
+                _ = ShowCartWaveform(_carts[index], path);
+            }
+            return Task.CompletedTask;
+        }
         return SaveCartEdit(page, index, cart => cart.Path == before, cart =>
         {
             cart.Path = path;
@@ -260,7 +268,12 @@ public partial class MainWindow
         {
             if (before != null && _cartPreviewKey == (page.Name, index, before)) StopCartCue();
             if (path == null && before != null) StopCart((page.Name, index, before));
-            if (path != null) _engine?.MeasureLoudness([path]);
+            if (before != null) _engine?.InvalidateWaveform(before);
+            if (path != null)
+            {
+                _engine?.InvalidateWaveform(path);
+                _engine?.MeasureLoudness([path]);
+            }
         });
     }
 
@@ -320,10 +333,11 @@ public partial class MainWindow
         await _cartDecoders.WaitAsync().ConfigureAwait(false);
         try
         {
+            if (await Task.Run(() => WaveformLoader.GetFileVersion(path)).ConfigureAwait(false) is not { } version) return null;
             var wave = await engine.LoadWaveformAsync(path).ConfigureAwait(false);
             if (wave == null) return null;
             var (start, end) = CueDetector.CartBounds(wave);
-            return new CartAudio(wave, start, end);
+            return new CartAudio(wave, start, end, version);
         }
         finally { _cartDecoders.Release(); }
     }
@@ -384,11 +398,7 @@ public partial class MainWindow
         if (_engine == null || _page.Carts[index].Path is not { } path) return;
         var key = (_page.Name, index, path);
         if (_playingCarts.ContainsKey(key)) { StopCart(key); return; }
-        if (_carts[index].Audio is { IsCompleted: false })
-        {
-            LastLog.Text = L.T("Preparing cart audio. Press the cart again when its waveform appears.");
-            return;
-        }
+        if (!CartAudioIsCurrent(index, path)) return;
 
         var audio = _carts[index].Ready;
         // Cue Out is omitted when the waveform runs to the end of the file.
@@ -401,6 +411,22 @@ public partial class MainWindow
             if (!IsStandby) _library.RecordPlay(path, "", Path.GetFileNameWithoutExtension(path), "cart"); // standby: not on air
             UpdateCarts();
         }
+    }
+
+    bool CartAudioIsCurrent(int index, string path)
+    {
+        var slot = _carts[index];
+        if (slot.Ready is { } audio)
+        {
+            if (WaveformLoader.GetFileVersion(path) == audio.Version) return true;
+            _ = ShowCartWaveform(slot, path);
+        }
+        else if (slot.Audio is not { IsCompleted: false })
+        {
+            _ = ShowCartWaveform(slot, path);
+        }
+        LastLog.Text = L.T("Preparing cart audio. Press the cart again when its waveform appears.");
+        return false;
     }
 
     static void SetCartToolLabel(Button button, string label)
@@ -427,11 +453,12 @@ public partial class MainWindow
     {
         if (_locked || _engine is not { } engine || _page.Carts[index].Path is not { } path) return;
         var key = (_page.Name, index, path);
-        if (_playingCarts.ContainsKey(key) || _cartFadeUntil.ContainsKey(key) || _carts[index].Audio is { IsCompleted: false }) return;
+        if (_playingCarts.ContainsKey(key) || _cartFadeUntil.ContainsKey(key)) return;
         bool wasPreviewing = _cartPreviewKey == key && _cartPreview?.IsPlaying == true;
         StopCartCue();
         if (!wasPreviewing)
         {
+            if (!CartAudioIsCurrent(index, path)) return;
             try
             {
                 _cartPreview = engine.OpenOffAirPreview(path);

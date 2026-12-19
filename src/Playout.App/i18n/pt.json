@@ -1,4 +1,10 @@
 {
+ "Solid-fill waveforms in players and Cue Points": "Formas de onda preenchidas nos leitores e nos pontos de cue",
+ "Played waveform color": "Cor da parte reproduzida",
+ "Unplayed waveform color": "Cor da parte por reproduzir",
+ "Enter a hex color such as #B9464B, or leave it blank for the default.": "Introduza uma cor hexadecimal, como #B9464B, ou deixe o campo vazio para usar a predefinição.",
+ "Enter a valid waveform color or clear the field.": "Introduza uma cor válida para a forma de onda ou limpe o campo.",
+ "Waiting for on-air confirmation from the shared library.": "A aguardar confirmação de emissão pela biblioteca partilhada.",
  "Previous cue marker": "Ponto de cue anterior",
  "Next cue marker": "Ponto de cue seguinte",
  "Play automatically when opened from the playlist": "Reproduzir automaticamente ao abrir a partir da lista de reprodução",

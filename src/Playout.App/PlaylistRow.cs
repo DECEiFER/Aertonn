@@ -186,7 +186,16 @@ public sealed class PlaylistRow : INotifyPropertyChanged
 
     bool _isPlaying, _isNext, _isPlayed, _isEmptyBreak;
     /// <summary>A break shown ahead with no adverts booked: nothing will play.</summary>
-    public bool IsEmptyBreak { get => _isEmptyBreak; set => Set(ref _isEmptyBreak, value); }
+    public bool IsEmptyBreak
+    {
+        get => _isEmptyBreak;
+        set
+        {
+            if (_isEmptyBreak == value) return;
+            Set(ref _isEmptyBreak, value);
+            ButtonsChanged();
+        }
+    }
     public bool IsPlaying
     {
         get => _isPlaying;
@@ -213,9 +222,10 @@ public sealed class PlaylistRow : INotifyPropertyChanged
     }
 
     /// <summary>ASSISTED: ▶ on a song not on air (nor a scheduled preview, not yet in the playlist).</summary>
-    public bool ShowPlayButton => _assisted && IsMusic && !_isPlaying && !_isPlayed && !IsPreview;
+    public bool ShowPlayButton => _assisted && !_isPlaying && !_isPlayed && !IsPreview && !IsEmptyBreak;
     /// <summary>ASSISTED: the song on air fades out.</summary>
-    public bool ShowFadeButton => _assisted && IsMusic && _isPlaying;
+    public bool ShowFadeButton => _assisted && _isPlaying;
+    public bool ShowTypeIcon => !ShowPlayButton && !ShowFadeButton;
     /// <summary>The music icon, where neither button is.</summary>
     public bool ShowMusicIcon => IsMusic && !ShowPlayButton && !ShowFadeButton;
 
@@ -224,6 +234,7 @@ public sealed class PlaylistRow : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowPlayButton)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowFadeButton)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowMusicIcon)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowTypeIcon)));
     }
     public bool IsNext { get => _isNext; set => Set(ref _isNext, value); }
     public bool IsPlayed

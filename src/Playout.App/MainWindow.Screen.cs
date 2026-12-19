@@ -29,6 +29,9 @@ public sealed class ScreenSettings
     public bool BigCounters { get; set; }
     public bool BlendWaveforms { get; set; }
     public bool ReduceWaveformMotion { get; set; }
+    public bool SolidWaveform { get; set; }
+    public string WaveformPlayedColor { get; set; } = "";
+    public string WaveformUnplayedColor { get; set; } = "";
     public ClockFormats ClockFormats { get; set; } = new();
     public int SoloWaveformWindowSeconds { get; set; } = DefaultSoloWaveformWindowSeconds;
     public int DeckWaveformWindowSeconds { get; set; } = DefaultDeckWaveformWindowSeconds;
@@ -101,6 +104,8 @@ public partial class MainWindow
         SetSoloWaveformWindow(s.SoloWaveformWindowSeconds);
         SetDeckWaveformWindow(s.DeckWaveformWindowSeconds);
         WaveMain.AnimatePlayhead = WaveOverview.AnimatePlayhead = !reduced;
+        WaveMain.ApplyAppearance(s);
+        WaveOverview.ApplyAppearance(s);
         WaveOverview.IsVisible = !reduced;
         Grid.SetRow(NowTitle, s.PlayerArtistFirst ? 1 : 0);
         Grid.SetRow(NowArtist, s.PlayerArtistFirst ? 0 : 1);
@@ -117,6 +122,7 @@ public partial class MainWindow
         {
             deck.SetReducedMotion(reduced);
             deck.SetTextLayout(s);
+            deck.ApplyWaveformAppearance(s);
         }
         if (reduced)
         {

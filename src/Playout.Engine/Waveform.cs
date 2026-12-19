@@ -17,17 +17,47 @@ public sealed class WaveformLoader
     public const int PointsPerSecond = 50;
     const int CacheSize = 16;
 
-    readonly Dictionary<string, Task<Waveform?>> _cache = new();
+    public readonly record struct FileVersion(string LocalPath, long Length, DateTime Written, DateTime Created);
+    readonly Dictionary<string, (FileVersion Version, Task<Waveform?> Load)> _cache = new();
     readonly LinkedList<string> _order = new();
     readonly object _lock = new();
 
-    public Task<Waveform?> LoadAsync(string path)
+    public static FileVersion? GetFileVersion(string path)
+    {
+        try
+        {
+            var file = new FileInfo(SharedPaths.ToLocal(path));
+            return file.Exists ? new(file.FullName, file.Length, file.LastWriteTimeUtc, file.CreationTimeUtc) : null;
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
+
+    public async Task<Waveform?> LoadAsync(string path)
+    {
+        if (await Task.Run(() => GetFileVersion(path)).ConfigureAwait(false) is not { } version) return null;
+        var load = Load(path, version);
+        var wave = await load.ConfigureAwait(false);
+        if (wave != null) return wave;
+        lock (_lock)
+        {
+            if (_cache.TryGetValue(path, out var cached) && cached.Load == load)
+            {
+                _cache.Remove(path);
+                _order.Remove(path);
+            }
+        }
+        return null;
+    }
+
+    Task<Waveform?> Load(string path, FileVersion version)
     {
         lock (_lock)
         {
-            if (_cache.TryGetValue(path, out var cached)) return cached;
-            var task = Task.Run(() => Build(path));
-            _cache[path] = task;
+            if (_cache.TryGetValue(path, out var cached) && cached.Version == version) return cached.Load;
+            _order.Remove(path);
+            var task = Task.Run(() => Decode(version.LocalPath));
+            _cache[path] = (version, task);
             _order.AddLast(path);
             if (_order.Count > CacheSize)
             {
@@ -45,9 +75,11 @@ public sealed class WaveformLoader
             if (_cache.Remove(path)) _order.Remove(path);
     }
 
-    internal static Waveform? Build(string path)
+    internal static Waveform? Build(string path) => Decode(SharedPaths.ToLocal(path));
+
+    static Waveform? Decode(string localPath)
     {
-        int h = Bass.CreateStream(SharedPaths.ToLocal(path), 0, 0, BassFlags.Decode | BassFlags.Float);
+        int h = Bass.CreateStream(localPath, 0, 0, BassFlags.Decode | BassFlags.Float);
         if (h == 0) return null;
         try
         {

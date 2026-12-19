@@ -57,10 +57,13 @@ public partial class CueEditorWindow : Window
 
     /// <summary>With what opens, reads and saves the file's cue points: the playout's, or Aertonn Production's (the library).</summary>
     public CueEditorWindow(SegueHost host, string path, string title, CueThresholds? thresholds = null,
-        bool playOnOpen = false, Action<bool>? savePlayOnOpen = null, double? endingSeconds = null)
+        bool playOnOpen = false, Action<bool>? savePlayOnOpen = null, double? endingSeconds = null, ScreenSettings? display = null)
     {
         InitializeComponent();
         Localization.Apply(this);
+        display ??= AppSettings.Load().Screen;
+        WaveZoom.ApplyAppearance(display);
+        WaveFull.ApplyAppearance(display);
         _host = host;
         _path = path;
         _thresholds = thresholds;

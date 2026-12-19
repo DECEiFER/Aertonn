@@ -308,16 +308,23 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     var cart = Audio.SilentEdges(Path.Combine(work, "trimmed-cart.wav"));
     var wave = engine.LoadWaveformAsync(cart).GetAwaiter().GetResult()!;
     var (start, end) = CueDetector.CartBounds(wave);
-    Check(Math.Abs(start - 1) < 0.03 && Math.Abs(end - 2) < 0.03, "cart cues trim silence around a short jingle");
+    Check(Math.Abs(start - 0.94) < 0.03 && Math.Abs(end - 2) < 0.03,
+        "cart cues trim edge silence while leaving a short lead-in before the first sound");
     int handle = engine.FireCart(cart, start, end);
     var progress = engine.CartProgress(handle);
-    Check(handle != 0 && progress is { Left: > 0.8 and <= 1.01, Played: < 0.2 }, "cart progress counts only the trimmed region");
+    Check(handle != 0 && progress is { Left: > 0.8 and <= 1.07, Played: < 0.2 }, "cart progress counts only the trimmed region");
     bool paused = Wait(() => engine.CartProgress(handle) is { Played: > 0.15 }, 1) && engine.SetCartPaused(handle, true);
     var held = engine.CartProgress(handle);
     bool keptPlaying = Wait(() => engine.CartProgress(handle) != held, 1.2);
     Check(paused && held is { Left: > 0 } && !keptPlaying && engine.SetCartPaused(handle, false),
         "a paused cart holds its position past the original finish time and can resume");
     Check(Wait(() => engine.CartProgress(handle) == null, 2), "cart stops at Cue Out before the trailing silence");
+    var beforeEdit = File.GetLastWriteTimeUtc(cart);
+    Audio.SilentEdges(cart, silenceStart: 0.1);
+    File.SetLastWriteTimeUtc(cart, beforeEdit.AddSeconds(2));
+    var editedWave = engine.LoadWaveformAsync(cart).GetAwaiter().GetResult();
+    Check(editedWave != null && !ReferenceEquals(wave, editedWave) && CueDetector.CartBounds(editedWave).Start == 0,
+        "rewriting a cart at the same path and file size invalidates its cached waveform and trim");
 }
 {
     var row = new PlaylistRow(new Track(Guid.NewGuid(), songs[0], "", "Intro check", 80));
@@ -3733,9 +3740,9 @@ static class Audio
         }).ToArray();
     }
 
-    public static string SilentEdges(string file, double seconds = 4)
+    public static string SilentEdges(string file, double seconds = 4, double silenceStart = 1)
     {
-        Write(file, 550, seconds, 44100, 2, silenceStart: 1, silenceEnd: 2);
+        Write(file, 550, seconds, 44100, 2, silenceStart: silenceStart, silenceEnd: 2);
         return file;
     }
 

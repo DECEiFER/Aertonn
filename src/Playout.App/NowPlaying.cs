@@ -273,6 +273,7 @@ public sealed class WebNowPlaying : IDisposable
     readonly WebNowPlayingSettings _s;
     readonly string _station;
     readonly Func<string, bool>? _notForWeb;
+    readonly Func<Func<Task>, CancellationToken, Task<bool>>? _sendAsOnAir;
     readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(10) };
     readonly SemaphoreSlim _wake = new(0);
     readonly SemaphoreSlim _sending = new(1, 1);
@@ -295,11 +296,13 @@ public sealed class WebNowPlaying : IDisposable
 
     /// <param name="notForWeb">Whether the song with this file is kept off the website (asked in the background).</param>
     /// <param name="background">False: nothing is sent by itself, only with <see cref="SendNowAsync"/> (a test, once).</param>
-    public WebNowPlaying(WebNowPlayingSettings settings, string station, Func<string, bool>? notForWeb = null, bool background = true)
+    public WebNowPlaying(WebNowPlayingSettings settings, string station, Func<string, bool>? notForWeb = null, bool background = true,
+        Func<Func<Task>, CancellationToken, Task<bool>>? sendAsOnAir = null)
     {
         _s = settings.Clone();
         _station = station;
         _notForWeb = notForWeb;
+        _sendAsOnAir = sendAsOnAir;
         _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("RadioPlayout", Updates.CurrentText));
         if (_s.Url.Trim().Length > 0 || _s.Outputs.All(o => !o.Enabled)) _targets.Add(new Target(L.T("website"), null));
         foreach (var o in _s.Outputs.Where(o => o.Enabled)) _targets.Add(new Target(o.Display, o));
@@ -427,7 +430,23 @@ public sealed class WebNowPlaying : IDisposable
     async Task SendAll()
     {
         if (_current is not { } current) return;
-        await Task.WhenAll(_targets.Where(t => !ReferenceEquals(t.Sent, current)).Select(t => SendTo(t, current)));
+        var pending = _targets.Where(t => !ReferenceEquals(t.Sent, current)).ToArray();
+        if (pending.Length == 0) return;
+        Task Send() => Task.WhenAll(pending.Select(t => SendTo(t, current)));
+        try
+        {
+            if (_sendAsOnAir == null) await Send();
+            else if (!await _sendAsOnAir(Send, _stop.Token))
+                foreach (var target in pending) target.Error = L.T("Waiting for on-air confirmation from the shared library.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            foreach (var target in pending)
+            {
+                target.Sent = null;
+                target.Error = ex.Message;
+            }
+        }
         if (_stop.IsCancellationRequested) return;
         string? error = _targets.FirstOrDefault(t => t.Error != null) is { } failed
             ? (_targets.Count > 1 ? $"{failed.Name}: {failed.Error}" : failed.Error) : null;

@@ -61,6 +61,7 @@ public sealed partial class LibraryDb
     {
         using var c = ConnectStudios();
         using var tx = c.BeginTransaction();
+        if (_mySql) c.QuerySingle<long>(LockStationSql, new { station }, tx);
         // MySQL: the station's rows are locked until the end, so another studio taking over at the same moment waits
         // and then finds this one on air. SQLite: one writer at a time anyway.
         string now = c.ExecuteScalar<string>($"SELECT {NowSql}", transaction: tx)!;
@@ -86,6 +87,23 @@ public sealed partial class LibraryDb
         c.Execute("UPDATE studios SET on_air = 0, since = NULL WHERE station_id = @station AND computer <> @computer", new { station, computer }, tx);
         c.Execute("UPDATE studios SET on_air = 1, since = @now WHERE station_id = @station AND computer = @computer", new { station, computer, now }, tx);
         tx.Commit();
+        return true;
+    }
+
+    const string LockStationSql = "SELECT id FROM stations WHERE id = @station FOR UPDATE";
+
+    /// <summary>Keeps metadata delivery and changes of on-air ownership in order across studios.</summary>
+    public async Task<bool> SendAsOnAirStudio(long station, string computer, Func<Task> send, CancellationToken cancel)
+    {
+        await using var c = ConnectStudios();
+        await using var tx = await c.BeginTransactionAsync(cancel);
+        await c.QuerySingleAsync<long>(new CommandDefinition(LockStationSql, new { station }, tx, cancellationToken: cancel));
+        var owner = await c.QuerySingleOrDefaultAsync<string>(new CommandDefinition(
+            "SELECT computer FROM studios WHERE station_id = @station AND on_air = 1",
+            new { station }, tx, cancellationToken: cancel));
+        if (owner != computer) return false;
+        await send();
+        await tx.CommitAsync(cancel);
         return true;
     }
 

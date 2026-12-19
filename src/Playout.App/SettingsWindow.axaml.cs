@@ -1010,6 +1010,13 @@ public partial class SettingsWindow : PageWindow
             SaveStationOptions();
             return;
         }
+        bool ValidWaveformColor(TextBox box) => string.IsNullOrWhiteSpace(box.Text) || Color.TryParse(box.Text.Trim(), out _);
+        WaveformColorError.IsVisible = !ValidWaveformColor(PlayedWaveformColorBox) || !ValidWaveformColor(UnplayedWaveformColorBox);
+        if (WaveformColorError.IsVisible)
+        {
+            ScreenTab.IsSelected = true;
+            return;
+        }
         if (!UpdateClockFormatPreview())
         {
             ScreenTab.IsSelected = true;
@@ -1179,6 +1186,9 @@ public partial class SettingsWindow : PageWindow
         }
         SoloWaveformWindowBox.Value = ScreenSettings.ClampWaveformWindow(screen.SoloWaveformWindowSeconds);
         DeckWaveformWindowBox.Value = ScreenSettings.ClampWaveformWindow(screen.DeckWaveformWindowSeconds);
+        SolidWaveformBox.IsChecked = screen.SolidWaveform;
+        PlayedWaveformColorBox.Text = screen.WaveformPlayedColor;
+        UnplayedWaveformColorBox.Text = screen.WaveformUnplayedColor;
         PlaylistArtistFirstBox.IsChecked = screen.PlaylistArtistFirst;
         PlaylistArtistBoldBox.IsChecked = screen.PlaylistBoldArtist;
         PlaylistArtistSizeBox.Value = Math.Clamp(screen.PlaylistArtistFontSize, 10, 22);
@@ -1216,6 +1226,9 @@ public partial class SettingsWindow : PageWindow
         OnAirSign = OnAirSignBox.IsChecked == true,
         BlendWaveforms = BlendWaveformsBox.IsChecked == true,
         ReduceWaveformMotion = ReduceWaveformMotionBox.IsChecked == true,
+        SolidWaveform = SolidWaveformBox.IsChecked == true,
+        WaveformPlayedColor = PlayedWaveformColorBox.Text?.Trim() ?? "",
+        WaveformUnplayedColor = UnplayedWaveformColorBox.Text?.Trim() ?? "",
         SoloWaveformWindowSeconds = ScreenSettings.ClampWaveformWindow((double)(SoloWaveformWindowBox.Value ?? ScreenSettings.DefaultSoloWaveformWindowSeconds)),
         DeckWaveformWindowSeconds = ScreenSettings.ClampWaveformWindow((double)(DeckWaveformWindowBox.Value ?? ScreenSettings.DefaultDeckWaveformWindowSeconds)),
         PlaylistArtistFirst = PlaylistArtistFirstBox.IsChecked == true,

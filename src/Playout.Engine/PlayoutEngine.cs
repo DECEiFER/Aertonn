@@ -1239,8 +1239,9 @@ public sealed class PlayoutEngine : IDisposable
     });
 
     /// <summary>Fades what is on air out over <paramref name="seconds"/>, then the player is stopped (ASSISTED: the next waits).</summary>
-    public void FadeOut(double seconds = 3) => Post(() =>
+    public void FadeOut(double seconds = 3, Guid? expectedTrack = null) => Post(() =>
     {
+        if (expectedTrack != null && _current?.Track.Id != expectedTrack) return;
         CutShort(L.T("faded it out"));
         StopInternal(seconds);
         BreaksStillDue();
@@ -1381,6 +1382,8 @@ public sealed class PlayoutEngine : IDisposable
     /// <summary>Amplitude envelope for drawing; decoded off the on-air path and cached.</summary>
     public Task<Waveform?> LoadWaveformAsync(string path) =>
         IsUrl(path) ? Task.FromResult<Waveform?>(null) : _waveforms.LoadAsync(path);
+
+    public void InvalidateWaveform(string path) => _waveforms.Forget(path);
 
     public static bool IsUrl(string path) =>
         path.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || path.StartsWith("https://", StringComparison.OrdinalIgnoreCase);

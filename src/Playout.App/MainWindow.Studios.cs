@@ -14,13 +14,13 @@ public partial class MainWindow
     bool _tookOnAir; // Take on air was pressed here: the playlist made here is kept
 
     /// <summary>Another computer is on air: nothing goes on air from this one.</summary>
-    bool IsStandby => _role?.Standby == true;
+    bool IsStandby => _role?.Standby ?? _settings.Library.IsMySql;
 
-    /// <summary>Before the playlist is put back: whether this computer starts standby (it was, and the library is shared).</summary>
+    /// <summary>A shared-library studio starts in standby until the database confirms its on-air role.</summary>
     void StartStudioRole()
     {
         if (_engine is not { } engine) return;
-        _role = new StudioRole(_library, _settings.WasStandby && _settings.Library.IsMySql,
+        _role = new StudioRole(_library, _settings.Library.IsMySql,
             () => _playingText, // kept by the screen each second: the check never waits on the engine
             () => (_settings.TakeOver, _settings.TakeOverSeconds),
             () => _streamingNow < 0 ? null : _streamingNow == 1,

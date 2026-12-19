@@ -73,6 +73,23 @@ public sealed class WaveformView : Control
     bool _playing;
     bool _animating;
     bool _aligningHandoff;
+    bool _solidFill;
+    IBrush? _playedColor, _unplayedColor, _playedOuter, _unplayedOuter;
+
+    internal void ApplyAppearance(ScreenSettings settings)
+    {
+        _solidFill = settings.SolidWaveform;
+        (_playedColor, _playedOuter) = Brushes(settings.WaveformPlayedColor);
+        (_unplayedColor, _unplayedOuter) = Brushes(settings.WaveformUnplayedColor);
+        InvalidateVisual();
+
+        static (IBrush? Inner, IBrush? Outer) Brushes(string? color) =>
+            !string.IsNullOrWhiteSpace(color) && Color.TryParse(color, out var value)
+                ? (new ImmutableSolidColorBrush(value), new ImmutableSolidColorBrush(value, 0.48))
+                : (null, null);
+    }
+
+    readonly record struct EnvelopePoint(double X, double Peak, double Rms);
 
     // Overview column cache (rebuilt when the width or waveform changes).
     OverviewColumns? _columns;
@@ -337,7 +354,7 @@ public sealed class WaveformView : Control
         DrawLines(ctx, b, X, markers, duration, labels: true, drawMix: drawMix);
     }
 
-    static void RenderBars(DrawingContext ctx, Rect b, double mid, Waveform wave, double start, double end,
+    void RenderBars(DrawingContext ctx, Rect b, double mid, Waveform wave, double start, double end,
         double origin, double pxPerSec, double pos)
     {
         const double step = 3, bar = 2;
@@ -345,6 +362,7 @@ public sealed class WaveformView : Control
         // Align bars to absolute time so they don't shimmer as the view moves.
         double secPerStep = step / pxPerSec;
         double firstT = Math.Max(Math.Floor((start - origin / pxPerSec) / secPerStep) * secPerStep, start - secPerStep);
+        List<EnvelopePoint>? envelope = _solidFill ? new((int)Math.Ceiling(b.Width / step) + 2) : null;
         for (double t = firstT; t < end; t += secPerStep)
         {
             double x = origin + (t - start) * pxPerSec;
@@ -354,12 +372,19 @@ public sealed class WaveformView : Control
             var (peak, rms) = Range(wave, t, Math.Min(end, t + secPerStep));
             bool played = t + secPerStep <= pos;
             double hp = Math.Max(1, peak * amp), hr = Math.Max(0.5, rms * amp);
-            ctx.FillRectangle(played ? PlayedPeak : UpcomingPeak, new Rect(x, mid - hp, bar, hp * 2));
-            ctx.FillRectangle(played ? PlayedRms : UpcomingRms, new Rect(x, mid - hr, bar, hr * 2));
+            if (envelope != null) envelope.Add(new(x, hp, hr));
+            else
+            {
+                ctx.FillRectangle(played ? _playedOuter ?? PlayedPeak : _unplayedOuter ?? UpcomingPeak, new Rect(x, mid - hp, bar, hp * 2));
+                ctx.FillRectangle(played ? _playedColor ?? PlayedRms : _unplayedColor ?? UpcomingRms, new Rect(x, mid - hr, bar, hr * 2));
+            }
         }
+        if (envelope != null)
+            RenderEnvelope(ctx, b, mid, envelope, origin + (pos - start) * pxPerSec,
+                _playedOuter ?? PlayedPeak, _unplayedOuter ?? UpcomingPeak, _playedColor ?? PlayedRms, _unplayedColor ?? UpcomingRms);
     }
 
-    static void RenderOverview(DrawingContext ctx, Rect b, double mid, Waveform wave, double duration, double pos,
+    void RenderOverview(DrawingContext ctx, Rect b, double mid, Waveform wave, double duration, double pos,
         CueMarkers? markers, ref OverviewColumns? columns)
     {
         const double step = 2, bar = 1.5;
@@ -378,18 +403,61 @@ public sealed class WaveformView : Control
         DrawZones(ctx, b, X, markers);
 
         double amp = DisplayAmplitude(mid);
+        List<EnvelopePoint>? envelope = _solidFill ? new(cols + 1) : null;
         for (int c = 0; c < columns.Values.Length; c++)
         {
             double x = c * step;
             var (peak, rms) = columns.Values[c];
             double outer = Math.Max(0.5, peak * amp), inner = Math.Max(0.5, rms * amp);
             bool played = x + bar <= playX;
-            ctx.FillRectangle(played ? OverviewPlayedPeak : OverviewRestPeak, new Rect(x, mid - outer, bar, outer * 2));
-            ctx.FillRectangle(played ? OverviewPlayed : OverviewRest, new Rect(x, mid - inner, bar, inner * 2));
+            if (envelope != null) envelope.Add(new(x, outer, inner));
+            else
+            {
+                ctx.FillRectangle(played ? _playedOuter ?? OverviewPlayedPeak : _unplayedOuter ?? OverviewRestPeak, new Rect(x, mid - outer, bar, outer * 2));
+                ctx.FillRectangle(played ? _playedColor ?? OverviewPlayed : _unplayedColor ?? OverviewRest, new Rect(x, mid - inner, bar, inner * 2));
+            }
+        }
+        if (envelope != null)
+        {
+            envelope.Add(envelope[^1] with { X = b.Width });
+            RenderEnvelope(ctx, b, mid, envelope, playX, _playedOuter ?? OverviewPlayedPeak, _unplayedOuter ?? OverviewRestPeak,
+                _playedColor ?? OverviewPlayed, _unplayedColor ?? OverviewRest);
         }
 
         DrawLines(ctx, b, X, markers, duration, labels: b.Height >= 40);
         ctx.FillRectangle(Playhead, new Rect(Math.Min(b.Width - 2, playX), 0, 2, b.Height));
+    }
+
+    static void RenderEnvelope(DrawingContext ctx, Rect bounds, double mid, List<EnvelopePoint> points, double playX,
+        IBrush playedPeak, IBrush unplayedPeak, IBrush playedRms, IBrush unplayedRms)
+    {
+        if (points.Count < 2) return;
+        playX = Math.Clamp(playX, 0, bounds.Width);
+        var peak = Shape(rms: false);
+        var rms = Shape(rms: true);
+        if (playX > 0) Draw(0, playX, playedPeak, playedRms);
+        if (playX < bounds.Width) Draw(playX, bounds.Width - playX, unplayedPeak, unplayedRms);
+
+        void Draw(double x, double width, IBrush outer, IBrush inner)
+        {
+            using var clip = ctx.PushClip(new Rect(x, 0, width, bounds.Height));
+            ctx.DrawGeometry(outer, null, peak);
+            ctx.DrawGeometry(inner, null, rms);
+        }
+
+        StreamGeometry Shape(bool rms)
+        {
+            var geometry = new StreamGeometry();
+            using var path = geometry.Open();
+            double Height(EnvelopePoint point) => rms ? point.Rms : point.Peak;
+            path.BeginFigure(new Point(points[0].X, mid - Height(points[0])), isFilled: true);
+            for (int i = 1; i < points.Count; i++)
+                path.LineTo(new Point(points[i].X, mid - Height(points[i])));
+            for (int i = points.Count - 1; i >= 0; i--)
+                path.LineTo(new Point(points[i].X, mid + Height(points[i])));
+            path.EndFigure(isClosed: true);
+            return geometry;
+        }
     }
 
     /// <summary>Shaded areas behind the waveform: the intro (Cue In → Intro) and the mix zone (Mix → Cue Out).</summary>

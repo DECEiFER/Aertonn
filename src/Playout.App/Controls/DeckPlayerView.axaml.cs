@@ -58,6 +58,12 @@ public partial class DeckPlayerView : UserControl
         TrackArtist.FontWeight = settings.PlayerBoldArtist ? FontWeight.Bold : FontWeight.Normal;
     }
 
+    internal void ApplyWaveformAppearance(ScreenSettings settings)
+    {
+        ScrollingWave.ApplyAppearance(settings);
+        OverviewWave.ApplyAppearance(settings);
+    }
+
     internal event Action<Guid, double>? SeekRequested;
 
     void Seek(double position)

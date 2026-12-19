@@ -241,11 +241,7 @@ public partial class MainWindow : Window, IShowsProblems
             if (_locked || (e.Source as Control)?.DataContext is not PlaylistRow { IsPlayed: false, IsPreview: false } row) return;
             // The row's own buttons already handled the gesture.
             if (e.Source is Visual v && (v is Button || v.FindAncestorOfType<Button>() != null)) return;
-            if (_settings.Mode == AutomationMode.Manual)
-            {
-                if (!row.IsPlaying) PlayNow(row, restartCurrent: false).Report();
-            }
-            else EditSelectedSegue(row).Report();
+            EditSelectedSegue(row).Report();
         };
         var editCues = new MenuItem { Header = L.T("Edit cue points…"), InputGesture = new KeyGesture(Key.E, CommandModifiers) };
         editCues.Click += async (_, _) => await EditSelectedCues();
@@ -637,7 +633,9 @@ public partial class MainWindow : Window, IShowsProblems
     async void RowFade_Click(object? sender, RoutedEventArgs e)
     {
         if (RowButtonPressedAgain()) return;
-        if (await MayCutAdvert(L.T("Fade out"), L.T("Fade it out anyway?"))) _engine?.FadeOut();
+        if (sender is Button { DataContext: PlaylistRow { IsPlaying: true } row } &&
+            await MayCutAdvert(L.T("Fade out"), L.T("Fade it out anyway?")))
+            _engine?.FadeOut(expectedTrack: row.Id);
     }
 
     /// <summary>MANUAL here: the rows' ▶ and fade-out (not on a standby computer: it plays nothing).</summary>
@@ -1290,6 +1288,11 @@ public partial class MainWindow : Window, IShowsProblems
         // A wheel, the scroll bar or the keys move the list: the operator is looking at something, stop following.
         Playlist.AddHandler(PointerWheelChangedEvent, (_, _) => StopFollowing(surely: true), RoutingStrategies.Tunnel);
         Playlist.TemplateApplied += (_, _) => HookScroll();
+        AddHandler(PointerReleasedEvent, (_, e) =>
+        {
+            if (e.Source is Visual source && source != Playlist && source.FindAncestorOfType<ListBox>() != Playlist)
+                Dispatcher.UIThread.Post(() => Playlist.SelectedItems?.Clear(), DispatcherPriority.Background);
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
         HookScroll();
     }
 
@@ -1805,18 +1808,20 @@ public partial class MainWindow : Window, IShowsProblems
             AppLog.Write(old
                 ? L.F("The playlist is from {0:dd/MM HH:mm}, when the program last ran: its {1} items still to play were left out; the daily playlist carries on from now", StationTime.FromUtc(_settings.SavedAtUtc!.Value), left)
                 : L.F("{0} items of daily playlist hours that have ended were left out", left));
-        // What already played: the last few, to see what just went on air (each one put back is a file opened
-        // again, slow over a network share; the as-run log has the rest).
-        int history = _settings.RetainedPlayedTracks is < 0
-            ? 0 : onAir + 1 - (_settings.RetainedPlayedTracks ?? PlayedKeptAtStart);
+        DateTime from = now.Date.AddHours(now.Hour - 1);
+        int history = _settings.RetainedPlayedTracks switch
+        {
+            < 0 => 0,
+            int limit => onAir + 1 - limit,
+            null => items.Take(Math.Max(0, onAir + 1))
+                .TakeWhile(item => item.PlayedAt is { } at && StationTime.FromUtc(at) < from).Count(),
+        };
         if (history > 0)
         {
             items.RemoveRange(0, history);
             _settings.OnAirIndex = onAir - history;
         }
     }
-
-    const int PlayedKeptAtStart = 10;
 
     static void FillPlayedTimes(List<PlaylistEntry> items, int onAirIndex)
     {
@@ -2032,7 +2037,7 @@ public partial class MainWindow : Window, IShowsProblems
             await new CueEditorWindow(SegueHost.For(engine, offAir: endingSeconds != null), path, title, _settings.CueThresholds,
                 playOnOpen: fromPlaylist && _settings.PlayPlaylistCueEditorOnOpen,
                 savePlayOnOpen: fromPlaylist ? enabled => { _settings.PlayPlaylistCueEditorOnOpen = enabled; _settings.Save(); } : null,
-                endingSeconds: endingSeconds).ShowDialog(this);
+                endingSeconds: endingSeconds, display: _settings.Screen).ShowDialog(this);
         }
         finally
         {
@@ -2788,13 +2793,19 @@ public partial class MainWindow : Window, IShowsProblems
         string station = string.IsNullOrWhiteSpace(_settings.StationName) ? AppInfo.Name : _settings.StationName;
         // Any station setting saved in Pro comes here: started again only for its own, so changes held back by the
         // delay aren't lost.
-        string key = IsStandby ? "" : station + System.Text.Json.JsonSerializer.Serialize(_settings.WebNowPlaying);
+        string key = IsStandby ? "" : $"{CurrentStation.Id}|{_settings.Library.IsMySql}|{station}|" +
+            System.Text.Json.JsonSerializer.Serialize(_settings.WebNowPlaying);
         if (key == _webKey) return;
         _webKey = key;
         _web?.Dispose();
         _web = null;
         if (_settings.WebNowPlaying is not { Enabled: true } settings || IsStandby) return; // standby: the one on air sends
-        var web = new WebNowPlaying(settings, station, path => _library.Db?.IsNotForWeb(path) ?? false);
+        long stationId = CurrentStation.Id;
+        var web = new WebNowPlaying(settings, station, path => _library.Db?.IsNotForWeb(path) ?? false,
+            sendAsOnAir: _settings.Library.IsMySql ? (send, cancel) =>
+                _library.Db is { IsMySql: true } db && CurrentStation.Id == stationId
+                    ? db.SendAsOnAirStudio(stationId, StudioRole.Me, send, cancel)
+                    : Task.FromResult(false) : null);
         web.StatusChanged += error => Dispatcher.UIThread.Post(() =>
         {
             if (web != _web) return;

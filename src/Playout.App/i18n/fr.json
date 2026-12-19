@@ -1,4 +1,10 @@
 {
+ "Solid-fill waveforms in players and Cue Points": "Formes d’onde pleines dans les lecteurs et les points de repère",
+ "Played waveform color": "Couleur de la partie lue",
+ "Unplayed waveform color": "Couleur de la partie à lire",
+ "Enter a hex color such as #B9464B, or leave it blank for the default.": "Saisissez une couleur hexadécimale comme #B9464B ou laissez le champ vide pour la couleur par défaut.",
+ "Enter a valid waveform color or clear the field.": "Saisissez une couleur de forme d’onde valide ou videz le champ.",
+ "Waiting for on-air confirmation from the shared library.": "En attente de la confirmation de la mise à l’antenne par la bibliothèque partagée.",
  "Previous cue marker": "Repère précédent",
  "Next cue marker": "Repère suivant",
  "Play automatically when opened from the playlist": "Lancer la lecture à l’ouverture depuis la liste de lecture",

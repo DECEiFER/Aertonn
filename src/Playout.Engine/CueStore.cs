@@ -197,7 +197,9 @@ public static class CueDetector
     {
         var (first, last) = SoundRange(wave);
         if (first < 0) return (0, wave.Duration);
-        double start = first / wave.PointsPerSecond;
+        // Keep a short lead-in before the first peak so a quiet initial consonant survives the trim.
+        const double cartLeadIn = 0.06;
+        double start = Math.Max(0, first / wave.PointsPerSecond - cartLeadIn);
         double end = (last + 1) / wave.PointsPerSecond;
         return (start > 0.05 ? start : 0, end < wave.Duration - 0.1 ? end : wave.Duration);
     }

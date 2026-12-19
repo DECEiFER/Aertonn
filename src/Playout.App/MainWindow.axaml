@@ -10,11 +10,12 @@
 
     <Window.Styles>
         <Style Selector="Button.row-play, Button.row-fade">
-            <Setter Property="Width" Value="24" />
-            <Setter Property="Height" Value="22" />
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="MinWidth" Value="0" />
-            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="CornerRadius" Value="14" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
@@ -47,7 +48,7 @@
 
     <Window.Resources>
         <StreamGeometry x:Key="IconPlay">M0,0 L11,7 L0,14 Z</StreamGeometry>
-        <StreamGeometry x:Key="IconFadeOut">M0,0 L12,8 L12,12 L0,12 Z</StreamGeometry>
+        <StreamGeometry x:Key="IconFadeOut">M0,0 L14,14 H0 Z</StreamGeometry>
         <StreamGeometry x:Key="IconPause">M0,0 H4 V14 H0 Z M7,0 H11 V14 H7 Z</StreamGeometry>
         <StreamGeometry x:Key="IconNext">M0,0 L8,7 L0,14 Z M9,0 H12 V14 H9 Z</StreamGeometry>
         <StreamGeometry x:Key="IconRepeat">M11,0 L16,4 L11,8 V5 H5 A3,3 0 0 0 2,8 V9 H0 V8 A5,5 0 0 1 5,3 H11 Z M14,7 H16 V9 A5,5 0 0 1 11,14 H5 V17 L0,13 L5,9 V12 H11 A3,3 0 0 0 14,9 Z</StreamGeometry>
@@ -460,19 +461,21 @@
                                             </Border>
                                         </Grid>
                                         <Panel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
-                                            <PathIcon Classes="kind music" Data="{StaticResource IconMusic}" IsVisible="{Binding ShowMusicIcon}" ToolTip.Tip="{x:Static app:Strings.Music}" />
                                             <!-- MANUAL: put this song on air now; the song on air fades out -->
                                             <Button Classes="row-play" Focusable="False" IsVisible="{Binding ShowPlayButton}" Click="RowPlay_Click" ToolTip.Tip="{x:Static app:Strings.PlayThisNow}">
-                                                <PathIcon Width="9" Height="10" Data="{StaticResource IconPlay}" />
+                                                <PathIcon Width="12" Height="13" Margin="2,0,0,0" Data="{StaticResource IconPlay}" />
                                             </Button>
                                             <Button Classes="row-fade" Focusable="False" IsVisible="{Binding ShowFadeButton}" Click="RowFade_Click" ToolTip.Tip="{x:Static app:Strings.FadeItOut}">
-                                                <PathIcon Width="11" Height="10" Data="{StaticResource IconFadeOut}" />
+                                                <PathIcon Width="13" Height="13" Data="{StaticResource IconFadeOut}" />
                                             </Button>
+                                            <Panel IsVisible="{Binding ShowTypeIcon}">
+                                            <PathIcon Classes="kind music" Data="{StaticResource IconMusic}" IsVisible="{Binding ShowMusicIcon}" ToolTip.Tip="{x:Static app:Strings.Music}" />
                                             <PathIcon Classes="kind jingle" Data="{StaticResource IconJingle}" IsVisible="{Binding IsJingle}" ToolTip.Tip="{x:Static app:Strings.Jingle}" />
                                             <TextBlock Classes="kind-currency" Text="{Binding CurrencySign}" IsVisible="{Binding IsCommercial}" ToolTip.Tip="{x:Static app:Strings.Commercial}" />
                                             <PathIcon Classes="kind stream" Data="{StaticResource IconStream}" IsVisible="{Binding IsStream}" ToolTip.Tip="{x:Static app:Strings.InternetStream}" />
                                             <PathIcon Classes="kind programme" Data="{StaticResource IconMic}" IsVisible="{Binding IsProgramme}" ToolTip.Tip="{x:Static app:Strings.Programme}" />
                                             <PathIcon Classes="kind programme" Data="{StaticResource IconPause}" IsVisible="{Binding IsPause}" ToolTip.Tip="{x:Static app:Strings.PauseItem}" />
+                                            </Panel>
                                         </Panel>
                                         <StackPanel Grid.Column="3" VerticalAlignment="Center">
                                             <DockPanel>
