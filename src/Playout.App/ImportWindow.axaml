@@ -72,6 +72,10 @@
                     </StackPanel>
                 </Grid>
                 <StackPanel>
+                    <TextBlock Classes="label" Text="Track type for new files" />
+                    <ComboBox x:Name="TrackTypeBox" HorizontalAlignment="Stretch" MaxWidth="300" />
+                </StackPanel>
+                <StackPanel>
                     <TextBlock Classes="label" Text="Songs already in another category" />
                     <StackPanel Orientation="Horizontal" Spacing="18">
                         <RadioButton x:Name="AlsoInRadio" GroupName="how" IsChecked="True" Content="Keep it, and add this one too" />

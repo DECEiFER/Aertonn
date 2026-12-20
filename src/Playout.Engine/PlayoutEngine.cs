@@ -985,10 +985,11 @@ public sealed class PlayoutEngine : IDisposable
     }
 
     /// <summary>Copies the playlist after any edits already queued on the engine thread.</summary>
-    public Task<IReadOnlyList<Track>?> GetPlaylistItemsAsync()
+    public Task<IReadOnlyList<Track>?> GetPlaylistItemsAsync(bool includePlayed = true)
     {
         var done = new TaskCompletionSource<IReadOnlyList<Track>?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!TryPost(() => done.SetResult(_playlist.ToArray()))) done.SetResult(null);
+        if (!TryPost(() => done.SetResult(includePlayed ? _playlist.ToArray()
+                : _playlist.Where(track => !_played.Contains(track.Id)).ToArray()))) done.SetResult(null);
         return done.Task;
     }
 

@@ -23,6 +23,10 @@ public partial class SettingsWindow
     internal Func<string, string?>? LibraryAlbumForTest { get; set; }
 
     const string WebFields = "{artist} {title} {album} {type} {duration} {started} {next_artist} {next_title} {next_album} {station} {show} {presenter}";
+    sealed record WebType(TrackKind Kind)
+    {
+        public override string ToString() => LibraryRow.TypeName(Kind);
+    }
 
     void LoadWeb(WebNowPlayingSettings web)
     {
@@ -35,6 +39,18 @@ public partial class SettingsWindow
         WebUrlBox.Text = web.Url;
         WebKeyBox.Text = web.Key;
         WebSongsOnlyBox.IsChecked = web.SongsOnly;
+        var choices = Enum.GetValues<TrackKind>().Where(kind => kind != TrackKind.Pause)
+            .Select(kind => new WebType(kind)).OrderBy(kind => kind.ToString()).ToArray();
+        WebTrackTypesBox.ItemsSource = choices;
+        foreach (var choice in choices.Where(choice => web.TrackTypes?.Contains(choice.Kind) == true)) WebTrackTypesBox.SelectedItems?.Add(choice);
+        WebUseTypesBox.IsChecked = web.TrackTypes != null;
+        void ShowTypes()
+        {
+            WebTrackTypesBox.IsVisible = WebUseTypesBox.IsChecked == true;
+            WebSongsOnlyBox.IsEnabled = WebUseTypesBox.IsChecked != true;
+        }
+        ShowTypes();
+        WebUseTypesBox.IsCheckedChanged += (_, _) => ShowTypes();
         WebCoverBox.IsChecked = web.SendCover;
         WebDelayBox.Value = (decimal)Math.Clamp(web.DelaySeconds, 0, 600);
         _webOutputs.Clear();
@@ -50,6 +66,11 @@ public partial class SettingsWindow
         AddWebCoverButton.Click += (_, _) =>
         {
             _webOutputs.Add(new MetadataOutput { Kind = MetadataOutputKind.Cover, Template = "" });
+            ShowWebOutputs();
+        };
+        AddWebGetButton.Click += (_, _) =>
+        {
+            _webOutputs.Add(new MetadataOutput { Kind = MetadataOutputKind.HttpGet });
             ShowWebOutputs();
         };
         // Only the on-air program has something to send; Aertonn Production (where this tab is) has nothing on air.
@@ -149,6 +170,7 @@ public partial class SettingsWindow
         Url = WebUrlBox.Text?.Trim() ?? "",
         Key = WebKeyBox.Text?.Trim() ?? "",
         SongsOnly = WebSongsOnlyBox.IsChecked == true,
+        TrackTypes = WebUseTypesBox.IsChecked == true ? WebTrackTypesBox.SelectedItems?.OfType<WebType>().Select(t => t.Kind).ToList() ?? [] : null,
         SendCover = WebCoverBox.IsChecked == true,
         DelaySeconds = (double)(WebDelayBox.Value ?? 0),
         Outputs = _webOutputs.Where(o => o.Target.Trim().Length > 0).Select(o => o.Clone()).ToList(),
@@ -160,6 +182,7 @@ public partial class SettingsWindow
         WebOutputsPanel.Children.Clear();
         foreach (var o in _webOutputs)
         {
+            bool get = o.Kind == MetadataOutputKind.HttpGet;
             var panel = new StackPanel { Spacing = 6 };
             var head = new DockPanel();
             var remove = new Button { Content = L.T("Remove"), Classes = { "tool" } };
@@ -175,6 +198,7 @@ public partial class SettingsWindow
                 Content = L.T("Test"), Classes = { "tool" }, Margin = new Avalonia.Thickness(0, 0, 6, 0),
                 [ToolTip.TipProperty] = o.Kind == MetadataOutputKind.Cover
                     ? L.T("Sends the cover picture once, as on air (the song's, else the one for songs without a cover) and says how it went")
+                    : get ? L.T("Sends this web GET request once with the current metadata")
                     : L.T("Writes the text once (what is on air, or the station's name) and says how it went"),
             };
             var testResult = new TextBlock { Classes = { "note" }, TextWrapping = TextWrapping.Wrap, IsVisible = false };
@@ -183,7 +207,7 @@ public partial class SettingsWindow
             head.Children.Add(test);
             var enabled = new CheckBox
             {
-                Content = o.Kind == MetadataOutputKind.Cover ? L.T("The cover picture") : L.T("A text"),
+                Content = o.Kind == MetadataOutputKind.Cover ? L.T("The cover picture") : get ? L.T("Web GET request") : L.T("A text"),
                 IsChecked = o.Enabled, FontWeight = FontWeight.SemiBold,
             };
             enabled.IsCheckedChanged += (_, _) => o.Enabled = enabled.IsChecked == true;
@@ -193,7 +217,9 @@ public partial class SettingsWindow
             var target = new TextBox
             {
                 Text = o.Target,
-                PlaceholderText = o.Kind == MetadataOutputKind.Cover ? "https://www.example.com/nowplaying/nowplaying.php?file=cover.jpg" : "ftp://ftp.example.com/www/nowplaying.txt",
+                PlaceholderText = get ? "https://example.com/nowplaying?artist={artist}&title={title}"
+                    : o.Kind == MetadataOutputKind.Cover ? "https://www.example.com/nowplaying/nowplaying.php?file=cover.jpg"
+                    : "ftp://ftp.example.com/www/nowplaying.txt",
             };
             target.TextChanged += (_, _) => o.Target = target.Text ?? "";
             var choose = new Button { Content = L.T("File…") };
@@ -207,16 +233,33 @@ public partial class SettingsWindow
                 });
                 if (file?.TryGetLocalPath() is { } path) target.Text = SharedPaths.ToLibrary(path); // as every studio sees it
             };
-            panel.Children.Add(Labelled(L.T("File, FTP or web address"), WithButton(target, choose)));
+            panel.Children.Add(get ? Labelled(L.T("Web address template"), target) : Labelled(L.T("Destination"), WithButton(target, choose)));
+            if (o.Kind == MetadataOutputKind.Text)
+            {
+                panel.Children.Add(new TextBlock
+                {
+                    Classes = { "note" }, TextWrapping = TextWrapping.Wrap,
+                    Text = L.F("Serial and network examples: {0}", "serial:COM3  ·  serial:/dev/ttyUSB0  ·  tcp://localhost:9000  ·  udp://localhost:9000"),
+                });
+                var baud = new NumericUpDown { Minimum = 300, Maximum = 921600, Increment = 1200, Value = o.SerialBaud, Width = 140 };
+                baud.ValueChanged += (_, _) => o.SerialBaud = (int)(baud.Value ?? 9600);
+                var rate = Labelled(L.T("Speed (baud)"), baud);
+                rate.IsVisible = o.IsSerial;
+                target.TextChanged += (_, _) => rate.IsVisible = o.IsSerial;
+                panel.Children.Add(rate);
+            }
 
             var user = new TextBox { Text = o.User, Width = 200 };
             user.TextChanged += (_, _) => o.User = user.Text ?? "";
             var password = new TextBox { Text = o.Password, Width = 200, PasswordChar = '•' };
             password.TextChanged += (_, _) => o.Password = password.Text ?? "";
             var login = new WrapPanel { ItemSpacing = 8, LineSpacing = 6 };
-            login.Children.Add(new TextBlock { Text = L.T("FTP user"), VerticalAlignment = VerticalAlignment.Center });
-            login.Children.Add(user);
-            login.Children.Add(new TextBlock { Text = L.T("password (web: the key)"), VerticalAlignment = VerticalAlignment.Center });
+            if (!get)
+            {
+                login.Children.Add(new TextBlock { Text = L.T("FTP user"), VerticalAlignment = VerticalAlignment.Center });
+                login.Children.Add(user);
+            }
+            login.Children.Add(new TextBlock { Text = get ? L.T("Web key") : L.T("password (web: the key)"), VerticalAlignment = VerticalAlignment.Center });
             login.Children.Add(password);
             panel.Children.Add(login);
 
@@ -231,7 +274,7 @@ public partial class SettingsWindow
                     Text = L.F("When nothing is on air, {0} gives the station name. Fields are escaped in XML, HTML, and JSON files.", "{title}"),
                 });
             }
-            else
+            else if (!get)
             {
                 var fallback = new TextBox { Text = o.Fallback, PlaceholderText = L.T("None: the picture stays as it was") };
                 fallback.TextChanged += (_, _) => o.Fallback = fallback.Text ?? "";

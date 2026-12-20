@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Playout.Engine;
 using Playout.Library;
 
 namespace Playout.App;
@@ -10,6 +11,7 @@ public partial class FileImportWindow : Window
     internal FileImportWindow(LibraryDb db, IReadOnlyList<string> paths) : this()
     {
         Localization.Apply(this);
+        ImportTrackType.Load(TrackTypeBox);
         FilesLabel.Text = L.F("{0:N0} files to import", paths.Count);
         FilesList.ItemsSource = paths;
         CancelButton.Click += (_, _) => Close();
@@ -41,14 +43,16 @@ public partial class FileImportWindow : Window
         ImportButton.Click += async (_, _) =>
         {
             long? primary = (CategoryBox.SelectedItem as Choice)?.Id;
+            var type = ImportTrackType.Selected(TrackTypeBox);
             var extra = ExtraCategories.SelectedItems?.OfType<Choice>().Select(c => c.Id).OfType<long>().ToArray() ?? [];
             importing = true;
             ImportButton.IsEnabled = CancelButton.IsEnabled = CategoryBox.IsEnabled = ExtraCategories.IsEnabled = false;
+            TrackTypeBox.IsEnabled = false;
             StatusText.Text = L.T("Importing…");
             IReadOnlyList<string>? imported = null;
             try
             {
-                imported = await Task.Run(() => LibraryScanner.ImportFiles(db, paths, primary, extra));
+                imported = await Task.Run(() => LibraryScanner.ImportFiles(db, paths, primary, extra, type));
                 if (imported.Count == 0) StatusText.Text = L.T("None of these files could be imported.");
             }
             catch (Exception ex) { StatusText.Text = L.F("The import stopped: {0}", ex.Message); }
@@ -56,6 +60,7 @@ public partial class FileImportWindow : Window
             {
                 importing = false;
                 ImportButton.IsEnabled = CancelButton.IsEnabled = CategoryBox.IsEnabled = true;
+                TrackTypeBox.IsEnabled = true;
                 ExtraCategories.IsEnabled = primary != null;
             }
             if (imported is { Count: > 0 }) Close(imported);
@@ -66,4 +71,19 @@ public partial class FileImportWindow : Window
     {
         public override string ToString() => Name;
     }
+}
+
+internal sealed record ImportTrackType(TrackKind? Kind, string Name)
+{
+    public override string ToString() => Name;
+
+    internal static void Load(ComboBox box)
+    {
+        var choices = Enum.GetValues<TrackKind>().Where(TrackClassifier.IsFileType)
+            .Select(kind => new ImportTrackType(kind, LibraryRow.TypeName(kind))).OrderBy(x => x.Name);
+        box.ItemsSource = choices.Prepend(new ImportTrackType(null, L.T("Automatic (from folder)"))).ToArray();
+        box.SelectedIndex = 0;
+    }
+
+    internal static TrackKind? Selected(ComboBox box) => (box.SelectedItem as ImportTrackType)?.Kind;
 }

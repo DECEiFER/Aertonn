@@ -23,7 +23,8 @@ Unicode true
 !define OLDSCHEDEXE "SintonizaSchedule.exe"
 !define OLDPRODNAME "Sintoniza Production"
 !define OLDPRODEXE "SintonizaProduction.exe"
-!define IMPORTNAME "Aertonn Import" ; the import program: the same exe with --import, its own icon
+!define IMPORTNAME "Aertonn Import"
+!define IMPORTGUI "AertonnImportGui.exe"
 !define PLAYLISTSNAME "Sintoniza Playlists" ; shortcuts of versions that had it apart (now in Aertonn Production)
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\RadioPlayout"
 
@@ -111,6 +112,7 @@ Section "Install"
     !insertmacro WaitForFile "AertonnBroadcast.dll"
     !insertmacro WaitForFile "${EXENAME}"
     !insertmacro WaitForFile "${IMPORTCLI}"
+    !insertmacro WaitForFile "${IMPORTGUI}"
     !insertmacro WaitForFile "SintonizaEmi.dll"
     !insertmacro WaitForFile "SintonizaEmi.exe"
     !insertmacro WaitForFile "radio-import.exe"
@@ -138,6 +140,7 @@ Section "Install"
     !insertmacro CloseApp "${ONLINEEXE}" "" $6
     !insertmacro CloseApp "SintonizaOnline.exe" "" $6
     !insertmacro CloseApp "${IMPORTCLI}" "" ""
+    !insertmacro CloseApp "${IMPORTGUI}" "" ""
     !insertmacro CloseApp "radio-import.exe" "" ""
   notyet:
     IntCmp $1 120 ready
@@ -181,8 +184,8 @@ Section "Install"
   CreateShortcut "$DESKTOP\${TEMPONAME}.lnk" "$INSTDIR\${TEMPOEXE}"
   CreateShortcut "$SMPROGRAMS\${ONLINENAME}.lnk" "$INSTDIR\${ONLINEEXE}"
   CreateShortcut "$DESKTOP\${ONLINENAME}.lnk" "$INSTDIR\${ONLINEEXE}"
-  CreateShortcut "$SMPROGRAMS\${IMPORTNAME}.lnk" "$INSTDIR\${EXENAME}" "--import" "$INSTDIR\import.ico" 0
-  CreateShortcut "$DESKTOP\${IMPORTNAME}.lnk" "$INSTDIR\${EXENAME}" "--import" "$INSTDIR\import.ico" 0
+  CreateShortcut "$SMPROGRAMS\${IMPORTNAME}.lnk" "$INSTDIR\${IMPORTGUI}"
+  CreateShortcut "$DESKTOP\${IMPORTNAME}.lnk" "$INSTDIR\${IMPORTGUI}"
   ; The user manual (PDF), in English and in Portuguese.
   IfFileExists "$INSTDIR\Aertonn-Manual.pdf" 0 +2
     CreateShortcut "$SMPROGRAMS\Aertonn Manual (English).lnk" "$INSTDIR\Aertonn-Manual.pdf"
@@ -242,6 +245,7 @@ Section "Uninstall"
   nsExec::Exec 'taskkill /F /IM ${ONLINEEXE}'
   Pop $0
   !insertmacro CloseApp "${IMPORTCLI}" "" ""
+  !insertmacro CloseApp "${IMPORTGUI}" "" ""
   Sleep 1000
   Delete "$SMPROGRAMS\${APPNAME}.lnk"
   Delete "$DESKTOP\${APPNAME}.lnk"

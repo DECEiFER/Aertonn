@@ -1355,6 +1355,7 @@ public partial class SettingsWindow : PageWindow
     /// <summary>Opens at a tab, by its English name ("RDS", "GPIO"…), if it is shown here.</summary>
     public void ShowTab(string english)
     {
+        if (_scope == SettingsScope.Station && (english is "RDS" or "Website")) english = "Metadata";
         if (this.GetLogicalDescendants().OfType<TabControl>().FirstOrDefault() is not { } tabs) return;
         if (tabs.Items.OfType<TabItem>().FirstOrDefault(t => t.IsVisible && (t.Header as string) == L.T(english)) is { } tab) tabs.SelectedItem = tab;
     }
@@ -1384,6 +1385,7 @@ public partial class SettingsWindow : PageWindow
         else
         {
             Title = L.T("Station settings");
+            MetadataTab.Header = L.T("Metadata");
             RdsPanel.IsEnabled = true; // its texts; whether this computer sends them is the playout's
         }
         if (this.GetLogicalDescendants().OfType<TabControl>().FirstOrDefault() is { } tabs)

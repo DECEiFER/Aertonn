@@ -9,6 +9,18 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        try { return Run(args); }
+        catch (Exception ex)
+        {
+            string program = args.Contains(AppInfo.ImportArg) ? AppInfo.ImportName : "Aertonn";
+            AppLog.Write($"Crash: {program} startup or main loop failed: {ex}");
+            Console.Error.WriteLine($"{program}: {ex.Message}");
+            return 1;
+        }
+    }
+
+    static int Run(string[] args)
+    {
         GraphicsDriver.Prepare(); // before any graphics library is loaded
         if (Watchdog.ShouldSupervise(args))
         {

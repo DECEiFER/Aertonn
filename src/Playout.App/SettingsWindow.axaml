@@ -634,9 +634,10 @@
                 </StackPanel>
             </TabItem>
             <!-- ───────── RDS ───────── -->
-            <TabItem Header="RDS">
+            <TabItem x:Name="MetadataTab" Header="RDS">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Spacing="12" Margin="0,12,16,0">
+                    <TextBlock Classes="label station" Text="RDS" FontWeight="SemiBold" />
                     <CheckBox x:Name="RdsBox" Content="Send now playing to the RDS encoder" FontWeight="SemiBold" Classes="computer" />
                     <StackPanel x:Name="RdsPanel" Spacing="12">
                         <StackPanel Spacing="12" Classes="station">
@@ -770,15 +771,8 @@
                                    Text="ASCII commands: check the encoder's manual for the command names (RT= and PS= are the most common; some use TEXT= or DPS=). Plain characters show correctly on every radio. The text changes when the next item goes on air and is sent again regularly, so an encoder that restarted catches up." />
                         </StackPanel>
                     </StackPanel>
-                </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
-            <!-- ───────── Website ───────── -->
-            <TabItem Header="Website" Classes="station">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Spacing="12" Margin="0,12,16,0">
-                    <CheckBox x:Name="WebBox" Content="Send now playing to the station's website" FontWeight="SemiBold" />
+                <StackPanel Classes="station" Spacing="12" Margin="0,8,0,0">
+                    <CheckBox x:Name="WebBox" Content="Send now playing metadata" FontWeight="SemiBold" />
                     <StackPanel x:Name="WebPanel" Spacing="12">
                         <StackPanel>
                             <TextBlock Classes="label" Text="Address the JSON is posted to (empty: only the files below)" />
@@ -796,15 +790,18 @@
                             <TextBox x:Name="WebKeyBox" PasswordChar="•" RevealPassword="False" />
                         </StackPanel>
                         <CheckBox x:Name="WebSongsOnlyBox" Content="Songs only: during jingles, commercials and programs the website keeps the last song" />
+                        <CheckBox x:Name="WebUseTypesBox" Content="Choose which track types send metadata" />
+                        <ListBox x:Name="WebTrackTypesBox" SelectionMode="Multiple,Toggle" MaxHeight="160"
+                                 IsVisible="False" AutomationProperties.Name="Track types" />
                         <CheckBox x:Name="WebCoverBox" Content="Send the song's cover picture too (in &quot;cover&quot;, when the file has one)" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBlock Text="Hold every change back by" VerticalAlignment="Center" />
                             <NumericUpDown x:Name="WebDelayBox" Minimum="0" Maximum="600" Increment="1" FormatString="0" Width="110" />
                             <TextBlock Text="seconds (the stream's delay, so the website changes when listeners hear it)" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
                         </StackPanel>
-                        <TextBlock Classes="label" Text="FILES AND FTP" FontWeight="SemiBold" Margin="0,8,0,0" />
+                        <TextBlock Classes="label" Text="METADATA OUTPUTS" FontWeight="SemiBold" Margin="0,8,0,0" />
                         <TextBlock Classes="note"
-                                   Text="Each one is written when now playing changes: a text from a template (a line for the website or a streaming encoder, an XML or HTML page), or the cover picture. To a file (on this computer or a share), by FTP (ftp://server/folder/file.txt, or ftps:// for FTP over TLS), or to a web page that takes it in an HTTP PUT (https://…/nowplaying.php?file=song.txt, the example PHP page does; the password box is its key)." />
+                                   Text="Add a formatted text or cover file on this computer or a share, or upload it by FTP, FTPS, or HTTP PUT. Text can also go to a serial port or a TCP or UDP address. Use a web GET request to put the fields in the URL." />
                         <StackPanel Spacing="4">
                             <SelectableTextBlock x:Name="WebTemplateFields" Classes="note" TextWrapping="Wrap" />
                             <SelectableTextBlock x:Name="WebTemplateExamples" Classes="note" TextWrapping="Wrap" />
@@ -813,6 +810,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button x:Name="AddWebTextButton" Content="Add a text" />
                             <Button x:Name="AddWebCoverButton" Content="Add the cover picture" />
+                            <Button x:Name="AddWebGetButton" Content="Add a web GET request" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="10">
                             <Button x:Name="WebTestButton" Content="Send now" ToolTip.Tip="Send what is on air now, with these settings" />
@@ -821,6 +819,7 @@
                         <TextBlock Classes="note"
                                    Text="The app posts JSON with the key in the X-Api-Key header. It retries an unreachable website or file every 30 seconds. When a song marked Not on the website plays, the website keeps showing the previous song." />
                     </StackPanel>
+                </StackPanel>
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>

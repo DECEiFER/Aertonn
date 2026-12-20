@@ -30,6 +30,7 @@ public partial class ImportWindow : PageWindow, IShowsProblems
         InitializeComponent();
         Problems.Watch(this);
         Localization.Apply(this);
+        ImportTrackType.Load(TrackTypeBox);
         _db = db;
         LibraryText.Text = db != null ? L.F("Library: {0}", db.Location) : L.F("The library can't be opened: {0}", error);
         if (db == null)
@@ -168,6 +169,7 @@ public partial class ImportWindow : PageWindow, IShowsProblems
             ?? CategoriesWindow.Palette.FirstOrDefault(p => _categories.All(c => !p.Equals(c.Color, StringComparison.OrdinalIgnoreCase)))
             ?? CategoriesWindow.Palette[0];
         var how = How;
+        var type = ImportTrackType.Selected(TrackTypeBox);
 
         _running = new CancellationTokenSource();
         SetBusy(true);
@@ -197,7 +199,7 @@ public partial class ImportWindow : PageWindow, IShowsProblems
         try
         {
             var token = _running.Token;
-            var r = await Task.Run(() => FolderImport.Run(db, plan, parent, kind, color, how, progress, step, token));
+            var r = await Task.Run(() => FolderImport.Run(db, plan, parent, kind, color, how, progress, step, token, newTrackType: type));
             string summary = r.Cancelled
                 ? L.F("Stopped. {0} categories made; the songs read so far are in the library. Import again to finish.", r.CategoriesMade)
                 : L.F("Done: {0} categories made, {1:N0} songs added, {2:N0} updated, {3:N0} put in a category.",
@@ -231,7 +233,7 @@ public partial class ImportWindow : PageWindow, IShowsProblems
         Progress.IsIndeterminate = true;
         StopButton.IsVisible = busy;
         ImportButton.IsEnabled = false;
-        foreach (var c in new Control[] { FolderBox, ChooseButton, NameBox, ParentBox, KindBox, LevelsBox, AlsoInRadio, ReplaceRadio, LeaveRadio, PreviewButton, CloseButton })
+        foreach (var c in new Control[] { FolderBox, ChooseButton, NameBox, ParentBox, KindBox, LevelsBox, TrackTypeBox, AlsoInRadio, ReplaceRadio, LeaveRadio, PreviewButton, CloseButton })
             c.IsEnabled = !busy;
     }
 }

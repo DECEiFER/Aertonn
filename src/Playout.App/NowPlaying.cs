@@ -1,5 +1,7 @@
+using System.IO.Ports;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -21,6 +23,8 @@ public sealed class WebNowPlayingSettings
     public string Key { get; set; } = "";
     /// <summary>Only songs (and streams): during jingles and adverts the website keeps showing the last song.</summary>
     public bool SongsOnly { get; set; } = true;
+    /// <summary>Null uses SongsOnly. A configured list selects the track types sent to the station metadata destinations.</summary>
+    public List<TrackKind>? TrackTypes { get; set; }
     /// <summary>Seconds every change is held back, so the website changes when listeners of the stream hear it.</summary>
     public double DelaySeconds { get; set; }
     /// <summary>The JSON has the song's cover picture (a data: URL), when the file has one.</summary>
@@ -32,12 +36,13 @@ public sealed class WebNowPlayingSettings
     {
         var copy = (WebNowPlayingSettings)MemberwiseClone();
         copy.Outputs = Outputs.Select(o => o.Clone()).ToList();
+        copy.TrackTypes = TrackTypes?.ToList();
         return copy;
     }
 }
 
 /// <summary>What an output writes: a text from its template, or the cover picture.</summary>
-public enum MetadataOutputKind { Text, Cover }
+public enum MetadataOutputKind { Text, Cover, HttpGet }
 
 /// <summary>A file, or an FTP upload, written each time now playing changes.</summary>
 public sealed class MetadataOutput
@@ -58,6 +63,7 @@ public sealed class MetadataOutput
     public string User { get; set; } = "";
     /// <summary>FTP: the password; HTTP: the key, sent in the X-Api-Key header.</summary>
     public string Password { get; set; } = "";
+    public int SerialBaud { get; set; } = 9600;
 
     public MetadataOutput Clone() => (MetadataOutput)MemberwiseClone();
 
@@ -70,6 +76,10 @@ public sealed class MetadataOutput
     [JsonIgnore]
     public bool IsHttp => Target.Trim().StartsWith("http://", StringComparison.OrdinalIgnoreCase)
                           || Target.Trim().StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+    [JsonIgnore]
+    internal bool IsSerial => Target.Trim().StartsWith("serial:", StringComparison.OrdinalIgnoreCase);
+    bool IsTcp => Target.Trim().StartsWith("tcp://", StringComparison.OrdinalIgnoreCase);
+    bool IsUdp => Target.Trim().StartsWith("udp://", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The target as shown in messages.</summary>
     [JsonIgnore]
@@ -80,6 +90,12 @@ public sealed class MetadataOutput
     {
         string target = Target.Trim();
         if (target.Length == 0) throw new InvalidOperationException(L.T("no file or FTP address set"));
+        if (IsTcp || IsUdp || IsSerial)
+        {
+            if (Kind != MetadataOutputKind.Text) throw new InvalidOperationException(L.T("Serial, TCP, and UDP destinations require a text output."));
+            await WriteDevice(bytes, target, token);
+            return;
+        }
         if (IsHttp)
         {
             using var put = new HttpRequestMessage(HttpMethod.Put, target) { Content = new ByteArrayContent(bytes) };
@@ -137,6 +153,56 @@ public sealed class MetadataOutput
         {
             throw new InvalidOperationException(L.T("no answer from the FTP server"));
         }
+    }
+
+    async Task WriteDevice(byte[] bytes, string target, CancellationToken token)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+        limit.CancelAfter(TimeSpan.FromSeconds(5));
+        if (IsSerial)
+        {
+            string port = target["serial:".Length..].Trim();
+            if (port.Length == 0) throw new InvalidOperationException(L.T("No serial port chosen"));
+            await Task.Run(() =>
+            {
+                using var serial = new SerialPort(port, Math.Clamp(SerialBaud, 300, 921600), Parity.None, 8, StopBits.One) { WriteTimeout = 5000 };
+                limit.Token.ThrowIfCancellationRequested();
+                serial.Open();
+                limit.Token.ThrowIfCancellationRequested();
+                serial.Write(bytes, 0, bytes.Length);
+            }, limit.Token);
+        }
+        else
+        {
+            if (!Uri.TryCreate(target, UriKind.Absolute, out var uri) || uri.Host.Length == 0 || uri.Port <= 0 ||
+                uri.UserInfo.Length > 0 || uri.Query.Length > 0 || uri.Fragment.Length > 0 || uri.AbsolutePath is not ("" or "/"))
+                throw new InvalidOperationException(L.T("Enter a host and port, such as tcp://localhost:9000."));
+            if (IsTcp)
+            {
+                using var tcp = new TcpClient();
+                await tcp.ConnectAsync(uri.IdnHost, uri.Port, limit.Token);
+                await tcp.GetStream().WriteAsync(bytes.AsMemory(), limit.Token);
+            }
+            else
+            {
+                var addresses = await Dns.GetHostAddressesAsync(uri.IdnHost, limit.Token);
+                var address = addresses.FirstOrDefault() ?? throw new InvalidOperationException(L.T("No encoder address set"));
+                using var udp = new UdpClient(address.AddressFamily);
+                await udp.SendAsync(bytes.AsMemory(), new IPEndPoint(address, uri.Port), limit.Token);
+            }
+        }
+    }
+
+    internal async Task GetAsync(NowPlayingInfo info, HttpClient http, CancellationToken token)
+    {
+        if (!Uri.TryCreate(MetadataTemplate.FillUrl(Target.Trim(), info), UriKind.Absolute, out var uri) ||
+            uri.Scheme is not ("http" or "https"))
+            throw new InvalidOperationException(L.T("No website address set (http:// or https://)"));
+        using var get = new HttpRequestMessage(HttpMethod.Get, uri);
+        if (Password.Trim() is { Length: > 0 } key) get.Headers.Add("X-Api-Key", key);
+        using var response = await http.SendAsync(get, token);
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException(L.F("the website answered {0} {1}", (int)response.StatusCode, response.ReasonPhrase));
     }
 }
 
@@ -214,10 +280,32 @@ public static class MetadataTemplate
             ".json" => v => JsonEncodedText.Encode(v, JavaScriptEncoder.UnsafeRelaxedJsonEscaping).ToString(),
             _ => v => v,
         };
+        var fields = Fields(info);
+        bool markup = ext is ".xml" or ".html" or ".htm" or ".json";
+        // In one pass, so a value with {braces} in it stays as it is; an empty field is marked for the clean-up below.
+        var lines = template.Replace("\r\n", "\n").Split('\n').Select(line =>
+        {
+            string filled = FieldPattern.Replace(line, m => fields.TryGetValue(m.Groups[1].Value, out var value)
+                ? value.Trim().Length > 0 ? escape(value.Trim()) : markup ? "" : Empty.ToString()
+                : m.Value);
+            return markup ? filled : DropEmpty(filled);
+        });
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    internal static string FillUrl(string template, NowPlayingInfo info)
+    {
+        var fields = Fields(info);
+        return FieldPattern.Replace(template, m => fields.TryGetValue(m.Groups[1].Value, out var value)
+            ? Uri.EscapeDataString(value.Trim()) : m.Value);
+    }
+
+    static Dictionary<string, string> Fields(NowPlayingInfo info)
+    {
         var now = info.Now;
         string started = now?.Started is { } s && DateTime.TryParse(s, null, System.Globalization.DateTimeStyles.AdjustToUniversal, out var at)
             ? StationTime.FromUtc(at).ToString("HH:mm") : "";
-        var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        return new(StringComparer.OrdinalIgnoreCase)
         {
             ["artist"] = now?.Artist ?? "",
             ["title"] = now?.Title ?? info.Station,
@@ -232,16 +320,6 @@ public static class MetadataTemplate
             ["show"] = info.Show?.Name ?? "",
             ["presenter"] = info.Show?.Presenter ?? "",
         };
-        bool markup = ext is ".xml" or ".html" or ".htm" or ".json";
-        // In one pass, so a value with {braces} in it stays as it is; an empty field is marked for the clean-up below.
-        var lines = template.Replace("\r\n", "\n").Split('\n').Select(line =>
-        {
-            string filled = FieldPattern.Replace(line, m => fields.TryGetValue(m.Groups[1].Value, out var value)
-                ? value.Trim().Length > 0 ? escape(value.Trim()) : markup ? "" : Empty.ToString()
-                : m.Value);
-            return markup ? filled : DropEmpty(filled);
-        });
-        return string.Join(Environment.NewLine, lines);
     }
 }
 
@@ -439,7 +517,7 @@ public sealed class WebNowPlaying : IDisposable
     bool Shown(Track t)
     {
         if (t.Kind == TrackKind.Pause) return false;
-        if (_s.SongsOnly && t.Kind is not (TrackKind.Music or TrackKind.Stream)) return false;
+        if (_s.TrackTypes is { } types ? !types.Contains(t.Kind) : _s.SongsOnly && t.Kind is not (TrackKind.Music or TrackKind.Stream)) return false;
         if (t.IsStream || _notForWeb == null) return true;
         try { return !_notForWeb(t.Path); }
         catch { return true; } // the library can't be read: as usual
@@ -479,6 +557,7 @@ public sealed class WebNowPlaying : IDisposable
         try
         {
             if (t.Output == null) await Post(current.Info);
+            else if (t.Output.Kind == MetadataOutputKind.HttpGet) await t.Output.GetAsync(current.Info, _http, _stop.Token);
             else if (t.Output.Kind == MetadataOutputKind.Cover)
             {
                 var bytes = current.Cover;

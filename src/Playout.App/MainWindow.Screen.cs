@@ -384,7 +384,7 @@ public partial class MainWindow
         if (_productionMode)
             Show(new Lamp("studio", L.T("STUDIO"), LampState.Off, L.T("Production mode"), L.T("Playback in Production uses the separate Preview output.")));
         else if (IsStandby)
-            Show(new Lamp("studio", L.T("STUDIO"), LampState.Warn, L.T("Standby"), Risky(L.T("Another computer is on air. This one plays nothing until it goes on air."))));
+            Show(new Lamp("studio", L.T("STUDIO"), LampState.Warn, L.T("Standby"), Risky(StandbyText.Text ?? L.T("Checking which studio is on air…"))));
         else if (_role?.Studios is { } studios)
         {
             var standby = studios.Studios.Where(x => !x.OnAir && studios.Silent(x) < TimeSpan.FromMinutes(1)).Select(x => x.Computer).ToList();

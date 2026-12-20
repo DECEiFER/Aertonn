@@ -3,6 +3,7 @@
     <Project Path="src/Playout.App/Playout.App.csproj" />
     <Project Path="src/Playout.Engine/Playout.Engine.csproj" />
     <Project Path="src/Aertonn.Import/Aertonn.Import.csproj" />
+    <Project Path="src/Aertonn.ImportGui/Aertonn.ImportGui.csproj" />
     <Project Path="src/Playout.Library/Playout.Library.csproj" />
     <Project Path="src/Aertonn.Rec/Aertonn.Rec.csproj" />
     <Project Path="src/Aertonn.Tempo/Aertonn.Tempo.csproj" />

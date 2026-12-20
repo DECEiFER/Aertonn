@@ -47,7 +47,7 @@ public static class LibraryScanner
 
     /// <param name="cueNewTracksOnly">When analyzing cues, only analyze tracks inserted by this scan.</param>
     public static ScanResult Scan(LibraryDb db, IEnumerable<string> folders, IProgress<ScanProgress>? progress = null,
-        CancellationToken cancel = default, bool analyzeCues = false, bool cueNewTracksOnly = false)
+        CancellationToken cancel = default, bool analyzeCues = false, bool cueNewTracksOnly = false, TrackKind? newTrackType = null)
     {
         var started = DateTime.UtcNow;
         using var c = db.Connect();
@@ -143,7 +143,7 @@ public static class LibraryScanner
                             TrackKind.Jingle => jingles,
                             TrackKind.Commercial => ads,
                             _ => null,
-                        });
+                        }, newTrackType);
                         if (inserted)
                         {
                             added++;
@@ -231,7 +231,8 @@ public static class LibraryScanner
     }
 
     /// <summary>Imports just the named files. The files are left in place and folder scanning rules are untouched.</summary>
-    public static IReadOnlyList<string> ImportFiles(LibraryDb db, IEnumerable<string> paths, long? categoryId, IReadOnlyList<long> alsoIn)
+    public static IReadOnlyList<string> ImportFiles(LibraryDb db, IEnumerable<string> paths, long? categoryId,
+        IReadOnlyList<long> alsoIn, TrackKind? newTrackType = null)
     {
         var files = new List<Read>();
         foreach (string path in paths.Distinct(PathComparer))
@@ -252,7 +253,7 @@ public static class LibraryScanner
             string path = file.File.Path;
             c.Execute($"DELETE FROM excluded_tracks WHERE {db.PathIs("path")}", new { path }, tx);
             if (db.TrackIdByPath(c, path, tx) is { } existing) Update(db, c, tx, existing, file);
-            else Insert(db, c, tx, file, categoryId);
+            else Insert(db, c, tx, file, categoryId, newTrackType);
             if (db.TrackIdByPath(c, path, tx) is not { } id) continue;
             ids.Add(id);
             imported.Add(path);
@@ -346,16 +347,16 @@ public static class LibraryScanner
     }
 
     /// <summary>Adds a file. If another studio's scan added it a moment ago (a shared library), theirs is kept.</summary>
-    static bool Insert(LibraryDb db, DbConnection c, DbTransaction tx, Read r, long? categoryId)
+    static bool Insert(LibraryDb db, DbConnection c, DbTransaction tx, Read r, long? categoryId, TrackKind? newTrackType = null)
     {
         string now = LibraryDb.Now();
         return c.Execute($"""
             {(db.IsMySql ? "INSERT IGNORE" : "INSERT OR IGNORE")} INTO tracks (path, file_size, file_modified, title, artist, album, genre, year, isrc, duration,
-                                category_id, added_at, updated_at, search)
+                                track_type, category_id, added_at, updated_at, search)
             SELECT @Path, @Size, @Modified, @Title, @Artist, @Album, @Genre, @Year, @Isrc, @Duration,
-                   @categoryId, @now, @now, @search
+                   @trackType, @categoryId, @now, @now, @search
             WHERE NOT EXISTS (SELECT 1 FROM excluded_tracks WHERE {db.PathIs("path", "@Path")})
-            """, Args(r, now, new { categoryId }), tx) == 1;
+            """, Args(r, now, new { categoryId, trackType = newTrackType is { } type && TrackClassifier.IsFileType(type) ? (int?)type : null }), tx) == 1;
     }
 
     /// <summary>New file details and tags; category, attributes and history stay.</summary>

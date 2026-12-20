@@ -163,7 +163,8 @@ public partial class MainWindow
     async Task AskTakeOnAir()
     {
         if (_role is not { } role) return;
-        string other = role.Studios?.OnAir?.Computer ?? L.T("another computer");
+        if (role.Studios?.OnAir is not { } current || current.Computer == StudioRole.Me) return;
+        string other = current.Computer;
         if (!await Dialogs.Confirm(AskOver(), L.T("Take on air"),
                 L.F("{0} is on air. Put this computer on air instead? {0} goes standby and stops playing.", other), L.T("Take on air")))
             return;
@@ -186,7 +187,7 @@ public partial class MainWindow
         StandbyBanner.IsVisible = IsStandby;
         if (!IsStandby) return;
         bool waiting = list?.OnAir?.Computer == StudioRole.Me;
-        TakeOnAirButton.IsEnabled = !waiting && !_changingStudioMode;
+        TakeOnAirButton.IsEnabled = list?.OnAir != null && !waiting && !_changingStudioMode;
         if (waiting)
         {
             StandbyText.Text = L.T("Waiting for this studio's live audio to be confirmed.");
@@ -199,7 +200,7 @@ public partial class MainWindow
             _settings.StreamingOn = streaming;
         if (list?.OnAir is not { } onAir)
         {
-            StandbyText.Text = L.T("Another computer is on air. This one plays nothing until it goes on air.");
+            StandbyText.Text = L.T("Checking which studio is on air…");
             return;
         }
         double silent = list.Silent(onAir).TotalSeconds;

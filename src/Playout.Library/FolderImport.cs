@@ -122,7 +122,8 @@ public static class FolderImport
     /// another) and keeps each folder for its category.
     /// </summary>
     public static ImportResult Run(LibraryDb db, ImportNode plan, long? parentId, string kind, string? color, FolderAssign how,
-        IProgress<ScanProgress>? progress = null, IProgress<string>? step = null, CancellationToken cancel = default)
+        IProgress<ScanProgress>? progress = null, IProgress<string>? step = null, CancellationToken cancel = default,
+        Playout.Engine.TrackKind? newTrackType = null)
     {
         int made = 0;
         void Make(ImportNode node, long? parent)
@@ -138,7 +139,7 @@ public static class FolderImport
         Make(plan, parentId);
 
         step?.Report("scan");
-        var scan = LibraryScanner.Scan(db, [plan.Folder], progress, cancel, analyzeCues: true);
+        var scan = LibraryScanner.Scan(db, [plan.Folder], progress, cancel, analyzeCues: true, newTrackType: newTrackType);
         if (scan.Cancelled) return new ImportResult(made, scan, 0, true);
 
         step?.Report("assign");

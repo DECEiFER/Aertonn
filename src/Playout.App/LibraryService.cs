@@ -121,9 +121,10 @@ sealed class LibraryService
     {
         if (Db is not { } db) return;
         var at = DateTime.UtcNow;
+        long station = CurrentStation.Id;
         Queue(() =>
         {
-            try { db.RecordPlay(path, artist, title, at, source, countsForRotation); }
+            try { db.RecordPlay(path, artist, title, at, source, countsForRotation, station); }
             catch (Exception ex) { Post(L.F("Play history not saved: {0}", ex.Message)); }
         });
     }

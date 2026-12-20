@@ -1,6 +1,6 @@
 # Now playing on the station's website
 
-Aertonn can send what is on air to your website (Production → Station settings → **Website**). Whenever the item on air (or the next
+Aertonn can send what is on air to your website (Production → Station settings → **Metadata**). Whenever the item on air (or the next
 one) changes, the app sends a `POST` to the address you set, with this JSON body:
 
 ```json
@@ -33,10 +33,11 @@ one) changes, the app sends a `POST` to the address you set, with this JSON body
 - Any answer from 200 to 299 counts as received. Otherwise the app tries again every 30 seconds, and only sends the
   latest information.
 
-## Files and FTP
+## Metadata outputs
 
-Under **Files and FTP**, each output is written whenever now playing changes (after the delay, with the same rules:
-songs only, nothing marked *Not on the website*):
+Under **Metadata outputs**, each output is written when now playing changes, after the configured delay. Choose
+the track types that can update these outputs or use **Songs only**. Tracks marked *Not on the website* leave the
+previous metadata in place.
 
 - **A text** from a template: one line (`{artist} - {title}`) for the website or a streaming encoder that reads a
   file, or a whole XML or HTML page, on several lines. The fields are `{artist}`, `{title}`, `{album}`, `{type}`, `{duration}`
@@ -47,6 +48,8 @@ songs only, nothing marked *Not on the website*):
   (`{artist} - {title}` with no artist gives just the title). Text is UTF-8.
 - **The cover picture** of the song, as it is in the file (JPEG or PNG). For songs without one it writes the picture
   you choose (the station's logo), or leaves the file as it was.
+- **A web GET request** uses its destination as a URL template, for example
+  `https://example.com/nowplaying?artist={artist}&title={title}`. The app URL-encodes each field value.
 
 Where it goes:
 
@@ -55,6 +58,11 @@ Where it goes:
 | `C:\web\nowplaying.txt`, `/srv/www/np.xml`, a share | written whole (to a temporary file, then renamed) |
 | `ftp://ftp.example.com/www/nowplaying.txt` | FTP upload (passive), with the user and password; `ftps://` for FTP over TLS |
 | `https://www.example.com/nowplaying/nowplaying.php?file=song.txt` | HTTP `PUT` of the file, with the password box sent as the key in `X-Api-Key` |
+| `tcp://encoder.example.com:9000`, `udp://encoder.example.com:9000` | UTF-8 text over TCP or UDP |
+| `serial:COM3`, `serial:/dev/ttyUSB0` | UTF-8 text at the selected baud rate, with 8 data bits, no parity, and one stop bit |
+
+Use the text template to include any line terminator required by a local receiver. A serial port must be available
+under the configured name on the Live studio. Broadcast's local RDS encoder connection stays in **Settings → RDS**.
 
 Any answer from 200 to 299 counts as received. An output that fails is tried again every 30 seconds with the latest
 information; the others go on.

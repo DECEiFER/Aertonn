@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationManifest>..\Playout.App\app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\Playout.App\Assets\import.ico</ApplicationIcon>
+    <AssemblyName>AertonnImportGui</AssemblyName>
+    <Version>0.0.0</Version>
+    <Product>Aertonn</Product>
+    <AssemblyTitle>Aertonn Import</AssemblyTitle>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Playout.App\Playout.App.csproj" />
+  </ItemGroup>
+  <Import Project="..\Bass.targets" />
+</Project>

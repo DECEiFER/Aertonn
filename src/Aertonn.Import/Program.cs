@@ -1,4 +1,5 @@
 using Playout.Library;
+using Playout.Engine;
 
 // AertonnImport: brings the music library up to date with folders on disk. Can run while the app is on air,
 // and on a schedule (cron, Task Scheduler) to pick up new music.
@@ -18,10 +19,12 @@ const string Usage = """
                                     a MySQL / MariaDB library
       --stats     show what is in the library
       --quiet     only print the summary
+      --type TYPE set the type for new files, e.g. Music, Jingle, Bed, or Program
     """;
 
 var library = LibrarySettings.FromApp();
 bool stats = false, quiet = false;
+TrackKind? newTrackType = null;
 var folders = new List<string>();
 for (int i = 0; i < args.Length; i++)
 {
@@ -40,6 +43,14 @@ for (int i = 0; i < args.Length; i++)
             library = my;
             break;
         case "--stats": stats = true; break;
+        case "--type":
+            if (i + 1 >= args.Length || !TryTrackType(args[++i], out var type))
+            {
+                Console.Error.WriteLine("--type needs a file track type such as Music, Jingle, Bed, or Program.");
+                return 2;
+            }
+            newTrackType = type;
+            break;
         case "--quiet" or "-q": quiet = true; break;
         case "--help" or "-h" or "/?":
             Console.WriteLine(Usage);
@@ -106,12 +117,17 @@ if (folders.Count > 0)
     ScanResult r;
     try
     {
-        r = LibraryScanner.Scan(db, folders, progress, cancel.Token, analyzeCues: true);
+        r = LibraryScanner.Scan(db, folders, progress, cancel.Token, analyzeCues: true, newTrackType: newTrackType);
     }
     catch (OperationCanceledException)
     {
         Console.Error.WriteLine("Stopped before any file was read.");
         return 130;
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine($"Import stopped: {ex.Message}");
+        return 1;
     }
     if (!quiet) Console.Write("\r" + new string(' ', 70) + "\r");
     Console.WriteLine($"Added {r.Added:N0}, updated {r.Updated:N0}, moved {r.Moved:N0}, removed {r.Removed:N0}, " +
@@ -128,6 +144,14 @@ if (stats || !quiet)
     Console.WriteLine($"Library: {s.Tracks:N0} tracks, {s.Hours:N0} hours; {s.Uncategorised:N0} without a category, {s.Missing:N0} missing.");
 }
 return 0;
+
+static bool TryTrackType(string input, out TrackKind kind)
+{
+    input = input.Trim();
+    string name = input.Equals("Program", StringComparison.OrdinalIgnoreCase) ? nameof(TrackKind.Programme) : input;
+    return Enum.TryParse(name, ignoreCase: true, out kind) && TrackClassifier.IsFileType(kind) &&
+        string.Equals(Enum.GetName(kind), name, StringComparison.OrdinalIgnoreCase);
+}
 
 /// <summary>USER:PASSWORD@HOST[:PORT]/DATABASE (the password may contain ':' but not '@').</summary>
 static LibrarySettings? ParseMySql(string text)

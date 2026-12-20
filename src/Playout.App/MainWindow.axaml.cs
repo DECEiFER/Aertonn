@@ -442,6 +442,14 @@ public partial class MainWindow : Window, IShowsProblems
         bool drainingStudio = false, studioDrained = false;
         Closing += async (_, e) =>
         {
+            if (e.Cancel) return;
+            // Ask while playback is still running. The accepted programmatic close then drains a live studio.
+            if (!e.IsProgrammatic && e.CloseReason == WindowCloseReason.WindowClosing && !drainingStudio)
+            {
+                e.Cancel = true;
+                await ConfirmBroadcastClose();
+                return;
+            }
             if (!studioDrained && (drainingStudio || _settings.Library.IsMySql && LiveStudio && _role != null))
             {
                 e.Cancel = true;
@@ -503,7 +511,7 @@ public partial class MainWindow : Window, IShowsProblems
     void PlayPressed()
     {
         if (_engine == null) return;
-        if (IsStandby)
+        if (IsStandby && _role?.Studios?.OnAir is { } studio && studio.Computer != StudioRole.Me)
         {
             AskTakeOnAir().Report();
             return;
@@ -513,6 +521,11 @@ public partial class MainWindow : Window, IShowsProblems
             // Still putting the playlist back: Play then, not now (it would start an item that already played).
             _playWhenRestored = true;
             LastLog.Text = L.T("Starting: it plays as soon as the playlist is back");
+            return;
+        }
+        if (IsStandby)
+        {
+            LastLog.Text = StandbyText.Text;
             return;
         }
         _engine?.Play();
@@ -1965,7 +1978,7 @@ public partial class MainWindow : Window, IShowsProblems
 
     async Task SavePlaylist()
     {
-        if (_snapshot == null || _snapshot.Items.Count == 0) return;
+        if (_engine == null) return;
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = L.T("Save playlist"),
@@ -1978,7 +1991,7 @@ public partial class MainWindow : Window, IShowsProblems
 
     internal async Task SavePlaylistToFile(string path)
     {
-        if (_engine is not { } engine || await engine.GetPlaylistItemsAsync() is not { } items) return;
+        if (_engine is not { } engine || await engine.GetPlaylistItemsAsync(includePlayed: false) is not { } items) return;
         var lines = new List<string> { "#EXTM3U" };
         foreach (var t in items)
         {

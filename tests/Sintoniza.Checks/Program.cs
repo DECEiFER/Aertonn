@@ -352,10 +352,13 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     long target = db.AddCategory("Target", "Music", null);
     var path = SharedPaths.ToLibrary(songs[0]);
     Check(db.FindFiles([path]).Count == 0, "an audio file on disk without a library row is unknown");
-    LibraryScanner.ImportFiles(db, [path], main, [extra]);
+    LibraryScanner.ImportFiles(db, [path], main, [extra], TrackKind.Bed);
     var found = db.FindFiles(songs);
-    Check(found.Count == 1 && found[path].CategoryId == main && found[path].AlsoIn.Contains(extra),
+    Check(found.Count == 1 && found[path].CategoryId == main && found[path].AlsoIn.Contains(extra) && found[path].TypeOverride == TrackKind.Bed,
         "importing a drop adds only the named file and the selected categories");
+    LibraryScanner.ImportFiles(db, [path], main, [extra], TrackKind.Jingle);
+    Check(db.FindFiles([path])[path].TypeOverride == TrackKind.Bed,
+        "importing an existing track does not replace its type");
     long id = found[path].Id;
     Check(db.AddToCategory([id], target) == 1 && db.AddToCategory([id], target) == 0 &&
         db.FindFiles([path])[path] is { } updated && updated.CategoryId == main && updated.AlsoIn.ToHashSet().SetEquals([extra, target]),
@@ -1589,18 +1592,23 @@ Console.WriteLine("The on-air program (a library of its own)");
     {
         var rows = win.FindControl<ListBox>("Playlist")!;
         engine.Clear();
-        engine.AddFiles([songs[0], songs[1]]);
-        if (WaitUi(() => rows.Items.OfType<PlaylistRow>().Any(r => r.Track.Path == songs[0]) &&
+        engine.AddFiles([songs[0], songs[1], songs[2]]);
+        var marked = engine.Resume(0, play: false);
+        if (WaitUi(() => marked.IsCompletedSuccessfully && rows.Items.OfType<PlaylistRow>().Any(r => r.Track.Path == songs[0] && r.IsPlayed) &&
             rows.Items.OfType<PlaylistRow>().Any(r => r.Track.Path == songs[1]), 5))
         {
             string path = Path.Combine(work, "after-removal.m3u8");
             File.WriteAllLines(path, ["#EXTM3U", songs[0], songs[1]]);
-            var removed = rows.Items.OfType<PlaylistRow>().Single(r => r.Track.Path == songs[0]);
+            var removed = rows.Items.OfType<PlaylistRow>().Single(r => r.Track.Path == songs[1]);
             engine.Remove(removed.Id);
             var saved = win.SavePlaylistToFile(path);
             Check(WaitUi(() => saved.IsCompletedSuccessfully, 5) &&
-                File.ReadLines(path).Where(line => !line.StartsWith('#')).SequenceEqual([songs[1]]),
-                "saving immediately after Remove writes only the remaining playlist item");
+                File.ReadLines(path).Where(line => !line.StartsWith('#')).SequenceEqual([songs[2]]),
+                "saving immediately after Remove excludes the removed item and played history");
+            engine.Clear();
+            var emptied = win.SavePlaylistToFile(path);
+            Check(WaitUi(() => emptied.IsCompletedSuccessfully, 5) && File.ReadLines(path).SequenceEqual(["#EXTM3U"]),
+                "overwriting a playlist after Clear leaves an empty M3U8");
         }
         else Check(false, "saving after Remove: playlist files are ready");
         engine.Clear();
@@ -2899,6 +2907,9 @@ Console.WriteLine("Now playing for the website (templates, files, the delay, son
     using (var json = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(albums)))
         Check(json.RootElement.GetProperty("now").GetProperty("album").GetString() == "Lift & Land" &&
             json.RootElement.GetProperty("next").GetProperty("album").GetString() == "Next record", "the Website JSON includes both albums");
+    Check(MetadataTemplate.FillUrl("https://example.test/?artist={artist}&album={album}&next={next_album}", albums) ==
+        "https://example.test/?artist=Luna%20Vale&album=Lift%20%26%20Land&next=Next%20record",
+        "Metadata GET escapes the values and preserves the query separators");
     Check(MetadataTemplate.Fill("{artist} - {title} | {presenter}", info) == "Só título | Rita", "a template: an empty artist leaves no separator");
     Check(MetadataTemplate.Fill("<now>{title} &amp; {duration}</now>", info with { Now = info.Now! with { Title = "Rock & Roll" } }, "now.xml") == "<now>Rock &amp; Roll &amp; 3:05</now>",
         "…escaped in an XML file");
@@ -3059,6 +3070,12 @@ Console.WriteLine("Station settings → Website: Test buttons (the page, each te
     Check(sw.WebPostTestText.Text!.StartsWith("✗") && sw.WebPostTestText.Text.Contains("403"), $"…a page that refuses it: what it answered ({sw.WebPostTestText.Text})");
     said = RunOutput(new MetadataOutput { Kind = MetadataOutputKind.Cover, Target = $"http://127.0.0.1:{free}/nowplaying.php?file=cover.png", Password = "secret", Fallback = picture });
     lock (got) Check(said.StartsWith("✓") && got[^1].Method == "PUT" && got[^1].Path.EndsWith("file=cover.png") && got[^1].Body.Length > 0, $"…the cover to the PHP page, in a PUT with its key ({said})");
+    said = RunOutput(new MetadataOutput
+    {
+        Kind = MetadataOutputKind.HttpGet, Target = $"http://127.0.0.1:{free}/nowplaying.php?title={{title}}", Password = "secret",
+    });
+    lock (got) Check(said.StartsWith("✓") && got[^1] is ("GET", "/nowplaying.php?title=Tone%201", "secret", ""),
+        $"…a GET uses the URL template and sends the key ({said})");
     page.Stop();
     Directory.Delete(Path.Combine(work, "web-test"), true);
 }

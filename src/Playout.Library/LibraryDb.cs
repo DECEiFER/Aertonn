@@ -990,14 +990,15 @@ public sealed partial class LibraryDb
     // ───────────────────────── History ─────────────────────────
 
     /// <summary>Records an item going on air (linked to its track when the file is in the library).</summary>
-    public void RecordPlay(string path, string artist, string title, DateTime startedUtc, string source, bool countsForRotation = true)
+    public void RecordPlay(string path, string artist, string title, DateTime startedUtc, string source,
+        bool countsForRotation = true, long? stationId = null)
     {
         using var c = Connect();
         long? trackId = TrackIdByPath(c, path);
         c.Execute("""
             INSERT INTO plays (track_id, path, artist, title, started_at, source, station_id, counts_for_rotation)
             VALUES (@trackId, @path, @artist, @title, @started, @source, @station, @rotation)
-            """, new { trackId, path, artist = Clip(artist, 500), title = Clip(title, 500), started = Time(startedUtc), source, station = CurrentStation.Id, rotation = countsForRotation ? 1 : 0 });
+            """, new { trackId, path, artist = Clip(artist, 500), title = Clip(title, 500), started = Time(startedUtc), source, station = stationId ?? CurrentStation.Id, rotation = countsForRotation ? 1 : 0 });
     }
 
     /// <summary>When a file last went on air (UTC) on this station, in any of its studios; null if never.</summary>
