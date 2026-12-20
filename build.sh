@@ -26,9 +26,8 @@ command -v dotnet >/dev/null || { echo "dotnet not found. Install the .NET 10 SD
 
 build() { # $1 = win|linux
   local plat=$1 rid native flac out pkg archive
-  local -a projects=("$PROJECT" "$ROOT/src/Aertonn.Production" "$ROOT/src/Aertonn.Rec" "$ROOT/src/Aertonn.Tempo" "$ROOT/src/Aertonn.Online" "$ROOT/src/Aertonn.Import")
   case $plat in
-    win)   rid=win-x64;   native="$ROOT/native/win-x64";   flac=bassflac.dll; projects+=("$ROOT/src/Aertonn.ImportGui") ;;
+    win)   rid=win-x64;   native="$ROOT/native/win-x64";   flac=bassflac.dll ;;
     linux) rid=linux-x64; native="$ROOT/native/linux-x64"; flac=libbassflac.so ;;
     *) echo "Unknown platform: $plat (use win, linux or all)" >&2; exit 1 ;;
   esac
@@ -44,7 +43,7 @@ build() { # $1 = win|linux
 
   echo "▶ Publishing $rid"
   # Aertonn Broadcast, Pro, Rec, Tempo, Online and the library scanner share one folder and one .NET runtime.
-  for project in "${projects[@]}"; do
+  for project in "$PROJECT" "$ROOT/src/Aertonn.Production" "$ROOT/src/Aertonn.Rec" "$ROOT/src/Aertonn.Tempo" "$ROOT/src/Aertonn.Online" "$ROOT/src/Aertonn.Import"; do
     # ReadyToRun: compiled ahead, so the programs open quickly (Windows most) instead of compiling as they start.
     dotnet publish "$project" -c Release -r "$rid" --self-contained -p:PublishReadyToRun=true \
       -p:DebugType=none -p:DebugSymbols=false -p:Version="$appver" -p:InformationalVersion="${version#v}" -o "$out"
@@ -56,7 +55,7 @@ build() { # $1 = win|linux
     exit 1
   fi
   if [[ "$plat" == win ]]; then
-    for app in "$EXE" AertonnProduction AertonnRec AertonnTempo AertonnOnline AertonnImportGui AertonnImport; do
+    for app in "$EXE" AertonnProduction AertonnRec AertonnTempo AertonnOnline AertonnImport; do
       for extension in exe dll deps.json runtimeconfig.json; do
         [[ -s "$out/$app.$extension" ]] || { echo "Missing Windows publish file: $app.$extension" >&2; exit 1; }
       done
@@ -72,6 +71,7 @@ build() { # $1 = win|linux
   echo "▶ Packaging $pkg"
   case $plat in
     win)
+      cp "$ROOT/packaging/windows/Open Aertonn Import.cmd" "$out/"
       archive=".$pkg.tmp.zip"
       rm -f "$DIST/$archive"
       if command -v zip >/dev/null; then

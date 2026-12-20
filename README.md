@@ -669,8 +669,9 @@ Then start the app:
 - **Linux:** `dist/linux-x64/AertonnBroadcast`. Audio goes through ALSA, which works with PulseAudio and PipeWire.
 
 The Windows ZIP also includes `AertonnProduction.exe`, `AertonnRec.exe`, `AertonnTempo.exe`,
-`AertonnOnline.exe`, and `AertonnImportGui.exe` for the graphical Import app. The installer creates an Import
-shortcut to that app. Run `AertonnImport.exe --help` in a terminal to use the separate command-line scanner.
+`AertonnOnline.exe`, and the `AertonnImport.exe` command-line scanner. For the graphical Import app, open
+**Open Aertonn Import.cmd** from the extracted ZIP or use the **Aertonn Import** shortcut created by the installer.
+Both launch `AertonnBroadcast.exe --import`. Run `AertonnImport.exe --help` in a terminal for the scanner.
 
 ## Using it
 
