@@ -7,6 +7,8 @@
  "Add a web GET request": "Adicionar um pedido web GET",
  "Automatic (from folder)": "Automático (pela pasta)",
  "Checking which studio is on air…": "A verificar qual é o estúdio no ar…",
+ "{0} is selected for Live and its audio is idle.": "{0} está selecionado para emissão em direto e a sua saída de áudio está inativa.",
+ "{0} is selected for Live and its audio is idle. Put this computer on air instead?": "{0} está selecionado para emissão em direto e a sua saída de áudio está inativa. Colocar este computador no ar em seu lugar?",
  "Enter a host and port, such as tcp://localhost:9000.": "Introduza um servidor e uma porta, como tcp://localhost:9000.",
  "Metadata": "Metadados",
  "Web GET request": "Pedido web GET",

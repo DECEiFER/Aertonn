@@ -12,7 +12,7 @@ namespace Playout.Library;
 public sealed record Studio(string Computer, DateTime SeenAt, bool OnAir, DateTime? Since, string Playing, string Version, bool? Streaming = null, string Warnings = "");
 
 /// <summary>The studios of a station, and the database's time when they were read (to tell how long ago each was seen).</summary>
-public sealed record StudioList(List<Studio> Studios, DateTime Now)
+public sealed record StudioList(List<Studio> Studios, DateTime Now, bool AudioDrained = false)
 {
     public Studio? OnAir => Studios.FirstOrDefault(s => s.OnAir);
 
@@ -107,7 +107,10 @@ public sealed partial class LibraryDb
             .Select(r => new Studio(r.Computer, ParseTime(r.SeenAt), r.OnAir != 0, r.Since == null ? null : ParseTime(r.Since), r.Playing, r.Version,
                 r.Streaming is { } on ? on != 0 : null, r.Warnings ?? ""))
             .ToList();
-        return new StudioList(rows, ParseTime(now));
+        // A selected studio can retain ownership for a normal restart even after it has drained its audio.
+        bool drained = _mySql && c.ExecuteScalar<int?>(
+            "SELECT needs_drain FROM studio_audio_guard WHERE station_id = @station", new { station }) != 1;
+        return new StudioList(rows, ParseTime(now), drained);
     }
 
     /// <summary>

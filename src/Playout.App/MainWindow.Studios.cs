@@ -163,10 +163,12 @@ public partial class MainWindow
     async Task AskTakeOnAir()
     {
         if (_role is not { } role) return;
-        if (role.Studios?.OnAir is not { } current || current.Computer == StudioRole.Me) return;
+        if (role.Studios is not { OnAir: { } current } studios || current.Computer == StudioRole.Me) return;
         string other = current.Computer;
-        if (!await Dialogs.Confirm(AskOver(), L.T("Take on air"),
-                L.F("{0} is on air. Put this computer on air instead? {0} goes standby and stops playing.", other), L.T("Take on air")))
+        string prompt = studios.AudioDrained
+            ? L.F("{0} is selected for Live and its audio is idle. Put this computer on air instead?", other)
+            : L.F("{0} is on air. Put this computer on air instead? {0} goes standby and stops playing.", other);
+        if (!await Dialogs.Confirm(AskOver(), L.T("Take on air"), prompt, L.T("Take on air")))
             return;
         try
         {
@@ -201,6 +203,11 @@ public partial class MainWindow
         if (list?.OnAir is not { } onAir)
         {
             StandbyText.Text = L.T("Checking which studio is on air…");
+            return;
+        }
+        if (list.AudioDrained)
+        {
+            StandbyText.Text = L.F("{0} is selected for Live and its audio is idle.", onAir.Computer);
             return;
         }
         double silent = list.Silent(onAir).TotalSeconds;
