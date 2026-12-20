@@ -1067,7 +1067,7 @@ public partial class MainWindow : Window, IShowsProblems
         if (later != null) WaveMain.LaterUpcoming = later;
     }
 
-    /// <summary>Talk-over countdown: time left in the intro, then (from the Outro marker) time left until Cue Out.</summary>
+    /// <summary>Talk-over countdown: time left in the intro, then from the Outro marker to the segue or stop.</summary>
     void UpdateCueBadge(PlayerStatus st, double end)
     {
         string? label = null;
@@ -1080,12 +1080,18 @@ public partial class MainWindow : Window, IShowsProblems
                 introNumber = intro.Number;
                 (label, left) = (WaveformView.IntroLabel(introNumber), intro.At - st.Position);
             }
-            else if (cues.Outro is { } outro && st.Position >= outro && st.Position < end) (label, left) = (L.T("OUTRO"), end - st.Position);
+            else if (cues.Outro is { } outro)
+            {
+                double stopAt = st.MixAt ?? end;
+                if (outro <= stopAt && st.Position >= outro)
+                    (label, left) = (L.T("OUTRO"), Math.Max(0, stopAt - st.Position));
+            }
         }
         CueBadge.IsVisible = label != null;
         if (label == null) return;
         CueLabel.Text = label;
-        CueTime.Text = Math.Ceiling(left).ToString("0");
+        // The next status update may already show a different track. Display zero within one display refresh.
+        CueTime.Text = (introNumber == 0 && left <= 0.05 ? 0 : Math.Ceiling(left)).ToString("0");
         CueBadge.Classes.Set("intro", introNumber == 1);
         CueBadge.Classes.Set("intro2", introNumber == 2);
         CueBadge.Classes.Set("intro3", introNumber == 3);

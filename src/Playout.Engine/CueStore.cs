@@ -200,6 +200,24 @@ public static class CueDetector
         return Math.Max(cueOut, (lastQuietPeak + 1) / wave.PointsPerSecond);
     }
 
+    static bool HasShortFade(Waveform wave, double mix, double cueOut)
+    {
+        if (mix >= cueOut - 0.5) return false;
+        int first = (int)Math.Round(mix * wave.PointsPerSecond);
+        int last = Math.Min(wave.Rms.Length, (int)Math.Round(cueOut * wave.PointsPerSecond));
+        int half = (last - first) / 2;
+        if (half <= 0) return false;
+
+        // Compare equal windows inside the audible tail. A quiet but flat bed after a cut is not a fade.
+        double early = 0, late = 0;
+        for (int i = 0; i < half; i++)
+        {
+            early += wave.Rms[first + i];
+            late += wave.Rms[last - half + i];
+        }
+        return early > 0 && late <= early * 0.75;
+    }
+
     static (int First, int Last) SoundRange(Waveform wave) =>
         (Array.FindIndex(wave.Peak, p => p >= SilencePeak), Array.FindLastIndex(wave.Peak, p => p >= SilencePeak));
 
@@ -230,9 +248,14 @@ public static class CueDetector
         double start = cueIn ?? 0;
         double? cueOut = found.CueOut is { } o && o < length - 0.1 && o - start > 20 ? o : null;
         double end = cueOut ?? length;
-        double? mix = found.Mix is { } m && m < end - 0.5 && m - start > 20 ? m : null;
+        bool keepFadeTail = KeepsFadeTail(thresholds, kind);
+        // For short jingles and IDs, require the quiet section to precede the normal silence cutoff.
+        // Silence after a hard ending and the extended portion of the tail cannot qualify it for a Mix marker.
+        double? mix = found.Mix is { } m && m < end - 0.5 &&
+            (m - start > 20 || keepFadeTail && m > start && found.CueOut is { } standardEnd && HasShortFade(w, m, standardEnd))
+            ? m : null;
         // Calculate Mix with the usual Cue Out. Extending the fade tail only changes when the outgoing track stops.
-        if (KeepsFadeTail(thresholds, kind) && found.CueOut is { } standardOut)
+        if (keepFadeTail && found.CueOut is { } standardOut)
         {
             double tailEnd = Math.Round(FadeTailEnd(w, standardOut), 2);
             if (tailEnd > standardOut)

@@ -343,6 +343,23 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     Check(CueDetector.Auto(hardWave, kind: TrackKind.Jingle) is { CueOut: 28, Mix: null } &&
         CueDetector.Auto(hardWave, thresholds: keepTail, kind: TrackKind.Jingle) is { CueOut: 30, Mix: null },
         "keeping the quiet fade tail does not create an automatic Mix marker on a hard ending");
+
+    float[] shortFade = [.. Enumerable.Repeat(0.5f, 20), 0.06f, 0.05f, 0.04f, 0.032f, 0.025f, 0.019f, 0.012f,
+        .. Enumerable.Repeat(0.005f, 5), .. Enumerable.Repeat(0f, 8)];
+    var shortWave = new Waveform(shortFade, shortFade, 10);
+    Check(CueDetector.Auto(shortWave, kind: TrackKind.Jingle).Mix == null &&
+        CueDetector.Auto(shortWave, thresholds: keepTail, kind: TrackKind.Music).Mix == null &&
+        CueDetector.Auto(shortWave, thresholds: keepTail, kind: TrackKind.Jingle) is { Mix: 2, CueOut: 3.2 } &&
+        CueDetector.Auto(shortWave, thresholds: keepTail, kind: TrackKind.StationId) is { Mix: 2, CueOut: 3.2 },
+        "short fades get a Mix marker only for jingles and station IDs with fade tails enabled");
+    float[] shortHardEnding = [.. Enumerable.Repeat(0.5f, 27), .. shortFade[27..]];
+    var shortHardWave = new Waveform(shortHardEnding, shortHardEnding, 10);
+    Check(CueDetector.Auto(shortHardWave, thresholds: keepTail, kind: TrackKind.Jingle) is { Mix: null, CueOut: 3.2 },
+        "a quiet tail below normal Cue Out and trailing silence cannot create a Mix marker for a short hard ending");
+    float[] flatTail = [.. shortFade[..20], .. Enumerable.Repeat(0.02f, 7), .. shortFade[27..]];
+    var flatWave = new Waveform(flatTail, flatTail, 10);
+    Check(CueDetector.Auto(flatWave, thresholds: keepTail, kind: TrackKind.StationId).Mix == null,
+        "a flat quiet section does not qualify as a short fade");
 }
 {
     var row = new PlaylistRow(new Track(Guid.NewGuid(), songs[0], "", "Intro check", 80));
@@ -1348,6 +1365,21 @@ Console.WriteLine("The on-air program (a library of its own)");
         Check(noAudio.FindControl<TextBlock>("Clock")!.Text?.StartsWith("Studio ") == true &&
             noAudio.FindControl<TextBlock>("DateText")!.Text?.StartsWith(StationTime.Now.ToString(shortPattern, system)) == true,
             "Broadcast loads and shows the saved clock and date formats even without audio");
+
+        var cueTime = noAudio.FindControl<TextBlock>("CueTime")!;
+        var updateCueBadge = typeof(MainWindow).GetMethod("UpdateCueBadge",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var outroTrack = new Track(Guid.NewGuid(), songs[0], "", "Outro check", 40, Cues: new CuePoints(Outro: 30, Mix: 35, CueOut: 38));
+        var status = new PlayerStatus(PlayerState.Playing, outroTrack, 32, 40, 0, 0, StreamState.Off, null, 0, MixAt: 35, PlaybackEnd: 38);
+        updateCueBadge.Invoke(noAudio, [status, status.EffectiveEnd]);
+        bool countsToMix = cueTime.Text == "3";
+        updateCueBadge.Invoke(noAudio, [status with { Position = 34.97 }, status.EffectiveEnd]);
+        Check(countsToMix && cueTime.Text == "0", "the Outro badge counts down to the armed Mix point");
+        var terminal = status with { MixAt = null, PlaybackEnd = 40, Position = 36 };
+        updateCueBadge.Invoke(noAudio, [terminal, terminal.EffectiveEnd]);
+        bool countsToEnd = cueTime.Text == "4";
+        updateCueBadge.Invoke(noAudio, [terminal with { Position = 39.97 }, terminal.EffectiveEnd]);
+        Check(countsToEnd && cueTime.Text == "0", "without a segue the Outro badge counts down to the actual stop");
 
         var library = noAudio.FindControl<TrackLibraryView>("Tracks")!;
         noAudio.FindControl<ToggleButton>("LibraryTab")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
