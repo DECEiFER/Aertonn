@@ -515,7 +515,7 @@ public partial class DailyPlaylistsView : UserControl
             return;
         }
         var kind = (await Task.Run(() => db.GetByPath(path)))?.FileType ?? TrackClassifier.Classify(path);
-        var editor = new CueEditorWindow(Host(db, deck, _ => kind), path, title, await Task.Run(db.GetCueThresholds));
+        var editor = new CueEditorWindow(Host(db, deck, _ => kind), path, title, await Task.Run(db.GetCueThresholds), kind: kind);
         await editor.ShowDialog(owner);
         if (editor.Saved)
         {
@@ -550,9 +550,16 @@ public partial class DailyPlaylistsView : UserControl
     async Task AutoCue(IReadOnlyList<string> paths)
     {
         if (_db is not { } db || Owner is not { } owner) return;
-        var save = CueSaver(db, path => db.GetByPath(path)?.FileType ?? TrackClassifier.Classify(path));
-        var window = new AutoCueWindow(paths, path => db.GetCues(path, includeAuto: true), save,
-            thresholds: await Task.Run(db.GetCueThresholds));
+        TrackKind KindOf(string path) => db.GetByPath(path)?.FileType ?? TrackClassifier.Classify(path);
+        var window = new AutoCueWindow(paths, path => db.GetCues(path, includeAuto: true), CueSaver(db, KindOf),
+            thresholds: await Task.Run(db.GetCueThresholds),
+            saveCueGroups: (path, cues, ordinary, intro) => Task.Run(() =>
+            {
+                if (!db.SetCueGroups(path, cues, ordinary, intro)) return false;
+                double length = FileLength(db, path);
+                if (length > 0) new PlanStore(db).UpdateSeconds(path, Plays(db.GetCues(path), length, KindOf(path)), Hour(StationTime.Now));
+                return true;
+            }), getKind: KindOf);
         await window.ShowDialog(owner);
         if (window.Saved == 0) return;
         StatusText.Text = L.T("Cue points saved. The playout takes them within a minute.");

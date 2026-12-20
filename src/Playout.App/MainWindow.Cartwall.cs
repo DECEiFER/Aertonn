@@ -75,9 +75,9 @@ public partial class MainWindow
             var icon = new PathIcon { Width = 14, Height = 14, Margin = new Thickness(0, 2, 6, 0), VerticalAlignment = VerticalAlignment.Top };
             DockPanel.SetDock(icon, Dock.Left);
             var time = new TextBlock { FontSize = 16, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis,
-                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+                HorizontalAlignment = HorizontalAlignment.Right };
             time.Classes.Add("digits");
-            var number = new TextBlock { Text = (i + 1).ToString(), FontSize = 11, Opacity = 0.65, VerticalAlignment = VerticalAlignment.Center };
+            var number = new TextBlock { Text = (i + 1).ToString(), FontSize = 11, Opacity = 0.65, VerticalAlignment = VerticalAlignment.Bottom };
             var marker = new TextBlock { FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis };
             var markerBadge = new Border
             {
@@ -92,7 +92,9 @@ public partial class MainWindow
             Grid.SetColumnSpan(markerBadge, 2);
             Grid.SetRow(markerBadge, 1);
             Grid.SetRow(number, 2);
-            var timeDisplay = new Viewbox { Child = time, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Right };
+            // The content inset (6 px) and the cart button's 3 px margin put the timer on the tools' 9 px inset.
+            var timeDisplay = new Viewbox { Child = time, StretchDirection = StretchDirection.DownOnly,
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
             Grid.SetRow(timeDisplay, 2);
             Grid.SetColumn(timeDisplay, 1);
             content.Children.Add(title);
@@ -404,7 +406,6 @@ public partial class MainWindow
         slot.Color.Background = CartLook.Brush(item.Color);
         slot.Button.Classes.Set("empty", item.Path == null);
         slot.Button.Classes.Set("colored", item.Color != null);
-        ToolTip.SetTip(slot.Button, item.Marker is { Length: > 0 } label && item.Path != null ? $"{label}\n{item.Path}" : item.Path);
         if (_cartPreviewKey is { } preview && preview.Page == _page.Name && preview.Index == index && preview.Path != item.Path)
             StopCartCue();
         if (slot.Path != item.Path) _ = ShowCartWaveform(slot, item.Path);

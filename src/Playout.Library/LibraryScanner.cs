@@ -273,7 +273,8 @@ public static class LibraryScanner
         CuePoints? cues;
         try
         {
-            cues = AudioProbe.AnalyzeCuePoints(file.Disk, file.Size, thresholds);
+            var kind = thresholds?.JinglesKeepFadeTail == true ? db.GetByPath(file.Path)?.FileType : null;
+            cues = AudioProbe.AnalyzeCuePoints(file.Disk, file.Size, thresholds, kind);
             var source = new FileInfo(file.Disk);
             if (!source.Exists || source.Length != file.Size || Modified(source) != file.Modified) return;
         }

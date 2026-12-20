@@ -327,6 +327,24 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
         "rewriting a cart at the same path and file size invalidates its cached waveform and trim");
 }
 {
+    float[] levels = [.. Enumerable.Repeat(0.5f, 260), .. Enumerable.Repeat(0.02f, 20),
+        .. Enumerable.Repeat(0.005f, 20), .. Enumerable.Repeat(0.0001f, 20)];
+    var wave = new Waveform(levels, levels, 10);
+    var keepTail = new CueThresholds { JinglesKeepFadeTail = true };
+    Check(CueDetector.Detect(wave, CuePoints.None, kind: TrackKind.Jingle).CueOut == 28 &&
+        CueDetector.Detect(wave, CuePoints.None, keepTail, TrackKind.Music).CueOut == 28 &&
+        CueDetector.Detect(wave, CuePoints.None, keepTail, TrackKind.Jingle) is { CueOut: 30, Mix: 26 } &&
+        CueDetector.Detect(wave, CuePoints.None, keepTail, TrackKind.StationId).CueOut == 30 &&
+        CueDetector.Auto(wave, kind: TrackKind.StationId) is { CueOut: 28, Mix: 26 } &&
+        CueDetector.Auto(wave, thresholds: keepTail, kind: TrackKind.StationId) is { CueOut: 30, Mix: 26 } &&
+        CueDetector.CartBounds(wave).End == 28, "jingle and station ID Auto-Cue can keep the audible tail without changing Mix or cart trim");
+    float[] hardEnding = [.. Enumerable.Repeat(0.5f, 280), .. levels[280..]];
+    var hardWave = new Waveform(hardEnding, hardEnding, 10);
+    Check(CueDetector.Auto(hardWave, kind: TrackKind.Jingle) is { CueOut: 28, Mix: null } &&
+        CueDetector.Auto(hardWave, thresholds: keepTail, kind: TrackKind.Jingle) is { CueOut: 30, Mix: null },
+        "keeping the quiet fade tail does not create an automatic Mix marker on a hard ending");
+}
+{
     var row = new PlaylistRow(new Track(Guid.NewGuid(), songs[0], "", "Intro check", 80));
     bool changed = false;
     row.PropertyChanged += (_, e) => changed |= e.PropertyName == nameof(PlaylistRow.Intro);
@@ -405,6 +423,14 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     Check(!db.TrySetMissingCues(SharedPaths.ToLibrary(bulk), new CuePoints(Intro: 5)) &&
         db.TrySetMissingCues(SharedPaths.ToLibrary(pending), new CuePoints(Intro: 5)),
         "a no-overwrite cue batch keeps existing automatic cues and can fill missing ones");
+    string cuePath = SharedPaths.ToLibrary(single);
+    db.SetCues(cuePath, saved with { Intro = 4, Intro2 = 9, Intro3 = 13, Outro = 18 });
+    Check(db.SetCueGroups(cuePath, new CuePoints(CueIn: 1, Mix: 20), ordinary: true, intro: false) &&
+        db.GetCues(cuePath) is { CueIn: 1, Mix: 20, CueOut: null, Intro: 4, Intro2: 9, Intro3: 13, Outro: null },
+        "overwriting regular cues leaves all Intro markers untouched");
+    Check(db.SetCueGroups(cuePath, new CuePoints(Intro: 6), ordinary: false, intro: true) &&
+        db.GetCues(cuePath) is { CueIn: 1, Mix: 20, CueOut: null, Intro: 6, Intro2: null, Intro3: null },
+        "overwriting Intro markers leaves the regular cues untouched");
     var now = DateTime.UtcNow;
     db.RecordPlay(path, "Artist", "Uncounted playback", now, "playlist", countsForRotation: false);
     Check(db.LastPlayFile()?.Path == path && db.PlaysSince(now.AddMinutes(-1)).Count == 1 &&
@@ -1238,6 +1264,11 @@ Console.WriteLine("The on-air program (a library of its own)");
     settings.FillEnabled = false;
     settings.WasStandby = true; // even so: a library of its own is never standby
     settings.Mode = AutomationMode.Auto;
+    settings.Crossfade = 5;
+    settings.PlaylistItems = [];
+    settings.OnAirIndex = -1;
+    settings.WasPlaying = false;
+    settings.RetainedPlayedTracks = null; // previous hour, including the recent history used by the export check
     settings.Save();
     {
         var onlineLibrary = settings.Library;
@@ -1345,6 +1376,13 @@ Console.WriteLine("The on-air program (a library of its own)");
     {
         var showDb = LibraryDb.Open(settings.Library);
         LibraryScanner.Scan(showDb, [media]); // songs in the library tab
+        var stationStore = new StationStore(showDb);
+        var (station, stationVersion) = stationStore.Load();
+        if (station is { Crossfade: not 5 })
+        {
+            station.Crossfade = 5;
+            stationStore.Save(station, stationVersion, "checks");
+        }
         var showData = new ScheduleData { Shows = { new LiveShow { Name = "Manhãs", Presenter = "Rita", Minutes = 60, Notes = "Guest at 10:30",
             Slots = [new WeekTime { Day = showStart.DayOfWeek, Time = showStart.ToString("HH:mm:ss") }] } } };
         // An automated one some other time (it only names that part of the day).
@@ -1409,16 +1447,25 @@ Console.WriteLine("The on-air program (a library of its own)");
         var rows = win.FindControl<ListBox>("Playlist")!;
         string[] previewTracks = Audio.Make(Path.Combine(work, "waveform-preview"), 3, seconds: 24);
         string longTrack = previewTracks[0];
+        engine.Stop();
+        engine.Clear();
         engine.AddFiles(previewTracks);
         WaitUi(() => rows.Items.OfType<PlaylistRow>().Any(r => r.Track.Path == longTrack), 5);
         var current = rows.Items.OfType<PlaylistRow>().First(r => r.Track.Path == longTrack);
         var estimateStarts = typeof(MainWindow).GetMethod("UpdateStartTimes",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-        Check(WaitUi(() =>
+        string[] actualEta = [];
+        bool etaReady = WaitUi(() =>
         {
-            estimateStarts.Invoke(win, [engine.GetStatus()]);
-            return rows.Items.OfType<PlaylistRow>().Take(3).Select(r => r.Eta).SequenceEqual(["+00:00", "+00:19", "+00:38"]);
-        }, 3), "while stopped the ETA starts from the next row and subtracts each configured crossfade");
+            var status = engine.GetStatus();
+            estimateStarts.Invoke(win, [status]);
+            var queue = rows.Items.OfType<PlaylistRow>().Where(r => !r.IsPreview).ToArray();
+            actualEta = queue.Select(r => r.Eta).ToArray();
+            return status.State == PlayerState.Stopped && queue.Select(r => r.Track.Path).SequenceEqual(previewTracks)
+                && actualEta.SequenceEqual(["+00:00", "+00:19", "+00:38"]);
+        }, 3);
+        Check(etaReady, "while stopped the ETA starts from the next row and subtracts each configured crossfade"
+            + $" (state {engine.State}, crossfade {engine.CrossfadeSeconds:0.##} s, ETA [{string.Join(", ", actualEta)}])");
         liveSettings.Screen.BlendWaveforms = true;
         rows.SelectedItem = rows.Items.OfType<PlaylistRow>().Last(r => r.Track.Path == previewTracks[2]);
         win.FindControl<Button>("PlayButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -1537,16 +1584,19 @@ Console.WriteLine("The on-air program (a library of its own)");
         var (station, version) = pro.Load();
         var cartTile = (Panel)win.FindControl<Avalonia.Controls.Primitives.UniformGrid>("Cartwall")!.Children[0];
         var tile = cartTile.Children.OfType<Button>().Single();
+        bool HasLabel(Button button, string name) =>
+            button.GetLogicalDescendants().OfType<TextBlock>().Any(label => label.Text == name);
+        string title = Path.GetFileNameWithoutExtension(songs[1]);
         station ??= StationSettings.From(settings);
         AppSettings carts = new();
         station.ApplyTo(carts);
         station.Cartwalls = carts.Cartwalls;
         station.Cartwalls[0].Carts[0].Path = songs[1];
         version = pro.Save(station, version, "Pro checks");
-        Check(WaitUi(() => Equals(ToolTip.GetTip(tile), songs[1]), 4), "a cart saved by Pro appears in Broadcast before its next recovery check");
+        Check(WaitUi(() => HasLabel(tile, title), 4), "a cart saved by Pro appears in Broadcast before its next recovery check");
         station.Cartwalls[0].Carts[0].Path = null;
         pro.Save(station, version, "Pro checks");
-        Check(WaitUi(() => ToolTip.GetTip(tile) == null, 4), "a cart cleared by Pro disappears in Broadcast before its next recovery check");
+        Check(WaitUi(() => tile.Classes.Contains("empty"), 4), "a cart cleared by Pro disappears in Broadcast before its next recovery check");
         var db = pro.Db;
         var schedule = new ScheduleStore(db);
         var (data, scheduleVersion) = schedule.Load();
@@ -1559,12 +1609,14 @@ Console.WriteLine("The on-air program (a library of its own)");
         win.LogIn(new SintonizaUser { Name = "Cart check", Permissions = [Permission.OnAir] });
         var pageField = typeof(MainWindow).GetField("_page", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
         var dropped = win.SetCartFile((CartwallPage)pageField.GetValue(win)!, 0, songs[1]);
-        Check(WaitUi(() => dropped.IsCompletedSuccessfully && Equals(ToolTip.GetTip(tile), songs[1]) &&
-            ProTile() is { } proTile && Equals(ToolTip.GetTip(proTile), songs[1]), 5),
+        Check(WaitUi(() => dropped.IsCompletedSuccessfully && HasLabel(tile, title) &&
+            ProTile() is { } proTile && HasLabel(proTile, title), 5),
             "a Broadcast cart assignment updates the open Pro editor before its recovery check");
+        Check(ToolTip.GetTip(tile) == null && ProTile() is { } assignedTile && ToolTip.GetTip(assignedTile) == null,
+            "assigned carts do not open a file path tooltip in Broadcast or Production");
         var wall = (CartwallPage)pageField.GetValue(win)!;
         var marker = win.SetCartMarker(wall, 0, songs[1], null, "Caller Sam");
-        Check(WaitUi(() => marker.IsCompletedSuccessfully && (ToolTip.GetTip(tile) as string)?.StartsWith("Caller Sam\n") == true &&
+        Check(WaitUi(() => marker.IsCompletedSuccessfully && HasLabel(tile, "Caller Sam") &&
             pro.Load().Settings?.Cartwalls.FirstOrDefault(p => p.Name == wall.Name)?.Carts[0].Marker == "Caller Sam" &&
             ProTile()?.GetLogicalDescendants().OfType<TextBlock>().Any(label => label.Text == "Caller Sam") == true, 5),
             "a Broadcast cart marker persists and appears in the open Production cartwall editor");
@@ -1583,7 +1635,7 @@ Console.WriteLine("The on-air program (a library of its own)");
         typeof(MainWindow).GetMethod("FillCartMenu", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
             .Invoke(win, [menu, 0]);
         menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Clear")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        Check(started && WaitUi(() => ToolTip.GetTip(tile) == null &&
+        Check(started && WaitUi(() => tile.Classes.Contains("empty") &&
             !playing.ContainsKey((wall.Name, 0, songs[1])) && engine.CartProgress(cart) == null, 3) &&
             pro.Load().Settings?.Cartwalls.FirstOrDefault(p => p.Name == wall.Name)?.Carts[0].Marker == null,
             "clearing an on-air cart in Broadcast stops that cart");
@@ -1591,11 +1643,18 @@ Console.WriteLine("The on-air program (a library of its own)");
     }
     {
         var rows = win.FindControl<ListBox>("Playlist")!;
+        engine.Stop();
         engine.Clear();
-        engine.AddFiles([songs[0], songs[1], songs[2]]);
+        // Resume marks the saved position as played. The original play time is carried in the saved item.
+        engine.AddItems([new ScheduledItem(songs[0], PlayedAt: DateTime.UtcNow.AddSeconds(-5)),
+            new ScheduledItem(songs[1]), new ScheduledItem(songs[2])]);
         var marked = engine.Resume(0, play: false);
-        if (WaitUi(() => marked.IsCompletedSuccessfully && rows.Items.OfType<PlaylistRow>().Any(r => r.Track.Path == songs[0] && r.IsPlayed) &&
-            rows.Items.OfType<PlaylistRow>().Any(r => r.Track.Path == songs[1]), 5))
+        if (WaitUi(() =>
+        {
+            var queue = rows.Items.OfType<PlaylistRow>().Where(r => !r.IsPreview).ToArray();
+            return marked.IsCompletedSuccessfully && queue.Select(r => r.Track.Path).SequenceEqual(songs.Take(3))
+                && queue[0] is { IsPlayed: true, Track.PlayedAt: not null } && queue.Skip(1).All(r => !r.IsPlayed);
+        }, 5))
         {
             string path = Path.Combine(work, "after-removal.m3u8");
             File.WriteAllLines(path, ["#EXTM3U", songs[0], songs[1]]);

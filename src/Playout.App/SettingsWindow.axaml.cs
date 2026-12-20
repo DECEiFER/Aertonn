@@ -285,6 +285,7 @@ public partial class SettingsWindow : PageWindow
         AutoCueBox.IsChecked = settings.AutoCue;
         var thresholds = settings.CueThresholds?.Normalize() ?? new();
         DetectIntroBox.IsChecked = thresholds.DetectIntro;
+        JinglesKeepFadeTailBox.IsChecked = thresholds.JinglesKeepFadeTail;
         MixThresholdBox.Value = (decimal)thresholds.MixPercent;
         CueOutThresholdBox.Value = (decimal)thresholds.CueOutDbfs;
         _colors = new PlaylistColors
@@ -1140,6 +1141,7 @@ public partial class SettingsWindow : PageWindow
         _settings.CueThresholds = new CueThresholds
         {
             DetectIntro = DetectIntroBox.IsChecked == true,
+            JinglesKeepFadeTail = JinglesKeepFadeTailBox.IsChecked == true,
             MixPercent = (double)(MixThresholdBox.Value ?? (decimal)CueThresholds.DefaultMixPercent),
             CueOutDbfs = (double)(CueOutThresholdBox.Value ?? (decimal)CueThresholds.DefaultCueOutDbfs),
         }.Normalize();

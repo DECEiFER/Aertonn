@@ -16,8 +16,10 @@ public sealed class AutoCueWindow : Window
     readonly Func<string, CuePoints> _getCues;
     readonly Func<string, CuePoints, Task> _saveCues;
     readonly Func<string, CuePoints, Task<bool>>? _saveMissingCues;
+    readonly Func<string, CuePoints, bool, bool, Task<bool>>? _saveCueGroups;
+    readonly Func<string, TrackKind>? _getKind;
     readonly CueThresholds? _thresholds;
-    readonly CheckBox _replace;
+    readonly CheckBox _replaceOrdinary, _replaceIntro;
     readonly ProgressBar _progress;
     readonly TextBlock _status;
     readonly Button _start, _close;
@@ -31,12 +33,15 @@ public sealed class AutoCueWindow : Window
     /// <param name="getCues">A file's cue points now (empty if none).</param>
     /// <param name="saveCues">Saves a file's cue points as set by hand (from any thread).</param>
     public AutoCueWindow(IReadOnlyList<string> paths, Func<string, CuePoints> getCues, Func<string, CuePoints, Task> saveCues,
-        Func<string, CuePoints, Task<bool>>? saveMissingCues = null, CueThresholds? thresholds = null)
+        Func<string, CuePoints, Task<bool>>? saveMissingCues = null, CueThresholds? thresholds = null,
+        Func<string, CuePoints, bool, bool, Task<bool>>? saveCueGroups = null, Func<string, TrackKind>? getKind = null)
     {
         _paths = paths;
         _getCues = getCues;
         _saveCues = saveCues;
         _saveMissingCues = saveMissingCues;
+        _saveCueGroups = saveCueGroups;
+        _getKind = getKind;
         _thresholds = thresholds;
         Title = paths.Count == 1 ? L.T("Auto cue points") : L.F("Auto cue points — {0} songs", paths.Count);
         Width = 480;
@@ -44,7 +49,12 @@ public sealed class AutoCueWindow : Window
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        _replace = new CheckBox { Content = L.T("Overwrite existing cue points") };
+        _replaceOrdinary = new CheckBox { Content = L.T("Overwrite Cue In, Mix and Cue Out, and clear Outro") };
+        _replaceIntro = new CheckBox
+        {
+            Content = L.T("Recalculate Intro 1 and clear Intro 2 and Intro 3"),
+            IsVisible = _thresholds?.DetectIntro != false,
+        };
         _progress = new ProgressBar { Minimum = 0, Maximum = paths.Count, Height = 6, IsVisible = false };
         _status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12 };
         _start = new Button { Content = L.T("Make cue points"), IsDefault = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
@@ -82,12 +92,10 @@ public sealed class AutoCueWindow : Window
                     },
                     new TextBlock
                     {
-                        Text = _thresholds?.DetectIntro == false
-                            ? L.T("Keeps existing cue points by default. Overwriting recalculates Cue In, Mix and Cue Out, keeps Intro markers, and clears Outro. Results are saved for every studio.")
-                            : L.T("Keeps existing cue points by default. Overwriting recalculates Cue In, Intro 1, Mix and Cue Out and clears any other markers. Results are saved for every studio."),
+                        Text = L.T("By default, only files without cue points are analyzed. Choose which existing markers to overwrite. Results are saved for every studio."),
                         TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Muted(),
                     },
-                    _replace,
+                    new StackPanel { Children = { _replaceOrdinary, _replaceIntro } },
                     _progress,
                     _status,
                     new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { _close, _start } },
@@ -102,7 +110,7 @@ public sealed class AutoCueWindow : Window
     {
         _running = true;
         _stop = false;
-        _start.IsEnabled = _replace.IsEnabled = false;
+        _start.IsEnabled = _replaceOrdinary.IsEnabled = _replaceIntro.IsEnabled = false;
         _close.Content = L.T("Stop");
         _progress.IsVisible = true;
         _next = _done = _kept = _nothing = Saved = 0;
@@ -120,7 +128,7 @@ public sealed class AutoCueWindow : Window
         }
         _close.Content = L.T("Close");
         _start.Content = L.T("Make them again");
-        _start.IsEnabled = _replace.IsEnabled = true;
+        _start.IsEnabled = _replaceOrdinary.IsEnabled = _replaceIntro.IsEnabled = true;
         ShowSummary();
     }
 
@@ -133,7 +141,7 @@ public sealed class AutoCueWindow : Window
             _status.Text = L.F("{0} of {1}: {2}", _next, _paths.Count, Path.GetFileName(path));
             try
             {
-                switch (await One(path, _replace.IsChecked == true))
+                switch (await One(path, _replaceOrdinary.IsChecked == true, _replaceIntro.IsVisible && _replaceIntro.IsChecked == true))
                 {
                     case Outcome.Saved: Saved++; break;
                     case Outcome.Kept: _kept++; break;
@@ -151,28 +159,39 @@ public sealed class AutoCueWindow : Window
 
     enum Outcome { Saved, Kept, Nothing }
 
-    async Task<Outcome> One(string path, bool replace)
+    async Task<Outcome> One(string path, bool replaceOrdinary, bool replaceIntro)
     {
         var current = await Task.Run(() => _getCues(path));
-        if (!replace && current.HasValues) return Outcome.Kept;
+        bool existing = current.HasValues;
+        if (existing && !replaceOrdinary && !replaceIntro) return Outcome.Kept;
         if (!SharedPaths.FileExists(path)) throw new FileNotFoundException(L.T("The file isn't there"));
-        var load = Task.Run(() => AudioProbe.AnalyzeCuePoints(path, thresholds: _thresholds));
+        var thresholds = existing && !replaceIntro
+            ? (_thresholds ?? new CueThresholds()) with { DetectIntro = false }
+            : _thresholds;
+        var load = Task.Run(() => AudioProbe.AnalyzeCuePoints(path, thresholds: thresholds,
+            kind: thresholds?.JinglesKeepFadeTail == true ? _getKind?.Invoke(path) : null,
+            introBounds: existing && !replaceOrdinary ? current : null));
         // A file on a share that doesn't answer: passed over after a minute.
         bool read = await Task.WhenAny(load, Task.Delay(TimeSpan.FromMinutes(1))) == load;
         if (!read) throw new TimeoutException(L.T("The file couldn't be read within a minute"));
         if (await load is not { } found) throw new InvalidOperationException(L.T("Its sound couldn't be read"));
         var cues = found with { Auto = false, FileSize = null };
-        if (replace && _thresholds?.DetectIntro == false)
+        if (existing)
         {
             current = await Task.Run(() => _getCues(path));
-            cues = cues with { Intro = current.Intro, Intro2 = current.Intro2, Intro3 = current.Intro3 };
+            if (!replaceIntro)
+                cues = cues with { Intro = current.Intro, Intro2 = current.Intro2, Intro3 = current.Intro3 };
+            if (!replaceOrdinary)
+                cues = cues with { CueIn = current.CueIn, Mix = current.Mix, CueOut = current.CueOut, Outro = current.Outro };
         }
         if (cues == current || (!cues.HasValues && !current.HasValues)) return Outcome.Nothing;
-        if (!replace)
+        if (!existing)
         {
             if (_saveMissingCues != null) return await _saveMissingCues(path, cues) ? Outcome.Saved : Outcome.Kept;
             if ((await Task.Run(() => _getCues(path))).HasValues) return Outcome.Kept;
         }
+        else if (_saveCueGroups != null)
+            return await _saveCueGroups(path, cues, replaceOrdinary, replaceIntro) ? Outcome.Saved : Outcome.Kept;
         await _saveCues(path, cues);
         return Outcome.Saved;
     }

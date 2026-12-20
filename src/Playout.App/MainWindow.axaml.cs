@@ -2089,7 +2089,7 @@ public partial class MainWindow : Window, IShowsProblems
             await new CueEditorWindow(SegueHost.For(engine, offAir: endingSeconds != null), path, title, _settings.CueThresholds,
                 playOnOpen: fromPlaylist && _settings.PlayPlaylistCueEditorOnOpen,
                 savePlayOnOpen: fromPlaylist ? enabled => { _settings.PlayPlaylistCueEditorOnOpen = enabled; _settings.Save(); } : null,
-                endingSeconds: endingSeconds, display: _settings.Screen).ShowDialog(this);
+                endingSeconds: endingSeconds, display: _settings.Screen, kind: engine.FileType(path)).ShowDialog(this);
         }
         finally
         {
@@ -2108,7 +2108,7 @@ public partial class MainWindow : Window, IShowsProblems
             // The library's first: another studio's cue points set by hand may not have reached this computer yet.
             CuePoints Current(string path) => _library.Db?.GetCues(path, includeAuto: true) is { IsEmpty: false } shared ? shared : engine.GetCues(path);
             await new AutoCueWindow(paths, Current, (path, cues) => { engine.SetCues(path, cues); return Task.CompletedTask; },
-                thresholds: _settings.CueThresholds).ShowDialog(this);
+                thresholds: _settings.CueThresholds, getKind: engine.FileType).ShowDialog(this);
         }
         finally
         {

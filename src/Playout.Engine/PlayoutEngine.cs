@@ -787,7 +787,8 @@ public sealed class PlayoutEngine : IDisposable
         _autoCueing = path;
         // The waveform and vocal detector run off the playout thread. The file's size ties the cues to this version.
         var thresholds = _cueThresholds;
-        var load = Task.Run(() => AudioProbe.AnalyzeCuePoints(path, FileSize(path), thresholds));
+        var kind = FileType(path);
+        var load = Task.Run(() => AudioProbe.AnalyzeCuePoints(path, FileSize(path), thresholds, kind));
         _autoCueLoad = load;
         load.ContinueWith(_ => Post(AutoCueNext), TaskScheduler.Default); // also after it ran out of time
         // A file on a share that doesn't answer: passed over after a minute, so the others still get theirs.

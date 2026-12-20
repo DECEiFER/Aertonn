@@ -142,6 +142,7 @@
                                    Text="Imports and files opened from playlists are analyzed automatically. With Auto cue on, upcoming songs without cues are also analyzed, and playout uses generated cues. Cue points set by hand take precedence." />
                         <CheckBox x:Name="DetectIntroBox" Margin="0,8,0,0" Content="Detect Intro 1 during Auto-Cue" />
                         <TextBlock Classes="note" Text="Applies to imports, batch Auto-Cue, and the cue editor. Intro 1 is added only when a vocal is detected confidently." />
+                        <CheckBox x:Name="JinglesKeepFadeTailBox" Margin="0,8,0,0" Content="Keep the quiet fade tail on jingles and station IDs during Auto-Cue" />
                         <Grid ColumnDefinitions="Auto,128" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="6" Margin="0,8,0,0">
                             <Label Target="{Binding #MixThresholdBox}" Content="Mix threshold (% of median RMS)" VerticalAlignment="Center" />
                             <NumericUpDown Grid.Column="1" x:Name="MixThresholdBox" Minimum="1" Maximum="100" Increment="1" FormatString="0.##" />

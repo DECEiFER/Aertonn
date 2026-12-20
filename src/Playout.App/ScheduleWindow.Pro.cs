@@ -671,21 +671,21 @@ public partial class ScheduleWindow
         _tagsOpen = true;
         try
         {
-            Task<bool> Save(string file, CuePoints edited, bool overwrite) => Task.Run(() =>
+            Task<bool> Save(string file, CuePoints cues, bool ordinary, bool intro) => Task.Run(() =>
             {
-                var cues = edited with { Auto = false, FileSize = null };
-                bool saved = overwrite ? db.SetCues(file, cues) : db.TrySetMissingCues(file, cues);
+                bool saved = ordinary || intro ? db.SetCueGroups(file, cues, ordinary, intro) : db.TrySetMissingCues(file, cues);
                 if (!saved) return false;
                 var track = db.GetByPath(file);
                 double length = track?.Duration is > 0 and var d ? d : AudioProbe.Duration(file) ?? 0;
-                if (length > 0) new PlanStore(db).UpdateSeconds(file, DailyPlaylistsView.Plays(cues, length,
+                if (length > 0) new PlanStore(db).UpdateSeconds(file, DailyPlaylistsView.Plays(db.GetCues(file), length,
                     Crossfade(track?.FileType ?? TrackClassifier.Classify(file))), StationTime.Now.Date.AddHours(StationTime.Now.Hour));
                 return true;
             });
             var window = new AutoCueWindow(paths, path => db.GetCues(path, includeAuto: true),
-                (file, edited) => Save(file, edited, overwrite: true),
-                (file, edited) => Save(file, edited, overwrite: false),
-                thresholds: await Task.Run(db.GetCueThresholds));
+                (file, edited) => Save(file, edited, ordinary: true, intro: true),
+                (file, edited) => Save(file, edited, ordinary: false, intro: false),
+                thresholds: await Task.Run(db.GetCueThresholds), saveCueGroups: Save,
+                getKind: file => db.GetByPath(file)?.FileType ?? TrackClassifier.Classify(file));
             await window.ShowDialog(this);
             if (window.Saved > 0)
             {
@@ -743,7 +743,7 @@ public partial class ScheduleWindow
         try
         {
             var title = SongsView.SelectedSong is { } s && s.Path == path ? s.Title : Path.GetFileNameWithoutExtension(path);
-            var editor = new CueEditorWindow(host, path, title, await Task.Run(db.GetCueThresholds));
+            var editor = new CueEditorWindow(host, path, title, await Task.Run(db.GetCueThresholds), kind: kind);
             await editor.ShowDialog(this);
             if (editor.Saved)
             {

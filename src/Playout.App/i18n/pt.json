@@ -78,8 +78,9 @@
  "Cue Out threshold (dBFS peak)": "Limiar de Cue Out (pico em dBFS)",
  "Defaults: Mix 18%, Cue Out −40 dBFS. These thresholds apply when cues are generated or recalculated.": "Valores predefinidos: Mix a 18%, Cue Out a −40 dBFS. Estes limiares aplicam-se ao gerar ou recalcular os pontos de cue.",
  "Auto cue entire library…": "Analisar pontos de cue de toda a biblioteca…",
- "Overwrite existing cue points": "Substituir os pontos de cue existentes",
- "Keeps existing cue points by default. Overwriting recalculates Cue In, Intro 1, Mix and Cue Out and clears any other markers. Results are saved for every studio.": "Por predefinição, os pontos de cue existentes são mantidos. A substituição recalcula Cue In, Intro 1, Mix e Cue Out e apaga os outros marcadores. Os resultados são guardados para todos os estúdios.",
+ "Overwrite Cue In, Mix and Cue Out, and clear Outro": "Substituir Cue In, Mix e Cue Out e apagar o Outro",
+ "Recalculate Intro 1 and clear Intro 2 and Intro 3": "Recalcular Intro 1 e apagar Intro 2 e Intro 3",
+ "By default, only files without cue points are analyzed. Choose which existing markers to overwrite. Results are saved for every studio.": "Por predefinição, só são analisados os ficheiros sem pontos de cue. Escolha os marcadores existentes a substituir. Os resultados são guardados para todos os estúdios.",
  "Analyzing cue points: {0:N0} of {1:N0}": "A analisar pontos de cue: {0:N0} de {1:N0}",
  "Intro 1": "Introdução 1",
  "Intro 2": "Introdução 2",
@@ -3143,5 +3144,5 @@
  "Imports and files opened from playlists are analyzed automatically. With Auto cue on, upcoming songs without cues are also analyzed, and playout uses generated cues. Cue points set by hand take precedence.": "Os ficheiros importados ou abertos a partir de playlists são analisados automaticamente. Com o auto cue ativo, as próximas músicas sem pontos de cue também são analisadas e a emissão utiliza os pontos gerados. Os pontos de cue definidos manualmente têm prioridade.",
  "Detect Intro 1 during Auto-Cue": "Detetar o Intro 1 durante o auto cue",
  "Applies to imports, batch Auto-Cue, and the cue editor. Intro 1 is added only when a vocal is detected confidently.": "Aplica-se às importações, ao auto cue em lote e ao editor de pontos de cue. O Intro 1 só é adicionado quando é detetada uma voz com confiança.",
- "Keeps existing cue points by default. Overwriting recalculates Cue In, Mix and Cue Out, keeps Intro markers, and clears Outro. Results are saved for every studio.": "Por predefinição, os pontos de cue existentes são mantidos. A substituição recalcula Cue In, Mix e Cue Out, mantém os marcadores de Intro e apaga o Outro. Os resultados são guardados para todos os estúdios."
+ "Keep the quiet fade tail on jingles and station IDs during Auto-Cue": "Manter a parte mais baixa do desvanecimento dos jingles e identificadores da estação durante o auto cue"
 }

@@ -253,7 +253,6 @@ public partial class CartwallsWindow : PageWindow
             _buttons[i].Classes.Set("empty", item.Path == null);
             _buttons[i].Classes.Set("colored", item.Color != null);
             _buttons[i].Classes.Set("selected", i == _cart);
-            ToolTip.SetTip(_buttons[i], item.Path);
         }
         ShowCart();
     }

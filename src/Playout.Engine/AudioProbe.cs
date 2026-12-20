@@ -23,7 +23,8 @@ public static class AudioProbe
     });
 
     /// <summary>Decodes a file for auto-cue analysis without requiring a playout engine. Call off the UI thread.</summary>
-    public static CuePoints? AnalyzeCuePoints(string path, long? fileSize = null, CueThresholds? thresholds = null)
+    public static CuePoints? AnalyzeCuePoints(string path, long? fileSize = null, CueThresholds? thresholds = null,
+        TrackKind? kind = null, CuePoints? introBounds = null)
     {
         if (!Ready.Value) return null;
         var wave = WaveformLoader.Build(path);
@@ -33,9 +34,10 @@ public static class AudioProbe
             wave = WaveformLoader.Build(path);
         }
         if (wave is not { Peak.Length: > 0 }) return null;
-        var cues = CueDetector.Auto(wave, fileSize, thresholds);
+        var cues = CueDetector.Auto(wave, fileSize, thresholds, kind ?? TrackClassifier.Classify(path));
+        var bounds = introBounds ?? cues;
         return thresholds?.DetectIntro == false
-            ? cues : cues with { Intro = VocalIntro.Find(path, cues.CueIn ?? 0, cues.CueOut ?? wave.Duration) };
+            ? cues : cues with { Intro = VocalIntro.Find(path, bounds.CueIn ?? 0, bounds.CueOut ?? wave.Duration) };
     }
 
     /// <summary>First confident vocal position in seconds from the start of the file. Call off the UI thread.</summary>

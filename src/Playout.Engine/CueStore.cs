@@ -141,6 +141,7 @@ public sealed record CueThresholds
     public double CueOutDbfs { get; init; } = DefaultCueOutDbfs;
     public double MixPercent { get; init; } = DefaultMixPercent;
     public bool DetectIntro { get; init; } = true;
+    public bool JinglesKeepFadeTail { get; init; }
 
     public CueThresholds Normalize() => this with
     {
@@ -153,6 +154,7 @@ public static class CueDetector
 {
     /// <summary>Quieter than this (about -40 dBFS) counts as silence.</summary>
     const float SilencePeak = 0.01f;
+    const float FadeTailPeak = 0.001f; // −60 dBFS
 
     /// <summary>The Mix point is never put further back than this from Cue Out.</summary>
     const double MaxOverlap = 15;
@@ -161,7 +163,7 @@ public static class CueDetector
     /// Cue In at the first sound, Cue Out after the last, and Mix where a fade-out has dropped well below the
     /// track's typical level (on a hard ending that is right at Cue Out). Intro and Outro are kept as they are.
     /// </summary>
-    public static CuePoints Detect(Waveform w, CuePoints current, CueThresholds? thresholds = null)
+    public static CuePoints Detect(Waveform w, CuePoints current, CueThresholds? thresholds = null, TrackKind? kind = null)
     {
         var settings = (thresholds ?? new CueThresholds()).Normalize();
         var (first, lastAudible) = SoundRange(w);
@@ -184,9 +186,18 @@ public static class CueDetector
         return current with
         {
             CueIn = Math.Round(cueIn, 2),
-            CueOut = Math.Round(cueOut, 2),
+            CueOut = Math.Round(KeepsFadeTail(settings, kind) ? FadeTailEnd(w, cueOut) : cueOut, 2),
             Mix = Math.Round(Math.Clamp(mix, cueIn, cueOut), 2),
         };
+    }
+
+    static bool KeepsFadeTail(CueThresholds? settings, TrackKind? kind) =>
+        settings?.JinglesKeepFadeTail == true && kind is TrackKind.Jingle or TrackKind.StationId;
+
+    static double FadeTailEnd(Waveform wave, double cueOut)
+    {
+        int lastQuietPeak = Array.FindLastIndex(wave.Peak, p => p >= FadeTailPeak);
+        return Math.Max(cueOut, (lastQuietPeak + 1) / wave.PointsPerSecond);
     }
 
     static (int First, int Last) SoundRange(Waveform wave) =>
@@ -211,7 +222,7 @@ public static class CueDetector
     /// at again).
     /// </summary>
     /// <param name="size">The file's size (bytes), kept with them.</param>
-    public static CuePoints Auto(Waveform w, long? size = null, CueThresholds? thresholds = null)
+    public static CuePoints Auto(Waveform w, long? size = null, CueThresholds? thresholds = null, TrackKind? kind = null)
     {
         var found = Detect(w, CuePoints.None, thresholds);
         double length = w.Duration;
@@ -220,6 +231,13 @@ public static class CueDetector
         double? cueOut = found.CueOut is { } o && o < length - 0.1 && o - start > 20 ? o : null;
         double end = cueOut ?? length;
         double? mix = found.Mix is { } m && m < end - 0.5 && m - start > 20 ? m : null;
+        // Calculate Mix with the usual Cue Out. Extending the fade tail only changes when the outgoing track stops.
+        if (KeepsFadeTail(thresholds, kind) && found.CueOut is { } standardOut)
+        {
+            double tailEnd = Math.Round(FadeTailEnd(w, standardOut), 2);
+            if (tailEnd > standardOut)
+                cueOut = tailEnd < length - 0.1 ? tailEnd : null;
+        }
         return new CuePoints(CueIn: cueIn, Mix: mix, CueOut: cueOut, Auto: true, FileSize: size);
     }
 }

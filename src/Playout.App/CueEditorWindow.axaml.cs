@@ -42,6 +42,7 @@ public partial class CueEditorWindow : Window
     bool _saving;
     bool _detectingMarker;
     CueThresholds? _thresholds;
+    TrackKind? _kind;
     Waveform? _wave;
     double? _pausedPosition;
     double PlayheadPosition => _pausedPosition ?? _preview?.Position ?? 0;
@@ -53,11 +54,12 @@ public partial class CueEditorWindow : Window
     public CueEditorWindow() => InitializeComponent();
 
     public CueEditorWindow(PlayoutEngine engine, string path, string title, CueThresholds? thresholds = null)
-        : this(SegueHost.For(engine), path, title, thresholds) { }
+        : this(SegueHost.For(engine), path, title, thresholds, kind: engine.FileType(path)) { }
 
     /// <summary>With what opens, reads and saves the file's cue points: the playout's, or Aertonn Production's (the library).</summary>
     public CueEditorWindow(SegueHost host, string path, string title, CueThresholds? thresholds = null,
-        bool playOnOpen = false, Action<bool>? savePlayOnOpen = null, double? endingSeconds = null, ScreenSettings? display = null)
+        bool playOnOpen = false, Action<bool>? savePlayOnOpen = null, double? endingSeconds = null, ScreenSettings? display = null,
+        TrackKind? kind = null)
     {
         InitializeComponent();
         Localization.Apply(this);
@@ -67,6 +69,7 @@ public partial class CueEditorWindow : Window
         _host = host;
         _path = path;
         _thresholds = thresholds;
+        _kind = kind ?? TrackClassifier.Classify(path);
         Title = L.F("Cue points — {0}", title);
         TitleText.Text = title;
         PathText.Text = path;
@@ -131,7 +134,7 @@ public partial class CueEditorWindow : Window
         {
             if (_detectingMarker || _wave is not { } wave) return;
             CommitFocusedBox();
-            var cues = CueDetector.Detect(wave, Current(), thresholds);
+            var cues = CueDetector.Detect(wave, Current(), thresholds, _kind);
             if (cues.Intro == null && thresholds?.DetectIntro != false)
             {
                 AutoButton.IsEnabled = false;
@@ -140,7 +143,7 @@ public partial class CueEditorWindow : Window
                     var intro = await Task.Run(() => AudioProbe.FindVocalIntro(path, cues.CueIn ?? 0, cues.CueOut ?? wave.Duration));
                     if (!IsVisible) return;
                     CommitFocusedBox();
-                    cues = CueDetector.Detect(wave, Current(), thresholds);
+                    cues = CueDetector.Detect(wave, Current(), thresholds, _kind);
                     double firstLimit = cues.Intro2 ?? cues.Intro3 ?? cues.Outro ?? (cues.CueOut ?? wave.Duration);
                     if (cues.Intro == null && intro is { } at && at >= (cues.CueIn ?? 0) && at < firstLimit)
                         cues = cues with { Intro = at };
@@ -320,7 +323,7 @@ public partial class CueEditorWindow : Window
         }
         else
         {
-            var cues = CueDetector.Detect(wave, CuePoints.None, _thresholds);
+            var cues = CueDetector.Detect(wave, CuePoints.None, _thresholds, _kind);
             at = marker switch { Marker.CueIn => cues.CueIn, Marker.Mix => cues.Mix, _ => cues.CueOut };
         }
         if (!IsVisible || _values[index] != before) return;
