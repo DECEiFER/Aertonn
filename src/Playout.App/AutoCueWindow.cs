@@ -49,10 +49,10 @@ public sealed class AutoCueWindow : Window
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        _replaceOrdinary = new CheckBox { Content = L.T("Overwrite Cue In, Mix and Cue Out, and clear Outro") };
+        _replaceOrdinary = new CheckBox { Content = L.T("Overwrite Cue In, Mix and Cue Out") };
         _replaceIntro = new CheckBox
         {
-            Content = L.T("Recalculate Intro 1 and clear Intro 2 and Intro 3"),
+            Content = L.T("Overwrite Intro 1"),
             IsVisible = _thresholds?.DetectIntro != false,
         };
         _progress = new ProgressBar { Minimum = 0, Maximum = paths.Count, Height = 6, IsVisible = false };
@@ -92,7 +92,7 @@ public sealed class AutoCueWindow : Window
                     },
                     new TextBlock
                     {
-                        Text = L.T("By default, only files without cue points are analyzed. Choose which existing markers to overwrite. Results are saved for every studio."),
+                        Text = L.T("By default, only files without cue points are analyzed. Intro 2, Intro 3 and Outro are always kept. Results are saved for every studio."),
                         TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Muted(),
                     },
                     new StackPanel { Children = { _replaceOrdinary, _replaceIntro } },
@@ -179,10 +179,11 @@ public sealed class AutoCueWindow : Window
         if (existing)
         {
             current = await Task.Run(() => _getCues(path));
+            cues = cues with { Intro2 = current.Intro2, Intro3 = current.Intro3, Outro = current.Outro };
             if (!replaceIntro)
-                cues = cues with { Intro = current.Intro, Intro2 = current.Intro2, Intro3 = current.Intro3 };
+                cues = cues with { Intro = current.Intro };
             if (!replaceOrdinary)
-                cues = cues with { CueIn = current.CueIn, Mix = current.Mix, CueOut = current.CueOut, Outro = current.Outro };
+                cues = cues with { CueIn = current.CueIn, Mix = current.Mix, CueOut = current.CueOut };
         }
         if (cues == current || (!cues.HasValues && !current.HasValues)) return Outcome.Nothing;
         if (!existing)

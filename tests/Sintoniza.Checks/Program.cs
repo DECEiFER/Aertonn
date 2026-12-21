@@ -443,11 +443,14 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     string cuePath = SharedPaths.ToLibrary(single);
     db.SetCues(cuePath, saved with { Intro = 4, Intro2 = 9, Intro3 = 13, Outro = 18 });
     Check(db.SetCueGroups(cuePath, new CuePoints(CueIn: 1, Mix: 20), ordinary: true, intro: false) &&
-        db.GetCues(cuePath) is { CueIn: 1, Mix: 20, CueOut: null, Intro: 4, Intro2: 9, Intro3: 13, Outro: null },
-        "overwriting regular cues leaves all Intro markers untouched");
+        db.GetCues(cuePath) is { CueIn: 1, Mix: 20, CueOut: null, Intro: 4, Intro2: 9, Intro3: 13, Outro: 18 },
+        "overwriting regular cues keeps Outro and all Intro markers");
     Check(db.SetCueGroups(cuePath, new CuePoints(Intro: 6), ordinary: false, intro: true) &&
-        db.GetCues(cuePath) is { CueIn: 1, Mix: 20, CueOut: null, Intro: 6, Intro2: null, Intro3: null },
-        "overwriting Intro markers leaves the regular cues untouched");
+        db.GetCues(cuePath) is { CueIn: 1, Mix: 20, CueOut: null, Intro: 6, Intro2: 9, Intro3: 13, Outro: 18 },
+        "overwriting Intro 1 keeps the other markers");
+    Check(db.SetCueGroups(cuePath, new CuePoints(CueIn: 2, Intro: 7, Mix: 21, CueOut: 25), ordinary: true, intro: true) &&
+        db.GetCues(cuePath) is { CueIn: 2, Mix: 21, CueOut: 25, Intro: 7, Intro2: 9, Intro3: 13, Outro: 18 },
+        "overwriting both groups keeps Intro 2, Intro 3 and Outro");
     var now = DateTime.UtcNow;
     db.RecordPlay(path, "Artist", "Uncounted playback", now, "playlist", countsForRotation: false);
     Check(db.LastPlayFile()?.Path == path && db.PlaysSince(now.AddMinutes(-1)).Count == 1 &&

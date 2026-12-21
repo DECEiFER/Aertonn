@@ -965,15 +965,16 @@ public sealed partial class LibraryDb
 
     public bool TrySetMissingCues(string path, CuePoints cues) => SetCues(path, cues, null, null, missingOnly: true);
 
-    /// <summary>Update only the selected marker groups, preserving any edits to the other group.</summary>
+    /// <summary>Update the selected Auto-Cue markers, preserving manually set Intro 2, Intro 3 and Outro.</summary>
     public bool SetCueGroups(string path, CuePoints cues, bool ordinary, bool intro) =>
-        (ordinary || intro) && SetCues(path, cues with { Auto = false, FileSize = null }, null, null, ordinary: ordinary, intro: intro);
+        (ordinary || intro) && SetCues(path, cues with { Auto = false, FileSize = null }, null, null,
+            ordinary: ordinary, intro: intro, replaceManualMarkers: false);
 
     internal void SetImportedCues(string path, CuePoints cues, long fileSize, string fileModified) =>
         SetCues(path, cues, fileSize, fileModified);
 
     bool SetCues(string path, CuePoints cues, long? fileSize, string? fileModified, bool missingOnly = false,
-        bool ordinary = true, bool intro = true)
+        bool ordinary = true, bool intro = true, bool replaceManualMarkers = true)
     {
         using var c = Connect();
         if (TrackIdByPath(c, path) is not { } id) return false;
@@ -981,9 +982,9 @@ public sealed partial class LibraryDb
         int updated = c.Execute($"""
             UPDATE tracks SET cue_in = CASE WHEN @ordinary THEN @CueIn ELSE cue_in END,
                 intro = CASE WHEN @introGroup THEN @Intro ELSE intro END,
-                intro_2 = CASE WHEN @introGroup THEN @Intro2 ELSE intro_2 END,
-                intro_3 = CASE WHEN @introGroup THEN @Intro3 ELSE intro_3 END,
-                outro = CASE WHEN @ordinary THEN @Outro ELSE outro END,
+                intro_2 = CASE WHEN @replaceManualMarkers THEN @Intro2 ELSE intro_2 END,
+                intro_3 = CASE WHEN @replaceManualMarkers THEN @Intro3 ELSE intro_3 END,
+                outro = CASE WHEN @replaceManualMarkers THEN @Outro ELSE outro END,
                 mix = CASE WHEN @ordinary THEN @Mix ELSE mix END,
                 cue_out = CASE WHEN @ordinary THEN @CueOut ELSE cue_out END,
                 cues_auto = @auto, cues_auto_size = @size,
@@ -995,6 +996,7 @@ public sealed partial class LibraryDb
                 + (fileModified != null ? $" AND {PathIs("path")} AND file_size = @fileSize AND file_modified = @fileModified" : ""),
             new { id, path, fileSize, fileModified, cues.CueIn, cues.Intro, cues.Intro2, cues.Intro3, cues.Outro, cues.Mix, cues.CueOut,
                 ordinary = ordinary ? 1 : 0, introGroup = intro ? 1 : 0,
+                replaceManualMarkers = replaceManualMarkers ? 1 : 0,
                 auto = cues.Auto ? 1 : 0, size = cues.Auto ? cues.FileSize : null });
         return !missingOnly || updated > 0;
     }
