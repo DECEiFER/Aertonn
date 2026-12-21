@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -5,59 +6,90 @@ using Avalonia.Media;
 namespace Playout.App.Controls;
 
 /// <summary>
-/// Horizontal segmented peak meter on a dB scale (-60..0 dBFS) with falling ballistics and peak hold.
+/// Horizontal peak meter on a dBFS scale with immediate attack, fast release and a separate peak hold.
 /// Feed it linear levels (0..1) through <see cref="Push"/>; it smooths and redraws itself.
 /// </summary>
 public sealed class VuMeter : Control
 {
-    const double MinDb = -60;
-    const int Segments = 40;
-    const double FallPerSecond = 26;  // dB/s
-    const double PeakHoldSeconds = 1.5;
+    internal const double MinDb = -60;
+    static readonly int[] TickLevels = [-60, -48, -36, -24, -12, -6, 0];
+    const double FallPerSecond = 48;
+    const double PeakHoldSeconds = 0.8;
 
     static readonly IBrush Off = new SolidColorBrush(Color.Parse("#262A33"));
     static readonly IBrush Green = new SolidColorBrush(Color.Parse("#3ECF8E"));
     static readonly IBrush Yellow = new SolidColorBrush(Color.Parse("#F5C524"));
     static readonly IBrush Red = new SolidColorBrush(Color.Parse("#E5484D"));
+    static readonly IBrush TickLabel = new SolidColorBrush(Color.Parse("#8C99AE"));
+    static readonly Pen Tick = new(TickLabel, 1);
+    static readonly IBrush PeakLine = Brushes.White;
+    static readonly Typeface ScaleFace = new(FontFamily.Default);
 
     double _db = MinDb;
     double _peakDb = MinDb;
-    DateTime _peakAt;
-    DateTime _last = DateTime.UtcNow;
+    long _peakAt;
+    long _last = Stopwatch.GetTimestamp();
 
     public void Push(float linear)
     {
-        var now = DateTime.UtcNow;
-        double dt = (now - _last).TotalSeconds;
+        long now = Stopwatch.GetTimestamp();
+        double dt = Stopwatch.GetElapsedTime(_last, now).TotalSeconds;
         _last = now;
 
-        double db = linear > 0 ? Math.Max(MinDb, 20 * Math.Log10(linear)) : MinDb;
+        double db = float.IsFinite(linear) && linear > 0 ? Math.Clamp(20 * Math.Log10(linear), MinDb, 0) : MinDb;
         _db = db >= _db ? db : Math.Max(db, _db - FallPerSecond * dt);
 
-        if (db >= _peakDb || (now - _peakAt).TotalSeconds > PeakHoldSeconds)
+        if (db >= _peakDb)
         {
             _peakDb = db;
             _peakAt = now;
         }
+        else if (Stopwatch.GetElapsedTime(_peakAt, now).TotalSeconds > PeakHoldSeconds)
+            _peakDb = Math.Max(_db, _peakDb - FallPerSecond * dt);
         InvalidateVisual();
     }
 
     public override void Render(DrawingContext ctx)
     {
-        var b = Bounds;
-        const double gap = 2;
-        double w = (b.Width - gap * (Segments - 1)) / Segments;
-        if (w <= 0) return;
-
-        int lit = (int)Math.Round((_db - MinDb) / -MinDb * Segments);
-        int peak = (int)Math.Round((_peakDb - MinDb) / -MinDb * Segments) - 1;
-
-        for (int i = 0; i < Segments; i++)
+        var b = Bounds.Size;
+        if (b.Width <= 1 || b.Height <= 1) return;
+        double lit = Position(_db, b.Width);
+        ctx.FillRectangle(Off, new Rect(b), 2);
+        Fill(MinDb, -12, Green);
+        Fill(-12, -3, Yellow);
+        Fill(-3, 0, Red);
+        if (_peakDb > MinDb)
         {
-            double segDb = MinDb + (i + 1) * (-MinDb / Segments);
-            IBrush on = segDb > -3 ? Red : segDb > -12 ? Yellow : Green;
-            var brush = i < lit || i == peak && peak > 0 ? on : Off;
-            ctx.FillRectangle(brush, new Rect(i * (w + gap), 0, w, b.Height), 1.5f);
+            double x = Math.Clamp(Position(_peakDb, b.Width), 0, b.Width - 1);
+            ctx.FillRectangle(PeakLine, new Rect(x, 0, 1, b.Height));
+        }
+
+        void Fill(double from, double to, IBrush brush)
+        {
+            double left = Position(from, b.Width);
+            double right = Math.Min(lit, Position(to, b.Width));
+            if (right > left) ctx.FillRectangle(brush, new Rect(left, 1, right - left, b.Height - 2));
         }
     }
+
+    static double Position(double db, double width) => (db - MinDb) / -MinDb * width;
+
+    internal static void DrawScale(DrawingContext ctx, double width)
+    {
+        if (width < 45) return;
+        foreach (int db in TickLevels)
+        {
+            if (width < 160 && db is -48 or -24 or -6) continue;
+            double x = Math.Min(width - 0.5, Position(db, width));
+            var label = new FormattedText(db.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, ScaleFace, 9, TickLabel);
+            ctx.DrawText(label, new Point(Math.Clamp(x - label.Width / 2, 0, width - label.Width), 0));
+            ctx.DrawLine(Tick, new Point(x, 11), new Point(x, 14));
+        }
+    }
+}
+
+public sealed class VuScale : Control
+{
+    public override void Render(DrawingContext ctx) => VuMeter.DrawScale(ctx, Bounds.Width);
 }

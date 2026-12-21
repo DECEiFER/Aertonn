@@ -20,7 +20,7 @@ public sealed class PlaylistRow : INotifyPropertyChanged
             if (Equals(_track, value)) return;
             bool kindChanged = _track.Kind != value.Kind;
             _track = value;
-            foreach (var name in new[] { nameof(Track), nameof(Title), nameof(Artist), nameof(HasArtist), nameof(Length), nameof(Intro), nameof(BitratePath), nameof(HasCues), nameof(ShowCueEditor), nameof(CanPreviewEnd), nameof(CanEditRequest), nameof(ShowEventTag), nameof(HasEvent), nameof(EventTag), nameof(EventTip), nameof(IsLocked), nameof(LockTip), nameof(IsTimed), nameof(TimedTip), nameof(IsAdBreak), nameof(IsJingleRow), nameof(IsProgramme), nameof(IsStreamRow), nameof(IsPause) })
+            foreach (var name in new[] { nameof(Track), nameof(Title), nameof(Artist), nameof(HasArtist), nameof(Length), nameof(Intro), nameof(Intro2), nameof(Intro3), nameof(BitratePath), nameof(HasCues), nameof(ShowCueEditor), nameof(CanPreviewEnd), nameof(CanEditRequest), nameof(ShowEventTag), nameof(HasEvent), nameof(EventTag), nameof(EventTip), nameof(IsLocked), nameof(LockTip), nameof(IsTimed), nameof(TimedTip), nameof(IsAdBreak), nameof(IsJingleRow), nameof(IsProgramme), nameof(IsStreamRow), nameof(IsPause) })
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
             if (kindChanged)
             {
@@ -99,7 +99,10 @@ public sealed class PlaylistRow : INotifyPropertyChanged
     }
     /// <summary>On-air length, Cue In to Cue Out; ∞ for a stream that plays until Stop or Next.</summary>
     public string Length => Track.IsOpenEnded ? "∞" : Format.Duration(Track.PlayLength);
-    public string Intro => Track.Cues?.Intro?.ToString("0.#") ?? "";
+    public string Intro => RampSeconds(Track.Cues?.Intro);
+    public string Intro2 => RampSeconds(Track.Cues?.Intro2);
+    public string Intro3 => RampSeconds(Track.Cues?.Intro3);
+    string RampSeconds(double? cue) => cue is { } time && time >= Track.Start ? (time - Track.Start).ToString("0.#") : "";
     public string? BitratePath => Track.IsStream || Track.IsTake ? null : Track.Path;
     public bool HasCues => Track.Cues != null;
     public bool ShowCueEditor => HasCues && !IsPreview && !Track.IsStream;

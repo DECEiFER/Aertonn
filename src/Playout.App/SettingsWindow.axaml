@@ -140,8 +140,8 @@
                         <CheckBox x:Name="AutoCueBox" Content="Auto cue: use generated cue points on air" FontWeight="SemiBold" />
                         <TextBlock Classes="note" Margin="0,4,0,0"
                                    Text="Imports and files opened from playlists are analyzed automatically. With Auto cue on, upcoming songs without cues are also analyzed, and playout uses generated cues. Cue points set by hand take precedence." />
-                        <CheckBox x:Name="DetectIntroBox" Margin="0,8,0,0" Content="Detect Intro 1 during Auto-Cue" />
-                        <TextBlock Classes="note" Text="Applies to imports, batch Auto-Cue, and the cue editor. Intro 1 is added only when a vocal is detected confidently." />
+                        <CheckBox x:Name="DetectIntroBox" Margin="0,8,0,0" Content="Detect Ramp 1 during Auto-Cue" />
+                        <TextBlock Classes="note" Text="Applies to imports, batch Auto-Cue, and the cue editor. Ramp 1 is added only when a vocal is detected confidently." />
                         <CheckBox x:Name="JinglesKeepFadeTailBox" Margin="0,8,0,0" Content="Keep the quiet fade tail on jingles and station IDs during Auto-Cue" />
                         <CheckBox x:Name="ExplicitCueThresholdsBox" Margin="0,8,0,0" Content="Use explicit dBFS thresholds for Auto-Cue" />
                         <StackPanel x:Name="RelativeCueThresholdsPanel" Spacing="4">
@@ -166,6 +166,8 @@
                         </StackPanel>
                     </StackPanel>
                     <StackPanel Classes="computer">
+                        <CheckBox x:Name="KeepStudioPlaybackBox" Content="Keep playlist playback when switching Live and Production" />
+                        <TextBlock Classes="note" Text="Production uses the separate Preview output. Returning to Live waits for this studio to own the station output." />
                         <TextBlock Classes="label" Text="Playback buffer (ms)" />
                         <NumericUpDown x:Name="AudioBufferBox" Increment="5" FormatString="0"
                                        Width="160" HorizontalAlignment="Left" />
@@ -936,9 +938,12 @@
                                 <CheckBox x:Name="PlaylistStartBox" Content="Start" />
                                 <CheckBox x:Name="PlaylistEtaBox" Content="ETA" />
                                 <CheckBox x:Name="PlaylistLengthBox" Content="Length" />
-                                <CheckBox x:Name="PlaylistIntroBox" Content="Intro" />
+                                <CheckBox x:Name="PlaylistIntroBox" Content="Ramp 1" />
+                                <CheckBox x:Name="PlaylistIntro2Box" Content="Ramp 2" />
+                                <CheckBox x:Name="PlaylistIntro3Box" Content="Ramp 3" />
                                 <CheckBox x:Name="PlaylistBitrateBox" Content="Bitrate" />
                             </WrapPanel>
+                            <TextBlock Classes="note" Text="Ramp columns show the number of seconds from Cue In." />
                             <CheckBox x:Name="PlaylistArtistFirstBox" Content="Show artist above title" />
                             <CheckBox x:Name="PlaylistArtistBoldBox" Content="Bold artist name" />
                             <WrapPanel ItemSpacing="8" LineSpacing="6">
@@ -1054,7 +1059,7 @@
                             <NumericUpDown Grid.Row="1" Grid.Column="1" x:Name="DeckUrgentEndWarningBox" Minimum="0" Maximum="300" Increment="1" FormatString="0" />
                             <Label Grid.Row="2" Target="{Binding #DeckWarningMinimumBox}" Content="Minimum track length for ending warnings (seconds)" VerticalAlignment="Center" />
                             <NumericUpDown Grid.Row="2" Grid.Column="1" x:Name="DeckWarningMinimumBox" Minimum="0" Maximum="3600" Increment="1" FormatString="0" />
-                            <Label Grid.Row="3" Target="{Binding #DeckIntroWarningBox}" Content="Intro outline warning (seconds)" VerticalAlignment="Center" />
+                            <Label Grid.Row="3" Target="{Binding #DeckIntroWarningBox}" Content="Ramp outline warning (seconds)" VerticalAlignment="Center" />
                             <NumericUpDown Grid.Row="3" Grid.Column="1" x:Name="DeckIntroWarningBox" Minimum="0" Maximum="300" Increment="1" FormatString="0" />
                             <Label Grid.Row="4" Target="{Binding #CartEndWarningBox}" Content="Cart ending warning (seconds remaining)" VerticalAlignment="Center" />
                             <NumericUpDown Grid.Row="4" Grid.Column="1" x:Name="CartEndWarningBox" Minimum="0" Maximum="300" Increment="1" FormatString="0" />

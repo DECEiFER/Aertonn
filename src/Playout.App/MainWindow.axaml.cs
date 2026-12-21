@@ -68,7 +68,7 @@ public partial class MainWindow : Window, IShowsProblems
             _engine = new PlayoutEngine(_settings.Routing, cues, forcedDevice,
                 new LoudnessStore(Path.Combine(AppSettings.DataFolder, "loudness.txt")), _settings.AudioBufferMs,
                 production: _productionMode);
-            _engine.GuardStudioAudio(() => !_changingStudioMode && (_productionMode || LiveStudio));
+            _engine.GuardStudioAudio(() => !_routingStudioMode && (_productionMode || LiveStudio));
             _engine.Log += msg =>
             {
                 AppLog.Write(msg);
@@ -77,20 +77,8 @@ public partial class MainWindow : Window, IShowsProblems
             Watchdog.Watch(_engine);
             var engine = _engine;
             _library.SetTrackTypes = engine.SetFileTypes;
-            Guid? loggedTrack = null;
-            _engine.OnAir += track =>
-            {
-                if (!LiveStudio) return;
-                loggedTrack = track.Id;
-                _library.RecordPlay(track, "playlist");
-                _asRun.Started(track, DateTime.UtcNow);
-            };
-            _engine.OffAir += (track, started, ended) =>
-            {
-                if (loggedTrack != track.Id) return;
-                loggedTrack = null;
-                _asRun.Ended(track, started, ended);
-            };
+            _engine.OnAir += LogPlaylistStart;
+            _engine.OffAir += (track, _, ended) => LogPlaylistEnd(track.Id, ended);
             _library.AttachCues(cues, paths => engine.ReloadCues(paths));
             _engine.PlaylistChanged += snap => Dispatcher.UIThread.Post(() =>
             {
@@ -772,8 +760,9 @@ public partial class MainWindow : Window, IShowsProblems
         Part("rds", () => { if (LiveStudio) _rds?.Update(st.State == PlayerState.Stopped ? null : st.Current, ShowNow); });
         Part("meters", () =>
         {
-            MeterL.Push(st.LevelLeft);
-            MeterR.Push(st.LevelRight);
+            var (left, right) = _engine.OutputLevels();
+            MeterL.Push(left);
+            MeterR.Push(right);
         });
         Part("now playing", () =>
         {
@@ -843,6 +832,7 @@ public partial class MainWindow : Window, IShowsProblems
         // Once a second is plenty for the date, ETA column and station info.
         if (_slowTick-- > 0) return;
         _slowTick = 30;
+        UpdatePlaylistInfo(st);
         Part("upcoming", () => ReadUpcoming(now));
         Part("as-run", () => _asRun.Sync()); // every ten minutes: what the database missed
         Part("start times", () => UpdateStartTimes(st));
@@ -1103,15 +1093,13 @@ public partial class MainWindow : Window, IShowsProblems
     {
         var cues = st.State != PlayerState.Stopped ? st.Current?.Cues : null;
         double? mix = cues?.Mix != null ? st.MixAt : null;
-        int introNumber = cues?.Intro3 != null ? 3 : cues?.Intro2 != null ? 2 : 1;
-        double? introAt = cues?.Intro3 ?? cues?.Intro2 ?? cues?.Intro;
-        if (cues?.NextIntro(st.Position, st.EffectiveEnd) is { } nextIntro)
-            (introNumber, introAt) = (nextIntro.Number, nextIntro.At);
-        IntroCueLabel.Text = WaveformView.IntroLabel(introNumber);
-        IntroCueLabel.Foreground = WaveformView.IntroBrush(introNumber);
-        Show(IntroInfo, IntroTime, introAt);
+        Show(IntroInfo, IntroTime, Ramp(cues?.Intro));
+        Show(Intro2Info, Intro2Time, Ramp(cues?.Intro2));
+        Show(Intro3Info, Intro3Time, Ramp(cues?.Intro3));
         Show(OutroInfo, OutroTime, cues?.Outro);
         Show(MixInfo, MixTime, mix);
+
+        double? Ramp(double? at) => at is { } time && time >= (st.Current?.Start ?? 0) && time < st.EffectiveEnd ? at : null;
 
         void Show(StackPanel info, TextBlock time, double? at)
         {
@@ -1121,6 +1109,27 @@ public partial class MainWindow : Window, IShowsProblems
             time.Text = Format.Duration(Math.Ceiling(left));
             info.Classes.Set("passed", left <= 0);
         }
+    }
+
+    void UpdatePlaylistInfo(PlayerStatus status)
+    {
+        if (_snapshot is not { Items.Count: > 0 } snapshot)
+        {
+            PlaylistInfo.Text = "";
+            return;
+        }
+        int count = 0;
+        double seconds = 0;
+        foreach (var track in snapshot.Items)
+        {
+            bool current = track.Id == snapshot.CurrentId;
+            if (!current && snapshot.Played.Contains(track.Id)) continue;
+            count++;
+            seconds += current && status.Current?.Id == track.Id && !track.IsOpenEnded
+                ? Math.Max(0, status.EffectiveEnd - status.Position)
+                : track.PlayLength;
+        }
+        PlaylistInfo.Text = L.F(count == 1 ? "{0} item · Total {1}" : "{0} items · Total {1}", count, Format.Duration(Math.Ceiling(seconds)));
     }
 
     void FlashNext()
@@ -1663,15 +1672,15 @@ public partial class MainWindow : Window, IShowsProblems
         foreach (var dead in _rowsById.Keys.Where(k => !alive.Contains(k)).ToList()) _rowsById.Remove(dead);
 
         // The rows in their order, with what the schedule will add among them.
-        UpdateStartTimes(_engine?.GetStatus() ?? default);
+        var status = _engine?.GetStatus() ?? default;
+        UpdateStartTimes(status);
 
         foreach (var row in _rows.Where(r => selected.Contains(r.Id)))
             if (Playlist.SelectedItems?.Contains(row) == false) Playlist.SelectedItems.Add(row);
         RevealAdded();
 
         EmptyHint.IsVisible = _rows.Count == 0;
-        double total = snap.Items.Sum(t => t.PlayLength);
-        PlaylistInfo.Text = snap.Items.Count == 0 ? "" : L.F("{0} items · {1}", snap.Items.Count, Format.Duration(total));
+        UpdatePlaylistInfo(status);
         NextTitle.Text = snap.NextId is { } n && _rowsById.TryGetValue(n, out var next) ? next.Track.Display : "—";
         ShowNotes(snap);
 
@@ -2650,7 +2659,9 @@ public partial class MainWindow : Window, IShowsProblems
         // Missing files are not added again: count what's left up to the item that was on air.
         int index = _settings.PlaylistItems.Take(_settings.OnAirIndex + 1).Count(Playable) - 1;
         // In AUTO it plays (as when it closed, or when it was stopped and closed: AUTO is what the station runs on).
-        bool play = _settings.ResumeOnStart && _settings.Mode != AutomationMode.Manual && (_settings.WasPlaying || _settings.PlaylistItems.Count > 0);
+        bool play = _settings.ResumeOnStart && (_settings.Mode == AutomationMode.Auto
+            ? _settings.WasPlaying || _settings.PlaylistItems.Count > 0
+            : _settings.Mode == AutomationMode.Assisted && _settings.WasPlaying);
         await _engine!.Resume(index, play || _playWhenRestored);
         _restored = true;
         if (LiveStudio && _settings.ResumeOnStart && _settings.StreamingOn && _settings.UsesStreaming && !string.IsNullOrWhiteSpace(_settings.StreamHost)

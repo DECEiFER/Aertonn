@@ -14,7 +14,32 @@ public partial class MainWindow
     volatile int _streamingNow = -1;
     bool _tookOnAir; // Take on air was pressed here: the playlist made here is kept
     volatile bool _productionMode, _changingStudioMode;
+    volatile bool _routingStudioMode, _requestLiveFromProduction;
     bool _returningFromProduction;
+    readonly object _playlistLogLock = new();
+    (Track Track, DateTime Since)? _loggedPlaylistTrack;
+
+    void LogPlaylistStart(Track track)
+    {
+        lock (_playlistLogLock)
+        {
+            if (!LiveStudio || _loggedPlaylistTrack?.Track.Id == track.Id) return;
+            var now = DateTime.UtcNow;
+            _loggedPlaylistTrack = (track, now);
+            _library.RecordPlay(track, "playlist");
+            _asRun.Started(track, now);
+        }
+    }
+
+    void LogPlaylistEnd(Guid? id, DateTime ended)
+    {
+        lock (_playlistLogLock)
+        {
+            if (_loggedPlaylistTrack is not { } entry || id != null && id != entry.Track.Id) return;
+            _loggedPlaylistTrack = null;
+            _asRun.Ended(entry.Track, entry.Since, ended);
+        }
+    }
 
     /// <summary>Another computer is on air: nothing goes on air from this one.</summary>
     bool IsStandby => !_productionMode && _settings.Library.IsMySql &&
@@ -31,7 +56,7 @@ public partial class MainWindow
             () => (_settings.TakeOver, _settings.TakeOverSeconds),
             () => _streamingNow < 0 ? null : _streamingNow == 1,
             () => string.Join("\n", _setup.Select(w => w.Text)),
-            () => _productionMode,
+            () => _productionMode && !_requestLiveFromProduction,
             engine.WaitForStudioAudioDrain);
         // How this computer is set up for being on air (Wi-Fi, battery…): every minute, off the screen.
         _setupTimer = new Timer(_ => CheckSetup(), null, TimeSpan.FromSeconds(5), TimeSpan.FromMinutes(1));
@@ -89,7 +114,7 @@ public partial class MainWindow
             // At start the saved playlist is being put back: that carries on (CarryOn), not this.
             bool resume = !_returningFromProduction;
             _returningFromProduction = false;
-            if (_restored && resume) GoOnAir(_tookOnAir).Report();
+            if (_restored && resume && (_tookOnAir || _settings.TakeOver)) GoOnAir(_tookOnAir).Report();
             _tookOnAir = false;
             if (resume && _settings.StreamingOn && _settings.UsesStreaming && !string.IsNullOrWhiteSpace(_settings.StreamHost) && MayStream()
                 && engine.GetStatus().Stream is StreamState.Off or StreamState.Failed) ToggleStreaming();
@@ -111,19 +136,37 @@ public partial class MainWindow
     {
         if (_locked || _editorOpen || _changingStudioMode || _engine is not { } engine) return;
         bool production = !_productionMode;
-        if (!await Dialogs.Confirm(this, L.T("Switch studio mode"), production
+        bool keep = _settings.KeepPlaybackOnStudioModeSwitch && engine.State != PlayerState.Stopped;
+        string prompt = keep
+            ? production
+                ? L.T("Switch to Production and continue the playlist on the separate Preview output? The stream stops.")
+                : L.T("Return to Live and continue the playlist on the station output when it is available?")
+            : production
                 ? L.T("Switch to Production? The current playback and stream stop. Playback in Production uses the separate Preview output.")
-                : L.T("Return to Live? Production playback stops. Press Play when the live playlist is ready."),
+                : L.T("Return to Live? Production playback stops. Press Play when the live playlist is ready.");
+        if (!await Dialogs.Confirm(this, L.T("Switch studio mode"), prompt,
             production ? L.T("Production mode") : L.T("Live"))) return;
 
         _changingStudioMode = true;
+        if (production && keep) LogPlaylistEnd(null, DateTime.UtcNow);
         SetStandby(IsStandby);
-        StopCartCue();
-        LibraryListenBar.Stop();
-        _streamHeld = false;
         try
         {
-            await engine.ConfigureProductionMode(production, _settings.Routing);
+            if (!production && keep && _settings.Library.IsMySql)
+            {
+                _requestLiveFromProduction = true;
+                _role?.Recheck();
+                if (!await WaitForLiveOutput())
+                {
+                    LastLog.Text = L.T("Live output is unavailable. Playback is still in Production.");
+                    return;
+                }
+            }
+            _routingStudioMode = true;
+            StopCartCue();
+            LibraryListenBar.Stop();
+            _streamHeld = false;
+            await engine.ConfigureProductionMode(production, _settings.Routing, keepPlayback: keep);
             _productionMode = production;
             _settings.ProductionMode = production;
             _returningFromProduction = !production && _settings.Library.IsMySql && _role?.LivePermitted != true;
@@ -137,10 +180,28 @@ public partial class MainWindow
         }
         finally
         {
+            _requestLiveFromProduction = false;
+            _routingStudioMode = false;
             _changingStudioMode = false;
+            _role?.Recheck();
             SetStandby(IsStandby);
+            if (keep && engine.GetStatus() is { State: PlayerState.Playing, Current: { IsPause: false } playing })
+                LogPlaylistStart(playing);
             ShowStudios();
         }
+    }
+
+    async Task<bool> WaitForLiveOutput()
+    {
+        if (_role is not { } role) return false;
+        for (int i = 0; i < 180 && IsVisible; i++)
+        {
+            if (role.LivePermitted) return true;
+            if (role.Studios is { OnAir: { } other } studios && other.Computer != StudioRole.Me &&
+                studios.Silent(other) < TimeSpan.FromSeconds(Math.Max(5, _settings.TakeOverSeconds))) return false;
+            await Task.Delay(100);
+        }
+        return false;
     }
 
     /// <summary>
@@ -149,14 +210,14 @@ public partial class MainWindow
     /// </summary>
     async Task GoOnAir(bool keepOwn)
     {
-        if (_engine is not { } engine || !engine.AutoAdvance) return;
+        if (_engine is not { Mode: AutomationMode.Auto } engine) return;
         bool own = keepOwn && _order.Any(r => !r.IsPlayed && !r.IsPlaying && !r.IsPreview && r.Track.Event == null && PlanPlayer.ReadTag(r.Track.Tag) == null);
         if (!own)
         {
             engine.Clear();
             if (_plan != null) await _plan.LoadNow();
         }
-        engine.Play();
+        if (LiveStudio && engine.Mode == AutomationMode.Auto) engine.Play();
     }
 
     /// <summary>Take on air (or Play while standby): asked first, as the computer on air stops.</summary>

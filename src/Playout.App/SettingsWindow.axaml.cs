@@ -283,6 +283,7 @@ public partial class SettingsWindow : PageWindow
         CrossfadeBox.Value = (decimal)settings.Crossfade;
         OtherCrossfadeBox.Value = (decimal)settings.OtherCrossfade;
         AutoCueBox.IsChecked = settings.AutoCue;
+        KeepStudioPlaybackBox.IsChecked = settings.KeepPlaybackOnStudioModeSwitch;
         var thresholds = settings.CueThresholds?.Normalize() ?? new();
         DetectIntroBox.IsChecked = thresholds.DetectIntro;
         JinglesKeepFadeTailBox.IsChecked = thresholds.JinglesKeepFadeTail;
@@ -1149,6 +1150,7 @@ public partial class SettingsWindow : PageWindow
         _settings.Crossfade = (double)(CrossfadeBox.Value ?? 0);
         _settings.OtherCrossfade = (double)(OtherCrossfadeBox.Value ?? 0);
         _settings.AutoCue = AutoCueBox.IsChecked == true;
+        _settings.KeepPlaybackOnStudioModeSwitch = KeepStudioPlaybackBox.IsChecked == true;
         _settings.CueThresholds = new CueThresholds
         {
             DetectIntro = DetectIntroBox.IsChecked == true,
@@ -1235,6 +1237,8 @@ public partial class SettingsWindow : PageWindow
         PlaylistEtaBox.IsChecked = !screen.HidePlaylistEta;
         PlaylistLengthBox.IsChecked = !screen.HidePlaylistLength;
         PlaylistIntroBox.IsChecked = !screen.HidePlaylistIntro;
+        PlaylistIntro2Box.IsChecked = !screen.HidePlaylistIntro2;
+        PlaylistIntro3Box.IsChecked = !screen.HidePlaylistIntro3;
         PlaylistBitrateBox.IsChecked = !screen.HidePlaylistBitrate;
         DeckEndWarningBox.Value = Math.Clamp(screen.DeckEndWarningSeconds, 0, 300);
         DeckUrgentEndWarningBox.Value = Math.Clamp(screen.DeckUrgentEndWarningSeconds, 0, 300);
@@ -1275,6 +1279,8 @@ public partial class SettingsWindow : PageWindow
         HidePlaylistEta = PlaylistEtaBox.IsChecked != true,
         HidePlaylistLength = PlaylistLengthBox.IsChecked != true,
         HidePlaylistIntro = PlaylistIntroBox.IsChecked != true,
+        HidePlaylistIntro2 = PlaylistIntro2Box.IsChecked != true,
+        HidePlaylistIntro3 = PlaylistIntro3Box.IsChecked != true,
         HidePlaylistBitrate = PlaylistBitrateBox.IsChecked != true,
         DeckEndWarningSeconds = (int)(DeckEndWarningBox.Value ?? 0),
         DeckUrgentEndWarningSeconds = (int)(DeckUrgentEndWarningBox.Value ?? 0),

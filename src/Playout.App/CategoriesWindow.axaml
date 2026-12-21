@@ -37,15 +37,20 @@
             <Button Grid.Column="1" x:Name="CloseButton" Content="Close" MinWidth="90" HorizontalContentAlignment="Center" IsCancel="True" />
         </Grid>
 
-        <Grid ColumnDefinitions="300,18,*">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" MinWidth="160" MaxWidth="300" />
+                <ColumnDefinition Width="18" />
+                <ColumnDefinition Width="3*" />
+            </Grid.ColumnDefinitions>
             <DockPanel>
-                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
+                <WrapPanel DockPanel.Dock="Bottom" ItemSpacing="6" LineSpacing="6" Margin="0,8,0,0">
                     <Button x:Name="AddChildButton" Content="New under it" Classes="accent" ToolTip.Tip="A sub-category of the selected one (e.g. Music › 80s)" />
                     <Button x:Name="AddTopButton" Content="New at the top" ToolTip.Tip="A top-level category of the station's own, beside the eight (it can be renamed, moved and deleted)" />
                     <Button x:Name="DeleteButton" Content="Delete" />
                     <Button x:Name="UpButton" Content="▲" ToolTip.Tip="Move up (order in lists)" />
                     <Button x:Name="DownButton" Content="▼" ToolTip.Tip="Move down" />
-                </StackPanel>
+                </WrapPanel>
                 <ListBox x:Name="CategoryList" Background="#13161C">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="app:CategoryRow">
@@ -62,7 +67,14 @@
                 </ListBox>
             </DockPanel>
 
-            <StackPanel Grid.Column="2" x:Name="EditPanel" Spacing="14">
+            <DockPanel Grid.Column="2" x:Name="EditPanel">
+                <WrapPanel DockPanel.Dock="Bottom" ItemSpacing="10" LineSpacing="4" Margin="0,10,0,0">
+                    <Button x:Name="ApplyButton" Content="Save changes" Classes="accent" IsDefault="True" />
+                    <TextBlock x:Name="ErrorText" Foreground="{StaticResource OnAir}" FontSize="12" VerticalAlignment="Center"
+                               TextWrapping="Wrap" MaxWidth="180" />
+                </WrapPanel>
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="14">
                 <Border x:Name="FixedPanel" Background="#1A2233" CornerRadius="6" Padding="10,8" IsVisible="False">
                     <TextBlock x:Name="FixedNote" TextWrapping="Wrap" FontSize="12" Foreground="#AFC4F2" />
                 </Border>
@@ -102,21 +114,18 @@
                 <StackPanel x:Name="FoldersPanel" Spacing="6">
                     <TextBlock Classes="label" Text="Folders: their songs are in this category" />
                     <ListBox x:Name="FolderList" Height="110" Background="#13161C" />
-                    <StackPanel Orientation="Horizontal" Spacing="6">
+                    <WrapPanel ItemSpacing="6" LineSpacing="6">
                         <Button x:Name="AddFolderButton" Content="Add folder…" />
                         <Button x:Name="RemoveFolderButton" Content="Remove folder" IsEnabled="False"
                                 ToolTip.Tip="The folder selected above: its songs leave this category (not the library). To delete the category, Delete under the list of categories." />
                         <Button x:Name="ScanFoldersButton" Content="⟳ Scan its folders now" ToolTip.Tip="Look for songs added to (or taken out of) this category's folders, now" />
-                    </StackPanel>
+                    </WrapPanel>
                     <TextBlock Classes="note"
                                Text="The songs in the folder (and its subfolders) go in this category, and so do new songs put there later: the library scans the folder by itself. Remove takes the folder's songs out of the category." />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Button x:Name="ApplyButton" Content="Save changes" Classes="accent" IsDefault="True" />
-                    <TextBlock x:Name="ErrorText" Foreground="{StaticResource OnAir}" FontSize="12" VerticalAlignment="Center"
-                               TextWrapping="Wrap" MaxWidth="180" />
                 </StackPanel>
-            </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
         </Grid>
     </DockPanel>
 </app:PageWindow>

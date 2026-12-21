@@ -57,6 +57,8 @@ public sealed class ScreenSettings
     public bool HidePlaylistEta { get; set; }
     public bool HidePlaylistLength { get; set; }
     public bool HidePlaylistIntro { get; set; }
+    public bool HidePlaylistIntro2 { get; set; } = true;
+    public bool HidePlaylistIntro3 { get; set; } = true;
     public bool HidePlaylistBitrate { get; set; }
     public int DeckEndWarningSeconds { get; set; }
     public int DeckUrgentEndWarningSeconds { get; set; }
@@ -157,7 +159,7 @@ public partial class MainWindow
         bool big = s.BigCounters;
         Elapsed.FontSize = big ? 46 : 30;
         Remaining.FontSize = big ? 64 : 30;
-        foreach (var cue in new[] { IntroTime, OutroTime, MixTime }) cue.FontSize = big ? 36 : 20;
+        foreach (var cue in new[] { IntroTime, Intro2Time, Intro3Time, OutroTime, MixTime }) cue.FontSize = big ? 36 : 20;
         NextEventCountdown.FontSize = big ? 52 : 30;
         TopOfHourText.FontSize = big ? 34 : 17;
         UpdateLights();
@@ -178,7 +180,7 @@ public partial class MainWindow
         (int Width, bool Hidden)[] columns =
         [
             (104, s.HidePlaylistStart), (72, s.HidePlaylistEta), (70, s.HidePlaylistLength),
-            (78, s.HidePlaylistIntro), (105, s.HidePlaylistBitrate),
+            (65, s.HidePlaylistIntro), (65, s.HidePlaylistIntro2), (65, s.HidePlaylistIntro3), (105, s.HidePlaylistBitrate),
         ];
         for (int i = 0; i < columns.Length; i++)
             grid.ColumnDefinitions[i + 4].Width = new GridLength(columns[i].Hidden ? 0 : columns[i].Width);

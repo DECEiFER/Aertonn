@@ -667,6 +667,24 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     e.Dispose();
 }
 {
+    using var engine = NewEngine();
+    engine.Mode = AutomationMode.Manual;
+    string file = Audio.SilentEdges(Path.Combine(work, "studio-mode-continuity.wav"), seconds: 26);
+    engine.AddFiles([file]);
+    engine.Play();
+    bool started = Wait(() => engine.GetStatus().Position > 0.3, 5);
+    var before = engine.GetStatus();
+    engine.ConfigureProductionMode(true, AudioRouting.Default, keepPlayback: true).GetAwaiter().GetResult();
+    engine.ConfigureProductionMode(false, AudioRouting.Default, keepPlayback: true).GetAwaiter().GetResult();
+    var after = engine.GetStatus();
+    Check(started && after.State == PlayerState.Playing && after.PlaybackId == before.PlaybackId &&
+        after.Current?.Path == file && after.Position > 0.15 && engine.Mode == AutomationMode.Manual,
+        "opt-in studio mode switching keeps the same playback and automation mode");
+    engine.ConfigureProductionMode(true, AudioRouting.Default).GetAwaiter().GetResult();
+    Check(engine.State == PlayerState.Stopped && engine.GetStatus().Current == null,
+        "studio mode switching stops playback by default");
+}
+{
     // A pause: no sound for its time (not taken for dead air), then the next item; kept with the saved playlist.
     var e = NewEngine();
     e.ConfigureSilence(new SilenceSettings(Enabled: true, Seconds: 1));
@@ -1430,6 +1448,17 @@ Console.WriteLine("The on-air program (a library of its own)");
         bool countsToEnd = cueTime.Text == "4";
         updateCueBadge.Invoke(noAudio, [terminal with { Position = 39.97 }, terminal.EffectiveEnd]);
         Check(countsToEnd && cueTime.Text == "0", "without a segue the Outro badge counts down to the actual stop");
+        var updateCueTimes = typeof(MainWindow).GetMethod("UpdateCueTimes",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var ramps = outroTrack with { Cues = new CuePoints(Intro: 5) { Intro2 = 8, Intro3 = 11 } };
+        updateCueTimes.Invoke(noAudio, [status with { Current = ramps, Position = 2 }]);
+        Check(noAudio.FindControl<TextBlock>("IntroTime")!.Text == "00:03" &&
+            noAudio.FindControl<TextBlock>("Intro2Time")!.Text == "00:06" &&
+            noAudio.FindControl<TextBlock>("Intro3Time")!.Text == "00:09",
+            "Broadcast shows three independent ramp countdowns when the cues are set");
+        updateCueTimes.Invoke(noAudio, [status with { Current = outroTrack }]);
+        Check(!noAudio.FindControl<StackPanel>("Intro2Info")!.IsVisible && !noAudio.FindControl<StackPanel>("Intro3Info")!.IsVisible,
+            "unset ramp countdowns stay hidden");
 
         var library = noAudio.FindControl<TrackLibraryView>("Tracks")!;
         noAudio.FindControl<ToggleButton>("LibraryTab")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -1738,6 +1767,8 @@ Console.WriteLine("The on-air program (a library of its own)");
                 && queue[0] is { IsPlayed: true, Track.PlayedAt: not null } && queue.Skip(1).All(r => !r.IsPlayed);
         }, 5))
         {
+            Check(win.FindControl<TextBlock>("PlaylistInfo")!.Text?.StartsWith("2 items · Total ", StringComparison.Ordinal) == true,
+                "playlist totals omit played history");
             string path = Path.Combine(work, "after-removal.m3u8");
             File.WriteAllLines(path, ["#EXTM3U", songs[0], songs[1]]);
             var removed = rows.Items.OfType<PlaylistRow>().Single(r => r.Track.Path == songs[1]);

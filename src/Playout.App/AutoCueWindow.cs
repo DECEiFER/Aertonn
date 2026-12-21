@@ -63,7 +63,7 @@ public sealed class AutoCueWindow : Window
         _replaceOrdinary = new CheckBox { Content = L.T("Overwrite Cue In, Mix and Cue Out") };
         _replaceIntro = new CheckBox
         {
-            Content = L.T("Overwrite Intro 1"),
+            Content = L.T("Overwrite Ramp 1"),
             IsVisible = _thresholds?.DetectIntro != false,
         };
         _progress = new ProgressBar { Minimum = 0, Maximum = paths.Count, Height = 6, IsVisible = false };
@@ -101,7 +101,7 @@ public sealed class AutoCueWindow : Window
                     },
                     new TextBlock
                     {
-                        Text = L.T("By default, only files without cue points are analyzed. Intro 2, Intro 3 and Outro are always kept. Results are saved for every studio."),
+                        Text = L.T("By default, only files without cue points are analyzed. Ramp 2, Ramp 3 and Outro are always kept. Results are saved for every studio."),
                         TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Muted(),
                     },
                     new StackPanel { Children = { _replaceOrdinary, _replaceIntro } },

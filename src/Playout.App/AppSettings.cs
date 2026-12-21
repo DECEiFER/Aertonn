@@ -9,6 +9,7 @@ namespace Playout.App;
 public sealed class AppSettings
 {
     public bool ProductionMode { get; set; }
+    public bool KeepPlaybackOnStudioModeSwitch { get; set; }
     public bool PlayPlaylistCueEditorOnOpen { get; set; }
     public bool PlayPlaylistSegueEditorOnOpen { get; set; }
     public const int CartCount = 12;

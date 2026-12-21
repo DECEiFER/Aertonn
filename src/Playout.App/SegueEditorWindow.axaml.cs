@@ -168,7 +168,8 @@ public partial class SegueEditorWindow : Window
     {
         var t = NextTrack;
         // Not past its own Intro, Mix or Cue Out.
-        double max = new[] { _nextCues.Intro, _nextCues.Outro, _nextCues.Mix, t.End - 1 }.Where(v => v != null).Min(v => v!.Value) - 0.01;
+        double max = new[] { _nextCues.Intro, _nextCues.Intro2, _nextCues.Intro3, _nextCues.Outro, _nextCues.Mix, t.End - 1 }
+            .Where(v => v != null).Min(v => v!.Value) - 0.01;
         Change(() => _nextCues = _nextCues with { CueIn = NullIfZero(Round(Math.Clamp(t.Start + by, 0, Math.Max(0, max)))) });
     }
 
@@ -184,7 +185,7 @@ public partial class SegueEditorWindow : Window
     {
         var (mix, end, fade) = FirstJoin();
         var next = NextTrack;
-        Join.SetJoin(mix, end, fade, next.Start, _nextCues.Intro);
+        Join.SetJoin(mix, end, fade, next.Start, _nextCues);
         MixText.Text = Format.CueTime(mix);
         OutText.Text = Format.CueTime(end);
         InText.Text = Format.CueTime(next.Start);
@@ -192,8 +193,8 @@ public partial class SegueEditorWindow : Window
         OutEndButton.IsEnabled = _firstCues.CueOut != null;
         InStartButton.IsEnabled = _nextCues.CueIn != null;
         IntroText.Text = _nextCues.Intro is { } intro
-            ? L.F("Its intro lasts {0:0.0} s from Cue In (talk-over).", intro - next.Start)
-            : L.T("No Intro marker (set it in Edit cue points).");
+            ? L.F("Ramp 1 is {0:0.0} s from Cue In (talk-over).", intro - next.Start)
+            : L.T("No Ramp 1 marker (set it in Edit cue points).");
         double overlap = end - mix;
         SummaryText.Text = overlap < 0.05
             ? L.F("{0} starts when {1} ends (no overlap).", _next.Title, _first.Title)

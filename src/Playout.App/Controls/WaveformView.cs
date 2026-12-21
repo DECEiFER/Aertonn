@@ -55,7 +55,7 @@ public sealed class WaveformView : Control
     static readonly IBrush Intro3Zone = new ImmutableSolidColorBrush(Color.Parse("#E8DA75"), 0.14);
     static readonly IBrush Intro3Line = new ImmutableSolidColorBrush(Color.Parse("#E8DA75"));
     internal static IBrush IntroBrush(int number) => number switch { 2 => Intro2Line, 3 => Intro3Line, _ => IntroLine };
-    internal static string IntroLabel(int number) => number switch { 2 => L.T("Intro 2"), 3 => L.T("Intro 3"), _ => L.T("Intro 1") };
+    internal static string IntroLabel(int number) => number switch { 2 => L.T("Ramp 2"), 3 => L.T("Ramp 3"), _ => L.T("Ramp 1") };
     static readonly IBrush OutroLine = new ImmutableSolidColorBrush(Color.Parse("#B392F0"));
     static readonly IBrush CueLine = new ImmutableSolidColorBrush(Color.Parse("#E7E9EE"));
     static readonly IBrush Trimmed = new ImmutableSolidColorBrush(Color.Parse("#0B0D11"), 0.72);

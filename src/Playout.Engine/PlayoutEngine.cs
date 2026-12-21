@@ -334,7 +334,7 @@ public sealed class PlayoutEngine : IDisposable
         Emit(L.T("Audio outputs updated"));
     });
 
-    public Task ConfigureProductionMode(bool production, AudioRouting routing)
+    public Task ConfigureProductionMode(bool production, AudioRouting routing, bool keepPlayback = false)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!TryPost(() =>
@@ -342,10 +342,11 @@ public sealed class PlayoutEngine : IDisposable
             try
             {
                 StopStreaming();
-                StopInternal(0);
+                if (!keepPlayback) StopInternal(0);
                 _mic.Set(false);
                 StopCartsImmediately();
-                foreach (int handle in _fading.ToArray()) FadeOutAndFree(handle, 0);
+                if (!keepPlayback)
+                    foreach (int handle in _fading.ToArray()) FadeOutAndFree(handle, 0);
                 lock (_previewRouting)
                 {
                     _offAirPreview?.Dispose();
@@ -1532,6 +1533,8 @@ public sealed class PlayoutEngine : IDisposable
             streaming ? keeper!.Stalled : 0, streaming && keeper!.OnFallback, deck?.Overlap,
             deck is { MixSync: not 0 } ? deck.MixAt : null, deck?.Repeat == true, deck?.PlaybackId ?? 0, deck?.End);
     }
+
+    public (float Left, float Right) OutputLevels() => _graph.OutputLevels();
 
     public PlayoutDeckStatus? GetDeckStatus(int index)
     {
@@ -3072,7 +3075,7 @@ public sealed class PlayoutEngine : IDisposable
             _preload = (next.Id, h);
             _preloadInMemory = _cache.Ready(SharedPaths.ToLocal(next.Path)) != null;
         }
-        _waveforms.LoadAsync(next.Path); // warm the cache so the waveform is ready at the transition
+        _ = _waveforms.LoadAsync(next.Path); // warm the cache so the waveform is ready at the transition
     }
 
     /// <summary>The next item's read is over: its pre-opened file swapped for the copy in memory, if it is still next and not started.</summary>

@@ -25,7 +25,6 @@ public sealed class SegueView : Control
     static readonly IBrush Silent = new ImmutableSolidColorBrush(Color.Parse("#B013161C"));
     static readonly IBrush JoinLine = new ImmutableSolidColorBrush(Color.Parse("#F5A524"));
     static readonly IBrush OutLine = new ImmutableSolidColorBrush(Color.Parse("#E7E9EE"));
-    static readonly IBrush IntroLine = new ImmutableSolidColorBrush(Color.Parse("#3ECF8E"));
     static readonly IBrush Playhead = new ImmutableSolidColorBrush(Color.Parse("#FF5A5F"));
     static readonly IPen FadePen = new ImmutablePen(new ImmutableSolidColorBrush(Color.Parse("#FFD48A")), 1.5);
     static readonly Typeface Face = new(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
@@ -52,6 +51,7 @@ public sealed class SegueView : Control
     /// <summary>Where the next one starts in its file (Cue In), and its Intro (null: not set).</summary>
     public double NextStart { get; private set; }
     public double? NextIntro { get; private set; }
+    double? _nextIntro2, _nextIntro3;
 
     /// <summary>How many seconds the view shows (the wheel zooms).</summary>
     public double Seconds { get; set; } = 24;
@@ -74,9 +74,10 @@ public sealed class SegueView : Control
         InvalidateVisual();
     }
 
-    public void SetJoin(double mix, double firstEnd, double? fade, double nextStart, double? nextIntro)
+    public void SetJoin(double mix, double firstEnd, double? fade, double nextStart, CuePoints nextCues)
     {
-        (Mix, FirstEnd, Fade, NextStart, NextIntro) = (mix, firstEnd, fade, nextStart, nextIntro);
+        (Mix, FirstEnd, Fade, NextStart, NextIntro, _nextIntro2, _nextIntro3) =
+            (mix, firstEnd, fade, nextStart, nextCues.Intro, nextCues.Intro2, nextCues.Intro3);
         InvalidateVisual();
     }
 
@@ -138,12 +139,20 @@ public sealed class SegueView : Control
         // The next one: its file at Cue In + t; nothing before the join.
         Lane(ctx, bottom, _next, _nextLength, NextStart, _nextColor, pxPerSec);
         ctx.FillRectangle(Silent, new Rect(0, bottom.Y, X(0), bottom.Height));
-        if (NextIntro is { } intro && intro > NextStart) Marker(ctx, bottom, X(intro - NextStart), IntroLine, WaveformView.IntroLabel(1));
+        Ramp(1, NextIntro);
+        Ramp(2, _nextIntro2);
+        Ramp(3, _nextIntro3);
 
         // The join, across both lanes.
         ctx.FillRectangle(JoinLine, new Rect(Math.Round(X(0)) - 1, Ruler, 2, b.Height - Ruler));
         if (Position is { } p && X(p) is var px && px >= 0 && px <= b.Width)
             ctx.FillRectangle(Playhead, new Rect(Math.Round(px) - 1, Ruler, 2, b.Height - Ruler));
+
+        void Ramp(int number, double? point)
+        {
+            if (point is { } ramp && ramp > NextStart && X(ramp - NextStart) is var x && x < b.Width)
+                Marker(ctx, bottom, x, WaveformView.IntroBrush(number), WaveformView.IntroLabel(number));
+        }
     }
 
     void Lane(DrawingContext ctx, Rect lane, Waveform? wave, double length, double joinAt, ISolidColorBrush brush, double pxPerSec)

@@ -414,9 +414,9 @@ public partial class CueEditorWindow : Window
         foreach (var marker in new[] { Marker.Intro, Marker.Intro2, Marker.Intro3 })
         {
             if (_values[(int)marker] is not { } intro) continue;
-            if (intro < cueIn || intro >= cueOut) return L.T("Intro must be between Cue In and Cue Out.");
-            if (previousIntro >= intro) return L.T("Intro cues must be in time order.");
-            if (intro >= outro) return L.T("Intro must be before Outro.");
+            if (intro < cueIn || intro >= cueOut) return L.T("Ramp must be between Cue In and Cue Out.");
+            if (previousIntro >= intro) return L.T("Ramp markers must be in time order.");
+            if (intro >= outro) return L.T("Ramp must be before Outro.");
             previousIntro = intro;
         }
         if (_values[(int)Marker.Mix] is { } mix && (mix < cueIn || mix > cueOut)) return L.T("Mix must be between Cue In and Cue Out.");

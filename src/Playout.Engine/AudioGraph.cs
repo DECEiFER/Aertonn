@@ -75,6 +75,7 @@ sealed class AudioGraph
     // One stable mixer per physical device, shared by every route on that device.
     readonly Dictionary<int, (int Mixer, int Channels)> _outputs = new();
     volatile DeviceOutput? _cartDevice, _previewDevice;
+    volatile (int Mixer, int[] Pairs)[] _meterOutputs = [];
     DeviceOutput? _programClock;
     volatile int _primaryOutput = SoloOutput;
     volatile bool _previewOnAir;
@@ -183,6 +184,16 @@ sealed class AudioGraph
             Route(music.Output, music.Device, outputs[i]);
             music.Device = outputs[i];
         }
+        if (production != _production)
+        {
+            // A deck from the previous layout can still be playing through its original mixer.
+            for (int i = 0; i < _music.Length; i++)
+            {
+                if (i >= primary && i < primary + outputs.Length || _music[i] is not { } music) continue;
+                Route(music.Output, music.Device, outputs[0]);
+                music.Device = outputs[0];
+            }
+        }
         Route(_cartOut, _cartDevice, cart);
         Route(PreviewBus, _previewDevice, preview);
 
@@ -199,6 +210,9 @@ sealed class AudioGraph
         _primaryOutput = primary;
         _cartDevice = cart;
         _previewDevice = preview;
+        _meterOutputs = _music.Select(music => music?.Device).Append(cart).OfType<DeviceOutput>()
+            .GroupBy(output => output.Mixer)
+            .Select(group => (group.Key, group.Select(output => output.FirstChannel).Distinct().ToArray())).ToArray();
         _previewOnAir = production ? previewFeedsProgram : preview == cart || _music.Any(music => music?.Device == preview);
         _production = production;
         _routingReady = true;
@@ -234,6 +248,23 @@ sealed class AudioGraph
     public int CartDelay => _cartDevice is { } cart ? Delay(cart.Mixer, cart.Channels) : 0;
 
     public int PreviewDelay => _previewDevice is { } preview ? Delay(preview.Mixer, preview.Channels) : 0;
+
+    /// <summary>Peaks of the actual mixed program output pairs. Across separate pairs, show the highest peak.</summary>
+    public (float Left, float Right) OutputLevels()
+    {
+        float left = 0, right = 0;
+        foreach (var (mixer, pairs) in _meterOutputs)
+        {
+            if (Bass.ChannelGetLevel(mixer, 0.035f, LevelRetrievalFlags.All) is not { } levels) continue;
+            foreach (int pair in pairs)
+            {
+                if (pair + 1 >= levels.Length) continue;
+                left = Math.Max(left, levels[pair]);
+                right = Math.Max(right, levels[pair + 1]);
+            }
+        }
+        return (left, right);
+    }
 
     /// <summary>Peak levels of what is going out (music and carts combined, after ducking).</summary>
     public (float Left, float Right) Levels()
