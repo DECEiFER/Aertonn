@@ -66,7 +66,7 @@ public partial class DailyPlaylistsView : UserControl
     public DailyPlaylistsView() : this(null, null, null, new AppSettings(), new ScheduleData(), null) { }
 
     internal DailyPlaylistsView(LibraryDb? db, LibraryService? library, ScheduleStore? scheduleStore, AppSettings settings, ScheduleData schedule, string? error,
-        Func<Action<ScheduleData>, string?>? changeSchedule = null)
+        Func<Action<ScheduleData>, string?>? changeSchedule = null, Func<IReadOnlyList<string>, Task>? autoCue = null)
     {
         _changeSchedule = changeSchedule;
         InitializeComponent();
@@ -83,7 +83,7 @@ public partial class DailyPlaylistsView : UserControl
             Tracks.AddRequested += (paths, asNext) => InsertFromLibrary(paths).Report();
             Tracks.ListenRequested += path => Listen(path, System.IO.Path.GetFileNameWithoutExtension(path));
             Tracks.EditTagsRequested += paths => EditTags(paths).Report();
-            Tracks.AutoCueRequested += paths => AutoCue(paths).Report();
+            if (autoCue != null) Tracks.AutoCueRequested += paths => autoCue(paths).Report();
             Tracks.EditCuesRequested += path => EditCues(path, System.IO.Path.GetFileNameWithoutExtension(path)).Report();
         }
         if (db == null)
@@ -543,29 +543,8 @@ public partial class DailyPlaylistsView : UserControl
         if (_hour is { } hour) await ShowHour(hour);
     }
 
-    /// <summary>
-    /// Library → Auto cue points…: the songs' cue points made from their sound and saved to the library as if set by
-    /// hand (the playout takes them within a minute; the planned hours count the new lengths).
-    /// </summary>
-    async Task AutoCue(IReadOnlyList<string> paths)
-    {
-        if (_db is not { } db || Owner is not { } owner) return;
-        TrackKind KindOf(string path) => db.GetByPath(path)?.FileType ?? TrackClassifier.Classify(path);
-        var window = new AutoCueWindow(paths, path => db.GetCues(path, includeAuto: true), CueSaver(db, KindOf),
-            thresholds: await Task.Run(db.GetCueThresholds),
-            saveCueGroups: (path, cues, ordinary, intro) => Task.Run(() =>
-            {
-                if (!db.SetCueGroups(path, cues, ordinary, intro)) return false;
-                double length = FileLength(db, path);
-                if (length > 0) new PlanStore(db).UpdateSeconds(path, Plays(db.GetCues(path), length, KindOf(path)), Hour(StationTime.Now));
-                return true;
-            }), getKind: KindOf);
-        await window.ShowDialog(owner);
-        if (window.Saved == 0) return;
-        StatusText.Text = L.T("Cue points saved. The playout takes them within a minute.");
-        _library?.NotifyChanged();
-        if (_hour is { } hour) await ShowHour(hour);
-    }
+    internal Task RefreshCueLengths() =>
+        !_busy && _hour is { } hour ? ShowHour(hour, quiet: true) : Task.CompletedTask;
 
     async Task SaveTags(string path, TrackTags tags, byte[]? cover)
     {

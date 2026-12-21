@@ -535,6 +535,7 @@ public partial class ScheduleWindow
         }
         SaveButton.IsVisible = MenuSave.IsVisible = May(Permission.Programming) || May(Permission.Traffic);
         AutoCueLibraryButton.IsVisible = _library != null && May(Permission.Library);
+        if (!May(Permission.Library)) _autoCueWindow?.Close();
         if (_daily != null)
         {
             _daily.VoiceOnly = !May(Permission.Programming);
@@ -559,6 +560,7 @@ public partial class ScheduleWindow
         }
         AppLog.Write($"{AppInfo.ScheduleName}: {_user.Name} logged out");
         Workstation.IsEnabled = false;
+        _autoCueWindow?.Close();
         if (!_lockWired)
         {
             _lockWired = true;
@@ -622,6 +624,8 @@ public partial class ScheduleWindow
     }
 
     bool _tagsOpen;
+    bool _openingAutoCue;
+    AutoCueWindow? _autoCueWindow;
 
     /// <summary>Songs → Edit tags…: written in the file, then the library and the planned hours show them.</summary>
     async Task EditSongTags(IReadOnlyList<string> paths)
@@ -653,27 +657,31 @@ public partial class ScheduleWindow
     /// Songs → Auto cue points…: the songs' cue points made from their sound and saved to the library as if set by hand
     /// (every studio has them, the playout takes them within a minute; the planned hours count the new lengths).
     /// </summary>
-    async Task AutoCueLibrary()
-    {
-        if (!May(Permission.Library) || _library?.Db is not { } db) return;
-        var paths = await Task.Run(() => db.Search(null, CategoryFilter.All, limit: null).Tracks
-            .Where(track => !track.Missing).Select(track => track.Path).ToArray());
-        if (ReferenceEquals(db, _library.Db)) await AutoCueSongs(paths);
-    }
+    Task AutoCueLibrary() => OpenAutoCue(db => db.Search(null, CategoryFilter.All, limit: null).Tracks
+        .Where(track => !track.Missing).Select(track => track.Path).ToArray());
 
-    async Task AutoCueSongs(IReadOnlyList<string> paths)
+    Task AutoCueSongs(IReadOnlyList<string> paths) => OpenAutoCue(_ => paths);
+
+    async Task OpenAutoCue(Func<LibraryDb, IReadOnlyList<string>> selectPaths)
     {
-        if (paths.Count == 0) return;
-        if (_tagsOpen) { SavedText.Text = L.T("Another editor is open: close it first."); return; }
+        if (!Workstation.IsEnabled || !May(Permission.Library) || _openingAutoCue) return;
+        if (_autoCueWindow is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+            open.Activate();
+            return;
+        }
         if (_library?.Db is not { } db) { ErrorText.Text = L.T("The library isn't open yet: try again in a moment."); return; }
         double Crossfade(TrackKind kind) =>
             kind is TrackKind.Music or TrackKind.Stream ? _settings?.Crossfade ?? 0 : _settings?.OtherCrossfade ?? 0;
-        _tagsOpen = true;
+        _openingAutoCue = true;
         try
         {
-            Task<bool> Save(string file, CuePoints cues, bool ordinary, bool intro) => Task.Run(() =>
+            var (paths, thresholds) = await Task.Run(() => (selectPaths(db), db.GetCueThresholds()));
+            if (!IsVisible || !Workstation.IsEnabled || !May(Permission.Library) || !ReferenceEquals(_library.Db, db) || paths.Count == 0) return;
+            Task<bool> Save(string file, CuePoints cues, bool ordinary, bool intro, CuePoints? expected = null) => Task.Run(() =>
             {
-                bool saved = ordinary || intro ? db.SetCueGroups(file, cues, ordinary, intro) : db.TrySetMissingCues(file, cues);
+                bool saved = ordinary || intro ? db.SetCueGroups(file, cues, ordinary, intro, expected) : db.TrySetMissingCues(file, cues);
                 if (!saved) return false;
                 var track = db.GetByPath(file);
                 double length = track?.Duration is > 0 and var d ? d : AudioProbe.Duration(file) ?? 0;
@@ -684,18 +692,22 @@ public partial class ScheduleWindow
             var window = new AutoCueWindow(paths, path => db.GetCues(path, includeAuto: true),
                 (file, edited) => Save(file, edited, ordinary: true, intro: true),
                 (file, edited) => Save(file, edited, ordinary: false, intro: false),
-                thresholds: await Task.Run(db.GetCueThresholds), saveCueGroups: Save,
+                thresholds: thresholds, saveCueGroups: Save,
                 getKind: file => db.GetByPath(file)?.FileType ?? TrackClassifier.Classify(file));
-            await window.ShowDialog(this);
-            if (window.Saved > 0)
+            window.BatchFinished += () =>
             {
+                if (window.Saved == 0 || !IsVisible || !ReferenceEquals(db, _library.Db)) return;
                 SavedText.Text = L.T("Cue points saved. The playout takes them within a minute.");
                 _library.NotifyChanged();
-            }
+                if (Tabs.SelectedItem == DailyTab && _daily is { } daily) daily.RefreshCueLengths().Report();
+            };
+            window.Closed += (_, _) => _autoCueWindow = null;
+            window.Show(this);
+            _autoCueWindow = window;
         }
         finally
         {
-            _tagsOpen = false;
+            _openingAutoCue = false;
         }
     }
 

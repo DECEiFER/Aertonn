@@ -965,20 +965,27 @@ public sealed partial class LibraryDb
 
     public bool TrySetMissingCues(string path, CuePoints cues) => SetCues(path, cues, null, null, missingOnly: true);
 
-    /// <summary>Update the selected Auto-Cue markers, preserving manually set Intro 2, Intro 3 and Outro.</summary>
-    public bool SetCueGroups(string path, CuePoints cues, bool ordinary, bool intro) =>
+    /// <summary>Update the selected Auto-Cue markers if they still match the values read before analysis.</summary>
+    public bool SetCueGroups(string path, CuePoints cues, bool ordinary, bool intro, CuePoints? expected = null) =>
         (ordinary || intro) && SetCues(path, cues with { Auto = false, FileSize = null }, null, null,
-            ordinary: ordinary, intro: intro, replaceManualMarkers: false);
+            ordinary: ordinary, intro: intro, replaceManualMarkers: false, expected: expected);
 
     internal void SetImportedCues(string path, CuePoints cues, long fileSize, string fileModified) =>
         SetCues(path, cues, fileSize, fileModified);
 
     bool SetCues(string path, CuePoints cues, long? fileSize, string? fileModified, bool missingOnly = false,
-        bool ordinary = true, bool intro = true, bool replaceManualMarkers = true)
+        bool ordinary = true, bool intro = true, bool replaceManualMarkers = true, CuePoints? expected = null)
     {
         using var c = Connect();
         if (TrackIdByPath(c, path) is not { } id) return false;
         const string noMarkers = "cue_in IS NULL AND intro IS NULL AND intro_2 IS NULL AND intro_3 IS NULL AND outro IS NULL AND mix IS NULL AND cue_out IS NULL";
+        const string sameMarkers = """
+
+              AND (@ordinary = 0 OR ((cue_in = @previousIn OR (cue_in IS NULL AND @previousIn IS NULL))
+                  AND (mix = @previousMix OR (mix IS NULL AND @previousMix IS NULL))
+                  AND (cue_out = @previousOut OR (cue_out IS NULL AND @previousOut IS NULL))))
+              AND (@introGroup = 0 OR (intro = @previousIntro OR (intro IS NULL AND @previousIntro IS NULL)))
+            """;
         int updated = c.Execute($"""
             UPDATE tracks SET cue_in = CASE WHEN @ordinary THEN @CueIn ELSE cue_in END,
                 intro = CASE WHEN @introGroup THEN @Intro ELSE intro END,
@@ -993,12 +1000,14 @@ public sealed partial class LibraryDb
             """ + (missingOnly
                 ? $" AND (({noMarkers}) OR (cues_auto = 1 AND file_size > 0 AND cues_auto_size <> file_size))"
                 : cues.Auto ? $" AND (cues_auto = 1 OR ({noMarkers}))" : "")
+                + (expected != null ? sameMarkers : "")
                 + (fileModified != null ? $" AND {PathIs("path")} AND file_size = @fileSize AND file_modified = @fileModified" : ""),
             new { id, path, fileSize, fileModified, cues.CueIn, cues.Intro, cues.Intro2, cues.Intro3, cues.Outro, cues.Mix, cues.CueOut,
                 ordinary = ordinary ? 1 : 0, introGroup = intro ? 1 : 0,
                 replaceManualMarkers = replaceManualMarkers ? 1 : 0,
+                previousIn = expected?.CueIn, previousMix = expected?.Mix, previousOut = expected?.CueOut, previousIntro = expected?.Intro,
                 auto = cues.Auto ? 1 : 0, size = cues.Auto ? cues.FileSize : null });
-        return !missingOnly || updated > 0;
+        return (expected == null && !missingOnly) || updated > 0;
     }
 
     // ───────────────────────── History ─────────────────────────

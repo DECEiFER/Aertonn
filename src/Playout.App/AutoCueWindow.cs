@@ -16,25 +16,36 @@ public sealed class AutoCueWindow : Window
     readonly Func<string, CuePoints> _getCues;
     readonly Func<string, CuePoints, Task> _saveCues;
     readonly Func<string, CuePoints, Task<bool>>? _saveMissingCues;
-    readonly Func<string, CuePoints, bool, bool, Task<bool>>? _saveCueGroups;
+    readonly Func<string, CuePoints, bool, bool, CuePoints, Task<bool>>? _saveCueGroups;
     readonly Func<string, TrackKind>? _getKind;
     readonly CueThresholds? _thresholds;
     readonly CheckBox _replaceOrdinary, _replaceIntro;
     readonly ProgressBar _progress;
     readonly TextBlock _status;
     readonly Button _start, _close;
-    bool _running, _stop, _closeWhenDone;
+    bool _running, _stop, _closeWhenDone, _closed;
+    Task _run = Task.CompletedTask;
     int _next, _done, _kept, _nothing;
     readonly List<string> _failed = new();
 
     /// <summary>How many songs got new cue points.</summary>
     public int Saved { get; private set; }
+    internal bool IsRunning => _running;
+    internal event Action? BatchFinished;
+
+    internal Task StopAndClose()
+    {
+        if (!_running) { Close(); return Task.CompletedTask; }
+        _stop = _closeWhenDone = true;
+        _close.IsEnabled = false;
+        return _run;
+    }
 
     /// <param name="getCues">A file's cue points now (empty if none).</param>
     /// <param name="saveCues">Saves a file's cue points as set by hand (from any thread).</param>
     public AutoCueWindow(IReadOnlyList<string> paths, Func<string, CuePoints> getCues, Func<string, CuePoints, Task> saveCues,
         Func<string, CuePoints, Task<bool>>? saveMissingCues = null, CueThresholds? thresholds = null,
-        Func<string, CuePoints, bool, bool, Task<bool>>? saveCueGroups = null, Func<string, TrackKind>? getKind = null)
+        Func<string, CuePoints, bool, bool, CuePoints, Task<bool>>? saveCueGroups = null, Func<string, TrackKind>? getKind = null)
     {
         _paths = paths;
         _getCues = getCues;
@@ -60,7 +71,7 @@ public sealed class AutoCueWindow : Window
         _start = new Button { Content = L.T("Make cue points"), IsDefault = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
         _start.Classes.Add("accent");
         _close = new Button { Content = L.T("Close"), IsCancel = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
-        _start.Click += async (_, _) => await Run();
+        _start.Click += (_, _) => { if (!_running) (_run = Run()).Report(); };
         _close.Click += (_, _) =>
         {
             if (!_running) { Close(); return; }
@@ -69,13 +80,11 @@ public sealed class AutoCueWindow : Window
         };
         Closing += (_, e) =>
         {
-            if (!_running) return;
-            // Closed while it runs: the songs being looked at are the last, and it closes once they are saved (so
-            // what opened it sees every save, and no editor opens on a song still being saved).
-            _stop = _closeWhenDone = true;
+            if (!_running || e.CloseReason != WindowCloseReason.WindowClosing) return;
             e.Cancel = true;
-            _close.IsEnabled = false;
+            StopAndClose().Report();
         };
+        Closed += (_, _) => _stop = _closed = true;
 
         Content = new Border
         {
@@ -120,6 +129,8 @@ public sealed class AutoCueWindow : Window
         int workers = Math.Clamp(Environment.ProcessorCount / 4, 1, 3);
         await Task.WhenAll(Enumerable.Range(0, workers).Select(_ => Worker()));
         _running = false;
+        if (_closed) return;
+        BatchFinished?.Invoke();
         _close.IsEnabled = true;
         if (_closeWhenDone)
         {
@@ -161,21 +172,29 @@ public sealed class AutoCueWindow : Window
 
     async Task<Outcome> One(string path, bool replaceOrdinary, bool replaceIntro)
     {
-        var current = await Task.Run(() => _getCues(path));
-        bool existing = current.HasValues;
+        var before = await Task.Run(() => _getCues(path));
+        bool existing = before.HasValues;
         if (existing && !replaceOrdinary && !replaceIntro) return Outcome.Kept;
-        if (!SharedPaths.FileExists(path)) throw new FileNotFoundException(L.T("The file isn't there"));
         var thresholds = existing && !replaceIntro
             ? (_thresholds ?? new CueThresholds()) with { DetectIntro = false }
             : _thresholds;
-        var load = Task.Run(() => AudioProbe.AnalyzeCuePoints(path, thresholds: thresholds,
-            kind: thresholds?.JinglesKeepFadeTail == true ? _getKind?.Invoke(path) : null,
-            introBounds: existing && !replaceOrdinary ? current : null));
+        var load = Task.Run(() =>
+        {
+            var version = WaveformLoader.GetFileVersion(path)
+                ?? throw new FileNotFoundException(L.T("The file isn't there"));
+            var found = AudioProbe.AnalyzeCuePoints(path, thresholds: thresholds,
+                kind: thresholds?.JinglesKeepFadeTail == true ? _getKind?.Invoke(path) : null,
+                introBounds: existing && !replaceOrdinary ? before : null);
+            return (Found: found, Changed: WaveformLoader.GetFileVersion(path) != version);
+        });
         // A file on a share that doesn't answer: passed over after a minute.
         bool read = await Task.WhenAny(load, Task.Delay(TimeSpan.FromMinutes(1))) == load;
         if (!read) throw new TimeoutException(L.T("The file couldn't be read within a minute"));
-        if (await load is not { } found) throw new InvalidOperationException(L.T("Its sound couldn't be read"));
+        var (result, changed) = await load;
+        if (changed || _closed) return Outcome.Kept;
+        if (result is not { } found) throw new InvalidOperationException(L.T("Its sound couldn't be read"));
         var cues = found with { Auto = false, FileSize = null };
+        var current = before;
         if (existing)
         {
             current = await Task.Run(() => _getCues(path));
@@ -185,6 +204,7 @@ public sealed class AutoCueWindow : Window
             if (!replaceOrdinary)
                 cues = cues with { CueIn = current.CueIn, Mix = current.Mix, CueOut = current.CueOut };
         }
+        if (_closed) return Outcome.Kept;
         if (cues == current || (!cues.HasValues && !current.HasValues)) return Outcome.Nothing;
         if (!existing)
         {
@@ -192,7 +212,8 @@ public sealed class AutoCueWindow : Window
             if ((await Task.Run(() => _getCues(path))).HasValues) return Outcome.Kept;
         }
         else if (_saveCueGroups != null)
-            return await _saveCueGroups(path, cues, replaceOrdinary, replaceIntro) ? Outcome.Saved : Outcome.Kept;
+            return await _saveCueGroups(path, cues, replaceOrdinary, replaceIntro, before) ? Outcome.Saved : Outcome.Kept;
+        if (_closed) return Outcome.Kept;
         await _saveCues(path, cues);
         return Outcome.Saved;
     }

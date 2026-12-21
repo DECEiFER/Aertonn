@@ -143,16 +143,30 @@ public partial class ScheduleWindow : Window, IShowsProblems
         Tabs.SelectionChanged += (_, _) =>
         {
             if (Tabs.SelectedItem != DailyTab || _daily != null || store == null || settings == null) return;
-            DailyTab.Content = _daily = new DailyPlaylistsView(store.Db, library, store, settings, _data.Clone(), null, ChangeNow) { VoiceOnly = !May(Permission.Programming), MayEditLibrary = May(Permission.Library) };
+            DailyTab.Content = _daily = new DailyPlaylistsView(store.Db, library, store, settings, _data.Clone(), null, ChangeNow, AutoCueSongs)
+                { VoiceOnly = !May(Permission.Programming), MayEditLibrary = May(Permission.Library) };
         };
         Closed += (_, _) => _daily?.Stop();
+        bool stoppingAutoCue = false;
         Closing += async (_, e) =>
         {
-            if (_closing || !Changed) return;
-            e.Cancel = true;
-            if (!await Dialogs.Confirm(this, L.T("Unsaved changes"), L.T("Close without saving the changes?"), L.T("Close"))) return;
-            _closing = true;
-            Close();
+            if (stoppingAutoCue) { e.Cancel = true; return; }
+            if (!_closing && Changed)
+            {
+                e.Cancel = true;
+                if (!await Dialogs.Confirm(this, L.T("Unsaved changes"), L.T("Close without saving the changes?"), L.T("Close"))) return;
+                _closing = true;
+                Close();
+                return;
+            }
+            if (_autoCueWindow is { IsRunning: true } batch && e.CloseReason == WindowCloseReason.WindowClosing)
+            {
+                e.Cancel = true;
+                stoppingAutoCue = true;
+                try { await batch.StopAndClose(); }
+                finally { stoppingAutoCue = false; }
+                Close();
+            }
         };
         _saved = Snapshot();
 

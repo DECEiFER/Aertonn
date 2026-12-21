@@ -472,6 +472,12 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     Check(db.SetCueGroups(cuePath, new CuePoints(CueIn: 2, Intro: 7, Mix: 21, CueOut: 25), ordinary: true, intro: true) &&
         db.GetCues(cuePath) is { CueIn: 2, Mix: 21, CueOut: 25, Intro: 7, Intro2: 9, Intro3: 13, Outro: 18 },
         "overwriting both groups keeps Intro 2, Intro 3 and Outro");
+    var beforeBatch = db.GetCues(cuePath);
+    db.SetCues(cuePath, beforeBatch with { Mix = 22, Intro2 = 10 });
+    Check(!db.SetCueGroups(cuePath, new CuePoints(CueIn: 1, Mix: 19), ordinary: true, intro: false, expected: beforeBatch) &&
+        db.SetCueGroups(cuePath, new CuePoints(Intro: 5), ordinary: false, intro: true, expected: beforeBatch) &&
+        db.GetCues(cuePath) is { CueIn: 2, Mix: 22, CueOut: 25, Intro: 5, Intro2: 10, Intro3: 13, Outro: 18 },
+        "a running batch keeps newer manual edits and can still update an untouched marker group");
     var now = DateTime.UtcNow;
     db.RecordPlay(path, "Artist", "Uncounted playback", now, "playlist", countsForRotation: false);
     Check(db.LastPlayFile()?.Path == path && db.PlaysSince(now.AddMinutes(-1)).Count == 1 &&
@@ -2547,6 +2553,24 @@ Console.WriteLine("Aertonn Production");
         editor.FindControl<Button>("SaveButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         WaitUi(() => !editor.IsVisible, 5);
         Check(db.GetCues(path).CueIn is { } c && Math.Abs(c - 2) < 0.01, "…and saves them in the library");
+    }
+    menu.Items.OfType<MenuItem>().First(m => Equals(m.Header, "Auto cue points…"))
+        .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+    WaitUi(() => win.OwnedWindows.OfType<AutoCueWindow>().Any(), 5);
+    var batch = win.OwnedWindows.OfType<AutoCueWindow>().SingleOrDefault();
+    Check(batch is { IsVisible: true } && win.IsEnabled, "Production opens selected-song Auto-Cue in its own modeless window");
+    if (batch != null)
+    {
+        batch.GetLogicalDescendants().OfType<Button>().Single(b => b.IsDefault)
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        win.FindControl<Button>("AutoCueLibraryButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        win.FindControl<Button>("NavHome")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(WaitUi(() => !batch.IsRunning, 5) && batch.IsVisible && win.IsEnabled &&
+            win.OwnedWindows.OfType<AutoCueWindow>().Count() == 1 &&
+            win.FindControl<TabItem>("HomeTab")!.IsSelected,
+            "Production can change pages during Auto-Cue and reuses the same batch window");
+        batch.Close();
+        win.FindControl<Button>("NavSongs")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
     {
         long first = db.AddCategory("Picker Eighties", "music", null);
