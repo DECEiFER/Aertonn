@@ -138,16 +138,29 @@ public sealed record CueThresholds
 {
     public const double DefaultCueOutDbfs = -40;
     public const double DefaultMixPercent = 18;
+    public const double DefaultExplicitCueInDbfs = -25;
+    public const double DefaultExplicitMixDbfs = -15;
+    public const double DefaultExplicitCueOutDbfs = -28;
     public double CueOutDbfs { get; init; } = DefaultCueOutDbfs;
     public double MixPercent { get; init; } = DefaultMixPercent;
+    public bool UseExplicitDbfs { get; init; }
+    public double ExplicitCueInDbfs { get; init; } = DefaultExplicitCueInDbfs;
+    public double ExplicitMixDbfs { get; init; } = DefaultExplicitMixDbfs;
+    public double ExplicitCueOutDbfs { get; init; } = DefaultExplicitCueOutDbfs;
     public bool DetectIntro { get; init; } = true;
     public bool JinglesKeepFadeTail { get; init; }
 
     public CueThresholds Normalize() => this with
     {
-        CueOutDbfs = double.IsFinite(CueOutDbfs) ? Math.Clamp(CueOutDbfs, -100, 0) : DefaultCueOutDbfs,
+        CueOutDbfs = NormalizeDbfs(CueOutDbfs, DefaultCueOutDbfs),
         MixPercent = double.IsFinite(MixPercent) ? Math.Clamp(MixPercent, 1, 100) : DefaultMixPercent,
+        ExplicitCueInDbfs = NormalizeDbfs(ExplicitCueInDbfs, DefaultExplicitCueInDbfs),
+        ExplicitMixDbfs = NormalizeDbfs(ExplicitMixDbfs, DefaultExplicitMixDbfs),
+        ExplicitCueOutDbfs = NormalizeDbfs(ExplicitCueOutDbfs, DefaultExplicitCueOutDbfs),
     };
+
+    static double NormalizeDbfs(double value, double fallback) =>
+        double.IsFinite(value) ? Math.Clamp(value, -100, 0) : fallback;
 }
 
 public static class CueDetector
@@ -160,15 +173,16 @@ public static class CueDetector
     const double MaxOverlap = 15;
 
     /// <summary>
-    /// Cue In at the first sound, Cue Out after the last, and Mix where a fade-out has dropped well below the
-    /// track's typical level (on a hard ending that is right at Cue Out). Intro and Outro are kept as they are.
+    /// Detects Cue In, Mix and Cue Out using either relative Mix detection or explicit peak levels.
+    /// Intro and Outro are kept as they are.
     /// </summary>
     public static CuePoints Detect(Waveform w, CuePoints current, CueThresholds? thresholds = null, TrackKind? kind = null)
     {
         var settings = (thresholds ?? new CueThresholds()).Normalize();
+        if (settings.UseExplicitDbfs) return DetectExplicit(w, current, settings, kind);
         var (first, lastAudible) = SoundRange(w);
         if (first < 0 || lastAudible <= first) return current;
-        float outThreshold = (float)Math.Pow(10, settings.CueOutDbfs / 20);
+        float outThreshold = PeakAtDbfs(settings.CueOutDbfs);
         int last = outThreshold == SilencePeak ? lastAudible : Array.FindLastIndex(w.Peak, p => p >= outThreshold);
         // A quiet file may never reach the chosen threshold. Keep its tail in that case.
         if (last <= first) last = w.Peak.Length - 1;
@@ -188,6 +202,32 @@ public static class CueDetector
             CueIn = Math.Round(cueIn, 2),
             CueOut = Math.Round(KeepsFadeTail(settings, kind) ? FadeTailEnd(w, cueOut) : cueOut, 2),
             Mix = Math.Round(Math.Clamp(mix, cueIn, cueOut), 2),
+        };
+    }
+
+    static float PeakAtDbfs(double dbfs) => (float)Math.Pow(10, dbfs / 20);
+
+    static CuePoints DetectExplicit(Waveform wave, CuePoints current, CueThresholds settings, TrackKind? kind)
+    {
+        if (wave.Peak.Length == 0) return current;
+
+        float inPeak = PeakAtDbfs(settings.ExplicitCueInDbfs);
+        float mixPeak = PeakAtDbfs(settings.ExplicitMixDbfs);
+        float outPeak = PeakAtDbfs(settings.ExplicitCueOutDbfs);
+        int first = Array.FindIndex(wave.Peak, p => p >= inPeak);
+        int start = Math.Max(first, 0);
+        int last = Array.FindLastIndex(wave.Peak, p => p >= outPeak);
+        // If the ending threshold cannot be reached in the playable part, let the file play out.
+        if (last < start) last = wave.Peak.Length - 1;
+        int lastLoud = Array.FindLastIndex(wave.Peak, last, last - start + 1, p => p >= mixPeak);
+        double pps = wave.PointsPerSecond;
+        double cueOut = (last + 1) / pps;
+
+        return current with
+        {
+            CueIn = first >= 0 ? Math.Round(first / pps, 2) : null,
+            Mix = lastLoud >= start && lastLoud < last ? Math.Round((lastLoud + 1) / pps, 2) : null,
+            CueOut = Math.Round(KeepsFadeTail(settings, kind) ? FadeTailEnd(wave, cueOut) : cueOut, 2),
         };
     }
 
@@ -234,25 +274,28 @@ public static class CueDetector
     }
 
     /// <summary>
-    /// Auto cue's cue points for a song (<see cref="CuePoints.Auto"/>): only what is worth cutting. Cue In past
-    /// silence at the start (up to 10 s of it), Cue Out before silence at the end, and Mix on a fade-out (on a hard
-    /// ending none: the station's crossfade, from the new Cue Out). None of them: nothing to cut (and it is not looked
-    /// at again).
+    /// Auto cue's cue points for a file (<see cref="CuePoints.Auto"/>): Cue In past leading silence, Cue Out before
+    /// trailing silence, and Mix before a fade finishes. Relative mode retains its duration rules for generated cues.
     /// </summary>
     /// <param name="size">The file's size (bytes), kept with them.</param>
     public static CuePoints Auto(Waveform w, long? size = null, CueThresholds? thresholds = null, TrackKind? kind = null)
     {
         var found = Detect(w, CuePoints.None, thresholds);
+        bool explicitDbfs = thresholds?.UseExplicitDbfs == true;
         double length = w.Duration;
-        double? cueIn = found.CueIn is > 0.05 and < 10 ? found.CueIn : null;
+        double? cueIn = found.CueIn is { } i && i > 0.05 && (explicitDbfs || i < 10) ? i : null;
         double start = cueIn ?? 0;
-        double? cueOut = found.CueOut is { } o && o < length - 0.1 && o - start > 20 ? o : null;
+        double? cueOut = found.CueOut is { } o && o < length - 0.1 && o > start &&
+            (explicitDbfs || o - start > 20) ? o : null;
         double end = cueOut ?? length;
         bool keepFadeTail = KeepsFadeTail(thresholds, kind);
         // For short jingles and IDs, require the quiet section to precede the normal silence cutoff.
         // Silence after a hard ending and the extended portion of the tail cannot qualify it for a Mix marker.
-        double? mix = found.Mix is { } m && m < end - 0.5 &&
-            (m - start > 20 || keepFadeTail && m > start && found.CueOut is { } standardEnd && HasShortFade(w, m, standardEnd))
+        bool allowShortMix = keepFadeTail
+            ? found.Mix is { } fade && fade - start <= 20 && found.CueOut is { } standardEnd && HasShortFade(w, fade, standardEnd)
+            : explicitDbfs;
+        double? mix = found.Mix is { } m && m > start && m < end - (explicitDbfs ? 0.01 : 0.5) &&
+            (m - start > 20 || allowShortMix)
             ? m : null;
         // Calculate Mix with the usual Cue Out. Extending the fade tail only changes when the outgoing track stops.
         if (keepFadeTail && found.CueOut is { } standardOut)

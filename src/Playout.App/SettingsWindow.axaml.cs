@@ -288,6 +288,17 @@ public partial class SettingsWindow : PageWindow
         JinglesKeepFadeTailBox.IsChecked = thresholds.JinglesKeepFadeTail;
         MixThresholdBox.Value = (decimal)thresholds.MixPercent;
         CueOutThresholdBox.Value = (decimal)thresholds.CueOutDbfs;
+        ExplicitCueInBox.Value = (decimal)thresholds.ExplicitCueInDbfs;
+        ExplicitMixBox.Value = (decimal)thresholds.ExplicitMixDbfs;
+        ExplicitCueOutBox.Value = (decimal)thresholds.ExplicitCueOutDbfs;
+        void ShowCueThresholdMode()
+        {
+            ExplicitCueThresholdsPanel.IsVisible = ExplicitCueThresholdsBox.IsChecked == true;
+            RelativeCueThresholdsPanel.IsVisible = !ExplicitCueThresholdsPanel.IsVisible;
+        }
+        ExplicitCueThresholdsBox.IsChecked = thresholds.UseExplicitDbfs;
+        ExplicitCueThresholdsBox.IsCheckedChanged += (_, _) => ShowCueThresholdMode();
+        ShowCueThresholdMode();
         _colors = new PlaylistColors
         {
             AdBreak = settings.PlaylistColors?.AdBreak, Jingle = settings.PlaylistColors?.Jingle, Programme = settings.PlaylistColors?.Programme,
@@ -1144,6 +1155,10 @@ public partial class SettingsWindow : PageWindow
             JinglesKeepFadeTail = JinglesKeepFadeTailBox.IsChecked == true,
             MixPercent = (double)(MixThresholdBox.Value ?? (decimal)CueThresholds.DefaultMixPercent),
             CueOutDbfs = (double)(CueOutThresholdBox.Value ?? (decimal)CueThresholds.DefaultCueOutDbfs),
+            UseExplicitDbfs = ExplicitCueThresholdsBox.IsChecked == true,
+            ExplicitCueInDbfs = (double)(ExplicitCueInBox.Value ?? (decimal)CueThresholds.DefaultExplicitCueInDbfs),
+            ExplicitMixDbfs = (double)(ExplicitMixBox.Value ?? (decimal)CueThresholds.DefaultExplicitMixDbfs),
+            ExplicitCueOutDbfs = (double)(ExplicitCueOutBox.Value ?? (decimal)CueThresholds.DefaultExplicitCueOutDbfs),
         }.Normalize();
         _settings.PlaylistColors = _colors;
         _settings.PlanDaysAhead = (int)(PlanDaysBox.Value ?? 2);

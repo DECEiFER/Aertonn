@@ -766,7 +766,7 @@ public sealed class PlayoutEngine : IDisposable
             _importCueFiles.Enqueue(SharedPaths.ToLibrary(path));
     }
 
-    /// <summary>The next coming song with no cue points at all looked at (its waveform, off this thread), if auto cue is on and nothing is being looked at.</summary>
+    /// <summary>Analyze an imported or upcoming file without cue points off the playout thread.</summary>
     void AutoCueNext()
     {
         // Only the computer on air (a standby one has the same from the library); and not while a load that ran out
@@ -781,13 +781,15 @@ public sealed class PlayoutEngine : IDisposable
             break;
         }
         // The ones after the item on air (that one has started from where it was).
-        string? path = imported ?? (_autoCue ? _playlist.Skip(_cursorIndex + 1).Take(AutoCueAhead)
-            .FirstOrDefault(t => t.Kind == TrackKind.Music && !t.IsTake && !IsUrl(t.Path) && NeedsCues(t.Path))?.Path : null);
+        var thresholds = _cueThresholds;
+        var upcoming = imported == null && _autoCue ? _playlist.Skip(_cursorIndex + 1).Take(AutoCueAhead)
+            .FirstOrDefault(t => (t.Kind == TrackKind.Music || thresholds.UseExplicitDbfs && !t.IsStream) &&
+                !t.IsTake && !IsUrl(t.Path) && NeedsCues(t.Path)) : null;
+        string? path = imported ?? upcoming?.Path;
         if (path == null) return;
         _autoCueing = path;
         // The waveform and vocal detector run off the playout thread. The file's size ties the cues to this version.
-        var thresholds = _cueThresholds;
-        var kind = FileType(path);
+        var kind = thresholds.UseExplicitDbfs && upcoming != null ? upcoming.Kind : FileType(path);
         var load = Task.Run(() => AudioProbe.AnalyzeCuePoints(path, FileSize(path), thresholds, kind));
         _autoCueLoad = load;
         load.ContinueWith(_ => Post(AutoCueNext), TaskScheduler.Default); // also after it ran out of time

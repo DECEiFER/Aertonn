@@ -143,14 +143,27 @@
                         <CheckBox x:Name="DetectIntroBox" Margin="0,8,0,0" Content="Detect Intro 1 during Auto-Cue" />
                         <TextBlock Classes="note" Text="Applies to imports, batch Auto-Cue, and the cue editor. Intro 1 is added only when a vocal is detected confidently." />
                         <CheckBox x:Name="JinglesKeepFadeTailBox" Margin="0,8,0,0" Content="Keep the quiet fade tail on jingles and station IDs during Auto-Cue" />
-                        <Grid ColumnDefinitions="Auto,128" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="6" Margin="0,8,0,0">
-                            <Label Target="{Binding #MixThresholdBox}" Content="Mix threshold (% of median RMS)" VerticalAlignment="Center" />
-                            <NumericUpDown Grid.Column="1" x:Name="MixThresholdBox" Minimum="1" Maximum="100" Increment="1" FormatString="0.##" />
-                            <Label Grid.Row="1" Target="{Binding #CueOutThresholdBox}" Content="Cue Out threshold (dBFS peak)" VerticalAlignment="Center" />
-                            <NumericUpDown Grid.Row="1" Grid.Column="1" x:Name="CueOutThresholdBox" Minimum="-100" Maximum="0" Increment="1" FormatString="0.##" />
-                        </Grid>
-                        <TextBlock Classes="note" Margin="0,4,0,0"
-                                   Text="Defaults: Mix 18%, Cue Out −40 dBFS. These thresholds apply when cues are generated or recalculated." />
+                        <CheckBox x:Name="ExplicitCueThresholdsBox" Margin="0,8,0,0" Content="Use explicit dBFS thresholds for Auto-Cue" />
+                        <StackPanel x:Name="RelativeCueThresholdsPanel" Spacing="4">
+                            <Grid ColumnDefinitions="Auto,128" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="6">
+                                <Label Target="{Binding #MixThresholdBox}" Content="Mix threshold (% of median RMS)" VerticalAlignment="Center" />
+                                <NumericUpDown Grid.Column="1" x:Name="MixThresholdBox" Minimum="1" Maximum="100" Increment="1" FormatString="0.##" />
+                                <Label Grid.Row="1" Target="{Binding #CueOutThresholdBox}" Content="Cue Out threshold (dBFS peak)" VerticalAlignment="Center" />
+                                <NumericUpDown Grid.Row="1" Grid.Column="1" x:Name="CueOutThresholdBox" Minimum="-100" Maximum="0" Increment="1" FormatString="0.##" />
+                            </Grid>
+                            <TextBlock Classes="note" Text="Defaults: Mix 18%, Cue Out −40 dBFS. These thresholds apply when cues are generated or recalculated." />
+                        </StackPanel>
+                        <StackPanel x:Name="ExplicitCueThresholdsPanel" Spacing="4" IsVisible="False">
+                            <Grid ColumnDefinitions="Auto,128" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="6">
+                                <Label Target="{Binding #ExplicitCueInBox}" Content="Cue In threshold (dBFS peak)" VerticalAlignment="Center" />
+                                <NumericUpDown Grid.Column="1" x:Name="ExplicitCueInBox" Minimum="-100" Maximum="0" Increment="1" FormatString="0.##" />
+                                <Label Grid.Row="1" Target="{Binding #ExplicitMixBox}" Content="Mix threshold (dBFS peak)" VerticalAlignment="Center" />
+                                <NumericUpDown Grid.Row="1" Grid.Column="1" x:Name="ExplicitMixBox" Minimum="-100" Maximum="0" Increment="1" FormatString="0.##" />
+                                <Label Grid.Row="2" Target="{Binding #ExplicitCueOutBox}" Content="Cue Out threshold (dBFS peak)" VerticalAlignment="Center" />
+                                <NumericUpDown Grid.Row="2" Grid.Column="1" x:Name="ExplicitCueOutBox" Minimum="-100" Maximum="0" Increment="1" FormatString="0.##" />
+                            </Grid>
+                            <TextBlock Classes="note" Text="Defaults: Cue In −25, Mix −15, Cue Out −28 dBFS. Applies to all track types when cues are generated or recalculated." />
+                        </StackPanel>
                     </StackPanel>
                     <StackPanel Classes="computer">
                         <TextBlock Classes="label" Text="Playback buffer (ms)" />

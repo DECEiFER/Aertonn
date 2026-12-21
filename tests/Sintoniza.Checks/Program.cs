@@ -362,6 +362,27 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
         "a flat quiet section does not qualify as a short fade");
 }
 {
+    float[] peaks = [.. Enumerable.Repeat(0.03f, 10), .. Enumerable.Repeat(0.07f, 10), .. Enumerable.Repeat(0.3f, 35),
+        .. Enumerable.Repeat(0.15f, 5), .. Enumerable.Repeat(0.08f, 5), .. Enumerable.Repeat(0.03f, 10), .. Enumerable.Repeat(0f, 5)];
+    var wave = new Waveform(peaks, peaks.Select(peak => peak * 0.2f).ToArray(), 10);
+    var explicitDbfs = new CueThresholds { UseExplicitDbfs = true };
+    Check(new[] { TrackKind.Music, TrackKind.Bed, TrackKind.Programme, TrackKind.Commercial, TrackKind.Jingle, TrackKind.StationId }
+        .All(kind => CueDetector.Auto(wave, thresholds: explicitDbfs, kind: kind) is { CueIn: 1, Mix: 5.5, CueOut: 6.5 }),
+        "explicit Auto-Cue uses peak dBFS and applies to short items across track types");
+    Check(CueDetector.Auto(wave) is { CueIn: null, Mix: null, CueOut: null } &&
+        CueDetector.Detect(wave, new CuePoints(Outro: 4) { Intro2 = 2 },
+            explicitDbfs with { ExplicitCueInDbfs = -20, ExplicitMixDbfs = -20, ExplicitCueOutDbfs = -24 }) is
+            { CueIn: 2, Mix: 6, CueOut: 6.5, Outro: 4, Intro2: 2 },
+        "explicit cue thresholds can be edited independently and legacy Auto-Cue retains its defaults");
+    float[] hard = [.. Enumerable.Repeat(0.5f, 30), .. Enumerable.Repeat(0f, 10)];
+    var hardWave = new Waveform(hard, hard, 10);
+    var quiet = Enumerable.Repeat(0.03f, 40).ToArray();
+    var quietWave = new Waveform(quiet, quiet, 10);
+    Check(CueDetector.Auto(hardWave, thresholds: explicitDbfs) is { CueOut: 3, Mix: null } &&
+        CueDetector.Auto(quietWave, thresholds: explicitDbfs) is { CueIn: null, CueOut: null, Mix: null },
+        "explicit Auto-Cue skips a Mix at a hard ending and leaves a file below all thresholds playable");
+}
+{
     var row = new PlaylistRow(new Track(Guid.NewGuid(), songs[0], "", "Intro check", 80));
     bool changed = false;
     row.PropertyChanged += (_, e) => changed |= e.PropertyName == nameof(PlaylistRow.Intro);
@@ -821,6 +842,16 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     var thresholds = StationSettings.FromJson(station.ToJson())!.CueThresholds;
     Check(!thresholds.DetectIntro && StationSettings.FromJson("{}")!.CueThresholds.DetectIntro,
         "station settings preserve the Intro 1 detection switch and default it on for existing stations");
+    var oldThresholds = StationSettings.FromJson("""{"CueThresholds":{"CueOutDbfs":-36,"MixPercent":22}}""")!.CueThresholds;
+    var customThresholds = oldThresholds with
+    {
+        UseExplicitDbfs = true, ExplicitCueInDbfs = -22, ExplicitMixDbfs = -17, ExplicitCueOutDbfs = -31,
+    };
+    var explicitStation = new StationSettings { CueThresholds = customThresholds };
+    Check(oldThresholds is
+        { UseExplicitDbfs: false, CueOutDbfs: -36, MixPercent: 22, ExplicitCueInDbfs: -25, ExplicitMixDbfs: -15, ExplicitCueOutDbfs: -28 } &&
+        StationSettings.FromJson(explicitStation.ToJson())!.CueThresholds == customThresholds,
+        "station settings retain legacy values and store explicit levels independently");
     Check(AudioProbe.AnalyzeCuePoints(auto, thresholds: thresholds) is
         { Intro: null, CueIn: > 1.9 and < 2.1, Mix: > 34 and < 35.6, CueOut: > 35 and < 36.5 },
         "disabling Intro 1 detection leaves automatic Cue In, Mix and Cue Out active");
@@ -850,6 +881,16 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     Check(Wait(() => e.GetCues(auto) == CuePoints.None && snap?.Items.FirstOrDefault(t => t.Path == auto)?.Cues == null, 3),
         "auto cue off: its cue points are left out, also in the playlist");
     e.Dispose();
+
+    string bed = Song("Explicit cue bed", tone: 8, to: Path.Combine(work, "explicit-cue-bed.wav"));
+    using (var explicitEngine = NewEngine())
+    {
+        explicitEngine.ConfigureAutoCue(true, new CueThresholds { UseExplicitDbfs = true, DetectIntro = false });
+        explicitEngine.AddItems([new ScheduledItem(bed, TrackKind.Bed)]);
+        Check(Wait(() => explicitEngine.GetCues(bed) is
+            { Auto: true, CueIn: > 1.9 and < 2.1, Mix: > 11.5 and < 11.8, CueOut: > 14.9 and < 15.2 }, 15),
+            "explicit Auto-Cue looks ahead at a short bed and measures all three thresholds through BASS");
+    }
 
     // The library: auto cue's never go over cue points set by hand; a station with auto cue off doesn't see them.
     var adb = LibraryDb.Open(new LibrarySettings { File = Path.Combine(work, "autocue.db") });
