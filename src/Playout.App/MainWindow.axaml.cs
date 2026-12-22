@@ -1461,15 +1461,10 @@ public partial class MainWindow : Window, IShowsProblems
     {
         _order = order;
         var visible = Visible(order);
-        var now = StationTime.Now;
-        var currentHour = now.Date.AddHours(now.Hour);
-        var displayedHours = new HashSet<DateTime>();
-        if (_lastPlaylistCompletion >= currentHour ||
-            order.Any(r => r.IsPlayed && r.StartAt is { } started && started >= currentHour && started <= now))
-            displayedHours.Add(currentHour);
+        var hourMarker = PlaylistHourMarker();
         foreach (var row in visible)
         {
-            row.HourMark = FormatHourMark(row, now, currentHour, displayedHours);
+            row.HourMark = hourMarker(row);
             row.ApplyTextLayout(_settings.Screen);
             row.PlaylistBackground = PlaylistLook.RowBrush(row.Track.Kind, row.IsAdBreak);
             if (row.IsPlaying) row.OnAirBackground = PlaylistLook.OnAirBrush(row.Track.Kind);
@@ -1484,16 +1479,27 @@ public partial class MainWindow : Window, IShowsProblems
         if (_follow) ScrollToPlaying();
     }
 
-    string FormatHourMark(PlaylistRow row, DateTime now, DateTime currentHour, HashSet<DateTime> displayedHours)
+    /// <summary>Formats the hour dividers for one desktop or web playlist view.</summary>
+    Func<PlaylistRow, string> PlaylistHourMarker()
     {
-        if (row.IsPlayed) return "";
-        // A daily playlist belongs to its planned hour even when the player is paused and start estimates are blank.
-        var start = PlanPlayer.ReadTag(row.Track.Tag)?.Hour ?? (row.CutBy == null ? row.StartAt : null);
-        if (start is not { } at) return "";
-        var hour = at.Date.AddHours(at.Hour);
-        if (hour < currentHour || !displayedHours.Add(hour)) return "";
-        string label = _settings.Screen.ClockFormats.Time(hour, seconds: false);
-        return hour.Date == now.Date ? label : label + "  " + hour.ToString("ddd");
+        var now = StationTime.Now;
+        var currentHour = now.Date.AddHours(now.Hour);
+        var displayedHours = new HashSet<DateTime>();
+        if (_lastPlaylistCompletion >= currentHour ||
+            _order.Any(r => r.IsPlayed && r.StartAt is { } started && started >= currentHour && started <= now))
+            displayedHours.Add(currentHour);
+
+        return row =>
+        {
+            if (row.IsPlayed) return "";
+            // A daily playlist keeps its planned hour even when start estimates are blank.
+            var start = PlanPlayer.ReadTag(row.Track.Tag)?.Hour ?? (row.CutBy == null ? row.StartAt : null);
+            if (start is not { } at) return "";
+            var hour = at.Date.AddHours(at.Hour);
+            if (hour < currentHour || !displayedHours.Add(hour)) return "";
+            string label = _settings.Screen.ClockFormats.Time(hour, seconds: false);
+            return hour.Date == now.Date ? label : label + "  " + hour.ToString("ddd");
+        };
     }
 
     /// <summary>Puts the playlist's rows in this order, moving as few as it can (keeps the scroll position and selection).</summary>
