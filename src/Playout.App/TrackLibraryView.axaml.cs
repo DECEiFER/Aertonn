@@ -23,7 +23,8 @@ public partial class TrackLibraryView : UserControl
     IReadOnlyList<LibraryCategory> _categories = [];
     readonly DispatcherTimer _searchDelay;
     int _queryVersion;
-    sealed record LibraryColumns(bool Year = true, bool Category = true, bool Length = true, bool Bitrate = true);
+    sealed record LibraryColumns(bool Year = true, bool Category = true, bool Length = true, bool Bitrate = true,
+        bool ArtistFirst = false, bool BoldArtist = false, bool BoldTitle = true);
     LibraryColumns _columns = new();
     static string ColumnsFile => Path.Combine(AppSettings.DataFolder, "library-columns.json");
 
@@ -100,6 +101,9 @@ public partial class TrackLibraryView : UserControl
         Add(L.T("Category"), _columns.Category, value => _columns with { Category = value });
         Add(L.T("Length"), _columns.Length, value => _columns with { Length = value });
         Add(L.T("Bitrate"), _columns.Bitrate, value => _columns with { Bitrate = value });
+        Add(L.T("Show artist before title"), _columns.ArtistFirst, value => _columns with { ArtistFirst = value });
+        Add(L.T("Artist in bold"), _columns.BoldArtist, value => _columns with { BoldArtist = value });
+        Add(L.T("Title in bold"), _columns.BoldTitle, value => _columns with { BoldTitle = value });
         var flyout = new Flyout { Content = choices };
         flyout.ShowAt(LibraryColumnsButton);
 
@@ -139,6 +143,20 @@ public partial class TrackLibraryView : UserControl
             grid.ColumnDefinitions[i + 2].Width = new GridLength(columns[i].Shown ? columns[i].Width : 0);
         foreach (var child in grid.Children)
         {
+            if (child is TextBlock text && (text.Classes.Contains("library-title") || text.Classes.Contains("library-artist")))
+            {
+                bool artist = text.Classes.Contains("library-artist");
+                bool second = artist != _columns.ArtistFirst;
+                Grid.SetColumn(text, second ? 1 : 0);
+                text.Margin = new Avalonia.Thickness(second ? 8 : 0, 0, 0, 0);
+                if (grid != LibraryColumnHeader)
+                {
+                    bool bold = artist ? _columns.BoldArtist : _columns.BoldTitle;
+                    text.FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal;
+                    text.Classes.Set("muted", !bold);
+                }
+                continue;
+            }
             int column = Grid.GetColumn(child) - 2;
             if (column >= 0 && column < columns.Length) child.IsVisible = columns[column].Shown;
         }
@@ -536,7 +554,8 @@ public sealed class LibraryRow(LibraryTrack track, IReadOnlyList<LibraryCategory
         TrackKind.Bed => L.T("Bed"),
         TrackKind.Instrumental => L.T("Instrumental"),
         TrackKind.Show => L.T("Show"),
-        TrackKind.Comedy => L.T("Comedy"),
+        TrackKind.Comedy => L.T("Comedy bit"),
+        TrackKind.VoiceClip => L.T("Voice clip"),
         _ => L.T("Music"),
     };
     readonly LibraryCategory? _category = track.CategoryId is not { } own ? null

@@ -24,8 +24,10 @@ public partial class RequestsWindow : Window
         SearchBox.TextChanged += (_, _) => { _searchDelay.Stop(); _searchDelay.Start(); };
         SongList.SelectionChanged += (_, _) => TakeButton.IsEnabled = SongList.SelectedItem != null;
         TakeButton.Click += (_, _) => Take();
-        WaitingList.SelectionChanged += (_, _) => AcceptButton.IsEnabled = DeclineButton.IsEnabled = WaitingList.SelectedItem != null;
+        WaitingList.SelectionChanged += (_, _) =>
+            AcceptButton.IsEnabled = AppendButton.IsEnabled = DeclineButton.IsEnabled = WaitingList.SelectedItem != null;
         AcceptButton.Click += (_, _) => { if (WaitingList.SelectedItem is RequestRow r) _main.AcceptRequest(r.Request.Id); };
+        AppendButton.Click += (_, _) => { if (WaitingList.SelectedItem is RequestRow r) _main.AcceptRequest(r.Request.Id, playNext: false); };
         DeclineButton.Click += (_, _) => { if (WaitingList.SelectedItem is RequestRow r) _main.DeclineRequest(r.Request.Id); };
         _main.RequestsChanged += ShowWaiting;
         Opened += (_, _) => { ShowWaiting(); SearchBox.Focus(); };

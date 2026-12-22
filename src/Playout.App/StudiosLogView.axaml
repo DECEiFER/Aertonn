@@ -17,7 +17,7 @@
             <Button x:Name="ForwardButton" Content="▶" ToolTip.Tip="The day after" />
             <Button x:Name="TodayButton" Content="Today" />
             <CheckBox x:Name="ProblemsBox" Content="Only problems" />
-            <TextBox x:Name="SearchBox" Width="220" PlaceholderText="Search" />
+            <TextBox x:Name="SearchBox" Classes="search" Width="220" PlaceholderText="Search" />
             <Button x:Name="ReloadButton" Content="Refresh" />
             <Button x:Name="SaveButton" Content="Save as file…" ToolTip.Tip="The lines shown, as a text file (to send to whoever looks after the station)" />
         </WrapPanel>

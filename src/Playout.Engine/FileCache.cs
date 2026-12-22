@@ -6,7 +6,7 @@ namespace Playout.Engine;
 /// <summary>
 /// The items about to play read into memory ahead of time, off the engine's thread, so a file on a network share plays
 /// on whatever the network does: once an item is in memory, a share that stops answering for a while (Wi-Fi, a server
-/// restarting) is never heard. A file too large, or not read in time, plays from the file as before.
+/// restarting) is never heard. If a file is ineligible for caching or has not been read in time, playback uses the file.
 /// </summary>
 sealed class FileCache
 {
@@ -29,6 +29,9 @@ sealed class FileCache
     /// </summary>
     public void Prefetch(string path, Action? done = null)
     {
+        // On Linux, Broadcast can get a decoder END at byte zero from cached FLACs that play from disk (#95).
+        if (OperatingSystem.IsLinux() && Path.GetExtension(path).Equals(".flac", StringComparison.OrdinalIgnoreCase)) return;
+
         Task<byte[]?> load;
         lock (_gate)
         {

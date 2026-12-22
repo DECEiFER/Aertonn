@@ -7,7 +7,7 @@
 
     <Grid RowDefinitions="Auto,Auto,*,Auto">
         <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto">
-            <TextBox x:Name="SearchBox" PlaceholderText="Search all songs: artist, title, album…" FontSize="13" />
+            <TextBox x:Name="SearchBox" Classes="search" PlaceholderText="Search all songs: artist, title, album…" FontSize="13" />
             <c:CategoryPicker Grid.Column="1" x:Name="CategoryBox" Width="170" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Stretch" />
             <Button Grid.Column="2" x:Name="EditCategoriesButton" Content="✎" Classes="tool" FontSize="12" Padding="7,3" Margin="4,0,0,0"
                     ToolTip.Tip="Edit categories: add, rename, color, order, delete" />
@@ -19,8 +19,8 @@
         </Grid>
 
         <Grid x:Name="LibraryColumnHeader" Grid.Row="1" ColumnDefinitions="3*,2*,44,96,62,105" Margin="8,10,8,4">
-            <TextBlock Classes="caption" Text="TITLE" />
-            <TextBlock Grid.Column="1" Classes="caption" Text="ARTIST" Margin="8,0,0,0" />
+            <TextBlock Classes="caption library-title" Text="TITLE" />
+            <TextBlock Grid.Column="1" Classes="caption library-artist" Text="ARTIST" Margin="8,0,0,0" />
             <TextBlock Grid.Column="2" Classes="caption" Text="YEAR" HorizontalAlignment="Right" />
             <TextBlock Grid.Column="3" Classes="caption" Text="CATEGORY" Margin="10,0,0,0" />
             <TextBlock Grid.Column="4" Classes="caption" Text="LENGTH" HorizontalAlignment="Right" />
@@ -41,8 +41,9 @@
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="app:LibraryRow">
                     <Grid Classes="library-column-row" Loaded="LibraryColumnRow_Loaded" ColumnDefinitions="3*,2*,44,96,62,105" ToolTip.Tip="{Binding Tip}">
-                        <TextBlock Text="{Binding ShownTitle}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Artist}" FontSize="13" TextTrimming="CharacterEllipsis"
+                        <TextBlock Classes="library-title" Text="{Binding ShownTitle}" FontSize="13" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Classes="library-artist muted" Text="{Binding Artist}" FontSize="13" TextTrimming="CharacterEllipsis"
                                    Margin="8,0,0,0" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="2" Classes="muted digits" Text="{Binding Year}" FontSize="12" HorizontalAlignment="Right"
                                    VerticalAlignment="Center" />

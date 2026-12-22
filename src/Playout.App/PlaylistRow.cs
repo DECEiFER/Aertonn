@@ -237,7 +237,7 @@ public sealed class PlaylistRow : INotifyPropertyChanged
     public bool CommercialGlyph => Track.Kind is TrackKind.Commercial or TrackKind.Sponsor;
     public bool StreamGlyph => IsStream;
     public bool VoiceGlyph => Track.Kind is TrackKind.Programme or TrackKind.Voice or TrackKind.Podcast or TrackKind.News
-        or TrackKind.Weather or TrackKind.Traffic or TrackKind.Package or TrackKind.Show or TrackKind.Comedy;
+        or TrackKind.Weather or TrackKind.Traffic or TrackKind.Package or TrackKind.Show or TrackKind.Comedy or TrackKind.VoiceClip;
     public bool PauseGlyph => IsPause;
     public bool AudioGlyph => !MusicGlyph && !JingleGlyph && !CommercialGlyph && !StreamGlyph && !VoiceGlyph && !PauseGlyph;
 

@@ -17,7 +17,7 @@
     <Grid RowDefinitions="Auto,*,Auto,*" Margin="18">
         <StackPanel Spacing="8">
             <TextBlock Text="Take a request" FontSize="16" FontWeight="SemiBold" />
-            <TextBox x:Name="SearchBox" PlaceholderText="Search the library: artist, title…" />
+            <TextBox x:Name="SearchBox" Classes="search" PlaceholderText="Search the library: artist, title…" />
         </StackPanel>
         <ListBox Grid.Row="1" x:Name="SongList" Background="#13161C" Margin="0,8,0,0">
             <ListBox.ItemTemplate>
@@ -57,6 +57,7 @@
             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
                 <Button x:Name="AcceptButton" Content="▶ Play next" IsEnabled="False"
                         ToolTip.Tip="Puts it right after the item on air, with who it is for and the message as its note" />
+                <Button x:Name="AppendButton" Content="Add to end of playlist" IsEnabled="False" />
                 <Button x:Name="DeclineButton" Content="Turn down" IsEnabled="False" />
             </StackPanel>
             <ListBox x:Name="WaitingList" Background="#13161C">

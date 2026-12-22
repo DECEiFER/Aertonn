@@ -16,7 +16,7 @@
                IsLightDismissEnabled="True">
             <Border x:Name="OptionsPanel" Classes="panel" Padding="6">
                 <Grid RowDefinitions="Auto,*" RowSpacing="4">
-                    <TextBox x:Name="CategorySearch" MinHeight="0" />
+                    <TextBox x:Name="CategorySearch" Classes="search" MinHeight="0" />
                     <ListBox Grid.Row="1" x:Name="OptionsList" MaxHeight="320" Background="Transparent"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
                     <TextBlock Grid.Row="1" x:Name="NoMatches" Classes="muted" Margin="6,8" IsVisible="False" />

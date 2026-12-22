@@ -1335,6 +1335,7 @@ public partial class MainWindow : Window, IShowsProblems
     bool _follow = true;
     bool _autoScrolling;
     ScrollViewer? _playlistScroll;
+    DateTime? _lastPlaylistCompletion;
 
     void WirePlaylistView()
     {
@@ -1357,8 +1358,11 @@ public partial class MainWindow : Window, IShowsProblems
         Playlist.TemplateApplied += (_, _) => HookScroll();
         AddHandler(PointerReleasedEvent, (_, e) =>
         {
-            if (e.Source is Visual source && source != Playlist && source.FindAncestorOfType<ListBox>() != Playlist)
-                Dispatcher.UIThread.Post(() => Playlist.SelectedItems?.Clear(), DispatcherPriority.Background);
+            if (e.Source is not Visual source) return;
+            bool inside = source == Playlist || source.FindAncestorOfType<ListBox>() == Playlist;
+            if (inside && (source is ListBoxItem or ScrollBar || source.FindAncestorOfType<ListBoxItem>() != null ||
+                source.FindAncestorOfType<ScrollBar>() != null)) return;
+            Dispatcher.UIThread.Post(() => Playlist.SelectedItems?.Clear(), DispatcherPriority.Background);
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         HookScroll();
     }
@@ -1457,11 +1461,15 @@ public partial class MainWindow : Window, IShowsProblems
     {
         _order = order;
         var visible = Visible(order);
-        DateTime? lastHour = null;
         var now = StationTime.Now;
+        var currentHour = now.Date.AddHours(now.Hour);
+        var displayedHours = new HashSet<DateTime>();
+        if (_lastPlaylistCompletion >= currentHour ||
+            order.Any(r => r.IsPlayed && r.StartAt is { } started && started >= currentHour && started <= now))
+            displayedHours.Add(currentHour);
         foreach (var row in visible)
         {
-            row.HourMark = FormatHourMark(row, now, ref lastHour);
+            row.HourMark = FormatHourMark(row, now, currentHour, displayedHours);
             row.ApplyTextLayout(_settings.Screen);
             row.PlaylistBackground = PlaylistLook.RowBrush(row.Track.Kind, row.IsAdBreak);
             if (row.IsPlaying) row.OnAirBackground = PlaylistLook.OnAirBrush(row.Track.Kind);
@@ -1476,14 +1484,14 @@ public partial class MainWindow : Window, IShowsProblems
         if (_follow) ScrollToPlaying();
     }
 
-    string FormatHourMark(PlaylistRow row, DateTime now, ref DateTime? lastHour)
+    string FormatHourMark(PlaylistRow row, DateTime now, DateTime currentHour, HashSet<DateTime> displayedHours)
     {
+        if (row.IsPlayed) return "";
         // A daily playlist belongs to its planned hour even when the player is paused and start estimates are blank.
         var start = PlanPlayer.ReadTag(row.Track.Tag)?.Hour ?? (row.CutBy == null ? row.StartAt : null);
         if (start is not { } at) return "";
         var hour = at.Date.AddHours(at.Hour);
-        if (hour < now.Date.AddHours(now.Hour) || lastHour == hour) return "";
-        lastHour = hour;
+        if (hour < currentHour || !displayedHours.Add(hour)) return "";
         string label = _settings.Screen.ClockFormats.Time(hour, seconds: false);
         return hour.Date == now.Date ? label : label + "  " + hour.ToString("ddd");
     }
@@ -1650,6 +1658,8 @@ public partial class MainWindow : Window, IShowsProblems
 
     void ApplySnapshot(PlaylistSnapshot snap)
     {
+        if (_snapshot?.CurrentId is { } previouslyPlaying && previouslyPlaying != snap.CurrentId)
+            _lastPlaylistCompletion = StationTime.Now;
         _snapshot = snap;
         var selected = Playlist.SelectedItems?.OfType<PlaylistRow>().Select(r => r.Id).ToHashSet() ?? new();
 

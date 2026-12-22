@@ -126,6 +126,8 @@ public partial class MainWindow
     {
         ProductionModeButton.Content = _productionMode ? L.T("Production mode") : L.T("Live");
         ProductionModeButton.IsEnabled = _engine != null && !_changingStudioMode;
+        ProductionModeButton.Classes.Set("studio-live", _engine != null && LiveStudio);
+        ProductionModeButton.Classes.Set("studio-production", _productionMode);
         StreamToggle.IsEnabled = LiveStudio;
         ToolTip.SetTip(ProductionModeButton, _productionMode && _engine?.ProductionMonitorMuted == true
             ? L.T("Production is silent until Preview is routed to a separate output.")

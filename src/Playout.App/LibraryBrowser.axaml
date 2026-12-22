@@ -35,7 +35,7 @@
         <GridSplitter Grid.Row="2" Height="6" Background="Transparent" ResizeDirection="Rows" />
 
         <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,2,0,6">
-            <TextBox x:Name="FilterBox" PlaceholderText="Filter files…" FontSize="12" />
+            <TextBox x:Name="FilterBox" Classes="search" PlaceholderText="Filter files…" FontSize="12" />
             <TextBlock Grid.Column="1" x:Name="FileCount" Classes="muted" FontSize="11" Margin="8,0,2,0" VerticalAlignment="Center" />
         </Grid>
 

@@ -2370,10 +2370,11 @@ public sealed class PlayoutEngine : IDisposable
         // Waiting for fill music counts too: nothing is on air although the player should be playing.
         bool watching = _silence.Enabled && State == PlayerState.Playing && (_current != null || _waitingForFill)
                         && _connecting == null && !_mic.IsLive && _current?.Track.IsPause != true; // a pause is silent on purpose
+        double threshold = Math.Pow(10, _silence.ThresholdDb / 20);
         if (watching)
         {
             var (left, right) = _graph.Levels();
-            if (Math.Max(left, right) >= Math.Pow(10, _silence.ThresholdDb / 20))
+            if (Math.Max(left, right) >= threshold)
             {
                 watching = false;
                 _silenceSkips = 0;
@@ -2390,6 +2391,13 @@ public sealed class PlayoutEngine : IDisposable
         var now = DateTime.UtcNow;
         _silentSince ??= now;
         double silent = (now - _silentSince.Value).TotalSeconds;
+        if (silent >= _silence.Seconds && _current is { TerminalFadeEnd: { } end } terminal &&
+            _silenceReported != terminal.Track.Id && IsQuietFileTail(terminal, end, threshold, silent))
+        {
+            _silentSince = null;
+            Volatile.Write(ref _silenceSeconds, 0);
+            return;
+        }
         Volatile.Write(ref _silenceSeconds, silent);
         if (silent < _silence.Seconds) return;
 
@@ -2417,6 +2425,20 @@ public sealed class PlayoutEngine : IDisposable
         _silentSince = null;
         FadePlayingOut(StopFadeSeconds);
         StartTrack(next, StopFadeSeconds);
+    }
+
+    bool IsQuietFileTail(Deck deck, double end, double threshold, double silent)
+    {
+        // Only use analysis already available. A silent output with audible source audio still needs an alert.
+        if (_waveforms.Ready(deck.Track.Path) is not { } wave || wave.Duration < end - 0.1) return false;
+        double sourceThreshold = threshold / Math.Pow(10, deck.GainDb / 20);
+        int first = Math.Max(0, (int)Math.Ceiling(deck.Track.Start * wave.PointsPerSecond));
+        int last = Math.Min(wave.Peak.Length, (int)Math.Ceiling(end * wave.PointsPerSecond)) - 1;
+        if (last < first) return false;
+        int lastSound = Array.FindLastIndex(wave.Peak, last, last - first + 1, peak => peak >= sourceThreshold);
+        // Require audible material before the tail, and allow for the output and analysis clock granularity.
+        return lastSound >= first &&
+            (lastSound + 1) / wave.PointsPerSecond <= DeckPosition(deck) - silent + 0.25;
     }
 
     /// <summary>

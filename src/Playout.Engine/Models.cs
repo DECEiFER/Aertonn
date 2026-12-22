@@ -14,7 +14,7 @@ public enum TrackKind
     Music = 0, Jingle = 1, Commercial = 2, Stream = 3, Programme = 4, Voice = 5, Pause = 6,
     Sweeper = 7, Other = 8, VariableDuration = 9, Podcast = 10, Request = 11, News = 12, Teaser = 13,
     Weather = 14, Traffic = 15, Package = 16, Sound = 17, Trailer = 18, Promo = 19, Sponsor = 20,
-    Drop = 21, StationId = 22, Bed = 23, Instrumental = 24, Show = 25, Comedy = 26,
+    Drop = 21, StationId = 22, Bed = 23, Instrumental = 24, Show = 25, Comedy = 26, VoiceClip = 27,
 }
 
 /// <summary>

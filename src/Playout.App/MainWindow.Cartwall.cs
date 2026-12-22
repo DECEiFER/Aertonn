@@ -41,7 +41,6 @@ public partial class MainWindow
         public required Button Button;
         public required TextBlock Name;
         public required TextBlock Time;
-        public required Viewbox TimeDisplay;
         public required TextBlock Number;
         public required TextBlock Marker;
         public required Border MarkerBadge;
@@ -74,7 +73,7 @@ public partial class MainWindow
             var name = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13, FontWeight = FontWeight.SemiBold, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
             var icon = new PathIcon { Width = 14, Height = 14, Margin = new Thickness(0, 2, 6, 0), VerticalAlignment = VerticalAlignment.Top };
             DockPanel.SetDock(icon, Dock.Left);
-            var time = new TextBlock { FontSize = 16, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis,
+            var time = new TextBlock { FontSize = 16, LineHeight = 16, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis,
                 HorizontalAlignment = HorizontalAlignment.Right };
             time.Classes.Add("digits");
             var number = new TextBlock { Text = (i + 1).ToString(), FontSize = 11, Opacity = 0.65, VerticalAlignment = VerticalAlignment.Bottom };
@@ -87,20 +86,13 @@ public partial class MainWindow
             };
 
             var title = new DockPanel { Children = { icon, name } };
-            var content = new Grid { RowDefinitions = new RowDefinitions("*,Auto,20"), ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(8, 6) };
-            Grid.SetColumnSpan(title, 2);
-            Grid.SetColumnSpan(markerBadge, 2);
+            var content = new Grid { RowDefinitions = new RowDefinitions("*,Auto,20"), Margin = new Thickness(8, 6) };
             Grid.SetRow(markerBadge, 1);
-            Grid.SetRow(number, 2);
-            // The content inset (6 px) and the cart button's 3 px margin put the timer on the tools' 9 px inset.
             var timeDisplay = new Viewbox { Child = time, StretchDirection = StretchDirection.DownOnly,
-                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
-            Grid.SetRow(timeDisplay, 2);
-            Grid.SetColumn(timeDisplay, 1);
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false };
+            number.IsHitTestVisible = false;
             content.Children.Add(title);
             content.Children.Add(markerBadge);
-            content.Children.Add(number);
-            content.Children.Add(timeDisplay);
 
             // The cart's own colour, under the progress fill.
             var color = new Border { CornerRadius = new CornerRadius(5), IsHitTestVisible = false };
@@ -148,16 +140,25 @@ public partial class MainWindow
             SetCartToolLabel(cue, L.T("Preview cart off air"));
             var tools = new StackPanel
             {
-                Orientation = Orientation.Horizontal, Spacing = 3, Margin = new Thickness(0, 0, 11, 9),
+                Orientation = Orientation.Horizontal, Spacing = 3,
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
                 Children = { pause, cue },
             };
+            // Share one bottom edge even when the cart border thickens or a different font is used.
+            var footer = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 5,
+                VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(11, 0, 11, 9),
+                Children = { number, timeDisplay, tools },
+            };
+            Grid.SetColumn(timeDisplay, 1);
+            Grid.SetColumn(tools, 2);
             _carts[i] = new CartSlot
             {
-                Button = button, Name = name, Time = time, TimeDisplay = timeDisplay, Number = number, Icon = icon, Color = color, Progress = progress, Waveform = waveform,
+                Button = button, Name = name, Time = time, Number = number, Icon = icon, Color = color, Progress = progress, Waveform = waveform,
                 Marker = marker, MarkerBadge = markerBadge, Tools = tools, Pause = pause, PauseIcon = pauseIcon, Cue = cue,
             };
-            Cartwall.Children.Add(new Panel { Children = { button, tools } });
+            Cartwall.Children.Add(new Panel { Children = { button, footer } });
         }
 
         CartwallPicker.SelectionChanged += (_, _) =>
@@ -400,7 +401,6 @@ public partial class MainWindow
         slot.Marker.Text = item.Marker;
         slot.MarkerBadge.IsVisible = item.Path != null && !string.IsNullOrEmpty(item.Marker);
         slot.Tools.IsVisible = item.Path != null;
-        slot.TimeDisplay.Margin = new Thickness(0, 0, slot.Tools.IsVisible ? 57 : 0, 0);
         slot.Icon.Data = CartLook.Icon(item.Icon);
         slot.Icon.IsVisible = slot.Icon.Data != null;
         slot.Color.Background = CartLook.Brush(item.Color);

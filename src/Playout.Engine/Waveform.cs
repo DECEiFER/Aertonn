@@ -50,6 +50,13 @@ public sealed class WaveformLoader
         return null;
     }
 
+    internal Waveform? Ready(string path)
+    {
+        lock (_lock)
+            return _cache.TryGetValue(path, out var cached) && cached.Load.IsCompletedSuccessfully
+                ? cached.Load.Result : null;
+    }
+
     Task<Waveform?> Load(string path, FileVersion version)
     {
         lock (_lock)

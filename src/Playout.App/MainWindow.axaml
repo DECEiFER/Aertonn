@@ -44,6 +44,14 @@
             <Setter Property="Background" Value="#F5A524" />
             <Setter Property="Foreground" Value="#1B1F27" />
         </Style>
+        <Style Selector="Button.studio-live /template/ ContentPresenter">
+            <Setter Property="BorderBrush" Value="#3ECF8E" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.studio-production /template/ ContentPresenter">
+            <Setter Property="BorderBrush" Value="#E5484D" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
     </Window.Styles>
 
     <Window.Resources>
@@ -357,16 +365,14 @@
 
         <!-- ═════════ Status bar ═════════ -->
         <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*" Margin="2,10,2,0">
-            <Button x:Name="SettingsButton" Classes="tool" ToolTip.Tip="Settings (Ctrl/Cmd+,)">
+            <Button x:Name="SettingsButton" Classes="tool">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <PathIcon Width="12" Height="12" Data="{StaticResource IconGear}" />
                     <TextBlock Text="Settings" />
                 </StackPanel>
             </Button>
-            <Button Grid.Column="1" x:Name="ProductionButton" Classes="tool" Content="Production" Margin="8,0,0,0"
-                    ToolTip.Tip="Open Aertonn Production" />
-            <Button Grid.Column="2" x:Name="ReportsButton" Classes="tool" Content="Reports" Margin="8,0,0,0"
-                    ToolTip.Tip="Music played (royalties) and proof of broadcast for advertisers" />
+            <Button Grid.Column="1" x:Name="ProductionButton" Classes="tool" Content="Production" Margin="8,0,0,0" />
+            <Button Grid.Column="2" x:Name="ReportsButton" Classes="tool" Content="Reports" Margin="8,0,0,0" />
             <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
                 <Button x:Name="SignInPreferencesButton" Classes="tool" Content="Sign-in preferences…" IsVisible="False" />
                 <Button x:Name="LogoutButton" Classes="tool" IsVisible="False">
@@ -417,7 +423,8 @@
 
                     <Border DockPanel.Dock="Top" BorderThickness="0,0,0,1" BorderBrush="#343A45" Padding="0,0,0,4" Margin="8,0,8,4">
                     <Grid x:Name="PlaylistHeader" ColumnDefinitions="10,54,28,*,104,72,70,65,0,0,105">
-                        <TextBlock Grid.Column="1" Classes="caption" Text="#" />
+                        <TextBlock Grid.Column="1" Classes="caption" Text="#" Width="24"
+                                   HorizontalAlignment="Left" TextAlignment="Center" />
                         <TextBlock Grid.Column="3" Classes="caption" Text="TITLE" />
                         <TextBlock Grid.Column="4" Classes="caption" Text="START" HorizontalAlignment="Center" />
                         <TextBlock Grid.Column="5" Classes="caption" Text="ETA" HorizontalAlignment="Center"
@@ -468,15 +475,16 @@
                                                 Margin="-8,-5" CornerRadius="4" BorderThickness="2" BorderBrush="{StaticResource Accent}"
                                                 Background="#334C8DFF" />
                                         <Border Classes="row-marker" HorizontalAlignment="Left" />
-                                        <Grid Grid.Column="1" ColumnDefinitions="*,24" ColumnSpacing="3" VerticalAlignment="Center">
-                                            <TextBlock Classes="muted digits" Text="{Binding RowNumberText}" VerticalAlignment="Center" />
+                                        <Grid Grid.Column="1" ColumnDefinitions="24,*" VerticalAlignment="Center">
+                                            <TextBlock Classes="muted digits" Text="{Binding RowNumberText}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             <Border Grid.Column="1" IsVisible="{Binding HasDeck}" Background="{Binding DeckBackground}"
                                                     HorizontalAlignment="Center" MinWidth="14" Padding="2,1" CornerRadius="3">
                                                 <TextBlock Text="{Binding DeckLetter}" FontSize="10" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
                                             </Border>
                                         </Grid>
                                         <Grid Grid.Column="2" ColumnDefinitions="28,*" VerticalAlignment="Center">
-                                            <Panel HorizontalAlignment="Left" ToolTip.Tip="{Binding TrackTypeName}">
+                                            <Panel HorizontalAlignment="Center" ToolTip.Tip="{Binding TrackTypeName}">
                                                 <PathIcon Classes="kind music" Data="{StaticResource IconMusic}" IsVisible="{Binding MusicGlyph}" />
                                                 <PathIcon Classes="kind jingle" Data="{StaticResource IconJingle}" IsVisible="{Binding JingleGlyph}" />
                                                 <TextBlock Classes="kind-currency" Text="{Binding CurrencySign}" IsVisible="{Binding CommercialGlyph}" />

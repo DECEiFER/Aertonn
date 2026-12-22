@@ -52,6 +52,8 @@ public partial class DeckPlayerView : UserControl
     {
         Grid.SetRow(TrackTitle, settings.PlayerArtistFirst ? 2 : 1);
         Grid.SetRow(TrackArtist, settings.PlayerArtistFirst ? 1 : 2);
+        TrackTitle.Classes.Set("muted", settings.PlayerArtistFirst);
+        TrackArtist.Classes.Set("muted", !settings.PlayerArtistFirst);
         TrackTitle.FontSize = settings.PlayerTitleFontSize > 0 ? settings.PlayerTitleFontSize : 15;
         TrackArtist.FontSize = settings.PlayerArtistFontSize > 0 ? settings.PlayerArtistFontSize : 12;
         TrackTitle.FontWeight = settings.PlayerBoldTitle ? FontWeight.Bold : FontWeight.Normal;

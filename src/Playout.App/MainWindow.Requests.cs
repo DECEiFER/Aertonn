@@ -63,13 +63,13 @@ public partial class MainWindow
     }
 
     /// <summary>The presenter puts a request on next, with who it is for as its note (shown on air).</summary>
-    public void AcceptRequest(Guid id)
+    public void AcceptRequest(Guid id, bool playNext = true)
     {
         if (_engine is not { } engine || _requests.FirstOrDefault(r => r.Id == id) is not { } request) return;
         _requests.Remove(request);
         engine.AddScheduled(request.Note.Label(),
-            [new ScheduledItem(request.Path, Tag: request.Note.ToPlaylistTag(), Note: request.Dedication)], NextInsertIndex());
-        ShowMessage(L.F("Request plays next: {0}", request.Display));
+            [new ScheduledItem(request.Path, Tag: request.Note.ToPlaylistTag(), Note: request.Dedication)], playNext ? NextInsertIndex() : -1);
+        ShowMessage(playNext ? L.F("Request plays next: {0}", request.Display) : L.F("Added to the playlist: {0}", request.Display));
         RequestsChanged?.Invoke();
         ShowRequestCount();
     }

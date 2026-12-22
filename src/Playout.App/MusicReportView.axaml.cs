@@ -45,6 +45,13 @@ public partial class MusicReportView : UserControl
             e.Handled = true;
             await LookSongPlays();
         };
+        SongSearchBox.TextChanged += (_, _) =>
+        {
+            if (!string.IsNullOrWhiteSpace(SongSearchBox.Text)) return;
+            _playsVersion++;
+            SongPlaysList.ItemsSource = null;
+            SongPlaysText.Text = "";
+        };
         // The first time it is shown; then on Refresh or another period (not each time the tab is opened again).
         AttachedToVisualTree += async (_, _) => { if (!_shown) { _shown = true; await Reload(); } };
     }

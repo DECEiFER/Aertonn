@@ -125,6 +125,8 @@ public partial class MainWindow
         WaveOverview.IsVisible = !reduced;
         Grid.SetRow(NowTitle, s.PlayerArtistFirst ? 1 : 0);
         Grid.SetRow(NowArtist, s.PlayerArtistFirst ? 0 : 1);
+        NowTitle.Classes.Set("muted", s.PlayerArtistFirst);
+        NowArtist.Classes.Set("muted", !s.PlayerArtistFirst);
         NowTitle.Margin = new Thickness(0, 0, 0, s.PlayerArtistFirst ? 10 : 0);
         NowArtist.Margin = new Thickness(0, 0, 0, s.PlayerArtistFirst ? 0 : 10);
         NowTitle.FontSize = s.PlayerTitleFontSize > 0 ? s.PlayerTitleFontSize : 26;

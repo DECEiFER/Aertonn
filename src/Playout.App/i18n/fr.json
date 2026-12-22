@@ -3174,5 +3174,12 @@
  "Production uses the separate Preview output. Returning to Live waits for this studio to own the station output.": "La Production utilise la sortie de préécoute séparée. Le retour en Direct attend que ce studio contrôle la sortie de la station.",
  "Switch to Production and continue the playlist on the separate Preview output? The stream stops.": "Passer en Production et poursuivre la playlist sur la sortie de préécoute séparée ? Le flux s’arrête.",
  "Return to Live and continue the playlist on the station output when it is available?": "Revenir en Direct et poursuivre la playlist sur la sortie de la station dès qu’elle est disponible ?",
- "Live output is unavailable. Playback is still in Production.": "La sortie de Direct est indisponible. La lecture se poursuit en Production."
+ "Live output is unavailable. Playback is still in Production.": "La sortie de Direct est indisponible. La lecture se poursuit en Production.",
+ "Add to end of playlist": "Ajouter à la fin de la playlist",
+ "Clear search": "Effacer la recherche",
+ "Show artist before title": "Afficher l’artiste avant le titre",
+ "Artist in bold": "Artiste en gras",
+ "Title in bold": "Titre en gras",
+ "Comedy bit": "Sketch humoristique",
+ "Voice clip": "Extrait vocal"
 }

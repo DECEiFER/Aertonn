@@ -73,7 +73,7 @@
                     <StackPanel Spacing="8">
                         <TextBlock Classes="cardtitle" Text="WHEN A SONG PLAYED" />
                         <WrapPanel ItemSpacing="8" LineSpacing="8">
-                            <TextBox x:Name="SongSearchBox" MinWidth="260" PlaceholderText="Artist or title" />
+                            <TextBox x:Name="SongSearchBox" Classes="search" MinWidth="260" PlaceholderText="Artist or title" />
                             <TextBlock Text="from" VerticalAlignment="Center" />
                             <CalendarDatePicker x:Name="PlaysFromBox" Width="150" SelectedDateFormat="Custom" CustomDateFormatString="dd/MM/yyyy" />
                             <TextBlock Text="to" VerticalAlignment="Center" />
