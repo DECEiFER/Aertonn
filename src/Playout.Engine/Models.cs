@@ -255,7 +255,10 @@ public readonly record struct PlayoutDeckStatus(Track Track, PlayerState State, 
 /// Dead air: while an item is playing and the output stays under <paramref name="ThresholdDb"/> (peak, dBFS) for
 /// <paramref name="Seconds"/>, AUTO and ASSISTED skip to the next queued item. MANUAL only warns.
 /// </summary>
-public sealed record SilenceSettings(bool Enabled = true, double ThresholdDb = -45, double Seconds = 15);
+public sealed record SilenceSettings(bool Enabled = true, double ThresholdDb = -45, double Seconds = 15)
+{
+    public const double BadgeSeconds = 5;
+}
 
 public enum AutomationMode { Auto, Assisted, Manual }
 

@@ -18,13 +18,18 @@
             <TextBlock Grid.Column="5" x:Name="CountText" Classes="muted" FontSize="11" Margin="8,0,2,0" VerticalAlignment="Center" />
         </Grid>
 
-        <Grid x:Name="LibraryColumnHeader" Grid.Row="1" ColumnDefinitions="3*,2*,44,96,62,105" Margin="8,10,8,4">
+        <Grid x:Name="LibraryColumnHeader" Grid.Row="1" ColumnDefinitions="*,*,44,96,62,105" Margin="8,10,8,4">
             <TextBlock Classes="caption library-title" Text="TITLE" />
             <TextBlock Grid.Column="1" Classes="caption library-artist" Text="ARTIST" Margin="8,0,0,0" />
             <TextBlock Grid.Column="2" Classes="caption" Text="YEAR" HorizontalAlignment="Right" />
             <TextBlock Grid.Column="3" Classes="caption" Text="CATEGORY" Margin="10,0,0,0" />
             <TextBlock Grid.Column="4" Classes="caption" Text="LENGTH" HorizontalAlignment="Right" />
             <TextBlock Grid.Column="5" Classes="caption" Text="BITRATE" HorizontalAlignment="Right" />
+            <Border Width="1" HorizontalAlignment="Right" Background="{StaticResource TextMuted}" Opacity="0.5" IsHitTestVisible="False" />
+            <GridSplitter x:Name="LibraryNameDivider" Width="9" HorizontalAlignment="Right" VerticalAlignment="Stretch"
+                          ResizeDirection="Columns" ResizeBehavior="CurrentAndNext" ShowsPreview="True" Focusable="True"
+                          Background="Transparent" ToolTip.Tip="Resize title and artist columns"
+                          AutomationProperties.Name="{x:Static app:Strings.ResizeLibraryNames}" />
         </Grid>
 
         <ListBox Grid.Row="2" x:Name="TrackList" SelectionMode="Multiple" Background="Transparent">
@@ -40,7 +45,7 @@
             </ListBox.Styles>
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="app:LibraryRow">
-                    <Grid Classes="library-column-row" Loaded="LibraryColumnRow_Loaded" ColumnDefinitions="3*,2*,44,96,62,105" ToolTip.Tip="{Binding Tip}">
+                    <Grid Classes="library-column-row" Loaded="LibraryColumnRow_Loaded" ColumnDefinitions="*,*,44,96,62,105" ToolTip.Tip="{Binding Tip}">
                         <TextBlock Classes="library-title" Text="{Binding ShownTitle}" FontSize="13" FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" Classes="library-artist muted" Text="{Binding Artist}" FontSize="13" TextTrimming="CharacterEllipsis"

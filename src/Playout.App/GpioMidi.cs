@@ -16,6 +16,8 @@ public sealed class MidiGpioInput
     public MidiKind Kind { get; set; }
     /// <summary>The note or controller number (0–127).</summary>
     public int Number { get; set; }
+    /// <summary>For a CC button, fire OnPress on every message with this value. Null uses the fader's edge behavior.</summary>
+    public int? ControlTriggerValue { get; set; }
     public GpioAction OnPress { get; set; }
     public GpioAction OnRelease { get; set; }
     /// <summary>For <see cref="GpioAction.Cart"/>: which cart (1 = the first on the page).</summary>
@@ -50,11 +52,11 @@ public sealed class MidiGpio : IGpioSource
     readonly IMidiIn? _in;
     readonly IMidiOut? _out;
     readonly Dictionary<(int Channel, int Number), bool> _controls = new();
-    readonly Dictionary<GpioSignal, bool> _shown = new();
+    readonly Dictionary<MidiGpioOutput, bool> _shown = new();
 
     public event Action<GpioAction, int>? Fired;
-    /// <summary>Each note or controller that arrives: kind, channel, number, pressed (for Settings → Listen). Raised off the UI thread.</summary>
-    public event Action<MidiKind, int, int, bool>? Received;
+    /// <summary>Each note or controller that arrives: kind, channel, number and MIDI value. Raised off the UI thread.</summary>
+    public event Action<MidiKind, int, int, int>? Received;
 
     /// <summary>With ports already open (tests), or null to open the settings' ones. Throws when they can't be opened.</summary>
     public MidiGpio(MidiGpioSettings settings, IMidiIn? input = null, IMidiOut? output = null)
@@ -70,6 +72,7 @@ public sealed class MidiGpio : IGpioSource
     {
         MidiKind kind;
         bool pressed;
+        bool changed = true;
         switch (m.Type)
         {
             case 0x90:
@@ -87,17 +90,24 @@ public sealed class MidiGpio : IGpioSource
                     bool known = _controls.TryGetValue((m.Channel, m.Data1), out bool was);
                     _controls[(m.Channel, m.Data1)] = pressed;
                     // Its first value only says where it is, unless that is up (a button that sends 127).
-                    if (known ? was == pressed : !pressed) return;
+                    changed = known ? was != pressed : pressed;
                 }
                 break;
             default:
                 return;
         }
-        Received?.Invoke(kind, m.Channel, m.Data1, pressed);
+        Received?.Invoke(kind, m.Channel, m.Data1, m.Data2);
         foreach (var input in _s.Inputs)
         {
             if (input.Kind != kind || input.Number != m.Data1 || (input.Channel != 0 && input.Channel != m.Channel)) continue;
-            var action = pressed ? input.OnPress : input.OnRelease;
+            GpioAction action;
+            if (kind == MidiKind.Control && input.ControlTriggerValue is { } value)
+                action = m.Data2 == value ? input.OnPress : GpioAction.None;
+            else
+            {
+                if (!changed) continue;
+                action = pressed ? input.OnPress : input.OnRelease;
+            }
             if (action != GpioAction.None) Fired?.Invoke(action, input.Cart);
         }
     }
@@ -108,14 +118,17 @@ public sealed class MidiGpio : IGpioSource
         foreach (var output in _s.Outputs)
         {
             bool on = state.Is(output.Signal);
-            if (_shown.TryGetValue(output.Signal, out bool was) && was == on) continue;
-            _shown[output.Signal] = on;
+            if (_shown.TryGetValue(output, out bool was) && was == on) continue;
             byte channel = (byte)(Math.Clamp(output.Channel, 1, 16) - 1);
             byte number = (byte)Math.Clamp(output.Number, 0, 127);
             var message = output.Kind == MidiKind.Control
                 ? new MidiMessage((byte)(0xB0 | channel), number, (byte)(on ? 127 : 0))
                 : on ? new MidiMessage((byte)(0x90 | channel), number, 127) : new MidiMessage((byte)(0x80 | channel), number, 0);
-            try { _out.Send(message); }
+            try
+            {
+                _out.Send(message);
+                _shown[output] = on;
+            }
             catch { /* the device went away */ }
         }
     }

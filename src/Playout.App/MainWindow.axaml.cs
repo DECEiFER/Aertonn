@@ -249,6 +249,8 @@ public partial class MainWindow : Window, IShowsProblems
         editCues.Click += async (_, _) => await EditSelectedCues();
         var editSegue = new MenuItem { Header = L.T("Segue with the next…"), InputGesture = new KeyGesture(Key.G, CommandModifiers) };
         editSegue.Click += async (_, _) => await EditSelectedSegue();
+        var insertVoiceTrack = new MenuItem { Header = L.T("Insert voice track…") };
+        insertVoiceTrack.Click += async (_, _) => await InsertPlaylistVoiceTrack();
         var editTags = new MenuItem { Header = L.T("Edit tags…"), InputGesture = new KeyGesture(Key.T, CommandModifiers) };
         editTags.Click += async (_, _) => await EditSelectedTags();
         var editPause = new MenuItem { Header = L.T("Edit pause…") };
@@ -281,7 +283,7 @@ public partial class MainWindow : Window, IShowsProblems
         };
         var remove = new MenuItem { Header = L.T("Remove"), InputGesture = new KeyGesture(Key.Delete) };
         remove.Click += (_, _) => RemoveSelected();
-        Playlist.ContextMenu = new ContextMenu { Items = { editCues, editSegue, editTags, editPause, marker, moveMarker, placeMarker, remove } };
+        Playlist.ContextMenu = new ContextMenu { Items = { editCues, editSegue, insertVoiceTrack, editTags, editPause, marker, moveMarker, placeMarker, remove } };
         Playlist.ContextMenu.Opening += (_, _) =>
         {
             // Only what can be done to the row: a scheduled one still to come is changed in Aertonn Production; a stream has no file.
@@ -291,6 +293,7 @@ public partial class MainWindow : Window, IShowsProblems
             editCues.IsEnabled = editTags.IsEnabled = file;
             editSegue.IsVisible = marker.IsVisible = !history;
             editSegue.IsEnabled = file && !history;
+            insertVoiceTrack.IsVisible = VoiceTrackJoin(row) != null;
             remove.IsEnabled = Playlist.SelectedItems?.OfType<PlaylistRow>().Any(r => !r.IsPreview) == true;
             editPause.IsVisible = row is { IsPause: true, IsPlayed: false };
             editPause.IsEnabled = row is { IsPause: true, IsPlaying: false, IsPlayed: false, IsPreview: false };
@@ -2757,7 +2760,17 @@ public partial class MainWindow : Window, IShowsProblems
             try
             {
                 var source = open();
-                source.Fired += (action, cart) => Dispatcher.UIThread.Post(() => OnGpio(action, cart));
+                source.Fired += (action, cart) => Dispatcher.UIThread.Post(() =>
+                {
+                    if (!_gpio.Contains(source)) return;
+                    if (source is AirliteGpio && (_locked || _editorOpen)) return;
+                    OnGpio(action, cart);
+                });
+                if (source is AirliteGpio airliteSource)
+                    airliteSource.PreviewChanged += (deck, active) => Dispatcher.UIThread.Post(() =>
+                    {
+                        if (_gpio.Contains(airliteSource)) AirlitePfl(deck, active);
+                    });
                 _gpio.Add(source);
                 AppLog.Write(L.F("GPIO: {0}", what));
             }
@@ -2772,10 +2785,19 @@ public partial class MainWindow : Window, IShowsProblems
         if (g.Network is { Enabled: true } net) Start(L.F("network, port {0}", net.Port), () => new NetGpio(net));
         if (g.Midi is { Enabled: true } midi && (midi.Input.Length > 0 || midi.Output.Length > 0))
             Start(L.F("MIDI {0}", midi.Input.Length > 0 ? midi.Input : midi.Output), () => new MidiGpio(midi));
+        if (g.Airlite is { Enabled: true } airlite && OperatingSystem.IsWindows())
+            Start("D&R Airlite", () => new AirliteGpio(airlite, message =>
+            {
+                AppLog.Write(message);
+                Dispatcher.UIThread.Post(() => LastLog.Text = message);
+            }));
     }
 
     void StopGpio()
     {
+        _airlitePreview?.Dispose();
+        _airlitePreview = null;
+        _airlitePreviewDeck = 0;
         foreach (var source in _gpio) source.Dispose();
         _gpio.Clear();
         _gpioKey = "";
@@ -2818,9 +2840,16 @@ public partial class MainWindow : Window, IShowsProblems
         bool playing = st.State == PlayerState.Playing;
         bool silence = playing && st.Silence >= Math.Max(5, _settings.Silence?.Seconds ?? 15); // as the alerts count it
         var now = new GpioState(playing, AdvertOnAir(st), playing && st.Current?.Kind == TrackKind.Stream, silence, _signLit);
+        foreach (var airlite in _gpio.OfType<AirliteGpio>())
+        {
+            airlite.ShowCarts(index => index < _page.Carts.Count && _page.Carts[index].Path is { } path
+                ? (_playingCarts.ContainsKey((_page.Name, index, path)) ? 1 : 2) : 0);
+            airlite.Show(now);
+        }
         if (_gpioShown == now) return;
         _gpioShown = now;
-        foreach (var source in _gpio) source.Show(now);
+        foreach (var source in _gpio)
+            if (source is not AirliteGpio) source.Show(now);
     }
 
     // ───────────────────────── Schedule, reports, website ─────────────────────────
@@ -2935,7 +2964,7 @@ public partial class MainWindow : Window, IShowsProblems
     void ShowSilence(PlayerStatus st)
     {
         _lastSilence = st.State == PlayerState.Playing ? st.Silence : 0;
-        bool silent = st.Silence >= 5;
+        bool silent = st.Silence >= SilenceSettings.BadgeSeconds;
         SilenceBadge.IsVisible = silent;
         if (silent)
         {

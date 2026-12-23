@@ -928,6 +928,25 @@ public sealed class PlayoutEngine : IDisposable
     public void AddScheduled(string label, IReadOnlyList<ScheduledItem> items, int insertAt = -1) => Post(() =>
         Insert(Scheduled(label, items), insertAt));
 
+    public static bool CanInsertVoiceBetween(Track before, Track after) =>
+        Playable(before) && Playable(after) && before.Kind is not (TrackKind.Voice or TrackKind.Commercial) &&
+        before.Lock == ItemLock.Free && after.Lock == ItemLock.Free && !before.InBreak && !after.InBreak &&
+        !after.FollowsPrevious && after.StartBy == null;
+
+    public void InsertVoiceTrack(Guid before, Guid after, string path) => Post(() =>
+    {
+        int index = _playlist.FindIndex(t => t.Id == before);
+        if (index <= _cursorIndex || index < 0 || index + 1 >= _playlist.Count ||
+            _playlist[index + 1].Id != after || !CanInsertVoiceBetween(_playlist[index], _playlist[index + 1]))
+        {
+            Emit(L.T("The voice track needs two adjacent upcoming audio files."));
+            return;
+        }
+
+        if (SafeProbe(path) is { } voice)
+            Insert([voice with { Kind = TrackKind.Voice, UsesLibraryType = false, FollowsPrevious = true }], index + 1);
+    });
+
     /// <summary>
     /// Adds items at the end of the playlist, not part of an event, each with its kind (a smart playlist's songs and
     /// jingles: a jingle category's files are jingles wherever they are kept).
@@ -2391,7 +2410,9 @@ public sealed class PlayoutEngine : IDisposable
         var now = DateTime.UtcNow;
         _silentSince ??= now;
         double silent = (now - _silentSince.Value).TotalSeconds;
-        if (silent >= _silence.Seconds && _current is { TerminalFadeEnd: { } end } terminal &&
+        // Classify the tail before publishing the silence duration that drives the earlier on-screen badge.
+        if (silent >= Math.Min(SilenceSettings.BadgeSeconds, _silence.Seconds) &&
+            _current is { TerminalFadeEnd: { } end } terminal &&
             _silenceReported != terminal.Track.Id && IsQuietFileTail(terminal, end, threshold, silent))
         {
             _silentSince = null;

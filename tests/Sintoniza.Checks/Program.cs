@@ -196,6 +196,60 @@ bool WaitUi(Func<bool> until, double seconds)
 
 Console.WriteLine("The on-air engine");
 PlayoutEngine NewEngine() => new(AudioRouting.Default, new CueStore(Path.Combine(work, $"cues-{Guid.NewGuid():N}.json")), 0);
+
+{
+    var edges = new AirliteEdges();
+    var inputs = new List<AirliteInput>
+    {
+        new() { Kind = AirliteInputKind.Button, Number = 9, On = GpioAction.Cart, Cart = 5 },
+        new() { Kind = AirliteInputKind.ChannelStart, Number = 4, On = GpioAction.Play, Off = GpioAction.Stop },
+        new() { Kind = AirliteInputKind.Cue, Number = 5, PreviewDeck = 2 },
+    };
+    bool seeded = !edges.Update(AirliteInputKind.ChannelStart, false, 8, inputs).Any();
+    bool released = edges.Update(AirliteInputKind.ChannelStart, true, 0, inputs).SequenceEqual([(GpioAction.Stop, 1, 0, false)]);
+    bool started = edges.Update(AirliteInputKind.ChannelStart, true, 8, inputs).SequenceEqual([(GpioAction.Play, 1, 0, true)]);
+    bool unchanged = !edges.Update(AirliteInputKind.ChannelStart, true, 8, inputs).Any();
+    Check(seeded && released && started && unchanged, "Airlite baselines do not start playback and channel starts fire once per edge");
+    edges.Update(AirliteInputKind.Button, false, 0, inputs).ToList();
+    edges.Update(AirliteInputKind.Cue, false, 0, inputs).ToList();
+    Check(edges.Update(AirliteInputKind.Button, true, 1 << 8, inputs).SequenceEqual([(GpioAction.Cart, 5, 0, true)]) &&
+        edges.Update(AirliteInputKind.Cue, true, 1 << 4, inputs).SequenceEqual([(GpioAction.None, 0, 2, true)]) &&
+        edges.Update(AirliteInputKind.Cue, true, 0, inputs).SequenceEqual([(GpioAction.None, 0, 2, false)]),
+        "Airlite maps the first B-bank cart and both edges of an assigned PFL switch");
+}
+
+{
+    var port = new TestMidiPort();
+    using var gpio = new MidiGpio(new MidiGpioSettings
+    {
+        Inputs =
+        [
+            new() { Channel = 1, Kind = MidiKind.Control, Number = 17, ControlTriggerValue = 1, OnPress = GpioAction.Next },
+            new() { Channel = 1, Kind = MidiKind.Control, Number = 7, OnPress = GpioAction.Play, OnRelease = GpioAction.Stop },
+        ],
+        Outputs =
+        [
+            new() { Signal = GpioSignal.OnAir, Number = 60 },
+            new() { Signal = GpioSignal.OnAir, Number = 61 },
+        ],
+    }, port, port);
+    var actions = new List<GpioAction>();
+    gpio.Fired += (action, _) => actions.Add(action);
+    port.Receive(new(0xB0, 17, 1));
+    port.Receive(new(0xB0, 17, 1));
+    port.Receive(new(0xB0, 17, 0));
+    port.Receive(new(0xB1, 17, 1));
+    foreach (byte value in new byte[] { 0, 63, 64, 127, 63, 0 })
+        port.Receive(new(0xB0, 7, value));
+    Check(actions.SequenceEqual([GpioAction.Next, GpioAction.Next, GpioAction.Play, GpioAction.Stop]),
+        "MIDI exact-value buttons fire for each matching message, with faders still triggering once per edge");
+
+    gpio.Show(new GpioState(true, false, false, false));
+    gpio.Show(new GpioState(true, false, false, false));
+    gpio.Show(new GpioState(false, false, false, false));
+    Check(port.Sent.SequenceEqual([new(0x90, 60, 127), new(0x90, 61, 127), new(0x80, 60, 0), new(0x80, 61, 0)]),
+        "all MIDI outputs subscribed to the same signal show each state change");
+}
 string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
 {
     var file = Audio.SilentEdges(Path.Combine(work, "incoming-auto-cue.wav"), seconds: 26);
@@ -683,6 +737,36 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     engine.ConfigureProductionMode(true, AudioRouting.Default).GetAwaiter().GetResult();
     Check(engine.State == PlayerState.Stopped && engine.GetStatus().Current == null,
         "studio mode switching stops playback by default");
+}
+{
+    using var engine = NewEngine();
+    engine.Mode = AutomationMode.Manual;
+    engine.ConfigureSilence(new SilenceSettings(Seconds: 15));
+    string file = Audio.SilentEdges(Path.Combine(work, "terminal-quiet-tail.wav"), seconds: 12, silenceStart: 0, silenceEnd: 10);
+    engine.SetCues(file, new CuePoints(CueOut: 9));
+    bool waveformReady = engine.LoadWaveformAsync(file).GetAwaiter().GetResult() != null;
+    engine.AddFiles([file]);
+    engine.Play();
+    bool reachedQuietTail = Wait(() => engine.GetStatus().Position >= 8, 11);
+    var status = engine.GetStatus();
+    Check(waveformReady && reachedQuietTail && status.Position < 9 && status.Silence < SilenceSettings.BadgeSeconds,
+        "the quiet terminal tail does not show the five-second silence badge before Cue Out");
+    Check(Wait(() => engine.State == PlayerState.Stopped, 6), "the quiet tail plays to the end of the file");
+}
+{
+    using var engine = NewEngine();
+    engine.Mode = AutomationMode.Manual;
+    engine.AddFiles([songs[0], songs[1]]);
+    var tracks = engine.GetPlaylistItemsAsync().GetAwaiter().GetResult()!;
+    engine.InsertVoiceTrack(tracks[0].Id, tracks[1].Id, songs[2]);
+    var inserted = engine.GetPlaylistItemsAsync().GetAwaiter().GetResult()!;
+    Check(inserted is [var before, { Kind: TrackKind.Voice, FollowsPrevious: true, UsesLibraryType: false } voice, var after] &&
+        before.Id == tracks[0].Id && voice.Path == songs[2] && after.Id == tracks[1].Id &&
+        PlaylistEntry.From(voice).ToScheduled() is { Kind: TrackKind.Voice, FollowsPrevious: true },
+        "a file inserted between two upcoming songs stays a linked voice track when the playlist is saved");
+    engine.InsertVoiceTrack(tracks[0].Id, tracks[1].Id, songs[3]);
+    Check(engine.GetPlaylistItemsAsync().GetAwaiter().GetResult()!.SequenceEqual(inserted),
+        "inserting a voice track rejects a join that changed while the file picker was open");
 }
 {
     // A pause: no sound for its time (not taken for dead air), then the next item; kept with the saved playlist.
@@ -3842,6 +3926,15 @@ Console.WriteLine(fails == 0 ? $"All {passes} checks passed." : $"{fails} of {pa
 Environment.Exit(fails == 0 ? 0 : 1);
 
 /// <summary>A serial port's lines, for the GPIO checks: the outputs as last set.</summary>
+sealed class TestMidiPort : IMidiIn, IMidiOut
+{
+    public event Action<MidiMessage>? Message;
+    public List<MidiMessage> Sent { get; } = new();
+    public void Receive(MidiMessage message) => Message?.Invoke(message);
+    public void Send(MidiMessage message) => Sent.Add(message);
+    public void Dispose() { }
+}
+
 sealed class TestPins : IGpioPins
 {
     public bool DtrOn, RtsOn;
@@ -3962,9 +4055,9 @@ static class Audio
         }).ToArray();
     }
 
-    public static string SilentEdges(string file, double seconds = 4, double silenceStart = 1)
+    public static string SilentEdges(string file, double seconds = 4, double silenceStart = 1, double silenceEnd = 2)
     {
-        Write(file, 550, seconds, 44100, 2, silenceStart: silenceStart, silenceEnd: 2);
+        Write(file, 550, seconds, 44100, 2, silenceStart: silenceStart, silenceEnd: silenceEnd);
         return file;
     }
 

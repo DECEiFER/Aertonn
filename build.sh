@@ -55,6 +55,10 @@ build() { # $1 = win|linux
     exit 1
   fi
   if [[ "$plat" == win ]]; then
+    # The separately installed D&R SDK is x86. Its optional bridge runs on the Windows .NET Framework.
+    dotnet build "$ROOT/src/Aertonn.AirliteBridge" -c Release -o "$out/airlite" \
+      -p:DebugType=none -p:DebugSymbols=false -p:Version="$appver" -p:InformationalVersion="${version#v}"
+    [[ -s "$out/airlite/Aertonn.AirliteBridge.exe" ]] || { echo "Missing Windows Airlite bridge" >&2; exit 1; }
     for app in "$EXE" AertonnProduction AertonnRec AertonnTempo AertonnOnline AertonnImport; do
       for extension in exe dll deps.json runtimeconfig.json; do
         [[ -s "$out/$app.$extension" ]] || { echo "Missing Windows publish file: $app.$extension" >&2; exit 1; }

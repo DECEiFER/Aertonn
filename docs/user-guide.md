@@ -325,6 +325,44 @@ For both, **Listen** shows what arrives as you press a button or move a fader, a
 in the list (set to Play: choose what it does), so nothing has to be typed. Serial, network and MIDI can be used
 together.
 
+On a RØDECaster Pro II or Duo, choose the console’s MIDI input (often **MIDI Function**) and use **Listen** with a
+SMART Pad configured to send MIDI. If the pad sends only one CC message per press, set **CC trigger value** to the
+value shown in Listen. Each matching message then runs the press action. Leave the value at **−1** for a continuous
+fader and use its press and release actions. [RØDE MIDI reference](https://help.rode.com/hc/en-us/articles/8565481010063-MIDI-Triggers-for-R%C3%98DECaster-Pro-II-Duo)
+
+For D&R models with a vendor keyboard mapper, send the same keys configured under **Settings → Shortcuts** while
+Broadcast has focus. Confirm the model and its control protocol before setting up direct console integration. The
+Audioarts AIR-1's documented On-Air relay can provide a mic-live indication through compatible GPIO hardware.
+[D&R Airlite manual](https://www.bax-shop.nl/downloads/products/9000-0042-4068/airlite_manual_v1.1.pdf)
+· [Audioarts AIR-1 documentation](https://support.wheatstone.com/portal/en/kb/articles/audioarts-air-1-manual)
+
+### D&R Airlite Mk2
+
+Run D&R Airlite Control on the Windows computer connected to the console's USB-main port. In **Broadcast →
+Settings → GPIO → D&R AIRLITE**, enable the integration and select the Windows x86 `airlite.dll` from the D&R
+SDK. The Windows package includes a helper for that DLL. Obtain the DLL separately from D&R. Use `127.0.0.1`
+when Airlite Control is on the same PC. The receive port matches **CUSTOM** (19550 by default), and the send
+port matches **LISTEN** (19551). Configure the audio outputs separately under **Settings → Audio**.
+
+- Set **Channel start** to the console module wired to the desired Broadcast output. Choose which transport
+  action the start and stop edges should trigger. Separate **Channel ON** and **Fader** mappings are also available.
+- Bank A switches are 1–8 and bank B switches are 9–16. Assign **Cart** on the press edge and set the cart number.
+  Add a light on the same switch to see whether that cart is loaded or playing.
+- To PFL an upcoming track, add a **Channel CUE** input for the module and choose the matching **PFL deck**.
+  Choose deck A for Solo. Aertonn uses its separate Preview output. Set up that output and the console's
+  monitoring route before using PFL.
+
+The bridge seeds input states from Airlite Control at startup so a fader that is already up does not start
+playback. Close or disable another application using the same CUSTOM receive port before enabling Aertonn.
+[Airlite Control setup](https://www.bax-shop.nl/downloads/products/9000-0042-4068/airlite_manual_v1.1.pdf)
+
+### Stream Deck shortcuts
+
+In the Stream Deck app, add a **System → Hotkey** action and enter the shortcut shown in **Broadcast → Settings →
+Shortcuts**. The defaults are **F5** for Play, **F6** for Pause/Resume, **F7** for Next, and **F8** for Stop. Assign
+a shortcut in Broadcast before mapping a cart key. These actions require Broadcast to have keyboard focus.
+[Elgato Hotkey setup](https://help.elgato.com/hc/en-us/articles/360028234471-Elgato-Stream-Deck-System-Actions-Hotkey-Open-Website-Multimedia)
+
 ### Updates
 
 When a new version is out, a green **Update available** button appears (Settings → About to check now). Click it to

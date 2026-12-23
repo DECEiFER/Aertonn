@@ -14,6 +14,7 @@ public static class Strings
     public static string EditCues => L.T("Edit cue points…");
     public static string Cue => L.T("CUE");
     public static string ClearSearch => L.T("Clear search");
+    public static string ResizeLibraryNames => L.T("Resize title and artist columns");
     public static string ScheduledTip => L.T("From the schedule: it goes into the playlist when it is due");
     public static string Scheduled => L.T("SCHEDULED");
     public static string WontPlay => L.T("WON'T PLAY");

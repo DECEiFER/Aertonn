@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 
 namespace Playout.App;
 
@@ -98,6 +99,64 @@ public partial class SettingsWindow
         });
         BuildNetworkGpio(_gpioEdit.Network);
         BuildMidiGpio(_gpioEdit.Midi);
+        if (OperatingSystem.IsWindows()) BuildAirliteGpio(_gpioEdit.Airlite);
+    }
+
+    void BuildAirliteGpio(AirliteSettings settings)
+    {
+        GpioPanel.Children.Add(Heading("D&R AIRLITE"));
+        var enabled = new CheckBox { Content = L.T("Use D&R Airlite Control"), IsChecked = settings.Enabled };
+        enabled.IsCheckedChanged += (_, _) => settings.Enabled = enabled.IsChecked == true;
+        GpioPanel.Children.Add(enabled);
+        var sdk = Text(settings.SdkPath, "airlite.dll", value => settings.SdkPath = value, 310);
+        var browse = new Button { Content = L.T("Browse…") };
+        browse.Click += async (_, _) =>
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = L.T("Choose the D&R SDK airlite.dll."),
+                FileTypeFilter = [new FilePickerFileType("airlite.dll") { Patterns = ["airlite.dll"] }],
+            });
+            if (files.FirstOrDefault()?.TryGetLocalPath() is { } path) sdk.Text = path;
+        };
+        GpioPanel.Children.Add(Line(Label(L.T("D&R SDK")), sdk, browse));
+        GpioPanel.Children.Add(Line(
+            Label(L.T("Host")), Text(settings.Host, "127.0.0.1", value => settings.Host = value),
+            Label(L.T("Receive port")), Number(1, 65535, settings.ReceivePort, value => settings.ReceivePort = value, 120),
+            Label(L.T("Send port")), Number(1, 65535, settings.SendPort, value => settings.SendPort = value, 120)));
+        GpioPanel.Children.Add(Heading(L.T("Airlite inputs")));
+        static string InputName(AirliteInputKind kind) => kind switch
+        {
+            AirliteInputKind.Button => L.T("Control button"),
+            AirliteInputKind.ChannelOn => L.T("Channel ON"),
+            AirliteInputKind.Fader => L.T("Fader"),
+            AirliteInputKind.ChannelStart => L.T("Channel start"),
+            AirliteInputKind.Cue => L.T("Channel CUE"),
+            _ => L.T("Mic on"),
+        };
+        GpioPanel.Children.Add(Rows(settings.Inputs, input => [
+            Choice(Enum.GetValues<AirliteInputKind>(), InputName, input.Kind, value => input.Kind = value),
+            Number(1, 16, input.Number, value => input.Number = value, 81),
+            Label(L.T("On")), Choice(GpioActions, ActionName, input.On, value => input.On = value, 150),
+            Label(L.T("Off")), Choice(GpioActions, ActionName, input.Off, value => input.Off = value, 150),
+            Label(L.T("Cart")), Number(1, 48, input.Cart, value => input.Cart = value, 90),
+            Label(L.T("PFL deck (CUE only)")), Choice(new[] { 0, 1, 2, 3 },
+                deck => deck == 0 ? L.T("Nothing") : ((char)('A' + deck - 1)).ToString(),
+                input.PreviewDeck, value => input.PreviewDeck = value, 110),
+        ], () => new AirliteInput(), L.T("+ Add an input")));
+
+        GpioPanel.Children.Add(Heading(L.T("Airlite button lights")));
+        GpioPanel.Children.Add(Rows(settings.Lights, light => [
+            Label(L.T("Control button")), Number(1, 16, light.Button, value => light.Button = value, 90),
+            Choice(GpioSignals[1..], SignalName, light.Signal, value => light.Signal = value, 230),
+            Label(L.T("Cart (0 = use signal)")), Number(0, 48, light.Cart, value => light.Cart = value, 90),
+        ], () => new AirliteLight(), L.T("+ Add a light")));
+
+        GpioPanel.Children.Add(new TextBlock
+        {
+            Classes = { "note" },
+            Text = L.T("Run Airlite Control with USB running. Buttons 1–8 are bank A and 9–16 are bank B. Console channels are 1–8; use 1 for Mic on. Assign a PFL deck to a Channel CUE row to preview its upcoming track on the separate Preview output. Cart lights are green when loaded and red while playing."),
+        });
     }
 
     static TextBlock Heading(string text) => new() { Classes = { "label" }, Text = text, FontWeight = FontWeight.SemiBold, Margin = new Avalonia.Thickness(0, 14, 0, 0) };
@@ -264,6 +323,7 @@ public partial class SettingsWindow
             Label(L.T("ch.")), Number(0, 16, i.Channel, v => i.Channel = v, 90),
             Choice(Enum.GetValues<MidiKind>(), KindName, i.Kind, v => i.Kind = v, 140),
             Number(0, 127, i.Number, v => i.Number = v, 100),
+            Label(L.T("CC trigger value")), Number(-1, 127, i.ControlTriggerValue ?? -1, v => i.ControlTriggerValue = v < 0 ? null : v, 100),
             Choice(GpioActions, ActionName, i.OnPress, v => i.OnPress = v, 150),
             Choice(GpioActions, ActionName, i.OnRelease, v => i.OnRelease = v, 150),
             Label(L.T("cart")), Number(1, 48, i.Cart, v => i.Cart = v, 90),
@@ -294,10 +354,10 @@ public partial class SettingsWindow
             {
                 listener = new MidiGpio(new MidiGpioSettings { Input = m.Input });
                 heard.Text = L.T("Listening: press a button or move a fader…");
-                listener.Received += (kind, channel, number, pressed) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                listener.Received += (kind, channel, number, value) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
                     last = (kind, channel, number);
-                    heard.Text = L.F("{0} {1} · channel {2} · {3}", KindName(kind), number, channel, pressed ? L.T("pressed") : L.T("released"));
+                    heard.Text = L.F("{0} {1} · channel {2} · value {3}", KindName(kind), number, channel, value);
                     addIt.IsEnabled = true;
                 });
             }
@@ -318,7 +378,7 @@ public partial class SettingsWindow
         GpioPanel.Children.Add(new TextBlock
         {
             Classes = { "note" },
-            Text = L.T("Listen, then press the button or move the fader: Add the last received puts it in the list, set to Play; choose what it does. A fader (controller) counts as pressed from the middle up, once each way. A controller in its own mode (e.g. a DJ controller's) may need its MIDI mode switched on."),
+            Text = L.T("Listen, then press a button or move a fader. Add the last received puts it in the list, set to Play. A CC trigger value of −1 uses the fader's halfway point. For a CC button, enter its exact value to trigger the press action on every matching message. The release action applies to notes and faders."),
         });
     }
 

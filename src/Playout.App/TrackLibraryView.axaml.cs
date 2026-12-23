@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -24,7 +25,7 @@ public partial class TrackLibraryView : UserControl
     readonly DispatcherTimer _searchDelay;
     int _queryVersion;
     sealed record LibraryColumns(bool Year = true, bool Category = true, bool Length = true, bool Bitrate = true,
-        bool ArtistFirst = false, bool BoldArtist = false, bool BoldTitle = true);
+        bool ArtistFirst = false, bool BoldArtist = false, bool BoldTitle = true, double ArtistShare = 0.5);
     LibraryColumns _columns = new();
     static string ColumnsFile => Path.Combine(AppSettings.DataFolder, "library-columns.json");
 
@@ -46,6 +47,11 @@ public partial class TrackLibraryView : UserControl
         MenuCategoryPicker.UseAsMenu();
         Loaded += (_, _) => ReadColumns();
         LibraryColumnsButton.Click += (_, _) => ShowColumnChoices();
+        LibraryNameDivider.DragCompleted += (_, _) => SaveNameWidths();
+        LibraryNameDivider.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Handled && e.Key is Key.Left or Key.Right) SaveNameWidths();
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
         _searchDelay = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) =>
         {
             _searchDelay!.Stop();
@@ -113,12 +119,32 @@ public partial class TrackLibraryView : UserControl
             box.IsCheckedChanged += (_, _) =>
             {
                 _columns = change(box.IsChecked == true);
-                try { SafeFile.WriteAllText(ColumnsFile, JsonSerializer.Serialize(_columns)); }
-                catch (Exception ex) { StatusText.Text = L.F("Not saved: {0}", ex.Message); }
-                RefreshColumns();
+                SaveColumns();
             };
             choices.Children.Add(box);
         }
+    }
+
+    void SaveNameWidths()
+    {
+        var columns = LibraryColumnHeader.ColumnDefinitions;
+        double total = columns[0].Width.Value + columns[1].Width.Value;
+        if (total <= 0) return;
+        double share = Math.Clamp(columns[_columns.ArtistFirst ? 0 : 1].Width.Value / total, 0.1, 0.9);
+        if (Math.Abs(share - _columns.ArtistShare) < 0.0001)
+        {
+            RefreshColumns();
+            return;
+        }
+        _columns = _columns with { ArtistShare = share };
+        SaveColumns();
+    }
+
+    void SaveColumns()
+    {
+        try { SafeFile.WriteAllText(ColumnsFile, JsonSerializer.Serialize(_columns)); }
+        catch (Exception ex) { StatusText.Text = L.F("Not saved: {0}", ex.Message); }
+        RefreshColumns();
     }
 
     void RefreshColumns()
@@ -135,6 +161,9 @@ public partial class TrackLibraryView : UserControl
 
     void ApplyColumns(Grid grid)
     {
+        double artist = double.IsFinite(_columns.ArtistShare) ? Math.Clamp(_columns.ArtistShare, 0.1, 0.9) : 0.5;
+        grid.ColumnDefinitions[0].Width = new GridLength(_columns.ArtistFirst ? artist : 1 - artist, GridUnitType.Star);
+        grid.ColumnDefinitions[1].Width = new GridLength(_columns.ArtistFirst ? 1 - artist : artist, GridUnitType.Star);
         (int Width, bool Shown)[] columns =
         [
             (44, _columns.Year), (96, _columns.Category), (62, _columns.Length), (105, _columns.Bitrate),
@@ -145,13 +174,13 @@ public partial class TrackLibraryView : UserControl
         {
             if (child is TextBlock text && (text.Classes.Contains("library-title") || text.Classes.Contains("library-artist")))
             {
-                bool artist = text.Classes.Contains("library-artist");
-                bool second = artist != _columns.ArtistFirst;
+                bool artistText = text.Classes.Contains("library-artist");
+                bool second = artistText != _columns.ArtistFirst;
                 Grid.SetColumn(text, second ? 1 : 0);
-                text.Margin = new Avalonia.Thickness(second ? 8 : 0, 0, 0, 0);
+                text.Margin = new Avalonia.Thickness(second ? 8 : 0, 0, second ? 0 : 9, 0);
                 if (grid != LibraryColumnHeader)
                 {
-                    bool bold = artist ? _columns.BoldArtist : _columns.BoldTitle;
+                    bool bold = artistText ? _columns.BoldArtist : _columns.BoldTitle;
                     text.FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal;
                     text.Classes.Set("muted", !bold);
                 }

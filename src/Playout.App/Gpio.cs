@@ -65,6 +65,7 @@ public sealed class GpioSettings
     public NetGpioSettings Network { get; set; } = new();
     /// <summary>GPIO from a MIDI desk or controller: notes and controllers in, notes out (its lights).</summary>
     public MidiGpioSettings Midi { get; set; } = new();
+    public AirliteSettings Airlite { get; set; } = new();
 
     public GpioSettings Clone() => System.Text.Json.JsonSerializer.Deserialize<GpioSettings>(System.Text.Json.JsonSerializer.Serialize(this))!;
 }

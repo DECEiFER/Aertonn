@@ -103,7 +103,7 @@ public partial class MainWindow : IRemoteHandler
             nextBreak = _nextBreak is { } b ? new { at = _settings.Screen.ClockFormats.Time(b.At), name = b.Name } : null,
             stream = !_settings.UsesStreaming ? "none" : st.Stream switch { StreamState.OnAir => "on", StreamState.Failed => "error", StreamState.Connecting => "connecting", _ => "off" },
             streamText = StreamText.Text,
-            silence = st.Silence >= 5,
+            silence = st.Silence >= SilenceSettings.BadgeSeconds,
             playlistInfo = PlaylistInfo.Text,
             next = rows,
             cartwall = _page.Name,
