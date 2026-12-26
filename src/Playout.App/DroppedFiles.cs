@@ -16,8 +16,8 @@ static class DroppedFiles
     public static string[] Expand(IEnumerable<string> paths) =>
         AudioFiles.Expand(paths).Distinct(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase).ToArray();
 
-    public static Task<IReadOnlyList<string>?> Import(Window owner, LibraryDb db, IReadOnlyList<string> files) =>
-        new FileImportWindow(db, files).ShowDialog<IReadOnlyList<string>?>(owner);
+    public static Task<IReadOnlyList<string>?> Import(Window owner, LibraryDb db, IReadOnlyList<string> files, long? categoryId = null) =>
+        new FileImportWindow(db, files, categoryId).ShowDialog<IReadOnlyList<string>?>(owner);
 
     public static void Notify(Window owner, string message)
     {

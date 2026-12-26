@@ -32,7 +32,7 @@ public partial class CueEditorWindow : Window
 
     readonly SegueHost _host = null!;
     readonly string _path = "";
-    readonly PreviewPlayer? _preview;
+    PreviewPlayer? _preview;
     readonly double _length;
     readonly double?[] _values = new double?[Rows.Length];
     readonly TextBox[] _boxes = new TextBox[Rows.Length];
@@ -70,13 +70,20 @@ public partial class CueEditorWindow : Window
         _path = path;
         _thresholds = thresholds;
         _kind = kind ?? TrackClassifier.Classify(path);
+        bool editable = _kind != TrackKind.VariableDuration;
+        WriteCueTagsBox.IsVisible = editable && host.SaveCueTags != null && CueTags.Supports(path);
         Title = L.F("Cue points — {0}", title);
         TitleText.Text = title;
         PathText.Text = path;
         OnAirWarning.IsVisible = host.PreviewIsOnAir;
 
-        Load(host.GetCues(path));
+        Load(editable ? host.GetCues(path) : CuePoints.None);
         BuildMarkerRows();
+        if (!editable)
+        {
+            MarkerRows.IsVisible = AutoButton.IsVisible = ClearAllButton.IsVisible = SaveButton.IsVisible = false;
+            CancelButton.Content = L.T("Close");
+        }
 
         _preview = host.Open(path);
         _length = _preview?.Length ?? 0;
@@ -91,7 +98,7 @@ public partial class CueEditorWindow : Window
             _wave = t.IsCompletedSuccessfully ? t.Result : null;
             WaveZoom.SetTrack(_wave, _length);
             WaveFull.SetTrack(_wave, _length);
-            AutoButton.IsEnabled = _wave != null;
+            AutoButton.IsEnabled = editable && _wave != null;
             foreach (var (marker, button) in _markerDetectButtons)
                 button.IsEnabled = _wave != null && (marker != Marker.Intro || _thresholds?.DetectIntro != false);
         }));
@@ -99,6 +106,7 @@ public partial class CueEditorWindow : Window
         foreach (var waveform in new[] { WaveZoom, WaveFull })
         {
             waveform.SeekRequested += Seek;
+            if (!editable) continue;
             waveform.EnableCueDragging(_values);
             waveform.CueDragStarted += StartCueDrag;
             waveform.CueMoved += (index, seconds) =>
@@ -134,7 +142,7 @@ public partial class CueEditorWindow : Window
         {
             if (_detectingMarker || _wave is not { } wave) return;
             CommitFocusedBox();
-            var cues = CueDetector.Detect(wave, Current(), thresholds, _kind);
+            var cues = DetectOrdinaryCues(wave);
             if (cues.Intro == null && thresholds?.DetectIntro != false)
             {
                 AutoButton.IsEnabled = false;
@@ -143,7 +151,7 @@ public partial class CueEditorWindow : Window
                     var intro = await Task.Run(() => AudioProbe.FindVocalIntro(path, cues.CueIn ?? 0, cues.CueOut ?? wave.Duration));
                     if (!IsVisible) return;
                     CommitFocusedBox();
-                    cues = CueDetector.Detect(wave, Current(), thresholds, _kind);
+                    cues = DetectOrdinaryCues(wave);
                     double firstLimit = cues.Intro2 ?? cues.Intro3 ?? cues.Outro ?? (cues.CueOut ?? wave.Duration);
                     if (cues.Intro == null && intro is { } at && at >= (cues.CueIn ?? 0) && at < firstLimit)
                         cues = cues with { Intro = at };
@@ -161,20 +169,29 @@ public partial class CueEditorWindow : Window
         CancelButton.Click += (_, _) => Close();
         SaveButton.Click += async (_, _) =>
         {
-            if (_saving) return;
+            if (_saving || !editable) return;
             CommitFocusedBox();
             if (Validate() != null) return;
             _saving = true;
             SaveButton.IsEnabled = false;
+            var cues = Current();
+            var writeTags = WriteCueTagsBox.IsVisible && WriteCueTagsBox.IsChecked == true ? _host.SaveCueTags : null;
             try
             {
-                await _host.SaveCues(_path, Current());
+                if (writeTags != null)
+                {
+                    _preview?.Dispose(); // release the file handle before the tagged copy is put in its place
+                    _preview = null;
+                    await writeTags(_path, cues);
+                }
+                await _host.SaveCues(_path, cues);
                 Saved = true;
                 Close();
             }
             catch (Exception ex)
             {
                 _saving = false;
+                _preview ??= _host.Open(_path);
                 ErrorText.Text = ex.Message;
                 SaveButton.IsEnabled = Validate() == null;
             }
@@ -196,6 +213,12 @@ public partial class CueEditorWindow : Window
     }
 
     // ───────────────────────── Markers ─────────────────────────
+
+    CuePoints DetectOrdinaryCues(Waveform wave)
+    {
+        var detected = CueDetector.Auto(wave, thresholds: _thresholds, kind: _kind);
+        return Current() with { CueIn = detected.CueIn, Mix = detected.Mix, CueOut = detected.CueOut };
+    }
 
     void Load(CuePoints c)
     {
@@ -323,11 +346,11 @@ public partial class CueEditorWindow : Window
         }
         else
         {
-            var cues = CueDetector.Detect(wave, CuePoints.None, _thresholds, _kind);
+            var cues = DetectOrdinaryCues(wave);
             at = marker switch { Marker.CueIn => cues.CueIn, Marker.Mix => cues.Mix, _ => cues.CueOut };
         }
         if (!IsVisible || _values[index] != before) return;
-        if (at == null)
+        if (at == null && (marker != Marker.Mix || before == null))
         {
             ErrorText.Text = L.T("No cue point was detected.");
             return;
@@ -390,12 +413,12 @@ public partial class CueEditorWindow : Window
     void RefreshMarkers()
     {
         var preview = new Track(Guid.Empty, _path, "", "", _length, Cues: Current());
-        var markers = CueMarkers.For(preview, _host.Crossfade(preview.Kind, preview.Kind));
+        var markers = CueMarkers.For(preview, 0);
         WaveZoom.SetMarkers(markers);
         WaveFull.SetMarkers(markers);
 
         var error = Validate();
-        ErrorText.Text = error ?? "";
+        ErrorText.Text = error ?? (_kind == TrackKind.VariableDuration ? L.T("Auto-Cue analyzes this file for each play.") : "");
         SaveButton.IsEnabled = error == null && !_saving;
     }
 

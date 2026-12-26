@@ -55,6 +55,7 @@ public partial class MainWindow
         public required CartWaveform Waveform;
         public string? Path;
         public Task<CartAudio?>? Audio;
+        public (double In, double Out) TrimThresholds;
         public CartAudio? Ready => Audio is { IsCompletedSuccessfully: true } task ? task.Result : null;
     }
 
@@ -359,7 +360,7 @@ public partial class MainWindow
             _carts[i].Number.Text = CartShortcut(i) is { Length: > 0 } key ? $"{i + 1} · {key}" : (i + 1).ToString();
     }
 
-    async Task<CartAudio?> ReadCartAudio(PlayoutEngine engine, string path)
+    async Task<CartAudio?> ReadCartAudio(PlayoutEngine engine, string path, CueThresholds thresholds)
     {
         await _cartDecoders.WaitAsync().ConfigureAwait(false);
         try
@@ -367,7 +368,7 @@ public partial class MainWindow
             if (await Task.Run(() => WaveformLoader.GetFileVersion(path)).ConfigureAwait(false) is not { } version) return null;
             var wave = await engine.LoadWaveformAsync(path).ConfigureAwait(false);
             if (wave == null) return null;
-            var (start, end) = CueDetector.CartBounds(wave);
+            var (start, end) = CueDetector.CartBounds(wave, thresholds);
             return new CartAudio(wave, start, end, version);
         }
         finally { _cartDecoders.Release(); }
@@ -377,9 +378,11 @@ public partial class MainWindow
     {
         slot.Path = path;
         slot.Audio = null;
+        var thresholds = _settings.CueThresholds ?? new();
+        slot.TrimThresholds = thresholds.SilenceThresholds();
         slot.Waveform.SetWave(ReadOnlyMemory<float>.Empty, ReadOnlyMemory<float>.Empty);
         if (path == null || _engine is not { } engine) return;
-        var load = slot.Audio = ReadCartAudio(engine, path);
+        var load = slot.Audio = ReadCartAudio(engine, path, thresholds);
         try
         {
             if (await load is not { } audio || slot.Audio != load) return;
@@ -446,7 +449,11 @@ public partial class MainWindow
     bool CartAudioIsCurrent(int index, string path)
     {
         var slot = _carts[index];
-        if (slot.Ready is { } audio)
+        if (slot.TrimThresholds != (_settings.CueThresholds ?? new()).SilenceThresholds())
+        {
+            _ = ShowCartWaveform(slot, path);
+        }
+        else if (slot.Ready is { } audio)
         {
             if (WaveformLoader.GetFileVersion(path) == audio.Version) return true;
             _ = ShowCartWaveform(slot, path);
@@ -562,11 +569,15 @@ public partial class MainWindow
             }
         }
 
+        var trimThresholds = (_settings.CueThresholds ?? new()).SilenceThresholds();
         for (int i = 0; i < _carts.Length; i++)
         {
             var slot = _carts[i];
             (double Left, double Played, bool Paused) p = default;
             bool playing = slot.Path is { } path && progress.TryGetValue((_page.Name, i, path), out p);
+            if (!playing && slot.Path is { } idlePath && _cartPreviewKey != (_page.Name, i, idlePath) &&
+                _engine != null && slot.TrimThresholds != trimThresholds)
+                _ = ShowCartWaveform(slot, idlePath);
             slot.Button.Classes.Set("playing", playing && !p.Paused);
             slot.Button.Classes.Set("paused", p.Paused);
             bool ending = playing && !p.Paused && _settings.Screen.CartEndWarningSeconds > 0 &&

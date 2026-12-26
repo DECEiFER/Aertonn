@@ -150,6 +150,10 @@ public sealed record CueThresholds
     public bool DetectIntro { get; init; } = true;
     public bool JinglesKeepFadeTail { get; init; }
 
+    public (double In, double Out) SilenceThresholds() => UseExplicitDbfs
+        ? (NormalizeDbfs(ExplicitCueInDbfs, DefaultExplicitCueInDbfs), NormalizeDbfs(ExplicitCueOutDbfs, DefaultExplicitCueOutDbfs))
+        : (DefaultCueOutDbfs, NormalizeDbfs(CueOutDbfs, DefaultCueOutDbfs));
+
     public CueThresholds Normalize() => this with
     {
         CueOutDbfs = NormalizeDbfs(CueOutDbfs, DefaultCueOutDbfs),
@@ -261,11 +265,15 @@ public static class CueDetector
     static (int First, int Last) SoundRange(Waveform wave) =>
         (Array.FindIndex(wave.Peak, p => p >= SilencePeak), Array.FindLastIndex(wave.Peak, p => p >= SilencePeak));
 
-    /// <summary>Trim edge silence on a cart, including short jingles, at the standard silence threshold.</summary>
-    public static (double Start, double End) CartBounds(Waveform wave)
+    /// <summary>Trim edge silence on a cart using the station's Cue In and Cue Out levels.</summary>
+    public static (double Start, double End) CartBounds(Waveform wave, CueThresholds? thresholds = null)
     {
-        var (first, last) = SoundRange(wave);
-        if (first < 0) return (0, wave.Duration);
+        var (inDbfs, outDbfs) = (thresholds ?? new()).SilenceThresholds();
+        float inPeak = PeakAtDbfs(inDbfs);
+        float outPeak = PeakAtDbfs(outDbfs);
+        int first = Math.Max(0, Array.FindIndex(wave.Peak, p => p >= inPeak));
+        int last = Array.FindLastIndex(wave.Peak, p => p >= outPeak);
+        if (last < first) last = wave.Peak.Length - 1;
         // Keep a short lead-in before the first peak so a quiet initial consonant survives the trim.
         const double cartLeadIn = 0.06;
         double start = Math.Max(0, first / wave.PointsPerSecond - cartLeadIn);
@@ -301,8 +309,7 @@ public static class CueDetector
         if (keepFadeTail && found.CueOut is { } standardOut)
         {
             double tailEnd = Math.Round(FadeTailEnd(w, standardOut), 2);
-            if (tailEnd > standardOut)
-                cueOut = tailEnd < length - 0.1 ? tailEnd : null;
+            cueOut = tailEnd > start && tailEnd < length - 0.1 ? tailEnd : null;
         }
         return new CuePoints(CueIn: cueIn, Mix: mix, CueOut: cueOut, Auto: true, FileSize: size);
     }

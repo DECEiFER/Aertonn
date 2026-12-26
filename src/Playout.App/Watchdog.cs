@@ -122,14 +122,21 @@ static class Watchdog
             AppLog.Write((hung ? $"Watchdog: the app has not responded for {HungSeconds:0} s"
                              : lockHeld > 0 ? "Watchdog: the app couldn't start: another copy holds its lock"
                              : ownStuck ? "Watchdog: the app couldn't start: the copy stopped before still holds its lock"
-                             : $"Watchdog: the app stopped unexpectedly (exit code {child.ExitCode})") +
+                             : $"Watchdog: the app stopped unexpectedly (exit code {DescribeExit(child.ExitCode)})") +
                          $"; starting it again{(looping ? " in 30 s" : "")}");
             // Not when it only found the lock still held (nothing went off air): the log has it.
             if (lockHeld == 0)
                 AlertSender.SendFromWatchdog(hung ? L.F("The playout stopped responding for {0:0} s: it is being started again", HungSeconds)
-                    : L.F("The playout stopped unexpectedly (exit code {0}): it is being started again", child.ExitCode));
+                    : L.F("The playout stopped unexpectedly (exit code {0}): it is being started again", DescribeExit(child.ExitCode)));
             if (stop.Wait(looping ? 30_000 : 1000)) return 0;
         }
+    }
+
+    static string DescribeExit(int code)
+    {
+        if (!OperatingSystem.IsWindows()) return code.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string name = code == 0x40010004 ? " DBG_TERMINATE_PROCESS" : "";
+        return $"{code} / 0x{unchecked((uint)code):X8}{name}";
     }
 
     static bool HasExited(Process p)

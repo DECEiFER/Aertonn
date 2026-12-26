@@ -90,18 +90,7 @@ public partial class TrackLibraryView
             bool allowed = AuthorizeDropImport is { } authorize ? await authorize(owner, db) : CanEditCategories;
             if (allowed && ReferenceEquals(db, service.Db))
             {
-                IReadOnlyList<string>? imported = null;
-                if (category is not { } importCategory)
-                    imported = await DroppedFiles.Import(owner, db, unknown);
-                else
-                {
-                    string message = unknown.Length == 1
-                        ? L.F("Import “{0}” into “{1}”?", Path.GetFileName(unknown[0]), name)
-                        : L.F("Import {0:N0} files into “{1}”?", unknown.Length, name);
-                    if (await Dialogs.Confirm(owner, L.T("Import into category"), message, L.T("Import"), enterConfirms: false)
-                        && ReferenceEquals(db, service.Db))
-                        imported = await Task.Run(() => LibraryScanner.ImportFiles(db, unknown, importCategory, []));
-                }
+                var imported = await DroppedFiles.Import(owner, db, unknown, category);
                 if (imported != null && ReferenceEquals(db, service.Db))
                 {
                     if (imported.Count > 0) service.NotifyChanged();

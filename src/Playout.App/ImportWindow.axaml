@@ -74,6 +74,7 @@
                 <StackPanel>
                     <TextBlock Classes="label" Text="Track type for new files" />
                     <ComboBox x:Name="TrackTypeBox" HorizontalAlignment="Stretch" MaxWidth="300" />
+                    <CheckBox x:Name="ImportCueTagsBox" Content="Import cue points from file tags" IsChecked="True" />
                 </StackPanel>
                 <StackPanel>
                     <TextBlock Classes="label" Text="Songs already in another category" />

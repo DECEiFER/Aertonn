@@ -34,6 +34,7 @@ public sealed class StationSettings
 
     public TimeSignalSettings TimeSignal { get; set; } = new();
     public LoudnessSettings Loudness { get; set; } = new();
+    public ProgramProcessingSettings ProgramProcessing { get; set; } = new();
     public SilenceSettings Silence { get; set; } = new();
     public bool FillEnabled { get; set; }
     [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -106,7 +107,7 @@ public sealed class StationSettings
             StationName = s.StationName, TimeZone = s.TimeZone, StationGenre = s.StationGenre, StationUrl = s.StationUrl, CurrencySign = s.CurrencySign,
             StationType = s.StationType, Logo = logo,
             Crossfade = s.Crossfade, OtherCrossfade = s.OtherCrossfade, PlaylistColors = s.PlaylistColors, PlanDaysAhead = s.PlanDaysAhead,
-            TimeSignal = s.TimeSignal, Loudness = s.Loudness, Silence = s.Silence,
+            TimeSignal = s.TimeSignal, Loudness = s.Loudness, ProgramProcessing = s.ProgramProcessing, Silence = s.Silence,
             FillEnabled = s.FillEnabled, FillSource = s.FillSource, FillCategories = s.FillCategories.ToList(), FillSongHours = s.FillSongHours,
             FillArtistMinutes = s.FillArtistMinutes, FillFolder = s.FillFolder,
             RdsPs = s.Rds.Ps, RdsTemplate = s.Rds.Template, RdsDefaultText = s.Rds.DefaultText, RdsDefaultForJingles = s.Rds.DefaultForJingles,
@@ -129,6 +130,7 @@ public sealed class StationSettings
         s.LogoPath = SaveLogo();
         s.Crossfade = Crossfade; s.OtherCrossfade = OtherCrossfade; s.PlaylistColors = PlaylistColors ?? new(); s.PlanDaysAhead = PlanDaysAhead;
         s.TimeSignal = TimeSignal ?? new(); s.Loudness = Loudness ?? new(); s.Silence = Silence ?? new();
+        s.ProgramProcessing = ProgramProcessing?.Normalize() ?? new();
         s.FillEnabled = FillEnabled; s.FillSource = FillSource; s.FillCategories = FillCategories?.ToList() ?? new();
         s.FillSongHours = FillSongHours; s.FillArtistMinutes = FillArtistMinutes; s.FillFolder = FillFolder ?? "";
         s.Rds.Ps = RdsPs; s.Rds.Template = RdsTemplate; s.Rds.DefaultText = RdsDefaultText; s.Rds.DefaultForJingles = RdsDefaultForJingles;

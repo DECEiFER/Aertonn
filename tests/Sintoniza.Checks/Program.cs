@@ -15,6 +15,9 @@ using Playout.App;
 using Playout.Engine;
 using Playout.Library;
 
+if (args is ["--vocal-regressions", var recordings])
+    return VocalRegressions.Run(recordings);
+
 string work = args.FirstOrDefault(a => !a.StartsWith("--")) ?? Path.Combine(Path.GetTempPath(), "sintoniza-checks");
 string media = Path.Combine(work, "media");
 string[] songs = Audio.Make(media, 4);
@@ -196,6 +199,34 @@ bool WaitUi(Func<bool> until, double seconds)
 
 Console.WriteLine("The on-air engine");
 PlayoutEngine NewEngine() => new(AudioRouting.Default, new CueStore(Path.Combine(work, $"cues-{Guid.NewGuid():N}.json")), 0);
+
+{
+    const int rate = 44100;
+    float[] input = [2, -1, 0.25f, -0.125f];
+    var untouched = input.ToArray();
+    new ProgramProcessor(new() { AutomaticGain = true, Compressor = true, Equalizer = true, BassDb = 9 }, rate).Process(untouched);
+    Check(untouched.SequenceEqual(input), "the Program processing master defaults to bypass");
+    var limited = input.ToArray();
+    new ProgramProcessor(new() { Enabled = true }, rate).Process(limited);
+    Check(limited.Select(Math.Abs).Max() <= 0.89126f && Math.Abs(limited[0] + 2 * limited[1]) < 0.00001f,
+        "the peak limiter caps both sides with linked stereo gain");
+    var quiet = Enumerable.Repeat(0.06f, rate * 2 * 6).ToArray();
+    new ProgramProcessor(new() { Enabled = true, AutomaticGain = true, Limiter = false }, rate).Process(quiet);
+    Check(quiet[^1] > 0.09f && quiet[^1] < 0.14f, "AGC raises a quiet sustained level with other stages disabled");
+    var loud = Enumerable.Repeat(0.8f, rate * 2).ToArray();
+    new ProgramProcessor(new() { Enabled = true, Compressor = true, CompressorPreset = DynamicsPreset.Hard, Limiter = false }, rate).Process(loud);
+    Check(loud[^1] > 0.12f && loud[^1] < 0.16f, "the compressor works independently of AGC and the limiter");
+    var loudProgram = new ProgramProcessingSettings { Enabled = true, Compressor = true, CompressorPreset = DynamicsPreset.Soft, BassDb = -3 };
+    var restored = new AppSettings();
+    StationSettings.From(new AppSettings { ProgramProcessing = loudProgram }).ApplyTo(restored);
+    Check(restored.ProgramProcessing == loudProgram, "Program processing settings are shared with the station");
+
+    string pluginFolder = Directory.CreateDirectory(Path.Combine(work, "program-plugins")).FullName;
+    foreach (string file in new[] { "01-EQ.dll", "02-Comp.DLL", "bass_vst.dll", "notes.txt" })
+        File.WriteAllText(Path.Combine(pluginFolder, file), "");
+    Check(ProgramPlugins.Available(pluginFolder).SequenceEqual(["01-EQ.dll", "02-Comp.DLL"]),
+        "Program DSP discovery lists local effects in order and excludes the host DLL");
+}
 
 {
     var edges = new AirliteEdges();
@@ -420,6 +451,10 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
         .. Enumerable.Repeat(0.15f, 5), .. Enumerable.Repeat(0.08f, 5), .. Enumerable.Repeat(0.03f, 10), .. Enumerable.Repeat(0f, 5)];
     var wave = new Waveform(peaks, peaks.Select(peak => peak * 0.2f).ToArray(), 10);
     var explicitDbfs = new CueThresholds { UseExplicitDbfs = true };
+    var relativeCart = CueDetector.CartBounds(wave, new() { CueOutDbfs = -28 });
+    var explicitCart = CueDetector.CartBounds(wave, explicitDbfs);
+    Check(relativeCart == (0, 6.5) && Math.Abs(explicitCart.Start - 0.94) < 0.001 && explicitCart.End == 6.5,
+        "cart trim uses the relative Cue Out or the two explicit peak thresholds, with a short lead-in");
     Check(new[] { TrackKind.Music, TrackKind.Bed, TrackKind.Programme, TrackKind.Commercial, TrackKind.Jingle, TrackKind.StationId }
         .All(kind => CueDetector.Auto(wave, thresholds: explicitDbfs, kind: kind) is { CueIn: 1, Mix: 5.5, CueOut: 6.5 }),
         "explicit Auto-Cue uses peak dBFS and applies to short items across track types");
@@ -435,6 +470,8 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     Check(CueDetector.Auto(hardWave, thresholds: explicitDbfs) is { CueOut: 3, Mix: null } &&
         CueDetector.Auto(quietWave, thresholds: explicitDbfs) is { CueIn: null, CueOut: null, Mix: null },
         "explicit Auto-Cue skips a Mix at a hard ending and leaves a file below all thresholds playable");
+    Check(CueDetector.Auto(hardWave, thresholds: new() { JinglesKeepFadeTail = true }, kind: TrackKind.StationId) is
+        { CueOut: 3, Mix: null }, "long-tail Auto-Cue trims real silence on a short hard-stop station ID without adding Mix");
 }
 {
     var row = new PlaylistRow(new Track(Guid.NewGuid(), songs[0], "", "Intro check", 80));
@@ -480,6 +517,28 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     db.SetCues(importedPath, new CuePoints(CueIn: 0.3));
     LibraryScanner.ImportFiles(db, [silent], null, []);
     Check(db.GetCues(importedPath) == new CuePoints(CueIn: 0.3), "reimporting preserves manually edited cue points");
+    var portableFolder = Directory.CreateDirectory(Path.Combine(work, "portable-cues")).FullName;
+    var portable = Audio.SilentEdges(Path.Combine(portableFolder, "tagged.wav"), seconds: 26);
+    var portableCues = new CuePoints(CueIn: 0.35, Intro: 2, Outro: 18, Mix: 20, CueOut: 23) { Intro2 = 4, Intro3 = 6 };
+    Tags.Write(portable, new TrackTags(Title: "A cue-tagged bulletin", Artist: "Fixture"), null);
+    CueTags.Write(portable, portableCues);
+    Check(CueTags.Read(portable) == portableCues && Tags.Read(portable) is { Title: "A cue-tagged bulletin", Artist: "Fixture" } &&
+        AudioProbe.Duration(portable) is > 25.99 and < 26.01, "writing cue tags preserves ordinary tags and the playable audio duration");
+    var ignore = Path.Combine(portableFolder, "ignore-tag.wav");
+    File.Copy(portable, ignore, overwrite: true);
+    string ignoredTag = LibraryScanner.ImportFiles(db, [ignore], null, [], importCueTags: false).Single();
+    Check(db.GetCues(ignoredTag, includeAuto: true) is { Auto: true, CueIn: > 0.9 and < 1.1 },
+        "turning off cue-tag import still generates normal Auto-Cue markers");
+    var portableScan = LibraryScanner.Scan(db, [portableFolder], analyzeCues: true, importCueTags: true);
+    string portablePath = SharedPaths.ToLibrary(portable);
+    Check(portableScan.Added == 1 && db.GetCues(portablePath, includeAuto: true) == portableCues,
+        "bulk import prefers embedded markers when the library entry has no cues");
+    db.SetCues(portablePath, new CuePoints(CueIn: 0.5));
+    LibraryScanner.ImportFiles(db, [portable], null, []);
+    Check(db.GetCues(portablePath) == new CuePoints(CueIn: 0.5), "cue-tag imports preserve saved library markers");
+    CueTags.Write(portable, CuePoints.None);
+    Check(CueTags.Read(portable) == null && Tags.Read(portable)?.Title == "A cue-tagged bulletin",
+        "clearing exported cue tags removes only the cue metadata");
     var pendingFolder = Directory.CreateDirectory(Path.Combine(work, "cue-scan")).FullName;
     var single = Audio.SilentEdges(Path.Combine(pendingFolder, "single.wav"), seconds: 26);
     LibraryScanner.ScanFile(db, single);
@@ -602,6 +661,33 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     engine.ConfigurePlayedRetention(0);
     Check(Wait(() => snapshot is { Items.Count: 1, Played.Count: 0 } && snapshot.NextId == next, 3),
         "zero retained tracks removes played history from the queue");
+}
+{
+    using var engine = NewEngine();
+    engine.Mode = AutomationMode.Manual;
+    engine.ConfigureAutoCue(true, new CueThresholds { UseExplicitDbfs = true, DetectIntro = false });
+    string bulletin = Path.Combine(work, "variable-bulletin.wav");
+    Audio.SilentEdges(bulletin, seconds: 4, silenceStart: 0.6, silenceEnd: 0.6);
+    var oldCues = new CuePoints(CueIn: 0.2, CueOut: 2);
+    engine.SetCues(bulletin, oldCues);
+    engine.AddItems([new ScheduledItem(bulletin, TrackKind.VariableDuration)]);
+    var queued = engine.GetPlaylistItemsAsync().GetAwaiter().GetResult()!;
+    Check(queued is [{ Cues: null }], "variable-duration playlist rows ignore saved cues");
+    var originalWriteTime = File.GetLastWriteTimeUtc(bulletin);
+    var replacement = Audio.SilentEdges(bulletin + ".replacement", seconds: 4, silenceStart: 1.2, silenceEnd: 0.8);
+    File.Move(replacement, bulletin, overwrite: true);
+    File.SetLastWriteTimeUtc(bulletin, originalWriteTime.AddSeconds(5));
+    engine.Play();
+    Check(Wait(() => engine.GetStatus() is
+        { Current.Cues: { CueIn: > 1.17 and < 1.23, CueOut: > 3.17 and < 3.23 }, Position: >= 1.17 }, 5),
+        "variable-duration playback seeks to the replacement's Cue In and uses its generated end");
+    Check(engine.GetCues(bulletin) == oldCues, "variable-duration playout keeps generated cues out of the cue store");
+    engine.Stop();
+    engine.ConfigureAutoCue(false);
+    engine.AddItems([new ScheduledItem(bulletin, TrackKind.VariableDuration)]);
+    engine.Play();
+    Check(Wait(() => engine.GetStatus() is { Current: { Kind: TrackKind.VariableDuration, Cues: null }, Position: < 1 }, 3),
+        "variable-duration playback starts at the file beginning when on-air Auto-Cue is off");
 }
 {
     using var engine = NewEngine();
@@ -767,6 +853,20 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     engine.InsertVoiceTrack(tracks[0].Id, tracks[1].Id, songs[3]);
     Check(engine.GetPlaylistItemsAsync().GetAwaiter().GetResult()!.SequenceEqual(inserted),
         "inserting a voice track rejects a join that changed while the file picker was open");
+    if (inserted.Count == 3)
+    {
+        var link = inserted[1];
+        engine.InsertVoiceTrack(tracks[0].Id, tracks[1].Id, songs[3], overlap: 1.25, nextAt: 2, replace: link.Id);
+        var replacement = engine.GetPlaylistItemsAsync().GetAwaiter().GetResult()!;
+        Check(replacement[1] is { Cues.Mix: 2, Overlap: 1.25 } && replacement[1].Id == link.Id &&
+            replacement[1].Path == songs[3] && replacement.Count == 3,
+            "replacing a voice take preserves the join and uses the new take's timing");
+        engine.SetVoiceTrackOverlapAsync(tracks[0].Id, link.Id, 0).GetAwaiter().GetResult();
+        var join = engine.GetPlaylistItemsAsync().GetAwaiter().GetResult()!;
+        var outgoing = join[0] with { Cues = new CuePoints(Mix: 1, CueOut: 3) };
+        Check(join[1].Overlap == 0 && engine.PlannedMixPoint(outgoing, join[1], 3) == 3,
+            "a linked voice track set to Cue Out starts there even if the song has an earlier Mix marker");
+    }
 }
 {
     // A pause: no sound for its time (not taken for dead air), then the next item; kept with the saved playlist.
@@ -1450,8 +1550,23 @@ Console.WriteLine("The on-air program (a library of its own)");
         var savedRoute = settings.MusicOutput;
         var disconnectedRoute = new OutputRoute("Disconnected test audio device", 4);
         settings.MusicOutput = disconnectedRoute;
+        var savedAirlite = settings.Gpio.Airlite;
+        var sdkPath = Path.Combine(work, "SDK with spaces", "airlite.dll");
+        var editedSdkPath = Path.Combine(work, "Updated SDK", "airlite.dll");
+        settings.Gpio.Airlite = new AirliteSettings
+        {
+            Enabled = true, SdkPath = sdkPath, Host = "192.0.2.10", ReceivePort = 19650, SendPort = 19651,
+            Inputs = [new() { Kind = AirliteInputKind.Cue, Number = 5, PreviewDeck = 2 }],
+            Lights = [new() { Button = 9, Cart = 5 }],
+        };
         var screenSettings = new SettingsWindow(settings, null);
         screenSettings.Show();
+        if (OperatingSystem.IsWindows())
+        {
+            var gpio = screenSettings.FindControl<StackPanel>("GpioPanel")!;
+            var dll = gpio.GetLogicalDescendants().OfType<TextBox>().Single(box => box.PlaceholderText == "airlite.dll");
+            dll.Text = editedSdkPath;
+        }
         var formatPicker = screenSettings.FindControl<ComboBox>("ClockTimeFormatBox")!;
         var longPicker = screenSettings.FindControl<ComboBox>("LongDateFormatBox")!;
         var shortPicker = screenSettings.FindControl<ComboBox>("ShortDateFormatBox")!;
@@ -1501,6 +1616,13 @@ Console.WriteLine("The on-air program (a library of its own)");
             "Screen settings saves the custom formats for Broadcast");
         Check(AppSettings.Load().MusicOutput == disconnectedRoute,
             "saving unrelated settings keeps the configured device and channel pair when the device is unavailable");
+        var airlite = AppSettings.Load().Gpio.Airlite;
+        Check(airlite is { Enabled: true, Host: "192.0.2.10", ReceivePort: 19650, SendPort: 19651 } &&
+            airlite.SdkPath == (OperatingSystem.IsWindows() ? editedSdkPath : sdkPath) &&
+            airlite.Inputs is [{ Kind: AirliteInputKind.Cue, Number: 5, PreviewDeck: 2 }] &&
+            airlite.Lights is [{ Button: 9, Cart: 5 }],
+            "Broadcast Settings saves Airlite's SDK path, connection and mappings across reload");
+        settings.Gpio.Airlite = savedAirlite;
         settings.MusicOutput = savedRoute;
         settings.Save();
         string heartbeat = Path.Combine(Path.GetTempPath(), $"RadioPlayout-{Environment.ProcessId}.alive");
@@ -1834,6 +1956,21 @@ Console.WriteLine("The on-air program (a library of its own)");
             !playing.ContainsKey((wall.Name, 0, songs[1])) && engine.CartProgress(cart) == null, 3) &&
             pro.Load().Settings?.Cartwalls.FirstOrDefault(p => p.Name == wall.Name)?.Carts[0].Marker == null,
             "clearing an on-air cart in Broadcast stops that cart");
+        var (trimStation, trimVersion) = pro.Load();
+        string softEdges = Audio.SilentEdges(Path.Combine(work, "cart-thresholds.wav"), silenceEnd: 1, edgeAmplitude: 1000);
+        trimStation!.Cartwalls[0].Carts[0].Path = softEdges;
+        var savedThresholds = trimStation.CueThresholds;
+        trimStation.CueThresholds = new();
+        trimVersion = pro.Save(trimStation, trimVersion, "Pro cart trim check");
+        Check(WaitUi(() => HasLabel(tile, "cart-thresholds") && HasLabel(tile, Format.Duration(4)), 5),
+            "legacy cart trim retains edges above the silence threshold");
+        trimStation.CueThresholds = new() { UseExplicitDbfs = true };
+        trimVersion = pro.Save(trimStation, trimVersion, "Pro cart trim check");
+        Check(WaitUi(() => HasLabel(tile, Format.Duration(3)) && cue.IsEnabled, 5),
+            "Broadcast refreshes the assigned cart's trim and PFL readiness after a live station threshold change");
+        trimStation.Cartwalls[0].Carts[0].Path = null;
+        trimStation.CueThresholds = savedThresholds;
+        pro.Save(trimStation, trimVersion, "Pro cart trim check");
         proWindow.Close();
     }
     {
@@ -1980,6 +2117,23 @@ Console.WriteLine("The on-air program (a library of its own)");
         engine.TogglePause();
         win.FindControl<Button>("LogoutButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
+    var cueMarkerField = typeof(Playout.App.Controls.WaveformView).GetField("_markers",
+        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+    string hardStop = Audio.SilentEdges(Path.Combine(work, "hard-stop-id.wav"), silenceStart: 0, silenceEnd: 0.3);
+    double savedCrossfade = engine.CrossfadeSeconds;
+    engine.CrossfadeSeconds = 1;
+    var hardEditor = new CueEditorWindow(SegueHost.For(engine), hardStop, "Hard-stop ID",
+        new() { UseExplicitDbfs = true, JinglesKeepFadeTail = true, DetectIntro = false }, kind: TrackKind.StationId);
+    _ = hardEditor.ShowDialog(win);
+    var hardWaveView = hardEditor.FindControl<Playout.App.Controls.WaveformView>("WaveFull")!;
+    bool NoMix() => cueMarkerField.GetValue(hardWaveView) is Playout.App.Controls.CueMarkers m && !m.MixIsMarker && m.Mix == m.CueOut;
+    var detect = hardEditor.FindControl<Button>("AutoButton")!;
+    Check(WaitUi(() => detect.IsEnabled, 4) && NoMix(), "the cue editor draws no Mix line when only the fallback crossfade exists");
+    detect.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Check(NoMix() && cueMarkerField.GetValue(hardWaveView) is Playout.App.Controls.CueMarkers { CueOut: > 3.65 and < 3.75 },
+        "cue editor Auto-detect uses the batch rules for a short hard-stop ID");
+    hardEditor.Close();
+    engine.CrossfadeSeconds = savedCrossfade;
     var editor = new CueEditorWindow(engine, songs[0], "check");
     _ = editor.ShowDialog(win);
     Pump(20);
@@ -2274,12 +2428,22 @@ Console.WriteLine("The on-air program (a library of its own)");
     var after = new PlaylistRow(new Track(Guid.NewGuid(), songs[1], "", "two", 4, TrackKind.Music) { Tag = tag });
     showRows.Invoke(win, [new List<PlaylistRow> { firstOfHour, after }]);
     bool markedWithoutEstimates = firstOfHour.HasHourMark && !after.HasHourMark;
+    string[] RemoteHourMarks()
+    {
+        var status = win.Status();
+        if (!WaitUi(() => status.IsCompletedSuccessfully, 2)) return [];
+        using var json = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(status.Result));
+        return json.RootElement.GetProperty("next").EnumerateArray().Select(row => row.GetProperty("hourMark").GetString() ?? "").ToArray();
+    }
+    Check(RemoteHourMarks().SequenceEqual([firstOfHour.HourMark, ""]),
+        "the web remote puts the planned hour divider on the same initial row as Broadcast");
     showRows.Invoke(win, [new List<PlaylistRow> { after }]);
     Check(markedWithoutEstimates && after.HasHourMark && firstOfHour.HourMark == after.HourMark,
         "planned hour dividers survive without ETAs and move to the next row if the first row is removed");
     after.Track = after.Track with { Tag = PlanPlayer.Tag(upcomingHour.AddHours(-2), false) };
     showRows.Invoke(win, [new List<PlaylistRow> { after }]);
-    Check(!after.HasHourMark, "a playlist divider is removed after its hour has passed");
+    Check(!after.HasHourMark && RemoteHourMarks().SequenceEqual([""]),
+        "an expired hour divider disappears from Broadcast and the web remote without changing the system clock");
 
     var handleClosing = typeof(Window).GetMethod("HandleClosing", flags)!;
     bool CloseFromTitleBar() => (bool)handleClosing.Invoke(win, [WindowCloseReason.WindowClosing])!;
@@ -3923,7 +4087,7 @@ Console.WriteLine("Aertonn Online (streams to a server and keeps it there)");
 }
 
 Console.WriteLine(fails == 0 ? $"All {passes} checks passed." : $"{fails} of {passes + fails} checks FAILED.");
-Environment.Exit(fails == 0 ? 0 : 1);
+return fails == 0 ? 0 : 1;
 
 /// <summary>A serial port's lines, for the GPIO checks: the outputs as last set.</summary>
 sealed class TestMidiPort : IMidiIn, IMidiOut
@@ -4055,13 +4219,14 @@ static class Audio
         }).ToArray();
     }
 
-    public static string SilentEdges(string file, double seconds = 4, double silenceStart = 1, double silenceEnd = 2)
+    public static string SilentEdges(string file, double seconds = 4, double silenceStart = 1, double silenceEnd = 2, int edgeAmplitude = 0)
     {
-        Write(file, 550, seconds, 44100, 2, silenceStart: silenceStart, silenceEnd: silenceEnd);
+        Write(file, 550, seconds, 44100, 2, silenceStart: silenceStart, silenceEnd: silenceEnd, edgeAmplitude: edgeAmplitude);
         return file;
     }
 
-    static void Write(string file, double hz, double seconds, int rate, int channels, double silenceStart = 0, double silenceEnd = 0)
+    static void Write(string file, double hz, double seconds, int rate, int channels, double silenceStart = 0, double silenceEnd = 0,
+        int edgeAmplitude = 0)
     {
         int frames = (int)(rate * seconds);
         using var w = new BinaryWriter(File.Create(file));
@@ -4072,7 +4237,8 @@ static class Audio
         for (int i = 0; i < frames; i++)
         {
             double t = (double)i / rate;
-            short v = t < silenceStart || t >= seconds - silenceEnd ? (short)0 : (short)(Math.Sin(2 * Math.PI * hz * t) * 8000);
+            int amplitude = t < silenceStart || t >= seconds - silenceEnd ? edgeAmplitude : 8000;
+            short v = (short)(Math.Sin(2 * Math.PI * hz * t) * amplitude);
             for (int c = 0; c < channels; c++) w.Write(v);
         }
     }

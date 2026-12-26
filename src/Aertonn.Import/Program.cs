@@ -20,10 +20,12 @@ const string Usage = """
       --stats     show what is in the library
       --quiet     only print the summary
       --type TYPE set the type for new files, e.g. Music, Jingle, Bed, or Program
+      --no-cue-tags skip cue points stored in file tags
     """;
 
 var library = LibrarySettings.FromApp();
 bool stats = false, quiet = false;
+bool importCueTags = true;
 TrackKind? newTrackType = null;
 var folders = new List<string>();
 for (int i = 0; i < args.Length; i++)
@@ -52,6 +54,7 @@ for (int i = 0; i < args.Length; i++)
             newTrackType = type;
             break;
         case "--quiet" or "-q": quiet = true; break;
+        case "--no-cue-tags": importCueTags = false; break;
         case "--help" or "-h" or "/?":
             Console.WriteLine(Usage);
             return 0;
@@ -117,7 +120,8 @@ if (folders.Count > 0)
     ScanResult r;
     try
     {
-        r = LibraryScanner.Scan(db, folders, progress, cancel.Token, analyzeCues: true, newTrackType: newTrackType);
+        r = LibraryScanner.Scan(db, folders, progress, cancel.Token, analyzeCues: true, newTrackType: newTrackType,
+            importCueTags: importCueTags);
     }
     catch (OperationCanceledException)
     {

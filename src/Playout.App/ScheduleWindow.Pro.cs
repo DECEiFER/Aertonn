@@ -740,6 +740,7 @@ public partial class ScheduleWindow
         {
             Open = deck.Open,
             GetCues = db.GetCues,
+            SaveCueTags = (file, cues) => DailyPlaylistsView.WriteCueTags(db, file, cues),
             SaveCues = (file, edited) => Task.Run(() =>
             {
                 var cues = edited with { Auto = false, FileSize = null }; // set by hand now, also if they started as auto cue's

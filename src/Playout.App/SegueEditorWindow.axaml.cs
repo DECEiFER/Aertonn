@@ -7,7 +7,7 @@ using Playout.Engine;
 namespace Playout.App;
 
 /// <summary>An item of a join: its file, what to call it and what it is (the crossfade depends on it).</summary>
-public sealed record SegueItem(string Path, string Title, TrackKind Kind);
+public sealed record SegueItem(string Path, string Title, TrackKind Kind, double? VoiceOverlap = null);
 
 /// <summary>What the segue editor needs from the program that opens it (the playout, or Aertonn Production).</summary>
 public sealed class SegueHost
@@ -17,6 +17,7 @@ public sealed class SegueHost
     public required Func<string, CuePoints> GetCues { get; init; }
     /// <summary>Saves a file's cue points (to the library, so every studio has them).</summary>
     public required Func<string, CuePoints, Task> SaveCues { get; init; }
+    public Func<string, CuePoints, Task>? SaveCueTags { get; init; }
     public required Func<string, Task<Waveform?>> LoadWaveform { get; init; }
     /// <summary>The crossfade between two kinds of item (song to song, or with a jingle or advert).</summary>
     public required Func<TrackKind, TrackKind, double> Crossfade { get; init; }
@@ -28,6 +29,7 @@ public sealed class SegueHost
         Open = offAir ? engine.OpenOffAirPreview : engine.OpenPreview,
         GetCues = engine.GetCues,
         SaveCues = (path, cues) => { engine.SetCues(path, cues); return Task.CompletedTask; },
+        SaveCueTags = engine.SaveCueTagsAsync,
         LoadWaveform = engine.LoadWaveformAsync,
         Crossfade = (a, b) => engine.CrossfadeBetween(new Track(Guid.Empty, "", "", "", 0, a), new Track(Guid.Empty, "", "", "", 0, b)),
         PreviewIsOnAir = engine.PreviewIsOnAir,
@@ -47,6 +49,8 @@ public partial class SegueEditorWindow : Window
     readonly SegueItem _first = null!, _next = null!;
     readonly PreviewPlayer? _firstPlayer, _nextPlayer;
     readonly double _firstLength, _nextLength, _crossfade;
+    readonly Func<double, Task>? _saveVoiceOverlap;
+    double? _voiceOverlap;
     readonly CuePoints _firstSaved = CuePoints.None, _nextSaved = CuePoints.None;
     CuePoints _firstCues = CuePoints.None, _nextCues = CuePoints.None;
     readonly DispatcherTimer? _timer;
@@ -56,7 +60,7 @@ public partial class SegueEditorWindow : Window
     public SegueEditorWindow() => InitializeComponent();
 
     public SegueEditorWindow(SegueHost host, SegueItem first, SegueItem next, bool playOnOpen = false,
-        Action<bool>? savePlayOnOpen = null, ScreenSettings? display = null)
+        Action<bool>? savePlayOnOpen = null, ScreenSettings? display = null, Func<double, Task>? saveVoiceOverlap = null)
     {
         InitializeComponent();
         Localization.Apply(this);
@@ -64,6 +68,8 @@ public partial class SegueEditorWindow : Window
         _host = host;
         _first = first;
         _next = next;
+        _voiceOverlap = next.VoiceOverlap;
+        _saveVoiceOverlap = saveVoiceOverlap;
         Title = L.F("Segue — {0} → {1}", first.Title, next.Title);
         FirstTitle.Text = first.Title;
         NextTitle.Text = "→  " + next.Title;
@@ -75,8 +81,11 @@ public partial class SegueEditorWindow : Window
         PlayOnOpenBox.IsCheckedChanged += (_, _) => savePlayOnOpen?.Invoke(PlayOnOpenBox.IsChecked == true);
         Opened += (_, _) => { if (playOnOpen && !host.PreviewIsOnAir) PlayJoin(); };
 
-        _firstCues = _firstSaved = host.GetCues(first.Path);
-        _nextCues = _nextSaved = host.GetCues(next.Path);
+        bool editFirst = first.Kind != TrackKind.VariableDuration;
+        bool editNext = next.Kind != TrackKind.VariableDuration;
+        bool editMix = editFirst && (_voiceOverlap == null || _saveVoiceOverlap != null);
+        _firstCues = _firstSaved = editFirst ? host.GetCues(first.Path) : CuePoints.None;
+        _nextCues = _nextSaved = editNext ? host.GetCues(next.Path) : CuePoints.None;
         _crossfade = host.Crossfade(first.Kind, next.Kind);
         _firstPlayer = host.Open(first.Path);
         _nextPlayer = host.Open(next.Path);
@@ -91,12 +100,31 @@ public partial class SegueEditorWindow : Window
         PreRollBox.ItemsSource = PreRolls.Select(s => L.F("from {0:0} s before", s)).ToList();
         PreRollBox.SelectedIndex = 1;
 
-        Join.Slid += (first, by) => { if (first) MoveMix(by); else MoveCueIn(by); };
+        Join.Slid += (outgoing, by) =>
+        {
+            if (outgoing && editMix) MoveMix(by);
+            if (!outgoing && editNext) MoveCueIn(by);
+        };
+        foreach (var button in new[] { MixBack1, MixBack01, MixFwd01, MixFwd1, MixAutoButton }) button.IsEnabled = editMix;
+        foreach (var button in new[] { OutBack1, OutBack01, OutFwd01, OutFwd1, OutEndButton })
+            button.IsEnabled = editFirst;
+        foreach (var button in new[] { InBack1, InBack01, InFwd01, InFwd1, InStartButton })
+            button.IsEnabled = editNext;
+        SaveButton.IsEnabled = editFirst || editNext;
         MixBack1.Click += (_, _) => MoveMix(-1);
         MixBack01.Click += (_, _) => MoveMix(-0.1);
         MixFwd01.Click += (_, _) => MoveMix(0.1);
         MixFwd1.Click += (_, _) => MoveMix(1);
-        MixAutoButton.Click += (_, _) => Change(() => _firstCues = _firstCues with { Mix = null });
+        if (_voiceOverlap != null)
+        {
+            MixAutoButton.Content = L.T("Cue Out");
+            ToolTip.SetTip(MixAutoButton, L.T("Start the voice track at Cue Out."));
+        }
+        MixAutoButton.Click += (_, _) => Change(() =>
+        {
+            if (_voiceOverlap != null) _voiceOverlap = 0;
+            else _firstCues = _firstCues with { Mix = null };
+        });
         OutBack1.Click += (_, _) => MoveCueOut(-1);
         OutBack01.Click += (_, _) => MoveCueOut(-0.1);
         OutFwd01.Click += (_, _) => MoveCueOut(0.1);
@@ -141,6 +169,7 @@ public partial class SegueEditorWindow : Window
     (double Mix, double End, double? Fade) FirstJoin()
     {
         var t = FirstTrack;
+        if (_voiceOverlap is { } overlap) return (Math.Max(t.Start, t.End - overlap), t.End, null);
         double end = t.End, mix = Math.Min(t.MixPoint(_crossfade), end);
         // A Mix marker: it plays on unfaded to Cue Out; else it fades out from the join to Cue Out.
         double? fade = _firstCues.Mix != null ? null : end - mix;
@@ -153,13 +182,18 @@ public partial class SegueEditorWindow : Window
     void MoveMix(double by)
     {
         var t = FirstTrack;
-        Change(() => _firstCues = _firstCues with { Mix = Round(Math.Clamp(FirstJoin().Mix + by, t.Start, t.End)) });
+        double mix = Round(Math.Clamp(FirstJoin().Mix + by, t.Start, t.End));
+        Change(() =>
+        {
+            if (_voiceOverlap != null) _voiceOverlap = Round(Math.Max(0, t.End - mix));
+            else _firstCues = _firstCues with { Mix = mix };
+        });
     }
 
     void MoveCueOut(double by)
     {
         var t = FirstTrack;
-        double min = Math.Max(t.Start + 1, (_firstCues.Mix ?? t.Start) + 0.01);
+        double min = Math.Min(t.End, Math.Max(t.Start + 1, (_voiceOverlap == null ? _firstCues.Mix ?? t.Start : t.Start) + 0.01));
         double value = Round(Math.Clamp(t.End + by, min, _firstLength));
         Change(() => _firstCues = _firstCues with { CueOut = value >= _firstLength - 0.005 ? null : value });
     }
@@ -248,6 +282,8 @@ public partial class SegueEditorWindow : Window
         SaveButton.IsEnabled = false;
         try
         {
+            if (_voiceOverlap is { } overlap && overlap != _next.VoiceOverlap && _saveVoiceOverlap != null)
+                await _saveVoiceOverlap(overlap);
             if (_firstCues != _firstSaved) await _host.SaveCues(_first.Path, _firstCues);
             if (_nextCues != _nextSaved && _next.Path != _first.Path) await _host.SaveCues(_next.Path, _nextCues);
             Close(true);

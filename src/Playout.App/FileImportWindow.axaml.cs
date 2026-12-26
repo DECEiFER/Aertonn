@@ -8,12 +8,13 @@ public partial class FileImportWindow : Window
 {
     public FileImportWindow() => InitializeComponent();
 
-    internal FileImportWindow(LibraryDb db, IReadOnlyList<string> paths) : this()
+    internal FileImportWindow(LibraryDb db, IReadOnlyList<string> paths, long? categoryId = null) : this()
     {
         Localization.Apply(this);
         ImportTrackType.Load(TrackTypeBox);
         FilesLabel.Text = L.F("{0:N0} files to import", paths.Count);
         FilesList.ItemsSource = paths;
+        ImportCueTagsBox.IsVisible = paths.Count > 1;
         CancelButton.Click += (_, _) => Close();
         CategoryBox.SelectionChanged += () =>
         {
@@ -35,7 +36,7 @@ public partial class FileImportWindow : Window
                     new Choice(x.Category.Id, CategoryTree.PathOf(categories, x.Category.Id))).ToList();
                 var none = new Choice(null, L.T("No category"));
                 ExtraCategories.ItemsSource = choices;
-                CategoryBox.SetItems(choices.Prepend(none), none);
+                CategoryBox.SetItems(choices.Prepend(none), choices.FirstOrDefault(c => c.Id == categoryId) ?? none);
                 ImportButton.IsEnabled = true;
             }
             catch (Exception ex) { StatusText.Text = L.F("Library unavailable: {0}", ex.Message); }
@@ -47,12 +48,16 @@ public partial class FileImportWindow : Window
             var extra = ExtraCategories.SelectedItems?.OfType<Choice>().Select(c => c.Id).OfType<long>().ToArray() ?? [];
             importing = true;
             ImportButton.IsEnabled = CancelButton.IsEnabled = CategoryBox.IsEnabled = ExtraCategories.IsEnabled = false;
-            TrackTypeBox.IsEnabled = false;
+            TrackTypeBox.IsEnabled = ImportCueTagsBox.IsEnabled = false;
             StatusText.Text = L.T("Importing…");
             IReadOnlyList<string>? imported = null;
             try
             {
-                imported = await Task.Run(() => LibraryScanner.ImportFiles(db, paths, primary, extra, type));
+                bool importCueTags = ImportCueTagsBox.IsVisible && ImportCueTagsBox.IsChecked == true;
+                if (paths is [var path] && type != TrackKind.VariableDuration && await Task.Run(() => CueTags.Read(path)) != null)
+                    importCueTags = await Dialogs.Confirm(this, L.T("Import cue points from file tags"),
+                        L.F("Use the cue points stored in “{0}”?", Path.GetFileName(path)), L.T("Use cue points"), enterConfirms: false);
+                imported = await Task.Run(() => LibraryScanner.ImportFiles(db, paths, primary, extra, type, importCueTags));
                 if (imported.Count == 0) StatusText.Text = L.T("None of these files could be imported.");
             }
             catch (Exception ex) { StatusText.Text = L.F("The import stopped: {0}", ex.Message); }
@@ -60,7 +65,7 @@ public partial class FileImportWindow : Window
             {
                 importing = false;
                 ImportButton.IsEnabled = CancelButton.IsEnabled = CategoryBox.IsEnabled = true;
-                TrackTypeBox.IsEnabled = true;
+                TrackTypeBox.IsEnabled = ImportCueTagsBox.IsEnabled = true;
                 ExtraCategories.IsEnabled = primary != null;
             }
             if (imported is { Count: > 0 }) Close(imported);

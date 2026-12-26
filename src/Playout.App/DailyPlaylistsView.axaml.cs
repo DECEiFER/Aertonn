@@ -368,6 +368,7 @@ public partial class DailyPlaylistsView : UserControl
         Open = deck.Open,
         GetCues = db.GetCues,
         SaveCues = CueSaver(db, kindOf),
+        SaveCueTags = (path, cues) => WriteCueTags(db, path, cues),
         LoadWaveform = Waveforms.LoadAsync,
         Crossfade = CrossfadeBetween,
         PreviewIsOnAir = deck.PreviewIsOnAir,
@@ -556,7 +557,13 @@ public partial class DailyPlaylistsView : UserControl
     /// Writes a file's tags (refused while it is on air: the playout has it open), then brings the library and the
     /// planned hours up to date with them.
     /// </summary>
-    internal static async Task WriteTags(LibraryDb? db, string path, TrackTags tags, byte[]? cover)
+    internal static Task WriteTags(LibraryDb? db, string path, TrackTags tags, byte[]? cover) =>
+        WriteFileTags(db, path, () => Tags.Write(path, tags, cover), tags);
+
+    internal static Task WriteCueTags(LibraryDb db, string path, CuePoints cues) =>
+        WriteFileTags(db, path, () => CueTags.Write(path, cues));
+
+    static async Task WriteFileTags(LibraryDb? db, string path, Action write, TrackTags? tags = null)
     {
         if (db != null && await Task.Run(() =>
             {
@@ -565,12 +572,13 @@ public partial class DailyPlaylistsView : UserControl
                 return DateTime.UtcNow - started < TimeSpan.FromSeconds(length + 30);
             }))
             throw new InvalidOperationException(L.T("This file is on air now. Edit its tags once it has finished."));
-        await Task.Run(() => Tags.Write(path, tags, cover));
+        await Task.Run(write);
         if (db != null)
             await Task.Run(() =>
             {
-                db.Refresh(path);
-                if (!string.IsNullOrWhiteSpace(tags.Title)) new PlanStore(db).UpdateTitles(path, tags.Title.Trim(), tags.Artist.Trim());
+                db.Refresh(path, analyzeCues: tags != null);
+                if (tags != null && !string.IsNullOrWhiteSpace(tags.Title))
+                    new PlanStore(db).UpdateTitles(path, tags.Title.Trim(), tags.Artist.Trim());
             });
     }
 

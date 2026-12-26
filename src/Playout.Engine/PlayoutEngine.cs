@@ -74,9 +74,11 @@ public sealed class PlayoutEngine : IDisposable
     readonly FileCache _cache = new();
     /// <summary>The pre-opened next item plays from memory (not its file).</summary>
     bool _preloadInMemory;
-    int _connectAttempt;   // bumped by every start and stop, so a stream that connects too late is dropped
-    Guid? _connecting;     // stream item that is due but still connecting; automation waits for it instead of starting it again
+    int _connectAttempt;   // bumped by every start and stop, so a late preparation is discarded
+    Guid? _connecting;     // the item being opened or analyzed off the playout thread
     (Guid Id, Task<int> Handle)? _streamConnection; // connection to a stream item, opened ahead of its start
+    sealed record VariableCues(WaveformLoader.FileVersion Version, CuePoints Cues);
+    (Guid Id, CueThresholds Thresholds, Task<VariableCues?> Load)? _variableCuePreview;
     DateTime _retryPreconnect;
     readonly List<int> _playingOut = new(); // decks past their Mix marker, finishing under the next item
     readonly HashSet<int> _fading = new();  // decks fading out before they are freed
@@ -478,6 +480,7 @@ public sealed class PlayoutEngine : IDisposable
     /// </summary>
     public void SetCues(string path, CuePoints edited)
     {
+        if (FileType(path) == TrackKind.VariableDuration) return;
         var cues = edited with { Auto = false, FileSize = null }; // set by hand now, also if they started as auto cue's
         _cues.Set(path, cues);
         Post(() =>
@@ -498,10 +501,10 @@ public sealed class PlayoutEngine : IDisposable
     {
         var comparer = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
         for (int i = 0; i < _playlist.Count; i++)
-            if (string.Equals(_playlist[i].Path, path, comparer))
+            if (_playlist[i].Kind != TrackKind.VariableDuration && string.Equals(_playlist[i].Path, path, comparer))
                 _playlist[i] = _playlist[i] with { Cues = cues.HasValues ? cues : null };
 
-        if (updateOnAir && _current is { } deck && string.Equals(deck.Track.Path, path, comparer))
+        if (updateOnAir && _current is { Track.Kind: not TrackKind.VariableDuration } deck && string.Equals(deck.Track.Path, path, comparer))
         {
             if (deck.MixSync != 0) BassMix.ChannelRemoveSync(deck.Handle, deck.MixSync);
             if (deck.CueOutSync != 0) BassMix.ChannelRemoveSync(deck.Handle, deck.CueOutSync);
@@ -514,13 +517,19 @@ public sealed class PlayoutEngine : IDisposable
     /// that file. Refused while the file can be heard (on air, playing out, on a cart): rewriting the tags can move
     /// the audio under the player. The file is written off the engine thread, so automation never waits for it.
     /// </summary>
-    public Task SaveTagsAsync(string path, TrackTags tags, byte[]? cover)
+    public Task SaveTagsAsync(string path, TrackTags tags, byte[]? cover) =>
+        WriteFileTags(path, () => Tags.Write(path, tags, cover), tags);
+
+    public Task SaveCueTagsAsync(string path, CuePoints cues) =>
+        WriteFileTags(path, () => CueTags.Write(path, cues));
+
+    Task WriteFileTags(string path, Action write, TrackTags? tags = null)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var comparer = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
         Post(() =>
         {
-            if (IsAudible(path, comparer))
+            if (IsAudible(path, comparer) || IsAudible(SharedPaths.ToLocal(path), comparer) || _tagWriting.Contains(path))
             {
                 done.SetException(new InvalidOperationException(L.T("This file is playing. Edit its tags once it has finished.")));
                 return;
@@ -533,21 +542,21 @@ public sealed class PlayoutEngine : IDisposable
                 Bass.StreamFree(p.Handle);
                 _preload = null;
             }
-            Task.Run(() => Tags.Write(path, tags, cover)).ContinueWith(write => Post(() =>
+            Task.Run(write).ContinueWith(result => Post(() =>
             {
                 _tagWriting.Remove(path);
                 _cache.Forget(SharedPaths.ToLocal(path)); // a read that ran meanwhile may be half old, half new
-                if (write.IsCompletedSuccessfully && !string.IsNullOrWhiteSpace(tags.Title))
+                if (result.IsCompletedSuccessfully && tags != null && !string.IsNullOrWhiteSpace(tags.Title))
                     for (int i = 0; i < _playlist.Count; i++)
                         if (string.Equals(_playlist[i].Path, path, comparer))
                             _playlist[i] = _playlist[i] with { Artist = tags.Artist.Trim(), Title = tags.Title.Trim() };
                 PlaylistUpdated(); // opens the next item again
-                if (write.IsCompletedSuccessfully)
+                if (result.IsCompletedSuccessfully)
                 {
                     Emit(L.F("Tags saved: {0}", Path.GetFileName(path)));
                     done.SetResult();
                 }
-                else done.SetException(write.Exception!.InnerException ?? write.Exception);
+                else done.SetException(result.Exception!.InnerException ?? result.Exception);
             }));
         });
         return done.Task;
@@ -634,7 +643,7 @@ public sealed class PlayoutEngine : IDisposable
             if (!track.UsesLibraryType || track.Id == _current?.Track.Id) continue;
             var type = FileType(track.Path);
             if (track.Kind == type) continue;
-            _playlist[i] = track with { Kind = type };
+            _playlist[i] = track with { Kind = type, Cues = type == TrackKind.VariableDuration ? null : _cues.Get(track.Path) };
             changed = true;
         }
         if (changed) PlaylistUpdated();
@@ -716,6 +725,12 @@ public sealed class PlayoutEngine : IDisposable
     });
 
     /// <summary>Sets up loudness levelling. Switched on, the playlist's files are measured in the background.</summary>
+    public void ConfigureProgramProcessing(ProgramProcessingSettings settings) =>
+        Post(() => _graph.ConfigureProgramProcessing(settings));
+
+    public void OpenProgramPlugins(string folder, IReadOnlyCollection<string> enabled) =>
+        Post(() => _graph.OpenProgramPlugins(folder, enabled, Emit));
+
     public void ConfigureLoudness(LoudnessSettings settings) => Post(() =>
     {
         _loudness = settings;
@@ -735,7 +750,7 @@ public sealed class PlayoutEngine : IDisposable
         _autoCue = enabled;
         _cueThresholds = thresholds ?? new();
         _cues.UseAuto = enabled;
-        if (!changed) return;
+        if (!changed) { PreAnalyzeVariableCues(NextTrack()); return; }
         var comparer = OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
         foreach (var path in _playlist.Where(t => !t.IsStream).Select(t => t.Path).Distinct(comparer).ToList())
             if (_cues.GetAny(path) is { Auto: true }) ApplyCues(path, _cues.Get(path) ?? CuePoints.None);
@@ -773,7 +788,8 @@ public sealed class PlayoutEngine : IDisposable
         // Only the computer on air (a standby one has the same from the library); and not while a load that ran out
         // of time (a share that doesn't answer) still hangs.
         if (_standby || _autoCueing != null || _autoCueLoad is { IsCompleted: false }) return;
-        bool NeedsCues(string path) => _cues.GetAny(path) == null && !_autoCueFailed.Contains(path);
+        bool NeedsCues(string path) => FileType(path) != TrackKind.VariableDuration &&
+            _cues.GetAny(path) == null && !_autoCueFailed.Contains(path);
         string? imported = null;
         while (_importCueFiles.TryDequeue(out var file))
         {
@@ -785,7 +801,7 @@ public sealed class PlayoutEngine : IDisposable
         var thresholds = _cueThresholds;
         var upcoming = imported == null && _autoCue ? _playlist.Skip(_cursorIndex + 1).Take(AutoCueAhead)
             .FirstOrDefault(t => (t.Kind == TrackKind.Music || thresholds.UseExplicitDbfs && !t.IsStream) &&
-                !t.IsTake && !IsUrl(t.Path) && NeedsCues(t.Path)) : null;
+                t.Kind != TrackKind.VariableDuration && !t.IsTake && !IsUrl(t.Path) && NeedsCues(t.Path)) : null;
         string? path = imported ?? upcoming?.Path;
         if (path == null) return;
         _autoCueing = path;
@@ -933,19 +949,61 @@ public sealed class PlayoutEngine : IDisposable
         before.Lock == ItemLock.Free && after.Lock == ItemLock.Free && !before.InBreak && !after.InBreak &&
         !after.FollowsPrevious && after.StartBy == null;
 
-    public void InsertVoiceTrack(Guid before, Guid after, string path) => Post(() =>
+    public void InsertVoiceTrack(Guid before, Guid after, string path, double overlap = 0, double? nextAt = null,
+        Guid? replace = null) => Post(() =>
     {
         int index = _playlist.FindIndex(t => t.Id == before);
-        if (index <= _cursorIndex || index < 0 || index + 1 >= _playlist.Count ||
-            _playlist[index + 1].Id != after || !CanInsertVoiceBetween(_playlist[index], _playlist[index + 1]))
+        int nextIndex = index + (replace == null ? 1 : 2);
+        if (index <= _cursorIndex || index < 0 || nextIndex >= _playlist.Count ||
+            _playlist[nextIndex].Id != after || !CanInsertVoiceBetween(_playlist[index], _playlist[nextIndex]) ||
+            _connecting == before || _connecting == after ||
+            (replace is { } id && (_playlist[index + 1] is not { Kind: TrackKind.Voice, FollowsPrevious: true, Lock: ItemLock.Free } existing ||
+                existing.Id != id || _connecting == id || _played.Contains(id))))
         {
             Emit(L.T("The voice track needs two adjacent upcoming audio files."));
             return;
         }
 
-        if (SafeProbe(path) is { } voice)
-            Insert([voice with { Kind = TrackKind.Voice, UsesLibraryType = false, FollowsPrevious = true }], index + 1);
+        if (SafeProbe(path) is not { } voice) return;
+        if (nextAt is >= 0 && nextAt < voice.Duration)
+        {
+            var cues = new CuePoints(Mix: Math.Max(0.01, nextAt.Value));
+            _cues.Set(voice.Path, cues);
+            voice = voice with { Cues = cues };
+        }
+        voice = voice with
+        {
+            Kind = TrackKind.Voice, UsesLibraryType = false, FollowsPrevious = true,
+            Overlap = double.IsFinite(overlap) ? Math.Clamp(overlap, 0, _playlist[index].PlayLength) : 0,
+        };
+        if (replace == null) Insert([voice], index + 1);
+        else
+        {
+            var old = _playlist[index + 1];
+            _playlist[index + 1] = voice with { Id = old.Id, AssignedDeck = old.AssignedDeck, Note = old.Note, PlaylistMarker = old.PlaylistMarker };
+            PlaylistUpdated();
+        }
     });
+
+    public Task SetVoiceTrackOverlapAsync(Guid before, Guid voice, double overlap)
+    {
+        var saved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!TryPost(() =>
+        {
+            int at = _playlist.FindIndex(t => t.Id == voice);
+            if (at <= _cursorIndex + 1 || at < 1 || _playlist[at - 1].Id != before ||
+                _playlist[at] is not { Kind: TrackKind.Voice, FollowsPrevious: true, Lock: ItemLock.Free } track ||
+                _played.Contains(voice) || _connecting == before || _connecting == voice)
+            {
+                saved.SetException(new InvalidOperationException(L.T("The voice track needs two adjacent upcoming audio files.")));
+                return;
+            }
+            _playlist[at] = track with { Overlap = double.IsFinite(overlap) ? Math.Max(0, overlap) : 0 };
+            saved.SetResult();
+            PlaylistUpdated();
+        })) saved.SetException(new ObjectDisposedException(nameof(PlayoutEngine)));
+        return saved.Task;
+    }
 
     /// <summary>
     /// Adds items at the end of the playlist, not part of an event, each with its kind (a smart playlist's songs and
@@ -1076,6 +1134,7 @@ public sealed class PlayoutEngine : IDisposable
     public double PlannedMixPoint(Track track, Track? next, double end)
     {
         if (next == null || next.IsPause || track.IsPause) return end;
+        if (next is { Kind: TrackKind.Voice, FollowsPrevious: true }) return Math.Max(track.Start, end - next.Overlap);
         double mix = Math.Min(track.MixPoint(CrossfadeBetween(track, next)), end);
         double overlap = next.OverlapOver(track);
         return overlap > 0 ? Math.Max(track.Start, Math.Min(mix, end - overlap)) : mix;
@@ -1102,6 +1161,9 @@ public sealed class PlayoutEngine : IDisposable
             int left = after is { } l ? _playlist.FindIndex(t => t.Id == l) : -1;
             int at = right >= 0 ? right : left >= 0 ? left + 1 : insertAt;
             if (upcomingOnly && at >= 0) at = Math.Max(at, _cursorIndex + 1);
+            if (upcomingOnly && tracks is [{ Kind: TrackKind.Voice } voice] && at > _cursorIndex + 1 && at > 0 &&
+                at < _playlist.Count && CanInsertVoiceBetween(_playlist[at - 1], _playlist[at]))
+                tracks[0] = voice with { FollowsPrevious = true, UsesLibraryType = false };
             Insert(tracks, at);
         });
     }
@@ -1176,9 +1238,12 @@ public sealed class PlayoutEngine : IDisposable
                 var track = tracks[i];
                 if (!track.UsesLibraryType) continue;
                 var type = FileType(track.Path);
-                if (type != track.Kind) tracks[i] = track with { Kind = type };
+                if (type != track.Kind) tracks[i] = track with { Kind = type, Cues = type == TrackKind.VariableDuration ? null : _cues.Get(track.Path) };
             }
         }
+        for (int i = 0; i < tracks.Count; i++)
+            if (tracks[i] is { Kind: TrackKind.VariableDuration, Cues: not null } variable)
+                tracks[i] = variable with { Cues = null };
         int at = insertAt < 0 || insertAt > _playlist.Count ? _playlist.Count : insertAt;
         _playlist.InsertRange(at, tracks);
         if (at <= _cursorIndex) _cursorIndex += tracks.Count;
@@ -1966,7 +2031,19 @@ public sealed class PlayoutEngine : IDisposable
             Skip(track, outgoingFade, vetoed, outgoingFinished);
             return;
         }
-        var (handle, prepared, length, error) = PrepareFileStart(track, TakePreload(track.Id) ?? OpenForPlay(track.Path));
+        if (track.Kind == TrackKind.VariableDuration && _autoCue)
+        {
+            StartVariableTrack(track, outgoingFade, outgoingFinished);
+            return;
+        }
+        StartPreparedFile(track, outgoingFade, outgoingFinished);
+    }
+
+    void StartPreparedFile(Track track, double? outgoingFade, bool outgoingFinished, VariableCues? analyzed = null)
+    {
+        int source = track.Kind == TrackKind.VariableDuration ? OpenStream(track.Path, prescan: true)
+            : TakePreload(track.Id) ?? OpenForPlay(track.Path);
+        var (handle, prepared, length, error) = PrepareFileStart(track, source, analyzed);
         if (handle == 0)
         {
             Skip(track, outgoingFade, error!, outgoingFinished);
@@ -1976,24 +2053,88 @@ public sealed class PlayoutEngine : IDisposable
         if (prepared != track)
         {
             int index = _playlist.FindIndex(t => t.Id == track.Id);
-            if (index >= 0) _playlist[index] = prepared;
+            if (index >= 0) _playlist[index] = track.Kind == TrackKind.VariableDuration ? prepared with { Cues = null } : prepared;
         }
         Begin(prepared, handle, length, outgoingFade);
+    }
+
+    void PreAnalyzeVariableCues(Track? next)
+    {
+        if (!_autoCue || _standby || next is not { Kind: TrackKind.VariableDuration } ||
+            next.Id == _connecting || _tagWriting.Contains(next.Path))
+        {
+            _variableCuePreview = null;
+            return;
+        }
+        if (_variableCuePreview is { } preview && preview.Id == next.Id && preview.Thresholds == _cueThresholds) return;
+        var thresholds = _cueThresholds;
+        _variableCuePreview = (next.Id, thresholds, Task.Run(() => AnalyzeVariableCues(next.Path, thresholds)));
+    }
+
+    static VariableCues? AnalyzeVariableCues(string path, CueThresholds thresholds)
+    {
+        if (WaveformLoader.GetFileVersion(path) is not { } version) return null;
+        var cues = AudioProbe.AnalyzeCuePoints(path, version.Length, thresholds, TrackKind.VariableDuration);
+        return cues != null && WaveformLoader.GetFileVersion(path) == version ? new(version, cues) : null;
+    }
+
+    static async Task<VariableCues?> ResolveVariableCues(Track track, CueThresholds thresholds, Task<VariableCues?>? ahead)
+    {
+        if (ahead != null && await ahead.ConfigureAwait(false) is { } preview &&
+            WaveformLoader.GetFileVersion(track.Path) == preview.Version)
+            return preview;
+        return AnalyzeVariableCues(track.Path, thresholds);
+    }
+
+    void StartVariableTrack(Track track, double? outgoingFade, bool outgoingFinished, Deck? repeating = null)
+    {
+        if (repeating != null && _connecting == track.Id) return;
+        int attempt = _connectAttempt;
+        _connecting = track.Id;
+        var thresholds = _cueThresholds;
+        var ahead = _variableCuePreview is { } preview && preview.Id == track.Id && preview.Thresholds == thresholds ? preview.Load : null;
+        if (ahead != null) _variableCuePreview = null;
+        // Keep the outgoing deck playing while the replacement is checked. If decoding takes too long,
+        // play the current file from the beginning instead of stalling automation or using older markers.
+        var load = Task.Run(() => ResolveVariableCues(track, thresholds, ahead)).WaitAsync(TimeSpan.FromSeconds(2));
+        _ = load.ContinueWith(t =>
+        {
+            var analyzed = t.IsCompletedSuccessfully ? t.Result : null;
+            if (t.IsFaulted) _ = t.Exception;
+            Post(() =>
+            {
+                if (attempt != _connectAttempt) return;
+                _connecting = null;
+                var cues = _autoCue && thresholds == _cueThresholds ? analyzed : null;
+                if (repeating == null)
+                {
+                    if (_playlist.FirstOrDefault(item => item.Id == track.Id) is { } queued)
+                        StartPreparedFile(queued, outgoingFade, outgoingFinished, cues);
+                    return;
+                }
+                if (_current is { } deck && deck.Handle == repeating.Handle &&
+                    (!deck.Repeat || !FinishRepeat(deck, OpenStream(deck.Track.Path, prescan: true), cues)))
+                    OnTrackEnd(deck.Handle);
+            });
+        }, TaskScheduler.Default);
     }
 
     // ManagedBass 4.0.2 does not name BASS_FILEPOS_SIZE (8). END is the audio payload length,
     // which excludes e.g. ID3 tags and WAVE headers and cannot be compared to FileInfo.Length.
     const FileStreamPosition TotalFileSize = (FileStreamPosition)8;
 
-    (int Handle, Track Track, double Length, string? Error) PrepareFileStart(Track track, int handle)
+    (int Handle, Track Track, double Length, string? Error) PrepareFileStart(Track track, int handle, VariableCues? analyzed = null)
     {
         string? error = null;
         bool reopened = false;
         while (handle != 0)
         {
             // Studio sync can update the store before the engine receives its playlist update.
-            var cues = _cues.Get(track.Path);
-            var mismatched = cues is { Auto: true, FileSize: not null }
+            bool variable = track.Kind == TrackKind.VariableDuration;
+            var cues = variable
+                ? (!reopened && analyzed != null && WaveformLoader.GetFileVersion(track.Path) == analyzed.Version ? analyzed.Cues : null)
+                : _cues.Get(track.Path);
+            var mismatched = !variable && cues is { Auto: true, FileSize: not null }
                 && cues.MadeForAnother(Bass.StreamGetFilePosition(handle, TotalFileSize));
             if (!mismatched || reopened)
             {
@@ -2118,7 +2259,16 @@ public sealed class PlayoutEngine : IDisposable
     /// <summary>Puts an opened item on air, taking over from the current one.</summary>
     bool RepeatDeck(Deck deck)
     {
-        var (handle, track, length, error) = PrepareFileStart(deck.Track, OpenForPlay(deck.Track.Path));
+        if (deck.Track.Kind != TrackKind.VariableDuration) return FinishRepeat(deck, OpenForPlay(deck.Track.Path));
+        if (_connecting is { } pending && pending != deck.Track.Id) return false;
+        if (!_autoCue) return FinishRepeat(deck, OpenStream(deck.Track.Path, prescan: true));
+        StartVariableTrack(deck.Track, 0, outgoingFinished: true, repeating: deck);
+        return true;
+    }
+
+    bool FinishRepeat(Deck deck, int source, VariableCues? analyzed = null)
+    {
+        var (handle, track, length, error) = PrepareFileStart(deck.Track, source, analyzed);
         if (handle == 0)
         {
             _current = deck with { Repeat = false };
@@ -2290,7 +2440,8 @@ public sealed class PlayoutEngine : IDisposable
             _current = deck = deck with { TerminalFadeEnd = terminalEnd };
         }
         double mixAt = deck.Repeat ? end : PlannedMixPoint(deck.Track, next, end);
-        double? fade = deck.Track.Cues?.Mix != null || next?.OverlapOver(deck.Track) > 0 ? null : end - mixAt;
+        double? fade = deck.Track.Cues?.Mix != null || next?.OverlapOver(deck.Track) > 0 ||
+            next is { Kind: TrackKind.Voice, FollowsPrevious: true } ? null : end - mixAt;
         if (!seeked && mixAt == deck.MixAt && deck.MixFade == fade &&
             (mixAt < end - 0.01) == (deck.MixSync != 0)) return;
         if (mixAt < end - 0.01 && !DecodingBefore(deck, mixAt)) mixAt = end;
@@ -3077,13 +3228,14 @@ public sealed class PlayoutEngine : IDisposable
         if (Fill()) return; // Insert published the playlist
         var next = NextTrack();
         RearmMix();
-        if (_preload is { } p && p.Id != next?.Id)
+        if (_preload is { } p && (p.Id != next?.Id || next?.Kind == TrackKind.VariableDuration))
         {
             Bass.StreamFree(p.Handle);
             _preload = null;
         }
         if (_streamConnection is { } sc && sc.Id != next?.Id) DropConnection();
         PreloadNext(next);
+        PreAnalyzeVariableCues(next);
         AutoCueNext();
 
         PublishPlaylist();
@@ -3102,15 +3254,15 @@ public sealed class PlayoutEngine : IDisposable
         var ahead = new List<Track>();
         if (next != null && Playable(next))
         {
-            ahead.Add(next);
+            if (Preloadable(next)) ahead.Add(next);
             int at = _playlist.FindIndex(t => t.Id == next.Id);
-            if (at >= 0 && _playlist.Skip(at + 1).FirstOrDefault(Playable) is { } after) ahead.Add(after);
+            if (at >= 0 && _playlist.Skip(at + 1).FirstOrDefault(Playable) is { } after && Preloadable(after)) ahead.Add(after);
         }
         _cache.Keep(ahead.Select(t => SharedPaths.ToLocal(t.Path)).ToList());
         foreach (var t in ahead.Where(t => !_tagWriting.Contains(t.Path)))
             // The next: once read, its pre-opened file is swapped for the copy in memory (back on this thread).
             _cache.Prefetch(SharedPaths.ToLocal(t.Path), t == next ? () => Post(() => PreloadFromMemory(t.Id)) : null);
-        if (next == null || !Playable(next) || _preload != null || _current == null || _tagWriting.Contains(next.Path)) return;
+        if (next == null || !Preloadable(next) || _preload != null || _current == null || _tagWriting.Contains(next.Path)) return;
         // Opened ahead as before (from memory if it is there already, else from the file): never later than it was.
         int h = OpenForPlay(next.Path);
         if (h != 0)
@@ -3124,7 +3276,7 @@ public sealed class PlayoutEngine : IDisposable
     /// <summary>The next item's read is over: its pre-opened file swapped for the copy in memory, if it is still next and not started.</summary>
     void PreloadFromMemory(Guid id)
     {
-        if (NextTrack() is not { } next || next.Id != id || _tagWriting.Contains(next.Path)) return;
+        if (NextTrack() is not { } next || next.Id != id || !Preloadable(next) || _tagWriting.Contains(next.Path)) return;
         if (_preload is { } p && (p.Id != id || _preloadInMemory)) return;
         if (_preload == null && _current == null) return; // nothing on air: opened when it is needed
         if (_cache.Ready(SharedPaths.ToLocal(next.Path)) is not { } bytes) return; // not read (too large, unreadable): as it is
@@ -3136,6 +3288,8 @@ public sealed class PlayoutEngine : IDisposable
     }
 
     static bool Playable(Track t) => !t.IsStream && !t.IsTake && !Pause.Is(t.Path) && !LiveInput.Is(t.Path);
+
+    static bool Preloadable(Track track) => Playable(track) && track.Kind != TrackKind.VariableDuration;
 
     /// <summary>An item to play: from memory when it has been read ahead, else from its file.</summary>
     int OpenForPlay(string path)

@@ -269,6 +269,8 @@ public partial class SettingsWindow : PageWindow
         };
 
         LoadLoudness(settings.Loudness ?? new());
+        LoadProgramProcessing(settings.ProgramProcessing ?? new());
+        LoadProgramPlugins(settings.EnabledProgramPlugins ?? []);
         LoadWeb(settings.WebNowPlaying ?? new());
         LoadRds(settings.Rds ?? new());
 
@@ -357,6 +359,8 @@ public partial class SettingsWindow : PageWindow
         ListenersBox.IsCheckedChanged += (_, _) => ListenersPanel.IsEnabled = ListenersBox.IsChecked == true;
 
         RemoteBox.IsChecked = settings.Remote.Enabled;
+        StreamDeckBox.IsVisible = OperatingSystem.IsWindows();
+        StreamDeckBox.IsChecked = settings.StreamDeckEnabled;
         RemotePortBox.Value = settings.Remote.Port;
         RemotePasswordBox.Text = settings.Remote.Password;
         void ShowRemote()
@@ -666,6 +670,70 @@ public partial class SettingsWindow : PageWindow
 
     LoudnessSettings LoudnessFromUi() => new(LoudnessBox.IsChecked == true,
         (double)(LoudnessTargetBox.Value ?? -16), (double)(LoudnessBoostBox.Value ?? 6));
+
+    void LoadProgramProcessing(ProgramProcessingSettings settings)
+    {
+        settings = settings.Normalize();
+        ProgramProcessingBox.IsChecked = settings.Enabled;
+        ProgramAgcBox.IsChecked = settings.AutomaticGain;
+        ProgramAgcPreset.SelectedIndex = (int)settings.GainPreset;
+        ProgramCompressorBox.IsChecked = settings.Compressor;
+        ProgramCompPreset.SelectedIndex = (int)settings.CompressorPreset;
+        ProgramLimiterBox.IsChecked = settings.Limiter;
+        ProgramEqBox.IsChecked = settings.Equalizer;
+        ProgramBassBox.Value = (decimal)settings.BassDb;
+        ProgramMidBox.Value = (decimal)settings.MidDb;
+        ProgramTrebleBox.Value = (decimal)settings.TrebleDb;
+        void UpdateEnabled()
+        {
+            ProgramProcessorOptions.IsEnabled = ProgramProcessingBox.IsChecked == true;
+            ProgramAgcPreset.IsEnabled = ProgramAgcBox.IsChecked == true;
+            ProgramCompPreset.IsEnabled = ProgramCompressorBox.IsChecked == true;
+            ProgramEqBands.IsEnabled = ProgramEqBox.IsChecked == true;
+        }
+        foreach (var box in new[] { ProgramProcessingBox, ProgramAgcBox, ProgramCompressorBox, ProgramEqBox })
+            box.IsCheckedChanged += (_, _) => UpdateEnabled();
+        UpdateEnabled();
+    }
+
+    ProgramProcessingSettings ProgramProcessingFromUi() => new ProgramProcessingSettings
+    {
+        Enabled = ProgramProcessingBox.IsChecked == true,
+        AutomaticGain = ProgramAgcBox.IsChecked == true,
+        GainPreset = (DynamicsPreset)ProgramAgcPreset.SelectedIndex,
+        Compressor = ProgramCompressorBox.IsChecked == true,
+        CompressorPreset = (DynamicsPreset)ProgramCompPreset.SelectedIndex,
+        Limiter = ProgramLimiterBox.IsChecked == true,
+        Equalizer = ProgramEqBox.IsChecked == true,
+        BassDb = (double)(ProgramBassBox.Value ?? 0),
+        MidDb = (double)(ProgramMidBox.Value ?? 0),
+        TrebleDb = (double)(ProgramTrebleBox.Value ?? 0),
+    }.Normalize();
+
+    void LoadProgramPlugins(IReadOnlyCollection<string> enabled)
+    {
+        ProgramPluginPanel.IsVisible = OperatingSystem.IsWindows() &&
+            System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.X64;
+        if (!ProgramPluginPanel.IsVisible || _scope != SettingsScope.Computer) return;
+        string folder = AppSettings.ProgramPluginFolder;
+        ProgramPluginPath.Text = folder;
+        Opened += async (_, _) =>
+        {
+            try
+            {
+                var (available, installed) = await Task.Run(() =>
+                    (ProgramPlugins.Available(folder), File.Exists(Path.Combine(folder, ProgramPlugins.HostFile))));
+                ProgramPluginStatus.Text = installed ? "" : L.T("The x64 bass_vst.dll host is missing.");
+                foreach (string file in available.Union(enabled, StringComparer.OrdinalIgnoreCase))
+                    ProgramPluginChoices.Children.Add(new CheckBox
+                    {
+                        Content = file, IsChecked = enabled.Contains(file, StringComparer.OrdinalIgnoreCase),
+                        Tag = file,
+                    });
+            }
+            catch (Exception ex) { ProgramPluginStatus.Text = ex.Message; }
+        };
+    }
 
     void ShowFillFolder()
     {
@@ -1105,6 +1173,9 @@ public partial class SettingsWindow : PageWindow
             _ => null,
         };
         _settings.Gpio = GpioFromUi();
+        if (ProgramPluginChoices.Children.Count > 0)
+            _settings.EnabledProgramPlugins = ProgramPluginChoices.Children.OfType<CheckBox>()
+                .Where(box => box.IsChecked == true).Select(box => (string)box.Tag!).ToList();
         _settings.Screen = ScreenFromUi();
         _settings.AudioBufferMs = (int)(AudioBufferBox.Value ?? PlayoutEngine.DefaultAudioBufferMs);
         _settings.MusicOutput = RouteFrom(MusicDeviceBox, MusicChannelBox);
@@ -1119,6 +1190,7 @@ public partial class SettingsWindow : PageWindow
         {
             Enabled = RemoteBox.IsChecked == true, Port = (int)(RemotePortBox.Value ?? 8090), Password = RemotePasswordBox.Text ?? "",
         };
+        _settings.StreamDeckEnabled = StreamDeckBox.IsChecked == true;
         _settings.Save();
         Finish(true);
     }
@@ -1139,6 +1211,7 @@ public partial class SettingsWindow : PageWindow
         _settings.Rds = RdsFromUi();
         _settings.WebNowPlaying = WebFromUi();
         _settings.Loudness = LoudnessFromUi();
+        _settings.ProgramProcessing = ProgramProcessingFromUi();
         _settings.Silence = new SilenceSettings(SilenceBox.IsChecked == true,
             (double)(SilenceLevelBox.Value ?? -45), (double)(SilenceSecondsBox.Value ?? 15));
         _settings.FillSource = FillLibraryRadio.IsChecked == true ? FillSource.Library : FillSource.Folder;

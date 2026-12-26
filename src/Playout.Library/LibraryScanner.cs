@@ -47,7 +47,8 @@ public static class LibraryScanner
 
     /// <param name="cueNewTracksOnly">When analyzing cues, only analyze tracks inserted by this scan.</param>
     public static ScanResult Scan(LibraryDb db, IEnumerable<string> folders, IProgress<ScanProgress>? progress = null,
-        CancellationToken cancel = default, bool analyzeCues = false, bool cueNewTracksOnly = false, TrackKind? newTrackType = null)
+        CancellationToken cancel = default, bool analyzeCues = false, bool cueNewTracksOnly = false, TrackKind? newTrackType = null,
+        bool importCueTags = false)
     {
         var started = DateTime.UtcNow;
         using var c = db.Connect();
@@ -121,7 +122,7 @@ public static class LibraryScanner
                 Parallel.For(0, chunk.Length, new ParallelOptions { MaxDegreeOfParallelism = Readers, CancellationToken = cancel },
                     i => results[i] = ReadFile(chunk[i]));
 
-                var newTracks = analyzeCues && cueNewTracksOnly ? new List<FileInfoRow>() : null;
+                var newTracks = (analyzeCues || importCueTags) && cueNewTracksOnly ? new List<FileInfoRow>() : null;
                 using var tx = c.BeginTransaction();
                 foreach (var r in results)
                 {
@@ -154,14 +155,14 @@ public static class LibraryScanner
                 tx.Commit();
                 read += chunk.Length;
                 progress?.Report(new ScanProgress(seen.Count, toRead.Count, read));
-                if (!analyzeCues || newTracks is { Count: 0 }) continue;
+                if ((!analyzeCues && !importCueTags) || newTracks is { Count: 0 }) continue;
                 IEnumerable<FileInfoRow> cueFiles = newTracks is { } insertedTracks ? insertedTracks : results.Select(r => r.File);
                 int cuesToAnalyze = newTracks == null ? toRead.Count : cuesAnalyzed + newTracks.Count;
                 progress?.Report(new ScanProgress(seen.Count, toRead.Count, read, cuesToAnalyze, cuesAnalyzed));
                 foreach (var file in cueFiles)
                 {
                     cancel.ThrowIfCancellationRequested();
-                    AnalyzeImportedCues(db, file, cueThresholds);
+                    ApplyImportedCues(db, file, cueThresholds, importCueTags, analyzeCues);
                     cuesAnalyzed++;
                     progress?.Report(new ScanProgress(seen.Count, toRead.Count, read, cuesToAnalyze, cuesAnalyzed));
                 }
@@ -227,12 +228,12 @@ public static class LibraryScanner
             inLibrary = analyzeCues && db.TrackIdByPath(c, r.File.Path, tx) != null;
             tx.Commit();
         }
-        if (inLibrary) AnalyzeImportedCues(db, r.File, db.GetCueThresholds());
+        if (inLibrary) ApplyImportedCues(db, r.File, db.GetCueThresholds(), importCueTags: false);
     }
 
     /// <summary>Imports just the named files. The files are left in place and folder scanning rules are untouched.</summary>
     public static IReadOnlyList<string> ImportFiles(LibraryDb db, IEnumerable<string> paths, long? categoryId,
-        IReadOnlyList<long> alsoIn, TrackKind? newTrackType = null)
+        IReadOnlyList<long> alsoIn, TrackKind? newTrackType = null, bool importCueTags = true)
     {
         var files = new List<Read>();
         foreach (string path in paths.Distinct(PathComparer))
@@ -263,24 +264,28 @@ public static class LibraryScanner
             db.AddToCategory(c, tx, ids, category);
         tx.Commit();
         var cueThresholds = db.GetCueThresholds();
-        foreach (var file in files) AnalyzeImportedCues(db, file.File, cueThresholds);
+        foreach (var file in files) ApplyImportedCues(db, file.File, cueThresholds, importCueTags);
         return imported;
     }
 
-    static void AnalyzeImportedCues(LibraryDb db, FileInfoRow file, CueThresholds? thresholds)
+    static void ApplyImportedCues(LibraryDb db, FileInfoRow file, CueThresholds? thresholds, bool importCueTags,
+        bool analyzeCues = true)
     {
         if (!db.GetCues(file.Path, includeAuto: true).IsEmpty) return;
         CuePoints? cues;
         try
         {
-            var kind = thresholds?.JinglesKeepFadeTail == true ? db.GetByPath(file.Path)?.FileType : null;
-            cues = AudioProbe.AnalyzeCuePoints(file.Disk, file.Size, thresholds, kind);
+            var kind = db.GetByPath(file.Path)?.FileType;
+            if (kind == TrackKind.VariableDuration) return;
+            cues = importCueTags ? CueTags.Read(file.Disk) : null;
+            if (cues == null && analyzeCues) cues = AudioProbe.AnalyzeCuePoints(file.Disk, file.Size, thresholds, kind);
             var source = new FileInfo(file.Disk);
             if (!source.Exists || source.Length != file.Size || Modified(source) != file.Modified) return;
         }
         catch (IOException) { return; }
         catch (UnauthorizedAccessException) { return; }
-        if (cues != null) db.SetImportedCues(file.Path, cues, file.Size, file.Modified);
+        if (cues is { Auto: true }) db.SetImportedCues(file.Path, cues, file.Size, file.Modified);
+        else if (cues != null) db.TrySetImportedCueTags(file.Path, cues, file.Size, file.Modified);
     }
 
     static IEnumerable<FileInfoRow> Files(string folder)

@@ -191,6 +191,24 @@ Set **Cue In** (where it starts), **Intro** (end of the intro), **Outro**, **Mix
 **Cue Out** on the waveform. *Auto-detect* finds the first and last sound and a good Mix point. Space plays and
 pauses on the Preview output; ← → move by a second (Shift: 0.1 s); the mouse wheel zooms.
 
+Select **Also write cue points to file tags** when saving to carry markers with the audio. The file write is optional.
+Bulk imports have **Import cue points from file tags** enabled by default, and a single-file import asks when it finds
+Aertonn markers. An import keeps cues already saved in the library. Cue tags use Aertonn's own field in supported
+MP3, WAV, FLAC, Ogg and MP4/M4A files.
+
+For a bulletin or replay that gets replaced at the same path, set its library **Type** to **Variable-duration
+file**. With **Auto cue: use generated cue points on air** enabled, Broadcast checks the current file and uses
+the station's Auto-Cue settings for that play. It keeps those markers out of the library, and cue editing is
+disabled for this type. If analysis is still pending two seconds after the item is due, it starts from the
+beginning. The station's normal rules for crossfades and playing out at the end of the queue still apply.
+
+### Voice tracks in the Broadcast playlist
+
+Right-click the first of two editable upcoming audio rows to **Insert voice track** from a file or **Record voice track**
+through the separate Preview output. A single library item with type **Voice track** can also be dropped between them.
+Right-click a linked voice track to replace it. Open the preceding item's segue editor to adjust how far the voice
+track starts over its ending. Opening the voice track's own segue adjusts the transition into the following item.
+
 ### Web remote
 
 Settings → **Remote**: switch it on (the port is 8090 by default) and open the address it shows on a phone or
@@ -235,6 +253,14 @@ the database can be fixed.
 | GPIO | the desk's faders and lights, by a serial port, the network or MIDI: what each input does (fader start, Next, Stop, a cart) and what each output shows (on air, an advert, a live input, silence, the ON AIR sign for a studio lamp); an input can be the mic fader (MIC LIVE) — see below |
 | Remote | the web remote: on/off, port, its address (it logs in with the station's users) |
 | About | version, updates, the manual |
+
+**Production → Station settings → Audio** has the Program processor for Broadcast's software stream mix. It can
+apply automatic gain control, compression, equalization, and a −1 dBFS sample-peak limiter independently. The
+processor starts bypassed. The software mix includes the decks, carts, and Broadcast microphone.
+
+On Windows x64, **Broadcast → Settings → Audio → Third-party Program DSP plug-ins** shows the local plug-ins
+folder. Put a compatible x64 `bass_vst.dll` and your x64 VST2 effects there. Select the effects to enable and
+restart Broadcast. They run in filename order, before the built-in processor.
 
 ### Shared music on Windows, Mac and Linux (this computer's paths)
 
@@ -356,9 +382,15 @@ The bridge seeds input states from Airlite Control at startup so a fader that is
 playback. Close or disable another application using the same CUSTOM receive port before enabling Aertonn.
 [Airlite Control setup](https://www.bax-shop.nl/downloads/products/9000-0042-4068/airlite_manual_v1.1.pdf)
 
-### Stream Deck shortcuts
+### Stream Deck
 
-In the Stream Deck app, add a **System → Hotkey** action and enter the shortcut shown in **Broadcast → Settings →
+On Windows, install the **Aertonn Broadcast** plug-in in Stream Deck 7.1 or later and turn on **Enable Stream Deck control on this
+computer** in **Broadcast → Settings → Remote**. The local connection works while another application has focus.
+Assign Play, Pause / Resume, Next, Stop, Automation mode, or Cart. Set a Cart action's slot in its property inspector.
+The keys show player and cart state. Commercials that require confirmation and locked controls stay protected.
+The plug-in source is in `tools/stream-deck/com.aertonn.broadcast.sdPlugin`.
+
+For keyboard shortcuts, add a **System → Hotkey** action and enter the shortcut shown in **Broadcast → Settings →
 Shortcuts**. The defaults are **F5** for Play, **F6** for Pause/Resume, **F7** for Next, and **F8** for Stop. Assign
 a shortcut in Broadcast before mapping a cart key. These actions require Broadcast to have keyboard focus.
 [Elgato Hotkey setup](https://help.elgato.com/hc/en-us/articles/360028234471-Elgato-Stream-Deck-System-Actions-Hotkey-Open-Website-Multimedia)

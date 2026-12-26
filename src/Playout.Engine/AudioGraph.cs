@@ -67,7 +67,11 @@ sealed class AudioGraph
     readonly SyncProcedure? _outputStall, _outputFail, _outputFormat;
     readonly Action<int, AudioOutputEvent>? _reportOutputEvent;
     readonly DSPProcedure _programGate;
+    readonly DSPProcedure _processProgram;
     readonly DSPProcedure _testToneGate;
+    ProgramProcessingSettings _processingSettings = new();
+    volatile ProgramProcessor? _programProcessor;
+    ProgramPlugins? _programPlugins;
     internal volatile Func<bool>? MayOutputProgram;
     volatile bool _routingReady = true;
     volatile bool _production;
@@ -101,6 +105,7 @@ sealed class AudioGraph
         _forcedDevice = forcedDevice;
         _reportOutputEvent = reportOutputEvent;
         _programGate = GateProgram;
+        _processProgram = ProcessProgram;
         _testToneGate = GateTestTone;
         if (reportOutputEvent != null)
         {
@@ -121,11 +126,30 @@ sealed class AudioGraph
         _cartProg = Check(BassMix.CreateSplitStream(CartBus, BassFlags.Decode, null), "cart program split");
         BassMix.MixerAddChannel(Program, _cartProg, BassFlags.Default);
         AddProgramGate(_cartOut);
+        Check(Bass.ChannelSetDSP(Program, _processProgram, IntPtr.Zero, 0), "program processing");
         AddProgramGate(Program);
         AddProgramGate(PreviewBus);
     }
 
     void AddProgramGate(int channel) => Check(Bass.ChannelSetDSP(channel, _programGate, IntPtr.Zero, -100), "studio audio gate");
+
+    public void ConfigureProgramProcessing(ProgramProcessingSettings settings)
+    {
+        settings = settings.Normalize();
+        if (settings == _processingSettings) return;
+        _processingSettings = settings;
+        _programProcessor = settings.Enabled && (settings.AutomaticGain || settings.Compressor || settings.Limiter || settings.Equalizer)
+            ? new ProgramProcessor(settings, SampleRate) : null;
+    }
+
+    public void OpenProgramPlugins(string folder, IReadOnlyCollection<string> enabled, Action<string> log) =>
+        _programPlugins ??= ProgramPlugins.Open(Program, folder, enabled, log);
+
+    unsafe void ProcessProgram(int _, int channel, IntPtr buffer, int length, IntPtr user)
+    {
+        if (length > 0 && _programProcessor is { } processor)
+            processor.Process(new Span<float>((void*)buffer, length / sizeof(float)));
+    }
 
     unsafe void GateProgram(int _, int channel, IntPtr buffer, int length, IntPtr user)
     {
@@ -333,6 +357,8 @@ sealed class AudioGraph
             // A card can still be in use by another graph, so free this graph's streams even when the device stays open.
             foreach (var (mixer, _) in _outputs.Values) Bass.StreamFree(mixer);
             _outputs.Clear();
+            _programPlugins?.Dispose();
+            _programPlugins = null;
             Bass.StreamFree(Program);
             Bass.StreamFree(PreviewBus);
             foreach (var music in _music)

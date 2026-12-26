@@ -973,6 +973,9 @@ public sealed partial class LibraryDb
     internal void SetImportedCues(string path, CuePoints cues, long fileSize, string fileModified) =>
         SetCues(path, cues, fileSize, fileModified);
 
+    internal bool TrySetImportedCueTags(string path, CuePoints cues, long fileSize, string fileModified) =>
+        SetCues(path, cues, fileSize, fileModified, missingOnly: true);
+
     bool SetCues(string path, CuePoints cues, long? fileSize, string? fileModified, bool missingOnly = false,
         bool ordinary = true, bool intro = true, bool replaceManualMarkers = true, CuePoints? expected = null)
     {

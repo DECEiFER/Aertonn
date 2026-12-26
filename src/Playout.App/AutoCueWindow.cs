@@ -172,7 +172,12 @@ public sealed class AutoCueWindow : Window
 
     async Task<Outcome> One(string path, bool replaceOrdinary, bool replaceIntro)
     {
-        var before = await Task.Run(() => _getCues(path));
+        var (kind, before) = await Task.Run(() =>
+        {
+            var type = _getKind?.Invoke(path);
+            return (type, type == TrackKind.VariableDuration ? CuePoints.None : _getCues(path));
+        });
+        if (kind == TrackKind.VariableDuration) return Outcome.Kept;
         bool existing = before.HasValues;
         if (existing && !replaceOrdinary && !replaceIntro) return Outcome.Kept;
         var thresholds = existing && !replaceIntro
@@ -183,7 +188,7 @@ public sealed class AutoCueWindow : Window
             var version = WaveformLoader.GetFileVersion(path)
                 ?? throw new FileNotFoundException(L.T("The file isn't there"));
             var found = AudioProbe.AnalyzeCuePoints(path, thresholds: thresholds,
-                kind: thresholds?.JinglesKeepFadeTail == true ? _getKind?.Invoke(path) : null,
+                kind: kind,
                 introBounds: existing && !replaceOrdinary ? before : null);
             return (Found: found, Changed: WaveformLoader.GetFileVersion(path) != version);
         });

@@ -413,6 +413,7 @@ public partial class SettingsWindow
             Rts = GpioSignals[Math.Max(0, _gpioOutputs[1].SelectedIndex)],
             Network = _gpioEdit.Network,
             Midi = _gpioEdit.Midi,
+            Airlite = _gpioEdit.Airlite,
         };
     }
 

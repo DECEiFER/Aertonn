@@ -134,6 +134,7 @@ public partial class MainWindow : Window, IShowsProblems
             ApplyRds();
             ApplyGpio();
             ApplyLoudness();
+            _engine.OpenProgramPlugins(AppSettings.ProgramPluginFolder, _settings.EnabledProgramPlugins ?? []);
             // Saved while this computer was on air for another station (it was changed in Settings): not this one's.
             if (_settings.PlaylistStation > 0 && _settings.PlaylistStation != CurrentStation.Id)
             {
@@ -169,6 +170,7 @@ public partial class MainWindow : Window, IShowsProblems
         ApplyWebNowPlaying();
         ApplyListeners();
         ApplyRemote();
+        ApplyStreamDeck();
         ApplyScreen(); // with or without sound: the lamps, the counters and the sign as this computer has them
         StartBackups();
         AppLog.Write($"Started {AppInfo.Name} {Updates.CurrentText}");
@@ -251,6 +253,8 @@ public partial class MainWindow : Window, IShowsProblems
         editSegue.Click += async (_, _) => await EditSelectedSegue();
         var insertVoiceTrack = new MenuItem { Header = L.T("Insert voice track…") };
         insertVoiceTrack.Click += async (_, _) => await InsertPlaylistVoiceTrack();
+        var recordVoiceTrack = new MenuItem { Header = L.T("Record voice track…") };
+        recordVoiceTrack.Click += async (_, _) => await RecordPlaylistVoiceTrack();
         var editTags = new MenuItem { Header = L.T("Edit tags…"), InputGesture = new KeyGesture(Key.T, CommandModifiers) };
         editTags.Click += async (_, _) => await EditSelectedTags();
         var editPause = new MenuItem { Header = L.T("Edit pause…") };
@@ -283,7 +287,7 @@ public partial class MainWindow : Window, IShowsProblems
         };
         var remove = new MenuItem { Header = L.T("Remove"), InputGesture = new KeyGesture(Key.Delete) };
         remove.Click += (_, _) => RemoveSelected();
-        Playlist.ContextMenu = new ContextMenu { Items = { editCues, editSegue, insertVoiceTrack, editTags, editPause, marker, moveMarker, placeMarker, remove } };
+        Playlist.ContextMenu = new ContextMenu { Items = { editCues, editSegue, insertVoiceTrack, recordVoiceTrack, editTags, editPause, marker, moveMarker, placeMarker, remove } };
         Playlist.ContextMenu.Opening += (_, _) =>
         {
             // Only what can be done to the row: a scheduled one still to come is changed in Aertonn Production; a stream has no file.
@@ -293,7 +297,10 @@ public partial class MainWindow : Window, IShowsProblems
             editCues.IsEnabled = editTags.IsEnabled = file;
             editSegue.IsVisible = marker.IsVisible = !history;
             editSegue.IsEnabled = file && !history;
-            insertVoiceTrack.IsVisible = VoiceTrackJoin(row) != null;
+            var voice = VoiceTrackJoin(row);
+            insertVoiceTrack.IsVisible = recordVoiceTrack.IsVisible = voice != null;
+            insertVoiceTrack.Header = voice?.Existing == null ? L.T("Insert voice track…") : L.T("Replace voice track from file…");
+            recordVoiceTrack.Header = voice?.Existing == null ? L.T("Record voice track…") : L.T("Record replacement voice track…");
             remove.IsEnabled = Playlist.SelectedItems?.OfType<PlaylistRow>().Any(r => !r.IsPreview) == true;
             editPause.IsVisible = row is { IsPause: true, IsPlayed: false };
             editPause.IsEnabled = row is { IsPause: true, IsPlaying: false, IsPlayed: false, IsPreview: false };
@@ -465,6 +472,7 @@ public partial class MainWindow : Window, IShowsProblems
         _logShipper = new LogShipper(() => _library.Db, $"{CurrentStation.Id}|{(lib.IsMySql ? $"{lib.Server}/{lib.Database}" : lib.SqliteFile)}");
         Closed += (_, _) => _logShipper.Dispose();
         Closed += (_, _) => StopGpio();
+        Closed += (_, _) => StopStreamDeck();
         Closed += (_, _) => _web?.Dispose();
         Closed += (_, _) => _listeners?.Dispose();
         Closed += (_, _) =>
@@ -473,7 +481,7 @@ public partial class MainWindow : Window, IShowsProblems
             _fastTimer.Stop();
             StopStationSettingsSync();
             _presenter?.Close(); // its own window (another screen), not one this one owns
-            _screenWatch?.Dispose();
+            StopScreenWatch();
             _saveTimer.Stop();
             _updateTimer?.Stop();
             _health?.Dispose();
@@ -2092,23 +2100,24 @@ public partial class MainWindow : Window, IShowsProblems
     void PlaylistCueClicked(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: PlaylistRow { IsPreview: false, Track.IsStream: false } row })
-            EditCues(row.Track.Path, row.Track.Display, fromPlaylist: true).Report();
+            EditCues(row.Track.Path, row.Track.Display, fromPlaylist: true, kind: row.Track.Kind).Report();
     }
 
     void PlaylistEndClicked(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: PlaylistRow { IsPreview: false, Track.IsStream: false } row })
-            EditCues(row.Track.Path, row.Track.Display, endingSeconds: Math.Clamp(_settings.Screen.TrackEndPreviewSeconds, 1, 120)).Report();
+            EditCues(row.Track.Path, row.Track.Display, endingSeconds: Math.Clamp(_settings.Screen.TrackEndPreviewSeconds, 1, 120),
+                kind: row.Track.Kind).Report();
     }
 
     async Task EditSelectedCues()
     {
-        if (FileRow() is { } row) await EditCues(row.Track.Path, row.Track.Display, fromPlaylist: true);
+        if (FileRow() is { } row) await EditCues(row.Track.Path, row.Track.Display, fromPlaylist: true, kind: row.Track.Kind);
     }
 
     bool _editorOpen;
 
-    async Task EditCues(string path, string title, bool fromPlaylist = false, double? endingSeconds = null)
+    async Task EditCues(string path, string title, bool fromPlaylist = false, double? endingSeconds = null, TrackKind? kind = null)
     {
         if (_engine is not { } engine) return;
         if (endingSeconds != null && engine.PreviewIsOnAir)
@@ -2123,7 +2132,7 @@ public partial class MainWindow : Window, IShowsProblems
             await new CueEditorWindow(SegueHost.For(engine, offAir: endingSeconds != null), path, title, _settings.CueThresholds,
                 playOnOpen: fromPlaylist && _settings.PlayPlaylistCueEditorOnOpen,
                 savePlayOnOpen: fromPlaylist ? enabled => { _settings.PlayPlaylistCueEditorOnOpen = enabled; _settings.Save(); } : null,
-                endingSeconds: endingSeconds, display: _settings.Screen, kind: engine.FileType(path)).ShowDialog(this);
+                endingSeconds: endingSeconds, display: _settings.Screen, kind: kind ?? engine.FileType(path)).ShowDialog(this);
         }
         finally
         {
@@ -2165,10 +2174,12 @@ public partial class MainWindow : Window, IShowsProblems
         _editorOpen = true;
         try
         {
+            double? voiceOverlap = after.Track is { Kind: TrackKind.Voice, FollowsPrevious: true } ? after.Track.Overlap : null;
             await new SegueEditorWindow(SegueHost.For(engine), new SegueItem(row.Track.Path, row.Track.Display, row.Track.Kind),
-                new SegueItem(after.Track.Path, after.Track.Display, after.Track.Kind), _settings.PlayPlaylistSegueEditorOnOpen,
+                new SegueItem(after.Track.Path, after.Track.Display, after.Track.Kind, voiceOverlap), _settings.PlayPlaylistSegueEditorOnOpen,
                 enabled => { _settings.PlayPlaylistSegueEditorOnOpen = enabled; _settings.Save(); },
-                display: _settings.Screen).ShowDialog<bool>(this);
+                display: _settings.Screen, saveVoiceOverlap: voiceOverlap != null && !row.IsPlaying
+                    ? overlap => engine.SetVoiceTrackOverlapAsync(row.Id, after.Id, overlap) : null).ShowDialog<bool>(this);
         }
         finally
         {
@@ -2370,6 +2381,7 @@ public partial class MainWindow : Window, IShowsProblems
             ApplyStationSettings();
             ApplyShortcuts();
             ApplyRemote();
+            ApplyStreamDeck();
             ApplyScreen();
             LastLog.Text = L.T("Settings saved");
         }
@@ -2958,6 +2970,7 @@ public partial class MainWindow : Window, IShowsProblems
         LibraryDb.UseAutoCues = _settings.AutoCue;
         _engine.ConfigureAutoCue(_settings.AutoCue, _settings.CueThresholds);
         _engine.ConfigureLoudness(_settings.Loudness);
+        _engine.ConfigureProgramProcessing(_settings.ProgramProcessing);
         _engine.MeasureLoudness(_settings.Cartwalls.SelectMany(c => c.Carts).Select(c => c.Path).OfType<string>().Where(SharedPaths.FileExists).Distinct().ToList());
     }
 

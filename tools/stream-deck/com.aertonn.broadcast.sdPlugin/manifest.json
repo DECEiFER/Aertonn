@@ -1,0 +1,123 @@
+{
+  "Name": "Aertonn Broadcast",
+  "Description": "Control Broadcast transport, automation mode, and cartwall from Stream Deck.",
+  "Author": "Aertonn",
+  "Icon": "images/broadcast",
+  "Version": "1.0.0.0",
+  "UUID": "com.aertonn.broadcast",
+  "SDKVersion": 2,
+  "CodePath": "plugin.mjs",
+  "Nodejs": {
+    "Version": "24"
+  },
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Actions": [
+    {
+      "UUID": "com.aertonn.broadcast.play",
+      "Name": "Play",
+      "Icon": "images/action",
+      "Tooltip": "Play in Aertonn Broadcast",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "images/key",
+          "Title": "Play",
+          "TitleAlignment": "bottom"
+        }
+      ]
+    },
+    {
+      "UUID": "com.aertonn.broadcast.pause",
+      "Name": "Pause / Resume",
+      "Icon": "images/action",
+      "Tooltip": "Pause / Resume in Aertonn Broadcast",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "images/key",
+          "Title": "Pause / Resume",
+          "TitleAlignment": "bottom"
+        }
+      ]
+    },
+    {
+      "UUID": "com.aertonn.broadcast.next",
+      "Name": "Next",
+      "Icon": "images/action",
+      "Tooltip": "Next in Aertonn Broadcast",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "images/key",
+          "Title": "Next",
+          "TitleAlignment": "bottom"
+        }
+      ]
+    },
+    {
+      "UUID": "com.aertonn.broadcast.stop",
+      "Name": "Stop",
+      "Icon": "images/action",
+      "Tooltip": "Stop in Aertonn Broadcast",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "images/key",
+          "Title": "Stop",
+          "TitleAlignment": "bottom"
+        }
+      ]
+    },
+    {
+      "UUID": "com.aertonn.broadcast.mode",
+      "Name": "Automation mode",
+      "Icon": "images/action",
+      "Tooltip": "Automation mode in Aertonn Broadcast",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "images/key",
+          "Title": "Automation mode",
+          "TitleAlignment": "bottom"
+        }
+      ]
+    },
+    {
+      "UUID": "com.aertonn.broadcast.cart",
+      "Name": "Cart",
+      "Icon": "images/action",
+      "Tooltip": "Cart in Aertonn Broadcast",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "images/key",
+          "Title": "Cart",
+          "TitleAlignment": "bottom"
+        }
+      ],
+      "PropertyInspectorPath": "cart.html"
+    }
+  ],
+  "Category": "Aertonn",
+  "CategoryIcon": "images/action"
+}

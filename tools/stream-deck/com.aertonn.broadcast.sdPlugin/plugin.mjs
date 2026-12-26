@@ -1,0 +1,139 @@
+import { createConnection } from "node:net";
+import { setTimeout as delay } from "node:timers/promises";
+
+const args = process.argv;
+function arg(name) {
+    return args[args.indexOf(name) + 1];
+}
+
+const streamDeck = new WebSocket("ws://127.0.0.1:" + arg("-port"));
+const buttons = new Map();
+const pipeName = "\\\\.\\pipe\\Aertonn.StreamDeck";
+let requests = Promise.resolve();
+let polling = false;
+
+function send(event, context, payload) {
+    if (streamDeck.readyState === WebSocket.OPEN)
+        streamDeck.send(JSON.stringify({ event, context, payload }));
+}
+
+function callPipe(request) {
+    return new Promise((resolve, reject) => {
+        const socket = createConnection(pipeName);
+        let connected = false;
+        let response = "";
+        socket.setEncoding("utf8");
+        socket.setTimeout(800, () => socket.destroy(new Error("Broadcast timed out")));
+        socket.once("connect", () => {
+            connected = true;
+            socket.write(JSON.stringify(request) + "\n");
+        });
+        socket.on("data", data => {
+            response += data;
+            if (response.length > 32768) {
+                socket.destroy(new Error("Response is too large"));
+                return;
+            }
+            const newline = response.indexOf("\n");
+            if (newline < 0) return;
+            try {
+                resolve(JSON.parse(response.slice(0, newline)));
+                socket.destroy();
+            } catch (error) {
+                socket.destroy(error);
+            }
+        });
+        socket.once("error", error => {
+            reject(!connected && ["EBUSY", "ENOENT"].includes(error.code) ? null : error);
+        });
+        socket.once("close", () => reject(new Error("Broadcast closed the connection")));
+    });
+}
+
+function callBroadcast(request) {
+    const next = requests.then(async () => {
+        try {
+            return await callPipe(request);
+        } catch (error) {
+            if (error !== null) throw error;
+            await delay(35);
+            return callPipe(request);
+        }
+    });
+    requests = next.catch(() => {});
+    return next;
+}
+
+function cartIndex(settings) {
+    const slot = Number(settings?.slot ?? 1);
+    return Number.isInteger(slot) && slot >= 1 && slot <= 64 ? slot - 1 : 0;
+}
+
+function label(button, status) {
+    const { command, settings } = button;
+    if (!status) return "OFFLINE";
+    if (!status.ok) return "LOCKED";
+    switch (command) {
+        case "cart": {
+            const index = cartIndex(settings);
+            const cart = status.carts?.[index];
+            return "CART " + (index + 1) + (cart?.playing ? "\nON" : cart?.loaded ? "" : "\nEMPTY");
+        }
+        case "mode": return status.mode.toUpperCase();
+        case "play": return status.state === "playing" ? "PLAY\nON" : "PLAY";
+        case "pause": return status.state === "paused" ? "PAUSED" : "PAUSE";
+        case "stop": return status.state === "stopped" ? "STOPPED" : "STOP";
+        default: return command.toUpperCase();
+    }
+}
+
+async function refresh() {
+    if (polling || buttons.size === 0) return;
+    polling = true;
+    try {
+        const status = await callBroadcast({ cmd: "state" }).catch(() => null);
+        for (const [context, button] of buttons) {
+            const title = label(button, status);
+            if (title === button.title) continue;
+            button.title = title;
+            send("setTitle", context, { title, target: 0 });
+        }
+    } finally {
+        polling = false;
+    }
+}
+
+streamDeck.addEventListener("open", () => {
+    streamDeck.send(JSON.stringify({ event: arg("-registerEvent"), uuid: arg("-pluginUUID") }));
+});
+
+streamDeck.addEventListener("message", async ({ data }) => {
+    const { event, action, context, payload } = JSON.parse(data);
+    switch (event) {
+        case "willAppear":
+            buttons.set(context, { command: action.split(".").at(-1), settings: payload.settings });
+            void refresh();
+            break;
+        case "willDisappear":
+            buttons.delete(context);
+            break;
+        case "didReceiveSettings":
+            if (buttons.has(context)) buttons.get(context).settings = payload.settings;
+            void refresh();
+            break;
+        case "keyDown": {
+            const cmd = action.split(".").at(-1);
+            const request = cmd === "cart" ? { cmd, index: cartIndex(payload.settings) } : { cmd };
+            try {
+                if (!(await callBroadcast(request)).ok) send("showAlert", context);
+            } catch {
+                send("showAlert", context);
+            }
+            void refresh();
+            break;
+        }
+    }
+});
+
+const poll = setInterval(refresh, 750);
+streamDeck.addEventListener("close", () => clearInterval(poll));

@@ -45,10 +45,13 @@
         </Border>
 
         <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto" Margin="0,16,0,0">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button x:Name="AutoButton" Content="Auto-detect" IsEnabled="False"
-                        ToolTip.Tip="Set Cue In and Cue Out at the first and last sound, and Mix where a fade-out has died down. Ramp markers and Outro are kept." />
-                <Button x:Name="ClearAllButton" Content="Clear all" />
+            <StackPanel Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="AutoButton" Content="Auto-detect" IsEnabled="False"
+                            ToolTip.Tip="Set Cue In and Cue Out at the first and last sound, and Mix where a fade-out has died down. Ramp markers and Outro are kept." />
+                    <Button x:Name="ClearAllButton" Content="Clear all" />
+                </StackPanel>
+                <CheckBox x:Name="WriteCueTagsBox" Content="Also write cue points to file tags" IsVisible="False" />
             </StackPanel>
             <TextBlock Grid.Column="1" x:Name="ErrorText" Foreground="{StaticResource OnAir}" FontSize="12" VerticalAlignment="Center"
                        HorizontalAlignment="Right" Margin="12,0" TextWrapping="Wrap" />

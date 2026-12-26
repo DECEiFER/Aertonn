@@ -157,6 +157,9 @@ public sealed class AppSettings
 
     /// <summary>Loudness levelling: every item played at the same perceived loudness.</summary>
     public LoudnessSettings Loudness { get; set; } = new();
+    public ProgramProcessingSettings ProgramProcessing { get; set; } = new();
+    public List<string> EnabledProgramPlugins { get; set; } = new();
+    public bool StreamDeckEnabled { get; set; }
 
     /// <summary>Dead air detection: what counts as silence and how long before AUTO skips.</summary>
     public SilenceSettings Silence { get; set; } = new();
@@ -274,6 +277,7 @@ public sealed class AppSettings
     }
 
     public static string DataFolder => AertonnData.Folder;
+    internal static string ProgramPluginFolder => Path.Combine(DataFolder, "plugins");
 
     static string FilePath => Path.Combine(DataFolder, "settings.json");
 
