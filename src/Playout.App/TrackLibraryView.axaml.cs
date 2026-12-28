@@ -247,8 +247,8 @@ public partial class TrackLibraryView : UserControl
         public TrackPage Search(LibraryDb db)
         {
             var page = db.Search(Text, Category, limit: null, folder: Folder);
-            if (Kind == null) return page;
-            var tracks = page.Tracks.Where(track => track.FileType == Kind).ToArray();
+            if (Kind is not { } kind) return page;
+            var tracks = page.Tracks.Where(track => track.FileType == kind).ToArray();
             return new TrackPage(tracks, tracks.Length);
         }
     }
