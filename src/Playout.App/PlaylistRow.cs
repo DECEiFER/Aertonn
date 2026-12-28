@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using Playout.App.Controls;
 using Playout.Engine;
 
 namespace Playout.App;
@@ -66,7 +68,7 @@ public sealed class PlaylistRow : INotifyPropertyChanged
     }
     public bool HasArtist => !string.IsNullOrWhiteSpace(Artist);
     IBrush? _onAirBackground;
-    public IBrush? OnAirBackground { get => _onAirBackground; internal set => Set(ref _onAirBackground, value); }
+    public IBrush? OnAirBackground { get => _activeRamp == 0 ? _onAirBackground : RampBackgrounds[_activeRamp - 1]; internal set => Set(ref _onAirBackground, value); }
     IBrush? _playlistBackground;
     public IBrush? PlaylistBackground { get => _playlistBackground; internal set => Set(ref _playlistBackground, value); }
     bool _artistFirst, _boldArtist, _boldTitle;
@@ -154,8 +156,37 @@ public sealed class PlaylistRow : INotifyPropertyChanged
     public bool IsStream => Track.Kind == TrackKind.Stream;
 
     double _progress;
+    int _activeRamp;
+    static readonly IBrush PlayingProgressBrush = new ImmutableSolidColorBrush(Color.Parse("#803A1E22"));
+    static readonly IBrush[] RampBackgrounds = RampBrushes(0.13);
+    static readonly IBrush[] RampFills = RampBrushes(0.21);
+    static IBrush[] RampBrushes(double opacity) => Enumerable.Range(1, 3)
+        .Select(number => (IBrush)new ImmutableSolidColorBrush(WaveformView.IntroBrush(number).Color, opacity)).ToArray();
+
     /// <summary>0..1 while on air, drives the row's background fill.</summary>
-    public double Progress { get => _progress; set => Set(ref _progress, value); }
+    public double Progress { get => _progress; private set => Set(ref _progress, value); }
+    public IBrush ProgressBrush => _activeRamp == 0 ? PlayingProgressBrush : RampFills[_activeRamp - 1];
+
+    internal void UpdateProgress(double position, double end, bool showRamps)
+    {
+        double start = Track.Start;
+        position = Math.Max(start, position);
+        int ramp = 0;
+        if (showRamps && Track.Cues is { } cues && cues.NextIntro(position, end) is { } upcoming)
+        {
+            // Each ramp fills the whole row from the preceding marker (or Cue In when it is the first).
+            if (upcoming.Number > 1 && cues.Intro is { } first && first <= position) start = Math.Max(start, first);
+            if (upcoming.Number > 2 && cues.Intro2 is { } second && second <= position) start = Math.Max(start, second);
+            (ramp, end) = upcoming;
+        }
+        if (_activeRamp != ramp)
+        {
+            _activeRamp = ramp;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(OnAirBackground)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ProgressBrush)));
+        }
+        Progress = end > start ? Math.Clamp((position - start) / (end - start), 0, 1) : 0;
+    }
 
     int _number;
     public int Number

@@ -157,6 +157,7 @@
  "Deck mode rotates playlist tracks through A, B and C using the same cue points and segues. Use Test to identify each desk fader. When you switch modes, the on-air track finishes on its current output. The stream carries all decks and the cartwall. Use an off-air output for Preview.": "Le mode Platines répartit les pistes de la liste de lecture entre A, B et C en conservant les mêmes points de repère et enchaînements. Utilisez Tester pour repérer chaque fader de la console. Lors d’un changement de mode, la piste à l’antenne se termine sur sa sortie actuelle. Le flux reprend toutes les platines et le cartouchier. Utilisez une sortie hors antenne pour la préécoute.",
  "Ask for categories and import options for new files dropped on the playlist": "Demander les catégories et les options d’importation pour les nouveaux fichiers déposés dans la liste de lecture",
  "Keep played items when clearing the playlist": "Conserver les éléments déjà lus en vidant la liste de lecture",
+ "Show ramp progress on the active playlist row": "Afficher la progression des rampes sur la ligne en cours de lecture",
  "DECK {0}": "PLATINE {0}",
  "PLAYING OUT": "FIN DE LECTURE",
  "QUEUED": "EN ATTENTE",

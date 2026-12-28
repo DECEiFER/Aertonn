@@ -53,6 +53,7 @@ public sealed class ScreenSettings
     public bool PlaylistBoldArtist { get; set; }
     public int PlaylistTitleFontSize { get; set; } = 14;
     public bool PlaylistBoldTitle { get; set; }
+    public bool PlaylistRampProgress { get; set; }
     public bool HidePlaylistStart { get; set; }
     public bool HidePlaylistEta { get; set; }
     public bool HidePlaylistLength { get; set; }

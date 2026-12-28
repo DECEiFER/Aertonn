@@ -1306,6 +1306,7 @@ public partial class SettingsWindow : PageWindow
         PlaylistArtistSizeBox.Value = Math.Clamp(screen.PlaylistArtistFontSize, 10, 22);
         PlaylistTitleBoldBox.IsChecked = screen.PlaylistBoldTitle;
         PlaylistTitleSizeBox.Value = Math.Clamp(screen.PlaylistTitleFontSize, 10, 22);
+        PlaylistRampProgressBox.IsChecked = screen.PlaylistRampProgress;
         PlaylistStartBox.IsChecked = !screen.HidePlaylistStart;
         PlaylistEtaBox.IsChecked = !screen.HidePlaylistEta;
         PlaylistLengthBox.IsChecked = !screen.HidePlaylistLength;
@@ -1348,6 +1349,7 @@ public partial class SettingsWindow : PageWindow
         PlaylistArtistFontSize = (int)(PlaylistArtistSizeBox.Value ?? 12),
         PlaylistBoldTitle = PlaylistTitleBoldBox.IsChecked == true,
         PlaylistTitleFontSize = (int)(PlaylistTitleSizeBox.Value ?? 14),
+        PlaylistRampProgress = PlaylistRampProgressBox.IsChecked == true,
         HidePlaylistStart = PlaylistStartBox.IsChecked != true,
         HidePlaylistEta = PlaylistEtaBox.IsChecked != true,
         HidePlaylistLength = PlaylistLengthBox.IsChecked != true,

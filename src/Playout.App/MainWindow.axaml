@@ -470,7 +470,7 @@
                                         <Border Grid.ColumnSpan="11" Classes="music-bg" Background="{Binding PlaylistBackground}" />
                                         <Border Grid.ColumnSpan="11" Classes="row-bg" Background="{Binding OnAirBackground}" IsVisible="{Binding IsPlaying}" />
                                         <c:ProgressFill Grid.ColumnSpan="11" Classes="row-progress" Value="{Binding Progress}"
-                                                        IsVisible="{Binding IsPlaying}" />
+                                                        Fill="{Binding ProgressBrush}" IsVisible="{Binding IsPlaying}" IsHitTestVisible="False" />
                                         <Border Grid.ColumnSpan="11" Classes="playlist-selection" IsHitTestVisible="False"
                                                 Margin="-8,-5" CornerRadius="4" BorderThickness="2" BorderBrush="{StaticResource Accent}"
                                                 Background="#334C8DFF" />

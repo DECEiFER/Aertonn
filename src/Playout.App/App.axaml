@@ -384,7 +384,6 @@
             <Setter Property="MinHeight" Value="40" />
         </Style>
         <Style Selector="c|ProgressFill.row-progress">
-            <Setter Property="Fill" Value="#803A1E22" />
             <Setter Property="Margin" Value="-8,-5" />
         </Style>
         <Style Selector="Grid.playing Border.row-marker">
@@ -574,8 +573,8 @@
             <Setter Property="Foreground" Value="White" />
         </Style>
         <!-- Played part of a playing cart: lightens whatever colour is under it -->
-        <Style Selector="Border.cart-progress">
-            <Setter Property="Background" Value="#38FFFFFF" />
+        <Style Selector="c|ProgressFill.cart-progress">
+            <Setter Property="Fill" Value="#38FFFFFF" />
         </Style>
         <!-- A file is being dragged over the cart -->
         <Style Selector="Button.cart.drop /template/ ContentPresenter">

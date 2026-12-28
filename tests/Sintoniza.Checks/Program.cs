@@ -507,6 +507,23 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     row.ApplyTextLayout(new ScreenSettings { PlaylistArtistFirst = true, PlaylistTitleFontSize = 21, PlaylistBoldTitle = true });
     Check(row.SecondaryFontSize == 21 && row.SecondaryFontWeight == Avalonia.Media.FontWeight.Bold,
         "title size and bold follow the title when artist is above it");
+
+    row.Track = row.Track with { Cues = new CuePoints(CueIn: 4, Intro: 14) { Intro2 = 22, Intro3 = 30 } };
+    var idle = row.ProgressBrush;
+    row.UpdateProgress(9, 80, showRamps: true);
+    var ramp1 = row.ProgressBrush;
+    bool firstRamp = row.Progress == 0.5 && !ReferenceEquals(idle, ramp1);
+    row.UpdateProgress(18, 80, showRamps: true);
+    var ramp2 = row.ProgressBrush;
+    bool secondRamp = row.Progress == 0.5 && !ReferenceEquals(ramp1, ramp2);
+    row.UpdateProgress(26, 80, showRamps: true);
+    bool thirdRamp = row.Progress == 0.5 && !ReferenceEquals(ramp2, row.ProgressBrush);
+    row.UpdateProgress(31, 80, showRamps: true);
+    Check(firstRamp && secondRamp && thirdRamp && row.Progress == 27.0 / 76 && ReferenceEquals(idle, row.ProgressBrush),
+        "playlist ramp fills use separate intervals from Cue In and restore ordinary progress after the last ramp");
+    row.UpdateProgress(9, 80, showRamps: false);
+    Check(row.Progress == 5.0 / 76 && ReferenceEquals(idle, row.ProgressBrush),
+        "turning off playlist ramps shows ordinary elapsed progress even within a ramp");
 }
 {
     var db = LibraryDb.Open(new LibrarySettings { File = Path.Combine(work, "file-drops.db") });
@@ -1940,6 +1957,38 @@ Console.WriteLine("The on-air program (a library of its own)");
         WaitUi(() => rows.ItemCount == 0, 5);
     }
     {
+        var list = win.FindControl<ListBox>("Playlist")!;
+        var onAir = win.FindControl<Button>("OnAirButton")!;
+        engine.AddFiles(Enumerable.Range(0, 24).Select(i => songs[i % songs.Length]));
+        engine.Play();
+        bool ready = WaitUi(() => list.Items.OfType<PlaylistRow>().Count(row => !row.IsPreview) == 24 &&
+            engine.State == PlayerState.Playing, 5);
+        if (ready && list.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault() is { } scroll &&
+            list.Items.OfType<PlaylistRow>().FirstOrDefault(row => !row.IsPlaying && !row.IsPreview) is { } queued)
+        {
+            var format = (DataFormat<Guid[]>)typeof(MainWindow).GetField("RowDragFormat",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
+            var transfer = DragHelper.Data(format, new[] { queued.Id }, queued.Title);
+            void Hover(double y) => list.RaiseEvent(new DragEventArgs(DragDrop.DragOverEvent, transfer, list,
+                new Point(list.Bounds.Width / 2, y), KeyModifiers.None));
+
+            onAir.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            double atTop = scroll.Offset.Y;
+            Hover(list.Bounds.Height / 2);
+            Check(!onAir.Classes.Contains("attention") && scroll.Offset.Y == atTop,
+                "dragging a playlist row within the view preserves On air snap");
+            Hover(list.Bounds.Height - 1);
+            Check(onAir.Classes.Contains("attention") && scroll.Offset.Y > atTop,
+                "dragging at the bottom releases the snap when it scrolls farther down the playlist");
+            Hover(list.Bounds.Height / 2);
+            Check(onAir.Classes.Contains("attention"), "a drag in an unsnapped view does not snap back to On air");
+        }
+        else Check(false, "playlist drag checks have a playing and scrollable queue");
+        engine.Stop();
+        engine.Clear();
+        WaitUi(() => list.ItemCount == 0, 5);
+    }
+    {
         var pro = new StationStore(LibraryDb.Open(settings.Library));
         var (station, version) = pro.Load();
         var cartTile = (Panel)win.FindControl<Avalonia.Controls.Primitives.UniformGrid>("Cartwall")!.Children[0];
@@ -1991,6 +2040,9 @@ Console.WriteLine("The on-air program (a library of its own)");
             .GetField("_playingCarts", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(win)!;
         bool started = playing.TryGetValue((wall.Name, 0, songs[1]), out int cart) && engine.CartProgress(cart) != null;
         Check(started && !cue.IsEnabled, "cart PFL is disabled while that cart is on air");
+        var fill = tile.GetLogicalDescendants().OfType<Playout.App.Controls.ProgressFill>().Single();
+        Check(WaitUi(() => engine.State == PlayerState.Stopped && fill.Value is > 0 and < 1, 2),
+            "cart-only playback advances the render-only fill while the playlist is stopped");
         var menu = new ContextMenu();
         typeof(MainWindow).GetMethod("FillCartMenu", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
             .Invoke(win, [menu, 0]);

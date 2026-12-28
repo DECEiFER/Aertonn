@@ -976,6 +976,7 @@
                             </WrapPanel>
                             <CheckBox x:Name="ImportPlaylistDropsBox" Margin="0,8,0,0" Content="Ask for categories and import options for new files dropped on the playlist" />
                             <CheckBox x:Name="KeepPlayedOnClearBox" Margin="0,8,0,0" Content="Keep played items when clearing the playlist" />
+                            <CheckBox x:Name="PlaylistRampProgressBox" Margin="0,8,0,0" Content="Show ramp progress on the active playlist row" />
                             <TextBlock Classes="label" Margin="0,12,0,0" Text="Playlist columns" />
                             <WrapPanel ItemSpacing="14" LineSpacing="6">
                                 <CheckBox x:Name="PlaylistStartBox" Content="Start" />

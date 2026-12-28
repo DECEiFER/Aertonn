@@ -321,12 +321,17 @@ public partial class MainWindow : Window, IShowsProblems
         DragHelper.Attach(Playlist,
             () => Playlist.SelectedItems?.OfType<PlaylistRow>().ToList() ?? new(),
             rows => DragHelper.Data(RowDragFormat, rows.Select(r => r.Id).ToArray(), string.Join("\n", rows.Select(r => r.Track.Display))),
-            DragDropEffects.Move, CanMovePlaylistRow);
+            DragDropEffects.Move, CanMovePlaylistRow, dragging =>
+            {
+                _reorderingPlaylist = dragging;
+                if (!dragging && _follow) ScrollToPlaying();
+            });
 
         Playlist.AddHandler(DragDrop.DragOverEvent, (_, e) =>
         {
             e.Handled = true;
-            e.DragEffects = e.DataTransfer.Contains(RowDragFormat) ? DragDropEffects.Move
+            bool moving = e.DataTransfer.Contains(RowDragFormat);
+            e.DragEffects = moving ? DragDropEffects.Move
                 : e.DataTransfer.Contains(AudioFiles.DragFormat) || e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy
                 : DragDropEffects.None;
             DropIndicator.IsVisible = false;
@@ -334,8 +339,7 @@ public partial class MainWindow : Window, IShowsProblems
             int rowIndex = DropIndex(e);
             if (EngineIndex(rowIndex) < FirstUpcomingIndex()) e.DragEffects = DragDropEffects.None;
             else ShowDropIndicator(rowIndex);
-            ScrollPlaylistDrop(e, rowIndex);
-            StopFollowing(surely: true); // the list stays still under what is being dropped
+            if (ScrollPlaylistDrop(e, rowIndex) || !moving) StopFollowing(surely: true);
         });
         Playlist.AddHandler(DragDrop.DragLeaveEvent, (_, _) => DropIndicator.IsVisible = false);
         Playlist.AddHandler(DragDrop.DropEvent, (_, e) =>
@@ -770,12 +774,6 @@ public partial class MainWindow : Window, IShowsProblems
         }
         // Each part on its own: one that fails (a file, a platform quirk) doesn't stop the rest of the deck.
         Part("rds", () => { if (LiveStudio) _rds?.Update(st.State == PlayerState.Stopped ? null : st.Current, ShowNow); });
-        Part("meters", () =>
-        {
-            var (left, right) = _engine.OutputLevels();
-            MeterL.Push(left);
-            MeterR.Push(right);
-        });
         Part("now playing", () =>
         {
             NowTitle.Text = st.Current?.Title ?? L.T("Nothing on air");
@@ -790,7 +788,7 @@ public partial class MainWindow : Window, IShowsProblems
             double end = st.EffectiveEnd;
             double elapsed = Math.Max(0, st.Position - start);
             if (st.Current is { } cur && _rowsById.TryGetValue(cur.Id, out var onAirRow))
-                onAirRow.Progress = end > start ? elapsed / (end - start) : 0;
+                onAirRow.UpdateProgress(st.Position, end, _settings.Screen.PlaylistRampProgress);
             Elapsed.Text = Format.Duration(elapsed);
             double remaining = Math.Max(0, end - st.Position);
             bool openEnded = st.Current?.IsOpenEnded == true;
@@ -816,9 +814,12 @@ public partial class MainWindow : Window, IShowsProblems
             {
                 // A new item went on air (Next button, double-click or auto-advance): flash Next.
                 if (st.Current != null && _lastOnAirId != null) FlashNext();
-            // The sound changed: the list follows the item on air again.
-            _follow = true;
-            ScrollToPlaying();
+                // The sound changed: follow the new item unless the operator is still dragging.
+                if (!_reorderingPlaylist)
+                {
+                    _follow = true;
+                    ScrollToPlaying();
+                }
                 if (st.Current != null) CountPlayed();
                 _lastOnAirId = st.Current?.Id;
             }
@@ -831,7 +832,7 @@ public partial class MainWindow : Window, IShowsProblems
                 _ => (L.T("STOPPED"), DeckLook.Stopped),
             };
         });
-        Part("carts", UpdateCarts);
+        RefreshCartDisplay();
         Part("watch", () => WatchDisplay(st));
         Part("break countdown", () => UpdateBreakCountdown(now));
         Part("stream", () => UpdateStreamStatus(st));
@@ -1346,6 +1347,7 @@ public partial class MainWindow : Window, IShowsProblems
     /// <summary>The list keeps the item on air at the top; scrolling by hand stops that until the item on air changes.</summary>
     bool _follow = true;
     bool _autoScrolling;
+    bool _reorderingPlaylist;
     ScrollViewer? _playlistScroll;
     DateTime? _lastPlaylistCompletion;
 
@@ -1387,7 +1389,7 @@ public partial class MainWindow : Window, IShowsProblems
         {
             // Only a move the operator made: not the rows being updated, nor our own scrolling (the list only lays out
             // the rows in view, so its height changes while scrolling: that alone says nothing).
-            if (!_autoScrolling && e.OffsetDelta.Y != 0 && e.ViewportDelta.Y == 0) StopFollowing();
+            if (!_autoScrolling && !_reorderingPlaylist && e.OffsetDelta.Y != 0 && e.ViewportDelta.Y == 0) StopFollowing();
         };
     }
 
@@ -1403,6 +1405,7 @@ public partial class MainWindow : Window, IShowsProblems
     void ScrollToPlaying()
     {
         OnAirButton.Classes.Set("attention", false);
+        if (_reorderingPlaylist) return;
         HookScroll();
         if (_playlistScroll is not { } scroll || _rows.FirstOrDefault(r => r.IsPlaying) is not { } row) return;
         int index = _rows.IndexOf(row);
@@ -1418,7 +1421,8 @@ public partial class MainWindow : Window, IShowsProblems
         // Then exactly to the top, once the rows there are laid out (a pixel or two at most).
         Dispatcher.UIThread.Post(() =>
         {
-            if (Playlist.ContainerFromIndex(index) is { } item && item.TranslatePoint(new Point(0, 0), scroll) is { } p)
+            if (_follow && !_reorderingPlaylist && Playlist.ContainerFromIndex(index) is { } item &&
+                item.TranslatePoint(new Point(0, 0), scroll) is { } p)
                 scroll.Offset = scroll.Offset.WithY(Math.Max(0, scroll.Offset.Y + p.Y));
             // Its own ScrollChanged comes during the layout after this: only then is a move the operator's again.
             Dispatcher.UIThread.Post(() => _autoScrolling = false, DispatcherPriority.Background);
@@ -1801,10 +1805,11 @@ public partial class MainWindow : Window, IShowsProblems
         DropIndicator.IsVisible = true;
     }
 
-    void ScrollPlaylistDrop(DragEventArgs e, int rowIndex)
+    bool ScrollPlaylistDrop(DragEventArgs e, int rowIndex)
     {
-        if (Playlist.FindDescendantOfType<ScrollViewer>() is not { } scroll) return;
+        if (_playlistScroll is not { } scroll) return false;
         double y = e.GetPosition(Playlist).Y;
+        double before = scroll.Offset.Y;
         if (y < 28)
         {
             var boundary = _snapshot?.CurrentId ?? _snapshot?.NextId;
@@ -1815,9 +1820,14 @@ public partial class MainWindow : Window, IShowsProblems
             double up = anchor?.TranslatePoint(default, scroll) is { } top
                 ? Math.Clamp(-top.Y, 0, 18)
                 : EngineIndex(rowIndex) >= FirstUpcomingIndex() ? 18 : 0;
-            scroll.Offset = scroll.Offset.WithY(Math.Max(0, scroll.Offset.Y - up));
+            if (up > 0) scroll.Offset = scroll.Offset.WithY(Math.Max(0, before - up));
         }
-        else if (y > Playlist.Bounds.Height - 28) scroll.Offset = scroll.Offset.WithY(scroll.Offset.Y + 18);
+        else if (y > Playlist.Bounds.Height - 28)
+        {
+            double down = Math.Min(18, scroll.Extent.Height - scroll.Viewport.Height - before);
+            if (down > 0) scroll.Offset = scroll.Offset.WithY(before + down);
+        }
+        return scroll.Offset.Y != before;
     }
 
     async Task AddFilesFromPicker()

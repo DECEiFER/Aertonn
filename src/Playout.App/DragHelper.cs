@@ -16,7 +16,7 @@ static class DragHelper
     /// (the selection is captured in the tunnel phase, before the control collapses it on press).
     /// </summary>
     public static void Attach<T>(Control source, Func<List<T>> selection, Func<List<T>, IDataTransfer> build,
-        DragDropEffects effects = DragDropEffects.Copy, Func<T, bool>? canDrag = null) where T : class
+        DragDropEffects effects = DragDropEffects.Copy, Func<T, bool>? canDrag = null, Action<bool>? dragging = null) where T : class
     {
         PointerPressedEventArgs? press = null;
         Point start = default;
@@ -48,7 +48,9 @@ static class DragHelper
             press = null;
 
             var items = before.Contains(item) ? before : [item];
-            await DragDrop.DoDragDropAsync(p, build(items), effects);
+            dragging?.Invoke(true);
+            try { await DragDrop.DoDragDropAsync(p, build(items), effects); }
+            finally { dragging?.Invoke(false); }
         }, RoutingStrategies.Tunnel);
     }
 

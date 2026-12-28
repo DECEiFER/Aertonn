@@ -30,6 +30,8 @@ public partial class MainWindow
     PreviewPlayer? _cartPreview;
     (string Page, int Index, string Path)? _cartPreviewKey;
     double? _cartPreviewEnd;
+    bool _cartFramePending;
+    long _cartDisplayAt;
 
     sealed record CartRun(string Path, DateTime Started, bool OnAir, double PausedSeconds = 0, DateTime? PausedAt = null);
 
@@ -50,8 +52,7 @@ public partial class MainWindow
         public required Button Cue;
         public required PathIcon Icon;
         public required Border Color;
-        /// <summary>Two star columns: played part (with the fill) and the rest.</summary>
-        public required Grid Progress;
+        public required ProgressFill Progress;
         public required CartWaveform Waveform;
         public string? Path;
         public Task<CartAudio?>? Audio;
@@ -99,10 +100,8 @@ public partial class MainWindow
             var color = new Border { CornerRadius = new CornerRadius(5), IsHitTestVisible = false };
 
             // Played part of the cart, filling the button from the left.
-            var fill = new Border { CornerRadius = new CornerRadius(5) };
-            fill.Classes.Add("cart-progress");
-            var progress = new Grid { ColumnDefinitions = new ColumnDefinitions("0*,1*"), IsHitTestVisible = false };
-            progress.Children.Add(fill);
+            var progress = new ProgressFill { CornerRadius = 5, IsHitTestVisible = false };
+            progress.Classes.Add("cart-progress");
 
             var waveform = new CartWaveform { IsHitTestVisible = false };
             waveform.ApplyAppearance(_settings.Screen);
@@ -548,6 +547,45 @@ public partial class MainWindow
         foreach (int handle in _cartsOnAir.Keys.ToList()) LogCart(handle);
     }
 
+    bool CartDisplayNeedsFrames => _engine is { State: not PlayerState.Playing } && IsVisible &&
+        WindowState != WindowState.Minimized &&
+        (_cartFadeUntil.Count > 0 || _cartsOnAir.Values.Any(cart => cart.PausedAt == null));
+
+    void RefreshCartDisplay()
+    {
+        bool animate = CartDisplayNeedsFrames;
+        // A stopped deck requests no waveform frames. Keep the cart and output meters moving on their own.
+        // The regular timer still samples if the window isn't getting animation frames.
+        if (!animate || Environment.TickCount64 - _cartDisplayAt >= 33) UpdateMetersAndCarts();
+        if (animate) QueueCartFrame();
+    }
+
+    void QueueCartFrame()
+    {
+        if (_cartFramePending) return;
+        _cartFramePending = true;
+        RequestAnimationFrame(_ =>
+        {
+            _cartFramePending = false;
+            if (!CartDisplayNeedsFrames) return;
+            if (Environment.TickCount64 - _cartDisplayAt >= 25) UpdateMetersAndCarts();
+            if (CartDisplayNeedsFrames) QueueCartFrame();
+        });
+    }
+
+    void UpdateMetersAndCarts()
+    {
+        _cartDisplayAt = Environment.TickCount64;
+        Part("meters", () =>
+        {
+            if (_engine is not { } engine) return;
+            var (left, right) = engine.OutputLevels();
+            MeterL.Push(left);
+            MeterR.Push(right);
+        });
+        Part("carts", UpdateCarts);
+    }
+
     void UpdateCarts()
     {
         long now = Environment.TickCount64;
@@ -595,9 +633,7 @@ public partial class MainWindow
                 !_cartFadeUntil.ContainsKey((_page.Name, i, source)) && slot.Audio is not { IsCompleted: false };
             slot.Cue.Classes.Set("active", _cartPreviewKey is { } key && key.Page == _page.Name && key.Index == i);
             slot.Time.Text = playing ? "-" + Format.Duration(Math.Ceiling(p.Left)) : CartTime(i);
-            double played = playing ? p.Played : 0;
-            slot.Progress.ColumnDefinitions[0].Width = new GridLength(played, GridUnitType.Star);
-            slot.Progress.ColumnDefinitions[1].Width = new GridLength(1 - played, GridUnitType.Star);
+            slot.Progress.Value = playing ? p.Played : 0;
         }
     }
 

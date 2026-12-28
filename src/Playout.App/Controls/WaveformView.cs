@@ -49,12 +49,12 @@ public sealed class WaveformView : Control
     static readonly IBrush MixLine = new ImmutableSolidColorBrush(Color.Parse("#F5A524"));
     static readonly IBrush Playhead = new ImmutableSolidColorBrush(Colors.White);
     static readonly IBrush IntroZone = new ImmutableSolidColorBrush(Color.Parse("#3ECF8E"), 0.14);
-    static readonly IBrush IntroLine = new ImmutableSolidColorBrush(Color.Parse("#3ECF8E"));
+    static readonly ImmutableSolidColorBrush IntroLine = new(Color.Parse("#3ECF8E"));
     static readonly IBrush Intro2Zone = new ImmutableSolidColorBrush(Color.Parse("#64C7F5"), 0.14);
-    static readonly IBrush Intro2Line = new ImmutableSolidColorBrush(Color.Parse("#64C7F5"));
+    static readonly ImmutableSolidColorBrush Intro2Line = new(Color.Parse("#64C7F5"));
     static readonly IBrush Intro3Zone = new ImmutableSolidColorBrush(Color.Parse("#E8DA75"), 0.14);
-    static readonly IBrush Intro3Line = new ImmutableSolidColorBrush(Color.Parse("#E8DA75"));
-    internal static IBrush IntroBrush(int number) => number switch { 2 => Intro2Line, 3 => Intro3Line, _ => IntroLine };
+    static readonly ImmutableSolidColorBrush Intro3Line = new(Color.Parse("#E8DA75"));
+    internal static ISolidColorBrush IntroBrush(int number) => number switch { 2 => Intro2Line, 3 => Intro3Line, _ => IntroLine };
     internal static string IntroLabel(int number) => number switch { 2 => L.T("Ramp 2"), 3 => L.T("Ramp 3"), _ => L.T("Ramp 1") };
     static readonly IBrush OutroLine = new ImmutableSolidColorBrush(Color.Parse("#B392F0"));
     static readonly IBrush CueLine = new ImmutableSolidColorBrush(Color.Parse("#E7E9EE"));
