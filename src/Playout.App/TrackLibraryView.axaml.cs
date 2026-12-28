@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Playout.Engine;
@@ -23,6 +24,7 @@ public partial class TrackLibraryView : UserControl
     LibraryService? _service;
     IReadOnlyList<LibraryCategory> _categories = [];
     readonly DispatcherTimer _searchDelay;
+    string? _folder;
     int _queryVersion;
     sealed record LibraryColumns(bool Year = true, bool Category = true, bool Length = true, bool Bitrate = true,
         bool ArtistFirst = false, bool BoldArtist = false, bool BoldTitle = true, double ArtistShare = 0.5);
@@ -39,6 +41,7 @@ public partial class TrackLibraryView : UserControl
     /// <summary>Pre-listen to a song (offered in the menu only where something listens, e.g. the playlist manager).</summary>
     public event Action<string>? ListenRequested;
     internal event Action? SongSelectionChanged;
+    internal event Action? FiltersChanged;
 
     public TrackLibraryView()
     {
@@ -57,8 +60,16 @@ public partial class TrackLibraryView : UserControl
             _searchDelay!.Stop();
             Query();
         });
-        SearchBox.TextChanged += (_, _) => { _searchDelay.Stop(); _searchDelay.Start(); };
+        SearchBox.TextChanged += (_, _) =>
+        {
+            FiltersChanged?.Invoke();
+            _searchDelay.Stop();
+            _searchDelay.Start();
+        };
         CategoryBox.SelectionChanged += Query;
+        TrackTypeFilter.SelectionChanged += (_, _) => Query();
+        FolderFilterButton.Click += async (_, _) => await PickFolder();
+        ClearFolderFilterButton.Click += (_, _) => FilterFolder(null);
         EditCategoriesButton.Click += async (_, _) => await EditCategories();
         RefreshButton.Click += (_, _) => _service?.NotifyChanged(); // everything showing the library reads it again
         RetryLibraryButton.Click += async (_, _) =>
@@ -198,6 +209,50 @@ public partial class TrackLibraryView : UserControl
         Reload();
     }
 
+    internal void EnableFilters(bool folders = false)
+    {
+        var types = new List<TypeFilterItem> { new(L.T("All track types"), null) };
+        types.AddRange(Enum.GetValues<TrackKind>().Where(TrackClassifier.IsFileType)
+            .OrderBy(kind => kind == TrackKind.Music ? "" : LibraryRow.TypeName(kind))
+            .Select(kind => new TypeFilterItem(LibraryRow.TypeName(kind), kind)));
+        TrackTypeFilter.ItemsSource = types;
+        TrackTypeFilter.SelectedIndex = 0;
+        FolderFilterButton.IsVisible = folders;
+        LibraryFilters.IsVisible = true;
+    }
+
+    async Task PickFolder()
+    {
+        if (TopLevel.GetTopLevel(this) is not { } top) return;
+        var picked = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = L.T("Choose music folder") });
+        if (picked.FirstOrDefault()?.TryGetLocalPath() is { } path) FilterFolder(path);
+    }
+
+    void FilterFolder(string? path)
+    {
+        _folder = path;
+        FolderFilterText.Text = path;
+        ToolTip.SetTip(FolderFilterText, path);
+        ClearFolderFilterButton.IsVisible = path != null;
+        Query();
+    }
+
+    internal Filter CurrentFilter => new(SearchBox.Text, (CategoryBox.SelectedItem as FilterItem)?.Filter ?? CategoryFilter.All,
+        (TrackTypeFilter.SelectedItem as TypeFilterItem)?.Kind, _folder);
+
+    internal readonly record struct Filter(string? Text, CategoryFilter Category, TrackKind? Kind, string? Folder)
+    {
+        public bool Active => !string.IsNullOrWhiteSpace(Text) || Category != CategoryFilter.All || Kind != null || Folder != null;
+
+        public TrackPage Search(LibraryDb db)
+        {
+            var page = db.Search(Text, Category, limit: null, folder: Folder);
+            if (Kind == null) return page;
+            var tracks = page.Tracks.Where(track => track.FileType == Kind).ToArray();
+            return new TrackPage(tracks, tracks.Length);
+        }
+    }
+
     /// <summary>Puts the cursor in the search box, all text selected (Ctrl/Cmd+F).</summary>
     public void FocusSearch()
     {
@@ -253,14 +308,14 @@ public partial class TrackLibraryView : UserControl
 
     void Query()
     {
+        FiltersChanged?.Invoke();
         if (_service?.Db is not { } db) return;
-        var filter = (CategoryBox.SelectedItem as FilterItem)?.Filter ?? CategoryFilter.All;
-        string text = SearchBox.Text ?? "";
+        var filter = CurrentFilter;
         int version = ++_queryVersion;
         var all = _categories;
-        Task.Run(() => db.Search(text, filter, null)).ContinueWith(t => Dispatcher.UIThread.Post(() =>
+        Task.Run(() => filter.Search(db)).ContinueWith(t => Dispatcher.UIThread.Post(() =>
         {
-            if (version != _queryVersion) return; // typed on meanwhile
+            if (version != _queryVersion || !ReferenceEquals(_service?.Db, db)) return;
             if (!t.IsCompletedSuccessfully)
             {
                 ShowEmpty(L.F("Library unavailable: {0}", t.Exception?.InnerException?.Message));
@@ -294,7 +349,7 @@ public partial class TrackLibraryView : UserControl
             }
             CountText.Text = L.F("{0:N0}", page.Total);
             if (page.Total == 0)
-                ShowEmpty(string.IsNullOrWhiteSpace(text) && filter == CategoryFilter.All
+                ShowEmpty(!filter.Active
                     ? L.T("The library is empty.\nAdd your music folders in Settings → Library and click Scan now.")
                     : L.T("Nothing found."));
             else EmptyText.IsVisible = false;
@@ -548,6 +603,11 @@ public partial class TrackLibraryView : UserControl
     }
 
     sealed record FilterItem(string Name, CategoryFilter Filter)
+    {
+        public override string ToString() => Name;
+    }
+
+    sealed record TypeFilterItem(string Name, TrackKind? Kind)
     {
         public override string ToString() => Name;
     }

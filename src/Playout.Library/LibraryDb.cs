@@ -85,6 +85,9 @@ public readonly record struct CategoryFilter(long? Id = null, bool Uncategorised
 /// <summary>A page of search results: the first <see cref="Tracks"/>, out of <see cref="Total"/> matching.</summary>
 public sealed record TrackPage(IReadOnlyList<LibraryTrack> Tracks, int Total);
 
+[Flags]
+public enum AutoCueMarkers { None = 0, CueIn = 1, Mix = 2, CueOut = 4, Ramp1 = 8 }
+
 /// <summary>A song fill music may pick: <see cref="LastPlayed"/> is UTC, null if it never went on air.</summary>
 /// <param name="Duration">Seconds; with the cue points (null: not set) it tells how long it plays.</param>
 /// <param name="Tempo">1 slow … 5 fast; <paramref name="Energy"/> 1 calm … 5 lively (null: not set).</param>
@@ -333,7 +336,7 @@ public sealed partial class LibraryDb
     /// accents ignored), sorted by artist and title; at most <paramref name="limit"/> (null: all of them), plus how many
     /// match in all.
     /// </summary>
-    public TrackPage Search(string? text, CategoryFilter filter, int? limit = 1000)
+    public TrackPage Search(string? text, CategoryFilter filter, int? limit = 1000, string? folder = null)
     {
         var where = new List<string>();
         var args = new DynamicParameters();
@@ -351,6 +354,7 @@ public sealed partial class LibraryDb
             if (filter.Uncategorised) where.Add($"category_id IS NULL AND {NotAlsoIn}");
             else if (filter.Id is { } id) { where.Add(InCategories); args.Add("categories", CategoryTree.WithDescendants(Categories(), [id])); }
         }
+        if (folder != null) where.Add(Under(folder, "folder", args));
         string condition = where.Count > 0 ? "WHERE " + string.Join(" AND ", where) : "";
         if (limit is { } most) args.Add("limit", most);
 
@@ -965,6 +969,55 @@ public sealed partial class LibraryDb
 
     public bool TrySetMissingCues(string path, CuePoints cues) => SetCues(path, cues, null, null, missingOnly: true);
 
+    const string NoCueMarkers = "cue_in IS NULL AND intro IS NULL AND intro_2 IS NULL AND intro_3 IS NULL AND outro IS NULL AND mix IS NULL AND cue_out IS NULL";
+    const string StaleAutoCues = "cues_auto = 1 AND file_size > 0 AND cues_auto_size IS NOT NULL AND cues_auto_size <> file_size";
+
+    /// <summary>Finds which paths in the batch can gain cues, without reading any audio or querying each file separately.</summary>
+    public IReadOnlyList<string> AutoCueCandidates(IReadOnlyList<string> paths, AutoCueMarkers missing)
+    {
+        if (paths.Count == 0) return [];
+        string condition;
+        if (missing == AutoCueMarkers.None)
+            condition = $"(({NoCueMarkers}) OR ({StaleAutoCues}))";
+        else
+        {
+            var columns = new List<string>();
+            if (missing.HasFlag(AutoCueMarkers.CueIn)) columns.Add("cue_in IS NULL");
+            if (missing.HasFlag(AutoCueMarkers.Mix)) columns.Add("mix IS NULL");
+            if (missing.HasFlag(AutoCueMarkers.CueOut)) columns.Add("cue_out IS NULL");
+            if (missing.HasFlag(AutoCueMarkers.Ramp1)) columns.Add("intro IS NULL");
+            condition = $"({string.Join(" OR ", columns)}) AND NOT ({StaleAutoCues})";
+        }
+
+        // A small selection can use the path index. A large batch needs a single query without a list of SQL parameters.
+        bool small = paths.Count <= 400;
+        if (small) condition += " AND path IN @paths";
+        using var c = Connect();
+        var candidates = c.Query<string>($"SELECT path FROM tracks WHERE missing = 0 AND {condition}",
+            small ? new { paths } : null).ToHashSet(StringComparer.Ordinal);
+        return paths.Where(candidates.Contains).ToArray();
+    }
+
+    /// <summary>Fills only the requested blank markers. A cue saved by another studio during analysis wins.</summary>
+    public bool TryFillCueMarkers(string path, CuePoints detected, AutoCueMarkers markers)
+    {
+        var cueIn = markers.HasFlag(AutoCueMarkers.CueIn) ? detected.CueIn : null;
+        var mix = markers.HasFlag(AutoCueMarkers.Mix) ? detected.Mix : null;
+        var cueOut = markers.HasFlag(AutoCueMarkers.CueOut) ? detected.CueOut : null;
+        var intro = markers.HasFlag(AutoCueMarkers.Ramp1) ? detected.Intro : null;
+        if (cueIn == null && mix == null && cueOut == null && intro == null) return false;
+        using var c = Connect();
+        if (TrackIdByPath(c, path) is not { } id) return false;
+        return c.Execute($"""
+            UPDATE tracks SET cue_in = COALESCE(cue_in, @cueIn), mix = COALESCE(mix, @mix),
+                cue_out = COALESCE(cue_out, @cueOut), intro = COALESCE(intro, @intro),
+                cues_updated_at = {NowSql}
+            WHERE id = @id AND missing = 0 AND NOT ({StaleAutoCues})
+                AND ((cue_in IS NULL AND @cueIn IS NOT NULL) OR (mix IS NULL AND @mix IS NOT NULL)
+                    OR (cue_out IS NULL AND @cueOut IS NOT NULL) OR (intro IS NULL AND @intro IS NOT NULL))
+            """, new { id, cueIn, mix, cueOut, intro }) > 0;
+    }
+
     /// <summary>Update the selected Auto-Cue markers if they still match the values read before analysis.</summary>
     public bool SetCueGroups(string path, CuePoints cues, bool ordinary, bool intro, CuePoints? expected = null) =>
         (ordinary || intro) && SetCues(path, cues with { Auto = false, FileSize = null }, null, null,
@@ -981,7 +1034,6 @@ public sealed partial class LibraryDb
     {
         using var c = Connect();
         if (TrackIdByPath(c, path) is not { } id) return false;
-        const string noMarkers = "cue_in IS NULL AND intro IS NULL AND intro_2 IS NULL AND intro_3 IS NULL AND outro IS NULL AND mix IS NULL AND cue_out IS NULL";
         const string sameMarkers = """
 
               AND (@ordinary = 0 OR ((cue_in = @previousIn OR (cue_in IS NULL AND @previousIn IS NULL))
@@ -1001,8 +1053,8 @@ public sealed partial class LibraryDb
                 cues_updated_at = {NowSql}
             WHERE id = @id
             """ + (missingOnly
-                ? $" AND (({noMarkers}) OR (cues_auto = 1 AND file_size > 0 AND cues_auto_size <> file_size))"
-                : cues.Auto ? $" AND (cues_auto = 1 OR ({noMarkers}))" : "")
+                ? $" AND (({NoCueMarkers}) OR ({StaleAutoCues}))"
+                : cues.Auto ? $" AND (cues_auto = 1 OR ({NoCueMarkers}))" : "")
                 + (expected != null ? sameMarkers : "")
                 + (fileModified != null ? $" AND {PathIs("path")} AND file_size = @fileSize AND file_modified = @fileModified" : ""),
             new { id, path, fileSize, fileModified, cues.CueIn, cues.Intro, cues.Intro2, cues.Intro3, cues.Outro, cues.Mix, cues.CueOut,

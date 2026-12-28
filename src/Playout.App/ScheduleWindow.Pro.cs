@@ -91,10 +91,13 @@ public partial class ScheduleWindow
         NavSongs.IsVisible = ToolSongs.IsVisible = MenuSongs.IsVisible = _library != null;
         if (_library != null)
         {
+            SongsView.EnableFilters(folders: true);
             SongsView.Attach(_library);
             SongsView.EditTagsRequested += paths => EditSongTags(paths).Report();
             SongsView.AutoCueRequested += paths => AutoCueSongs(paths).Report();
             AutoCueLibraryButton.Click += (_, _) => AutoCueLibrary().Report();
+            AutoCueResultsButton.Click += (_, _) => AutoCueResults().Report();
+            SongsView.FiltersChanged += () => AutoCueResultsButton.IsEnabled = SongsView.CurrentFilter.Active;
             SongsView.EditCuesRequested += path => EditSongCues(path).Report();
             // Listening: on this computer's Preview output (Settings → Audio), never on air.
             SongsListening.Settings = _settings;
@@ -534,7 +537,7 @@ public partial class ScheduleWindow
             group.IsVisible = NavPanel.Children.Skip(i + 1).TakeWhile(c => c is Button).Any(c => c.IsVisible);
         }
         SaveButton.IsVisible = MenuSave.IsVisible = May(Permission.Programming) || May(Permission.Traffic);
-        AutoCueLibraryButton.IsVisible = _library != null && May(Permission.Library);
+        AutoCueLibraryButton.IsVisible = AutoCueResultsButton.IsVisible = _library != null && May(Permission.Library);
         if (!May(Permission.Library)) _autoCueWindow?.Close();
         if (_daily != null)
         {
@@ -660,6 +663,12 @@ public partial class ScheduleWindow
     Task AutoCueLibrary() => OpenAutoCue(db => db.Search(null, CategoryFilter.All, limit: null).Tracks
         .Where(track => !track.Missing).Select(track => track.Path).ToArray());
 
+    Task AutoCueResults()
+    {
+        var filter = SongsView.CurrentFilter;
+        return OpenAutoCue(db => filter.Search(db).Tracks.Where(track => !track.Missing).Select(track => track.Path).ToArray());
+    }
+
     Task AutoCueSongs(IReadOnlyList<string> paths) => OpenAutoCue(_ => paths);
 
     async Task OpenAutoCue(Func<LibraryDb, IReadOnlyList<string>> selectPaths)
@@ -678,11 +687,11 @@ public partial class ScheduleWindow
         try
         {
             var (paths, thresholds) = await Task.Run(() => (selectPaths(db), db.GetCueThresholds()));
-            if (!IsVisible || !Workstation.IsEnabled || !May(Permission.Library) || !ReferenceEquals(_library.Db, db) || paths.Count == 0) return;
-            Task<bool> Save(string file, CuePoints cues, bool ordinary, bool intro, CuePoints? expected = null) => Task.Run(() =>
+            if (!IsVisible || !Workstation.IsEnabled || !May(Permission.Library) || !ReferenceEquals(_library.Db, db)) return;
+            if (paths.Count == 0) { SavedText.Text = L.T("Nothing found."); return; }
+            Task<bool> Save(string file, Func<bool> save) => Task.Run(() =>
             {
-                bool saved = ordinary || intro ? db.SetCueGroups(file, cues, ordinary, intro, expected) : db.TrySetMissingCues(file, cues);
-                if (!saved) return false;
+                if (!save()) return false;
                 var track = db.GetByPath(file);
                 double length = track?.Duration is > 0 and var d ? d : AudioProbe.Duration(file) ?? 0;
                 if (length > 0) new PlanStore(db).UpdateSeconds(file, DailyPlaylistsView.Plays(db.GetCues(file), length,
@@ -690,10 +699,13 @@ public partial class ScheduleWindow
                 return true;
             });
             var window = new AutoCueWindow(paths, path => db.GetCues(path, includeAuto: true),
-                (file, edited) => Save(file, edited, ordinary: true, intro: true),
-                (file, edited) => Save(file, edited, ordinary: false, intro: false),
-                thresholds: thresholds, saveCueGroups: Save,
-                getKind: file => db.GetByPath(file)?.FileType ?? TrackClassifier.Classify(file));
+                (file, edited) => Save(file, () => db.SetCueGroups(file, edited, ordinary: true, intro: true)),
+                (file, edited) => Save(file, () => db.TrySetMissingCues(file, edited)),
+                thresholds: thresholds,
+                saveCueGroups: (file, edited, ordinary, intro, before) => Save(file, () => db.SetCueGroups(file, edited, ordinary, intro, before)),
+                getKind: file => db.GetByPath(file)?.FileType ?? TrackClassifier.Classify(file),
+                selectCandidates: missing => db.AutoCueCandidates(paths, missing),
+                fillMissing: (file, detected, missing) => Save(file, () => db.TryFillCueMarkers(file, detected, missing)));
             window.BatchFinished += () =>
             {
                 if (window.Saved == 0 || !IsVisible || !ReferenceEquals(db, _library.Db)) return;

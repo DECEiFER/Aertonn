@@ -1,4 +1,9 @@
 {
+ "Auto cue filtered results…": "Analyser les repères des résultats filtrés…",
+ "Clear folder": "Effacer le filtre de dossier",
+ "Fill missing cue points": "Compléter les points de repère manquants",
+ "Track type": "Type de piste",
+ "All track types": "Tous les types de piste",
  "Track type for new files": "Type de piste des nouveaux fichiers",
  "Send now playing metadata": "Envoyer les métadonnées de lecture",
  "Choose which track types send metadata": "Choisir les types de piste qui envoient des métadonnées",

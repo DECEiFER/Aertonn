@@ -607,6 +607,33 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
         db.SetCueGroups(cuePath, new CuePoints(Intro: 5), ordinary: false, intro: true, expected: beforeBatch) &&
         db.GetCues(cuePath) is { CueIn: 2, Mix: 22, CueOut: 25, Intro: 5, Intro2: 10, Intro3: 13, Outro: 18 },
         "a running batch keeps newer manual edits and can still update an untouched marker group");
+    string noMix = SharedPaths.ToLibrary(pending);
+    string noCues = SharedPaths.ToLibrary(moved);
+    var beforeFill = new CuePoints(CueIn: 0.4, Intro: 5, Outro: 18, CueOut: 23) { Intro2 = 9, Intro3 = 13 };
+    db.SetCues(noMix, beforeFill);
+    string[] scope = [cuePath, noMix, noCues];
+    Check(db.AutoCueCandidates(scope, AutoCueMarkers.None).SequenceEqual([noCues]) &&
+        db.AutoCueCandidates(scope, AutoCueMarkers.Mix).SequenceEqual([noMix, noCues]) &&
+        db.AutoCueCandidates(scope, AutoCueMarkers.CueIn | AutoCueMarkers.Mix).SequenceEqual([noMix, noCues]),
+        "batch selects only tracks with the requested blank markers in its database scope");
+    var detected = new CuePoints(CueIn: 1, Intro: 6, Mix: 20, CueOut: 24);
+    Check(db.TryFillCueMarkers(noMix, detected, AutoCueMarkers.Mix) &&
+        db.GetCues(noMix) == beforeFill with { Mix = 20 } &&
+        !db.TryFillCueMarkers(noMix, detected with { Mix = 21 }, AutoCueMarkers.Mix),
+        "filling missing Mix preserves all other cues and cannot overwrite a marker saved before the update");
+    Check(db.TryFillCueMarkers(noCues, detected, AutoCueMarkers.CueIn | AutoCueMarkers.CueOut) &&
+        db.GetCues(noCues) is { CueIn: 1, CueOut: 24, Mix: null, Intro: null },
+        "a batch can fill two selected cues and leave the other fields blank");
+    var subfolder = Path.GetDirectoryName(moved)!;
+    long folderCategory = db.AddCategory("Filtered cues", "jingle", null);
+    var inFolder = db.GetByPath(noCues)!;
+    var outsideFolder = db.GetByPath(noMix)!;
+    db.SetTrackType([inFolder.Id, outsideFolder.Id], TrackKind.Jingle);
+    db.SetAlsoIn([inFolder.Id, outsideFolder.Id], folderCategory, true);
+    var filter = new TrackLibraryView.Filter(null, new CategoryFilter(folderCategory), TrackKind.Jingle, subfolder);
+    Check(filter.Search(db).Tracks.Select(track => track.Path).SequenceEqual([noCues]) &&
+        (filter with { Kind = TrackKind.Music }).Search(db).Total == 0,
+        "the library's category, effective track type and folder combine in one results scope");
     var now = DateTime.UtcNow;
     db.RecordPlay(path, "Artist", "Uncounted playback", now, "playlist", countsForRotation: false);
     Check(db.LastPlayFile()?.Path == path && db.PlaysSince(now.AddMinutes(-1)).Count == 1 &&
@@ -2856,6 +2883,15 @@ Console.WriteLine("Aertonn Production");
     Check(batch is { IsVisible: true } && win.IsEnabled, "Production opens selected-song Auto-Cue in its own modeless window");
     if (batch != null)
     {
+        var choices = batch.GetLogicalDescendants().OfType<CheckBox>().ToList();
+        var group = choices.Single(box => Equals(box.Content, "Overwrite Cue In, Mix and Cue Out"));
+        var mixOnly = choices.Single(box => Equals(box.Content, "Mix"));
+        group.IsChecked = true;
+        bool individualDisabled = !mixOnly.IsEnabled;
+        group.IsChecked = false;
+        mixOnly.IsChecked = true;
+        Check(individualDisabled && !group.IsEnabled, "the individual markers and group overwrite are mutually exclusive");
+        mixOnly.IsChecked = false;
         batch.GetLogicalDescendants().OfType<Button>().Single(b => b.IsDefault)
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         win.FindControl<Button>("AutoCueLibraryButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

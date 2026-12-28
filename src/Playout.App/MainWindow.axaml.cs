@@ -100,6 +100,7 @@ public partial class MainWindow : Window, IShowsProblems
             LastLog.Text = message;
         };
         _library.Changed += () => ScanButton.Content = _library.IsScanning ? L.T("Stop") : L.T("Scan");
+        Tracks.EnableFilters();
         Tracks.Attach(_library);
         Tracks.CategoryFolders = () => CategoryFolders();
         Tracks.CanEditCategories = false; // Aertonn Production edits them

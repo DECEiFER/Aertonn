@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Playout.Engine;
+using Playout.Library;
 
 namespace Playout.App;
 
@@ -17,9 +18,12 @@ public sealed class AutoCueWindow : Window
     readonly Func<string, CuePoints, Task> _saveCues;
     readonly Func<string, CuePoints, Task<bool>>? _saveMissingCues;
     readonly Func<string, CuePoints, bool, bool, CuePoints, Task<bool>>? _saveCueGroups;
+    readonly Func<AutoCueMarkers, IReadOnlyList<string>>? _selectCandidates;
+    readonly Func<string, CuePoints, AutoCueMarkers, Task<bool>>? _fillMissing;
     readonly Func<string, TrackKind>? _getKind;
     readonly CueThresholds? _thresholds;
     readonly CheckBox _replaceOrdinary, _replaceIntro;
+    readonly (AutoCueMarkers Marker, CheckBox Box)[] _individual;
     readonly ProgressBar _progress;
     readonly TextBlock _status;
     readonly Button _start, _close;
@@ -45,13 +49,17 @@ public sealed class AutoCueWindow : Window
     /// <param name="saveCues">Saves a file's cue points as set by hand (from any thread).</param>
     public AutoCueWindow(IReadOnlyList<string> paths, Func<string, CuePoints> getCues, Func<string, CuePoints, Task> saveCues,
         Func<string, CuePoints, Task<bool>>? saveMissingCues = null, CueThresholds? thresholds = null,
-        Func<string, CuePoints, bool, bool, CuePoints, Task<bool>>? saveCueGroups = null, Func<string, TrackKind>? getKind = null)
+        Func<string, CuePoints, bool, bool, CuePoints, Task<bool>>? saveCueGroups = null, Func<string, TrackKind>? getKind = null,
+        Func<AutoCueMarkers, IReadOnlyList<string>>? selectCandidates = null,
+        Func<string, CuePoints, AutoCueMarkers, Task<bool>>? fillMissing = null)
     {
         _paths = paths;
         _getCues = getCues;
         _saveCues = saveCues;
         _saveMissingCues = saveMissingCues;
         _saveCueGroups = saveCueGroups;
+        _selectCandidates = selectCandidates;
+        _fillMissing = fillMissing;
         _getKind = getKind;
         _thresholds = thresholds;
         Title = paths.Count == 1 ? L.T("Auto cue points") : L.F("Auto cue points — {0} songs", paths.Count);
@@ -66,6 +74,21 @@ public sealed class AutoCueWindow : Window
             Content = L.T("Overwrite Ramp 1"),
             IsVisible = _thresholds?.DetectIntro != false,
         };
+        _individual = fillMissing == null ? [] :
+        [
+            (AutoCueMarkers.CueIn, new CheckBox { Content = L.T("Cue In") }),
+            (AutoCueMarkers.Mix, new CheckBox { Content = L.T("Mix") }),
+            (AutoCueMarkers.CueOut, new CheckBox { Content = L.T("Cue Out") }),
+            (AutoCueMarkers.Ramp1, new CheckBox { Content = L.T("Ramp 1"), IsVisible = _replaceIntro.IsVisible }),
+        ];
+        var choices = new WrapPanel { ItemSpacing = 12 };
+        foreach (var (_, box) in _individual)
+        {
+            choices.Children.Add(box);
+            box.IsCheckedChanged += (_, _) => UpdateOptions();
+        }
+        _replaceOrdinary.IsCheckedChanged += (_, _) => UpdateOptions();
+        _replaceIntro.IsCheckedChanged += (_, _) => UpdateOptions();
         _progress = new ProgressBar { Minimum = 0, Maximum = paths.Count, Height = 6, IsVisible = false };
         _status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12 };
         _start = new Button { Content = L.T("Make cue points"), IsDefault = true, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
@@ -105,6 +128,12 @@ public sealed class AutoCueWindow : Window
                         TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Muted(),
                     },
                     new StackPanel { Children = { _replaceOrdinary, _replaceIntro } },
+                    new StackPanel
+                    {
+                        IsVisible = _individual.Length > 0,
+                        Spacing = 4,
+                        Children = { new TextBlock { Text = L.T("Fill missing cue points") }, choices },
+                    },
                     _progress,
                     _status,
                     new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { _close, _start } },
@@ -115,19 +144,45 @@ public sealed class AutoCueWindow : Window
 
     static IBrush? Muted() => Application.Current?.TryGetResource("TextMuted", null, out var brush) == true ? brush as IBrush : null;
 
+    AutoCueMarkers MissingMarkers() => _individual.Where(option => option.Box.IsChecked == true)
+        .Aggregate(AutoCueMarkers.None, (markers, option) => markers | option.Marker);
+
+    void UpdateOptions()
+    {
+        bool overwrite = _replaceOrdinary.IsChecked == true || _replaceIntro.IsChecked == true;
+        foreach (var (_, box) in _individual) box.IsEnabled = !_running && !overwrite;
+        _replaceOrdinary.IsEnabled = _replaceIntro.IsEnabled = !_running && MissingMarkers() == AutoCueMarkers.None;
+    }
+
     async Task Run()
     {
         _running = true;
         _stop = false;
-        _start.IsEnabled = _replaceOrdinary.IsEnabled = _replaceIntro.IsEnabled = false;
+        _start.IsEnabled = false;
+        UpdateOptions();
         _close.Content = L.T("Stop");
         _progress.IsVisible = true;
         _next = _done = _kept = _nothing = Saved = 0;
         _failed.Clear();
         _progress.Value = 0;
-        // Waveform reads can overlap. Vocal model inference is shared across the workers.
-        int workers = Math.Clamp(Environment.ProcessorCount / 4, 1, 3);
-        await Task.WhenAll(Enumerable.Range(0, workers).Select(_ => Worker()));
+        bool replaceOrdinary = _replaceOrdinary.IsChecked == true;
+        bool replaceIntro = _replaceIntro.IsVisible && _replaceIntro.IsChecked == true;
+        var missing = MissingMarkers();
+        IReadOnlyList<string> paths = _paths;
+        string? error = null;
+        if (!replaceOrdinary && !replaceIntro && _selectCandidates is { } candidates)
+        {
+            try { paths = await Task.Run(() => candidates(missing)); }
+            catch (Exception ex) { error = L.F("Library unavailable: {0}", ex.Message); }
+        }
+        if (error == null)
+        {
+            _kept = _paths.Count - paths.Count;
+            _progress.Maximum = Math.Max(1, paths.Count);
+            // Waveform reads can overlap. Vocal model inference is shared across the workers.
+            int workers = Math.Clamp(Environment.ProcessorCount / 4, 1, 3);
+            await Task.WhenAll(Enumerable.Range(0, workers).Select(_ => Worker(paths, replaceOrdinary, replaceIntro, missing)));
+        }
         _running = false;
         if (_closed) return;
         BatchFinished?.Invoke();
@@ -139,20 +194,22 @@ public sealed class AutoCueWindow : Window
         }
         _close.Content = L.T("Close");
         _start.Content = L.T("Make them again");
-        _start.IsEnabled = _replaceOrdinary.IsEnabled = _replaceIntro.IsEnabled = true;
-        ShowSummary();
+        _start.IsEnabled = true;
+        UpdateOptions();
+        if (error != null) _status.Text = error;
+        else ShowSummary(paths.Count);
     }
 
     /// <summary>Takes the next song until there are none (on the UI thread between songs, so the counters need no lock).</summary>
-    async Task Worker()
+    async Task Worker(IReadOnlyList<string> paths, bool replaceOrdinary, bool replaceIntro, AutoCueMarkers missing)
     {
-        while (!_stop && _next < _paths.Count)
+        while (!_stop && _next < paths.Count)
         {
-            string path = _paths[_next++];
-            _status.Text = L.F("{0} of {1}: {2}", _next, _paths.Count, Path.GetFileName(path));
+            string path = paths[_next++];
+            _status.Text = L.F("{0} of {1}: {2}", _next, paths.Count, Path.GetFileName(path));
             try
             {
-                switch (await One(path, _replaceOrdinary.IsChecked == true, _replaceIntro.IsVisible && _replaceIntro.IsChecked == true))
+                switch (await One(path, replaceOrdinary, replaceIntro, missing))
                 {
                     case Outcome.Saved: Saved++; break;
                     case Outcome.Kept: _kept++; break;
@@ -170,7 +227,7 @@ public sealed class AutoCueWindow : Window
 
     enum Outcome { Saved, Kept, Nothing }
 
-    async Task<Outcome> One(string path, bool replaceOrdinary, bool replaceIntro)
+    async Task<Outcome> One(string path, bool replaceOrdinary, bool replaceIntro, AutoCueMarkers missing)
     {
         var (kind, before) = await Task.Run(() =>
         {
@@ -179,8 +236,10 @@ public sealed class AutoCueWindow : Window
         });
         if (kind == TrackKind.VariableDuration) return Outcome.Kept;
         bool existing = before.HasValues;
-        if (existing && !replaceOrdinary && !replaceIntro) return Outcome.Kept;
-        var thresholds = existing && !replaceIntro
+        bool individual = missing != AutoCueMarkers.None;
+        if (existing && !replaceOrdinary && !replaceIntro && !individual) return Outcome.Kept;
+        bool detectRamp = individual ? missing.HasFlag(AutoCueMarkers.Ramp1) && before.Intro == null : !existing || replaceIntro;
+        var thresholds = !detectRamp
             ? (_thresholds ?? new CueThresholds()) with { DetectIntro = false }
             : _thresholds;
         var load = Task.Run(() =>
@@ -199,6 +258,8 @@ public sealed class AutoCueWindow : Window
         if (changed || _closed) return Outcome.Kept;
         if (result is not { } found) throw new InvalidOperationException(L.T("Its sound couldn't be read"));
         var cues = found with { Auto = false, FileSize = null };
+        if (individual && _fillMissing is { } fill)
+            return await fill(path, cues, missing) ? Outcome.Saved : Outcome.Nothing;
         var current = before;
         if (existing)
         {
@@ -223,13 +284,13 @@ public sealed class AutoCueWindow : Window
         return Outcome.Saved;
     }
 
-    void ShowSummary()
+    void ShowSummary(int candidates)
     {
         var parts = new List<string> { L.F("New cue points: {0}", Saved) };
         if (_nothing > 0) parts.Add(L.F("nothing to cut: {0}", _nothing));
         if (_kept > 0) parts.Add(L.F("kept their own: {0}", _kept));
         if (_failed.Count > 0) parts.Add(L.F("couldn't be read: {0}", _failed.Count));
-        if (_done < _paths.Count) parts.Add(L.F("not looked at (stopped): {0}", _paths.Count - _done));
+        if (_done < candidates) parts.Add(L.F("not looked at (stopped): {0}", candidates - _done));
         string text = string.Join(" · ", parts);
         if (_failed.Count > 0)
             text += "\n" + string.Join("\n", _failed.Take(6)) + (_failed.Count > 6 ? "\n" + L.F("…and {0} more", _failed.Count - 6) : "");

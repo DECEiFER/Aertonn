@@ -1,4 +1,9 @@
 {
+ "Auto cue filtered results…": "Analisar pontos de cue dos resultados filtrados…",
+ "Clear folder": "Limpar filtro de pasta",
+ "Fill missing cue points": "Preencher os pontos de cue em falta",
+ "Track type": "Tipo de faixa",
+ "All track types": "Todos os tipos de faixa",
  "Track type for new files": "Tipo de faixa para ficheiros novos",
  "Send now playing metadata": "Enviar metadados do que está no ar",
  "Choose which track types send metadata": "Escolher os tipos de faixa que enviam metadados",
