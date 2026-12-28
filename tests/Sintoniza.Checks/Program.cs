@@ -445,6 +445,22 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     var flatWave = new Waveform(flatTail, flatTail, 10);
     Check(CueDetector.Auto(flatWave, thresholds: keepTail, kind: TrackKind.StationId).Mix == null,
         "a flat quiet section does not qualify as a short fade");
+
+    float[] decay = Enumerable.Range(0, 75).Select(i => (float)(0.16 * Math.Pow(10, -1.65 * i / 50))).ToArray();
+    float[] reverbEnding = [.. Enumerable.Repeat(0.5f, 100), .. decay, .. Enumerable.Repeat(0f, 25)];
+    var reverbWave = new Waveform(reverbEnding, reverbEnding, 50);
+    var explicitTail = keepTail with { UseExplicitDbfs = true };
+    Check(CueDetector.Auto(reverbWave, thresholds: explicitTail, kind: TrackKind.Jingle) is { Mix: 2, CueOut: 3.34 } &&
+        CueDetector.Auto(reverbWave, thresholds: explicitTail, kind: TrackKind.StationId) is { Mix: 2, CueOut: 3.34 } &&
+        CueDetector.Auto(reverbWave, thresholds: explicitTail, kind: TrackKind.Music) is { Mix: 2, CueOut: 2.38 } &&
+        CueDetector.Auto(reverbWave, thresholds: keepTail with { CueOutDbfs = -28 }, kind: TrackKind.Jingle) is
+            { Mix: 2.16, CueOut: 3.34 },
+        "short jingle and station ID fades can keep decaying past the configured Cue Out threshold");
+
+    float[] flatAfterDrop = [.. reverbEnding[..119], .. Enumerable.Repeat(0.004f, 56), .. reverbEnding[175..]];
+    var flatAfterDropWave = new Waveform(flatAfterDrop, flatAfterDrop, 50);
+    Check(CueDetector.Auto(flatAfterDropWave, thresholds: explicitTail, kind: TrackKind.Jingle) is { Mix: null, CueOut: 3.5 },
+        "a short drop followed by a flat low-level tail does not create Mix");
 }
 {
     float[] peaks = [.. Enumerable.Repeat(0.03f, 10), .. Enumerable.Repeat(0.07f, 10), .. Enumerable.Repeat(0.3f, 35),

@@ -244,20 +244,31 @@ public static class CueDetector
         return Math.Max(cueOut, (lastQuietPeak + 1) / wave.PointsPerSecond);
     }
 
-    static bool HasShortFade(Waveform wave, double mix, double cueOut)
+    static bool HasShortFade(Waveform wave, double mix, double cueOut, double tailEnd)
     {
-        if (mix >= cueOut - 0.5) return false;
+        if (mix >= cueOut) return false;
         int first = (int)Math.Round(mix * wave.PointsPerSecond);
         int last = Math.Min(wave.Rms.Length, (int)Math.Round(cueOut * wave.PointsPerSecond));
+        if (mix < cueOut - 0.5) return RmsFalls(wave.Rms, first, last);
+
+        // A higher Cue Out threshold can cut through a reverb decay while it is still falling.
+        // Count the retained tail only when it falls on both sides of that threshold. A cut
+        // followed by a flat quiet section, or quiet room noise, is not a fade.
+        if (mix >= tailEnd - 0.5) return false;
+        int tail = Math.Min(wave.Rms.Length, (int)Math.Round(tailEnd * wave.PointsPerSecond));
+        return RmsFalls(wave.Rms, first, last) && RmsFalls(wave.Rms, last, tail);
+    }
+
+    static bool RmsFalls(float[] rms, int first, int last)
+    {
         int half = (last - first) / 2;
         if (half <= 0) return false;
 
-        // Compare equal windows inside the audible tail. A quiet but flat bed after a cut is not a fade.
         double early = 0, late = 0;
         for (int i = 0; i < half; i++)
         {
-            early += wave.Rms[first + i];
-            late += wave.Rms[last - half + i];
+            early += rms[first + i];
+            late += rms[last - half + i];
         }
         return early > 0 && late <= early * 0.75;
     }
@@ -297,20 +308,19 @@ public static class CueDetector
             (explicitDbfs || o - start > 20) ? o : null;
         double end = cueOut ?? length;
         bool keepFadeTail = KeepsFadeTail(thresholds, kind);
-        // For short jingles and IDs, require the quiet section to precede the normal silence cutoff.
-        // Silence after a hard ending and the extended portion of the tail cannot qualify it for a Mix marker.
+        double? tailEnd = keepFadeTail && found.CueOut is { } standardOut
+            ? Math.Round(FadeTailEnd(w, standardOut), 2) : null;
+        // The usual detector picks Mix. For a short jingle, require evidence of a real decay around that candidate.
         bool allowShortMix = keepFadeTail
-            ? found.Mix is { } fade && fade - start <= 20 && found.CueOut is { } standardEnd && HasShortFade(w, fade, standardEnd)
+            ? found.Mix is { } fade && fade - start <= 20 && found.CueOut is { } standardEnd &&
+                tailEnd is { } tail && HasShortFade(w, fade, standardEnd, tail)
             : explicitDbfs;
         double? mix = found.Mix is { } m && m > start && m < end - (explicitDbfs ? 0.01 : 0.5) &&
             (m - start > 20 || allowShortMix)
             ? m : null;
-        // Calculate Mix with the usual Cue Out. Extending the fade tail only changes when the outgoing track stops.
-        if (keepFadeTail && found.CueOut is { } standardOut)
-        {
-            double tailEnd = Math.Round(FadeTailEnd(w, standardOut), 2);
-            cueOut = tailEnd > start && tailEnd < length - 0.1 ? tailEnd : null;
-        }
+        // Keep the normal detector's Mix position and let the outgoing tail play to its quieter cutoff.
+        if (tailEnd is { } extendedEnd)
+            cueOut = extendedEnd > start && extendedEnd < length - 0.1 ? extendedEnd : null;
         return new CuePoints(CueIn: cueIn, Mix: mix, CueOut: cueOut, Auto: true, FileSize: size);
     }
 }
