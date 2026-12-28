@@ -797,7 +797,7 @@ public partial class MainWindow : Window, IShowsProblems
             UpdateCueBadge(st, end);
             ShowSilence(st);
             UpdateCueTimes(st);
-            Remaining.Text = openEnded ? "∞" : "-" + Format.Duration(Math.Ceiling(remaining));
+            Remaining.Text = openEnded ? "∞" : Format.Countdown(Math.Ceiling(remaining));
             Remaining.Foreground = hasTrack && !openEnded && remaining <= 10
                 ? (IBrush)this.FindResource("OnAir")!
                 : (IBrush)this.FindResource("TextMain")!;
@@ -905,10 +905,10 @@ public partial class MainWindow : Window, IShowsProblems
     /// A part of the screen's work that took long (the window stops responding meanwhile): in the log, with how long,
     /// at most every 30 s for each part — to find what makes it slow on one computer.
     /// </summary>
-    void Slow(string part, long start, double thresholdMs = 250)
+    void Slow(string part, long start)
     {
         double ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-        if (ms < thresholdMs) return;
+        if (ms < 250) return;
         long now = Environment.TickCount64;
         if (_slowParts.TryGetValue(part, out long last) && now - last < 30_000) return;
         _slowParts[part] = now;
@@ -1095,7 +1095,7 @@ public partial class MainWindow : Window, IShowsProblems
         if (label == null) return;
         CueLabel.Text = label;
         // The next status update may already show a different track. Display zero within one display refresh.
-        CueTime.Text = (introNumber == 0 && left <= 0.05 ? 0 : Math.Ceiling(left)).ToString("0");
+        CueTime.Text = $"-{(introNumber == 0 && left <= 0.05 ? 0 : Math.Ceiling(left)):0}";
         CueBadge.Classes.Set("intro", introNumber == 1);
         CueBadge.Classes.Set("intro2", introNumber == 2);
         CueBadge.Classes.Set("intro3", introNumber == 3);
@@ -1120,7 +1120,7 @@ public partial class MainWindow : Window, IShowsProblems
             info.IsVisible = at != null;
             if (at == null) return;
             double left = Math.Max(0, at.Value - st.Position);
-            time.Text = Format.Duration(Math.Ceiling(left));
+            time.Text = Format.Countdown(Math.Ceiling(left));
             info.Classes.Set("passed", left <= 0);
         }
     }
@@ -1314,7 +1314,7 @@ public partial class MainWindow : Window, IShowsProblems
         : L.T("after the previous item");
 
     /// <summary>
-    /// "€ BREAK IN 04:32 · hard start at 12:20:00" on the deck when the next ad break is less than 10 minutes away;
+    /// "€ BREAK IN -04:32 · hard start at 12:20:00" on the deck when the next ad break is less than 10 minutes away;
     /// red in its last minute.
     /// </summary>
     void UpdateBreakCountdown(DateTime now)
@@ -1325,7 +1325,7 @@ public partial class MainWindow : Window, IShowsProblems
             var wait = StationTime.FromUtc(due.At) - now;
             BreakBadge.IsVisible = true;
             BreakSign.Text = PlaylistRow.Currency;
-            BreakTime.Text = (wait > TimeSpan.Zero ? wait : TimeSpan.Zero).ToString(@"mm\:ss");
+            BreakTime.Text = Format.Countdown(wait.TotalSeconds);
             BreakHowText.Text = "· " + (_engine?.State == PlayerState.Paused ? L.T("PLAYER PAUSED: IT PLAYS ANYWAY") : L.T("PLAYER STOPPED: IT PLAYS ANYWAY"));
             BreakBadge.Classes.Set("soon", true);
             ToolTip.SetTip(BreakBadge, L.F("{0}: due while the player is stopped; it goes on air at {1} and the player stops again after it. Play starts it now, and the playlist goes on after it.",
@@ -1337,7 +1337,7 @@ public partial class MainWindow : Window, IShowsProblems
         BreakBadge.IsVisible = show;
         if (!show) return;
         BreakSign.Text = PlaylistRow.Currency;
-        BreakTime.Text = left.TotalHours >= 1 ? left.ToString(@"h\:mm\:ss") : left.ToString(@"mm\:ss");
+        BreakTime.Text = Format.Countdown(left.TotalSeconds);
         BreakHowText.Text = _nextBreak!.Value.How.Length > 0 ? "· " + _nextBreak.Value.How.ToUpperInvariant() : "";
         BreakBadge.Classes.Set("soon", left <= TimeSpan.FromMinutes(1));
         ToolTip.SetTip(BreakBadge, L.F("{0}: starts about {1}", _nextBreak.Value.Name, _settings.Screen.ClockFormats.Time(_nextBreak.Value.At)));
@@ -1641,8 +1641,7 @@ public partial class MainWindow : Window, IShowsProblems
     /// <summary>The info block under the clock: top-of-hour countdown, playlist end, plays today, stream time.</summary>
     void UpdateStationInfo(DateTime now)
     {
-        int toTop = 3600 - (now.Minute * 60 + now.Second);
-        TopOfHourText.Text = $"-{toTop / 60:00}:{toTop % 60:00}";
+        TopOfHourText.Text = Format.CountdownToHour(now);
 
         PlaylistEndsText.Text = _playlistEnds is { } ends ? _settings.Screen.ClockFormats.Time(ends) : "—";
 
@@ -1661,7 +1660,7 @@ public partial class MainWindow : Window, IShowsProblems
         {
             NextEventText.Text = L.F("{0}  {1}", _settings.Screen.ClockFormats.Time(n.At), n.Name) + (n.At.Date != now.Date ? L.T(" (tomorrow)") : "");
             var left = n.At - now;
-            NextEventCountdown.Text = left.TotalHours >= 1 ? "-" + left.ToString(@"h\:mm\:ss") : "-" + left.ToString(@"mm\:ss");
+            NextEventCountdown.Text = Format.Countdown(left.TotalSeconds);
             // Amber in the last minute, red in the last ten seconds.
             NextEventCountdown.Foreground = left <= TimeSpan.FromSeconds(10) ? (IBrush)this.FindResource("OnAir")!
                 : left <= TimeSpan.FromMinutes(1) ? Amber : Brushes.White;
@@ -2866,8 +2865,11 @@ public partial class MainWindow : Window, IShowsProblems
         var now = new GpioState(playing, AdvertOnAir(st), playing && st.Current?.Kind == TrackKind.Stream, silence, _signLit);
         foreach (var airlite in _gpio.OfType<AirliteGpio>())
         {
-            airlite.ShowCarts(index => index < _page.Carts.Count && _page.Carts[index].Path is { } path
-                ? (_playingCarts.ContainsKey((_page.Name, index, path)) ? 1 : 2) : 0);
+            airlite.ShowCarts(index =>
+            {
+                if (index >= _page.Carts.Count || _page.Carts[index].Path is not { } path) return AirliteCartState.Empty;
+                return _playingCarts.ContainsKey((_page.Name, index, path)) ? AirliteCartState.Playing : AirliteCartState.Loaded;
+            });
             airlite.Show(now);
         }
         if (_gpioShown == now) return;

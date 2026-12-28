@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -33,7 +32,6 @@ public partial class MainWindow
     double? _cartPreviewEnd;
     Timer? _cartDisplayTimer;
     int _cartDisplayQueued;
-    long _cartDisplayAt;
 
     sealed record CartRun(string Path, DateTime Started, bool OnAir, double PausedSeconds = 0, DateTime? PausedAt = null);
 
@@ -568,10 +566,6 @@ public partial class MainWindow
         try
         {
             if (_cartDisplayTimer == null || _engine is not { } engine) return;
-            if (_cartDisplayAt != 0 && IsVisible && WindowState != WindowState.Minimized &&
-                (engine.State == PlayerState.Playing || _playingCarts.Count > 0 || MeterL.HasVisibleLevel || MeterR.HasVisibleLevel))
-                Slow("cart and meter refresh interval", _cartDisplayAt, thresholdMs: 75);
-            _cartDisplayAt = Stopwatch.GetTimestamp();
             Part("meters", () =>
             {
                 var (left, right) = engine.OutputLevels();
@@ -633,7 +627,7 @@ public partial class MainWindow
             slot.Cue.IsEnabled = slot.Path is { } source && _engine != null && !playing &&
                 !_cartFadeUntil.ContainsKey((_page.Name, i, source)) && slot.Audio is not { IsCompleted: false };
             slot.Cue.Classes.Set("active", _cartPreviewKey is { } key && key.Page == _page.Name && key.Index == i);
-            slot.Time.Text = playing ? "-" + Format.Duration(Math.Ceiling(p.Left)) : CartTime(i);
+            slot.Time.Text = playing ? Format.Countdown(Math.Ceiling(p.Left)) : CartTime(i);
             slot.Progress.Value = playing ? p.Played : 0;
         }
     }

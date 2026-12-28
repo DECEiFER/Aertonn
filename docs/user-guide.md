@@ -373,13 +373,16 @@ port matches **LISTEN** (19551). Configure the audio outputs separately under **
 - Set **Channel start** to the console module wired to the desired Broadcast output. Choose which transport
   action the start and stop edges should trigger. Separate **Channel ON** and **Fader** mappings are also available.
 - Bank A switches are 1–8 and bank B switches are 9–16. Assign **Cart** on the press edge and set the cart number.
-  Add a light on the same switch to see whether that cart is loaded or playing.
+  Add a light on the same switch and set its **Cart** to that cart number. Choose **Loaded color** and **Playing color**
+  from Off, Red, and Green. The defaults are green when loaded and red during playback. An empty cart is dark.
+  Set **Cart** to 0 to use a Broadcast signal for the light.
 - To PFL an upcoming track, add a **Channel CUE** input for the module and choose the matching **PFL deck**.
   Choose deck A for Solo. Aertonn uses its separate Preview output. Set up that output and the console's
   monitoring route before using PFL.
 
 The bridge seeds input states from Airlite Control at startup so a fader that is already up does not start
 playback. Close or disable another application using the same CUSTOM receive port before enabling Aertonn.
+During a normal Broadcast close or when you disable the integration, the bridge sends an off command to the button lights it controlled.
 [Airlite Control setup](https://www.bax-shop.nl/downloads/products/9000-0042-4068/airlite_manual_v1.1.pdf)
 
 ### Stream Deck

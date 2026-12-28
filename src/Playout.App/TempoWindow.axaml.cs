@@ -113,8 +113,7 @@ public partial class TempoWindow : Window
     {
         var now = Clock.Time;
         DateText.Text = _clockFormats.LongDate(now) + MainWindow.ZoneSuffix;
-        var toTop = TimeSpan.FromHours(1) - new TimeSpan(0, now.Minute, now.Second);
-        TopText.Text = L.F("Top of the hour in {0}", toTop.ToString(@"mm\:ss"));
+        TopText.Text = L.F("Top of the hour in {0}", Format.CountdownToHour(now));
         TopText.IsVisible = _settings.ShowTopOfHour;
         string? sign = _settings.ShowSign ? StudioSign.Read() : null;
         SignBox.IsVisible = sign != null;

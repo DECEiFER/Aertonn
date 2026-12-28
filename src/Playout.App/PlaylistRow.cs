@@ -348,6 +348,14 @@ static class Format
         return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss");
     }
 
+    public static string Countdown(double seconds) => "-" + Duration(seconds);
+
+    public static string CountdownToHour(DateTime now)
+    {
+        int seconds = 3600 - (now.Minute * 60 + now.Second);
+        return $"-{seconds / 60:00}:{seconds % 60:00}";
+    }
+
     /// <summary>Cue point time with tenths or hundredths of a second.</summary>
     public static string CueTime(double seconds, bool hundredths = false)
     {

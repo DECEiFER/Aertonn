@@ -121,7 +121,7 @@ public partial class DeckPlayerView : UserControl
         double length = status?.Length ?? track?.Duration ?? 0;
         double end = status?.EffectiveEnd ?? Math.Min(track?.End ?? 0, length);
         TimeLabel.Text = track?.IsOpenEnded == true ? "∞" : end > 0 && double.IsFinite(end)
-            ? "-" + Format.Duration(Math.Ceiling(Math.Max(0, end - position))) : "";
+            ? Format.Countdown(Math.Ceiling(end - position)) : "";
         CueMarkers? markers = track is { IsStream: false } ? CueMarkers.For(track, 0) : null;
         if (markers is { } cues && status is { } playing)
             markers = cues with { CueOut = end, Mix = playing.MixAt ?? end, MixIsMarker = playing.MixAt != null && cues.MixIsMarker };

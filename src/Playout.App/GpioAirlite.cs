@@ -4,6 +4,8 @@ using System.Threading.Channels;
 namespace Playout.App;
 
 public enum AirliteInputKind { Button, ChannelOn, Fader, ChannelStart, Cue, MicOn }
+public enum AirliteLightColor { Off = 0, Red = 1, Green = 2 }
+internal enum AirliteCartState { Empty, Loaded, Playing }
 
 public sealed class AirliteInput
 {
@@ -20,6 +22,15 @@ public sealed class AirliteLight
     public int Button { get; set; } = 1;
     public GpioSignal Signal { get; set; } = GpioSignal.OnAir;
     public int Cart { get; set; }
+    public AirliteLightColor LoadedColor { get; set; } = AirliteLightColor.Green;
+    public AirliteLightColor PlayingColor { get; set; } = AirliteLightColor.Red;
+
+    internal AirliteLightColor ColorFor(AirliteCartState state) => state switch
+    {
+        AirliteCartState.Loaded => LoadedColor,
+        AirliteCartState.Playing => PlayingColor,
+        _ => AirliteLightColor.Off,
+    };
 }
 
 public sealed class AirliteSettings
@@ -76,7 +87,7 @@ internal sealed class AirliteGpio : IGpioSource
     readonly Channel<string> _commands = Channel.CreateBounded<string>(new BoundedChannelOptions(128)
         { SingleReader = true, FullMode = BoundedChannelFullMode.DropOldest });
     readonly AirliteEdges _edges = new();
-    readonly Dictionary<int, int> _lights = new();
+    readonly Dictionary<int, AirliteLightColor> _lights = new();
     readonly AirliteLight[] _lightMappings;
     int _closed;
     int _refreshLights;
@@ -176,21 +187,21 @@ internal sealed class AirliteGpio : IGpioSource
     public void Show(GpioState state)
     {
         foreach (var light in _lightMappings)
-            if (light.Cart == 0) SetLight(light.Button, state.Is(light.Signal) ? 2 : 0);
+            if (light.Cart == 0) SetLight(light.Button, state.Is(light.Signal) ? AirliteLightColor.Green : AirliteLightColor.Off);
     }
 
-    public void ShowCarts(Func<int, int> color)
+    public void ShowCarts(Func<int, AirliteCartState> state)
     {
         if (Interlocked.Exchange(ref _refreshLights, 0) != 0) _lights.Clear();
         foreach (var light in _lightMappings)
-            if (light.Cart > 0) SetLight(light.Button, color(light.Cart - 1));
+            if (light.Cart > 0) SetLight(light.Button, light.ColorFor(state(light.Cart - 1)));
     }
 
-    void SetLight(int button, int color)
+    void SetLight(int button, AirliteLightColor color)
     {
-        if (button is < 1 or > 16 || (_lights.TryGetValue(button, out int was) && color == was)) return;
+        if (button is < 1 or > 16 || (_lights.TryGetValue(button, out var was) && color == was)) return;
         _lights[button] = color;
-        Send(FormattableString.Invariant($"led {button - 1} {color}"));
+        Send(FormattableString.Invariant($"led {button - 1} {(int)color}"));
     }
 
     public void Dispose()

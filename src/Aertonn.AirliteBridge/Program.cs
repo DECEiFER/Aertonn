@@ -57,6 +57,7 @@ static class Program
         {
             if (register(handle, Callback, IntPtr.Zero) != 0)
                 throw new InvalidOperationException("The Airlite SDK could not register its callback.");
+            var controlledButtons = new bool[16];
             try
             {
                 string? command;
@@ -70,13 +71,25 @@ static class Program
                     {
                         var parts = command.Split(' ');
                         if (parts.Length == 3 && parts[0] == "led" &&
-                            int.TryParse(parts[1], out int button) && button >= 0 && button < 16 &&
+                            int.TryParse(parts[1], out int button) && button >= 0 && button < controlledButtons.Length &&
                             int.TryParse(parts[2], out int color) && color >= 0 && color <= 2)
+                        {
                             led(handle, button, color);
+                            controlledButtons[button] = true;
+                        }
                     }
                 }
             }
-            finally { unregister(handle); }
+            finally
+            {
+                // The desk keeps its last LED state after the SDK closes. Clear only the buttons we drove.
+                try
+                {
+                    for (int button = 0; button < controlledButtons.Length; button++)
+                        if (controlledButtons[button]) led(handle, button, 0);
+                }
+                finally { unregister(handle); }
+            }
         }
         finally { close(handle); }
     }

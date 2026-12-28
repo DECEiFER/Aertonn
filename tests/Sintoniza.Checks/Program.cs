@@ -247,6 +247,11 @@ PlayoutEngine NewEngine() => new(AudioRouting.Default, new CueStore(Path.Combine
         edges.Update(AirliteInputKind.Cue, true, 1 << 4, inputs).SequenceEqual([(GpioAction.None, 0, 2, true)]) &&
         edges.Update(AirliteInputKind.Cue, true, 0, inputs).SequenceEqual([(GpioAction.None, 0, 2, false)]),
         "Airlite maps the first B-bank cart and both edges of an assigned PFL switch");
+    var oldLight = System.Text.Json.JsonSerializer.Deserialize<AirliteLight>("""{"Button":1,"Cart":1}""")!;
+    Check(oldLight.ColorFor(AirliteCartState.Loaded) == AirliteLightColor.Green &&
+        oldLight.ColorFor(AirliteCartState.Playing) == AirliteLightColor.Red &&
+        oldLight.ColorFor(AirliteCartState.Empty) == AirliteLightColor.Off,
+        "Airlite keeps the cart lamp colors of older mappings");
 }
 
 {
@@ -1617,7 +1622,7 @@ Console.WriteLine("The on-air program (a library of its own)");
         {
             Enabled = true, SdkPath = sdkPath, Host = "192.0.2.10", ReceivePort = 19650, SendPort = 19651,
             Inputs = [new() { Kind = AirliteInputKind.Cue, Number = 5, PreviewDeck = 2 }],
-            Lights = [new() { Button = 9, Cart = 5 }],
+            Lights = [new() { Button = 9, Cart = 5, LoadedColor = AirliteLightColor.Red }],
         };
         var screenSettings = new SettingsWindow(settings, null);
         screenSettings.Show();
@@ -1626,6 +1631,10 @@ Console.WriteLine("The on-air program (a library of its own)");
             var gpio = screenSettings.FindControl<StackPanel>("GpioPanel")!;
             var dll = gpio.GetLogicalDescendants().OfType<TextBox>().Single(box => box.PlaceholderText == "airlite.dll");
             dll.Text = editedSdkPath;
+            var lightColors = gpio.GetLogicalDescendants().OfType<ComboBox>().Where(box =>
+                box.ItemsSource is List<string> items && items.SequenceEqual([L.T("Off"), L.T("Red"), L.T("Green")])).ToArray();
+            Check(lightColors.Length == 2, "Airlite cart mappings show separate loaded and playing color selectors");
+            if (lightColors.Length == 2) lightColors[1].SelectedIndex = (int)AirliteLightColor.Green;
         }
         var formatPicker = screenSettings.FindControl<ComboBox>("ClockTimeFormatBox")!;
         var longPicker = screenSettings.FindControl<ComboBox>("LongDateFormatBox")!;
@@ -1680,7 +1689,8 @@ Console.WriteLine("The on-air program (a library of its own)");
         Check(airlite is { Enabled: true, Host: "192.0.2.10", ReceivePort: 19650, SendPort: 19651 } &&
             airlite.SdkPath == (OperatingSystem.IsWindows() ? editedSdkPath : sdkPath) &&
             airlite.Inputs is [{ Kind: AirliteInputKind.Cue, Number: 5, PreviewDeck: 2 }] &&
-            airlite.Lights is [{ Button: 9, Cart: 5 }],
+            airlite.Lights is [{ Button: 9, Cart: 5, LoadedColor: AirliteLightColor.Red } light] &&
+            light.ColorFor(AirliteCartState.Playing) == (OperatingSystem.IsWindows() ? AirliteLightColor.Green : AirliteLightColor.Red),
             "Broadcast Settings saves Airlite's SDK path, connection and mappings across reload");
         settings.Gpio.Airlite = savedAirlite;
         settings.MusicOutput = savedRoute;
@@ -1706,23 +1716,26 @@ Console.WriteLine("The on-air program (a library of its own)");
         var outroTrack = new Track(Guid.NewGuid(), songs[0], "", "Outro check", 40, Cues: new CuePoints(Outro: 30, Mix: 35, CueOut: 38));
         var status = new PlayerStatus(PlayerState.Playing, outroTrack, 32, 40, 0, 0, StreamState.Off, null, 0, MixAt: 35, PlaybackEnd: 38);
         updateCueBadge.Invoke(noAudio, [status, status.EffectiveEnd]);
-        bool countsToMix = cueTime.Text == "3";
+        bool countsToMix = cueTime.Text == "-3";
         updateCueBadge.Invoke(noAudio, [status with { Position = 34.97 }, status.EffectiveEnd]);
-        Check(countsToMix && cueTime.Text == "0", "the Outro badge counts down to the armed Mix point");
+        Check(countsToMix && cueTime.Text == "-0", "the Outro badge counts down to the armed Mix point");
         var terminal = status with { MixAt = null, PlaybackEnd = 40, Position = 36 };
         updateCueBadge.Invoke(noAudio, [terminal, terminal.EffectiveEnd]);
-        bool countsToEnd = cueTime.Text == "4";
+        bool countsToEnd = cueTime.Text == "-4";
         updateCueBadge.Invoke(noAudio, [terminal with { Position = 39.97 }, terminal.EffectiveEnd]);
-        Check(countsToEnd && cueTime.Text == "0", "without a segue the Outro badge counts down to the actual stop");
+        Check(countsToEnd && cueTime.Text == "-0", "without a segue the Outro badge counts down to the actual stop");
         var updateCueTimes = typeof(MainWindow).GetMethod("UpdateCueTimes",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
         var ramps = outroTrack with { Cues = new CuePoints(Intro: 5) { Intro2 = 8, Intro3 = 11 } };
         updateCueTimes.Invoke(noAudio, [status with { Current = ramps, Position = 2 }]);
-        Check(noAudio.FindControl<TextBlock>("IntroTime")!.Text == "00:03" &&
-            noAudio.FindControl<TextBlock>("Intro2Time")!.Text == "00:06" &&
-            noAudio.FindControl<TextBlock>("Intro3Time")!.Text == "00:09",
+        Check(noAudio.FindControl<TextBlock>("IntroTime")!.Text == "-00:03" &&
+            noAudio.FindControl<TextBlock>("Intro2Time")!.Text == "-00:06" &&
+            noAudio.FindControl<TextBlock>("Intro3Time")!.Text == "-00:09",
             "Broadcast shows three independent ramp countdowns when the cues are set");
         updateCueTimes.Invoke(noAudio, [status with { Current = outroTrack }]);
+        Check(noAudio.FindControl<TextBlock>("MixTime")!.Text == "-00:03" &&
+            noAudio.FindControl<TextBlock>("OutroTime")!.Text == "-00:00",
+            "Broadcast signs the Mix countdown and the Outro countdown at zero");
         Check(!noAudio.FindControl<StackPanel>("Intro2Info")!.IsVisible && !noAudio.FindControl<StackPanel>("Intro3Info")!.IsVisible,
             "unset ramp countdowns stay hidden");
 
@@ -3683,7 +3696,7 @@ Console.WriteLine("Aertonn Tempo (the studio clock)");
     var signBox = tempo.FindControl<Border>("SignBox")!;
     var topText = tempo.FindControl<TextBlock>("TopText")!;
     Check(signBox.IsVisible && tempo.FindControl<TextBlock>("SignText")!.Text == "MIC LIVE", "the on-air program's sign (MIC LIVE) over the clock");
-    Check(topText.Text?.Contains("18:23") == true && tempo.FindControl<TextBlock>("DateText")!.Text?.Length > 0,
+    Check(topText.Text?.Contains("-18:23") == true && tempo.FindControl<TextBlock>("DateText")!.Text?.Length > 0,
         $"the date, and the time to the top of the hour ({topText.Text})");
     // The right-click menu's option, clicked: unticked, no sign, kept; clicked again: back.
     var signItem = tempo.MenuForChecks.Items.OfType<MenuItem>().First(m => m.Name == "SignItem");

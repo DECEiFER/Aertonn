@@ -121,9 +121,9 @@ public partial class SettingsWindow
         };
         GpioPanel.Children.Add(Line(Label(L.T("D&R SDK")), sdk, browse));
         GpioPanel.Children.Add(Line(
-            Label(L.T("Host")), Text(settings.Host, "127.0.0.1", value => settings.Host = value),
-            Label(L.T("Receive port")), Number(1, 65535, settings.ReceivePort, value => settings.ReceivePort = value, 120),
-            Label(L.T("Send port")), Number(1, 65535, settings.SendPort, value => settings.SendPort = value, 120)));
+            Line(Label(L.T("Host")), Text(settings.Host, "127.0.0.1", value => settings.Host = value)),
+            Line(Label(L.T("Receive port")), Number(1, 65535, settings.ReceivePort, value => settings.ReceivePort = value, 150)),
+            Line(Label(L.T("Send port")), Number(1, 65535, settings.SendPort, value => settings.SendPort = value, 150))));
         GpioPanel.Children.Add(Heading(L.T("Airlite inputs")));
         static string InputName(AirliteInputKind kind) => kind switch
         {
@@ -136,26 +136,46 @@ public partial class SettingsWindow
         };
         GpioPanel.Children.Add(Rows(settings.Inputs, input => [
             Choice(Enum.GetValues<AirliteInputKind>(), InputName, input.Kind, value => input.Kind = value),
-            Number(1, 16, input.Number, value => input.Number = value, 81),
+            Line(Label(L.T("Number")), Number(1, 16, input.Number, value => input.Number = value, 115)),
             Label(L.T("On")), Choice(GpioActions, ActionName, input.On, value => input.On = value, 150),
             Label(L.T("Off")), Choice(GpioActions, ActionName, input.Off, value => input.Off = value, 150),
-            Label(L.T("Cart")), Number(1, 48, input.Cart, value => input.Cart = value, 90),
+            Line(Label(L.T("Cart")), Number(1, 48, input.Cart, value => input.Cart = value, 115)),
             Label(L.T("PFL deck (CUE only)")), Choice(new[] { 0, 1, 2, 3 },
                 deck => deck == 0 ? L.T("Nothing") : ((char)('A' + deck - 1)).ToString(),
                 input.PreviewDeck, value => input.PreviewDeck = value, 110),
         ], () => new AirliteInput(), L.T("+ Add an input")));
 
         GpioPanel.Children.Add(Heading(L.T("Airlite button lights")));
-        GpioPanel.Children.Add(Rows(settings.Lights, light => [
-            Label(L.T("Control button")), Number(1, 16, light.Button, value => light.Button = value, 90),
-            Choice(GpioSignals[1..], SignalName, light.Signal, value => light.Signal = value, 230),
-            Label(L.T("Cart (0 = use signal)")), Number(0, 48, light.Cart, value => light.Cart = value, 90),
-        ], () => new AirliteLight(), L.T("+ Add a light")));
+        static string ColorName(AirliteLightColor color) => color switch
+        {
+            AirliteLightColor.Red => L.T("Red"),
+            AirliteLightColor.Green => L.T("Green"),
+            _ => L.T("Off"),
+        };
+        var colors = Enum.GetValues<AirliteLightColor>();
+        GpioPanel.Children.Add(Rows(settings.Lights, light =>
+        {
+            var cart = Number(0, 48, light.Cart, value => light.Cart = value, 115);
+            var signal = Choice(GpioSignals[1..], SignalName, light.Signal, value => light.Signal = value, 230);
+            var loaded = Line(Label(L.T("Loaded color")), Choice(colors, ColorName, light.LoadedColor, value => light.LoadedColor = value, 100));
+            var playing = Line(Label(L.T("Playing color")), Choice(colors, ColorName, light.PlayingColor, value => light.PlayingColor = value, 100));
+            void ShowSource()
+            {
+                signal.IsVisible = light.Cart == 0;
+                loaded.IsVisible = playing.IsVisible = light.Cart > 0;
+            }
+            cart.ValueChanged += (_, _) => ShowSource();
+            ShowSource();
+            return [
+                Line(Label(L.T("Control button")), Number(1, 16, light.Button, value => light.Button = value, 115)),
+                Line(Label(L.T("Cart (0 = use signal)")), cart), signal, loaded, playing,
+            ];
+        }, () => new AirliteLight(), L.T("+ Add a light")));
 
         GpioPanel.Children.Add(new TextBlock
         {
             Classes = { "note" },
-            Text = L.T("Run Airlite Control with USB running. Buttons 1–8 are bank A and 9–16 are bank B. Console channels are 1–8; use 1 for Mic on. Assign a PFL deck to a Channel CUE row to preview its upcoming track on the separate Preview output. Cart lights are green when loaded and red while playing."),
+            Text = L.T("Run Airlite Control with USB running. Buttons 1–8 are bank A and 9–16 are bank B. Console channels are 1–8; use 1 for Mic on. Assign a PFL deck to a Channel CUE row to preview its upcoming track on the separate Preview output."),
         });
     }
 

@@ -54,15 +54,13 @@ public partial class PresenterWindow : Window
         RequestsCaption.Text = _main.Requests.Count > 0 ? L.F("REQUESTS ({0})", _main.Requests.Count) : L.T("REQUESTS");
     }
 
-    static string Clock(TimeSpan t) => t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss");
-
     internal void Refresh()
     {
         var s = _main.PresenterNow();
         var now = StationTime.Now;
         ShowText.Text = s.ShowName.Length > 0 ? s.ShowName : L.T("No show on air");
         PresenterText.Text = s.Presenter;
-        ShowEndsText.Text = s.ShowEnds is { } ends && ends > now ? Clock(ends - now) : "—";
+        ShowEndsText.Text = s.ShowEnds is { } ends && ends > now ? Format.Countdown((ends - now).TotalSeconds) : "—";
         ShowEndsText.Foreground = s.ShowEnds is { } e && e - now <= TimeSpan.FromMinutes(1) ? Red : Brushes.White;
         ShowNotesText.Text = s.ShowNotes;
         // A live show waits for the presenter to say they are there (or, kept on AUTO, may still be told).
@@ -73,10 +71,10 @@ public partial class PresenterWindow : Window
 
         TitleText.Text = s.OnAir?.Title ?? L.T("Nothing on air");
         ArtistText.Text = s.OnAir == null ? "" : s.OnAir.IsPause ? L.T("Pause: no sound, the presenter talks") : s.OnAir.Artist;
-        RemainingText.Text = s.OnAir == null ? "—" : s.OpenEnded ? "∞" : "-" + Format.Duration(Math.Ceiling(s.Remaining));
+        RemainingText.Text = s.OnAir == null ? "—" : s.OpenEnded ? "∞" : Format.Countdown(Math.Ceiling(s.Remaining));
         RemainingText.Foreground = s.OnAir != null && !s.OpenEnded && s.Remaining <= 10 ? Red : Brushes.White;
         TalkUpPanel.IsVisible = s.TalkUp is > 0;
-        TalkUpText.Text = s.TalkUp is { } talk ? Format.Duration(Math.Ceiling(talk)) : "";
+        TalkUpText.Text = s.TalkUp is { } talk ? Format.Countdown(Math.Ceiling(talk)) : "";
         NoteNowText.Text = s.NoteNow ?? "";
         NoteNowText.IsVisible = !string.IsNullOrWhiteSpace(s.NoteNow);
 
@@ -85,10 +83,9 @@ public partial class PresenterWindow : Window
         NoteNextText.Text = s.NoteNext is { Length: > 0 } n ? L.F("📝 NEXT · {0}", n) : "";
         NoteNextText.IsVisible = NoteNextText.Text.Length > 0;
 
-        var toTop = TimeSpan.FromHours(1) - new TimeSpan(0, now.Minute, now.Second);
-        TopText.Text = "-" + toTop.ToString(@"mm\:ss");
-        TopText.Foreground = toTop <= TimeSpan.FromMinutes(1) ? Amber : Brushes.White;
-        BreakText.Text = s.Break is { } b && b.At > now ? "-" + Clock(b.At - now) : "—";
+        TopText.Text = Format.CountdownToHour(now);
+        TopText.Foreground = now.Minute == 59 ? Amber : Brushes.White;
+        BreakText.Text = s.Break is { } b && b.At > now ? Format.Countdown((b.At - now).TotalSeconds) : "—";
         BreakText.Foreground = s.Break is { } br && br.At - now <= TimeSpan.FromMinutes(1) ? Amber : Brushes.White;
 
         ModeText.Text = s.Mode switch

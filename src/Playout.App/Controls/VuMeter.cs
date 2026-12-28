@@ -30,8 +30,6 @@ public sealed class VuMeter : Control
     long _peakAt;
     long _last = Stopwatch.GetTimestamp();
 
-    internal bool HasVisibleLevel => _db > MinDb || _peakDb > MinDb;
-
     public void Push(float linear)
     {
         long now = Stopwatch.GetTimestamp();
