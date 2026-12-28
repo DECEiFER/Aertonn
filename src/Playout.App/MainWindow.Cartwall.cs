@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -30,7 +31,8 @@ public partial class MainWindow
     PreviewPlayer? _cartPreview;
     (string Page, int Index, string Path)? _cartPreviewKey;
     double? _cartPreviewEnd;
-    bool _cartFramePending;
+    Timer? _cartDisplayTimer;
+    int _cartDisplayQueued;
     long _cartDisplayAt;
 
     sealed record CartRun(string Path, DateTime Started, bool OnAir, double PausedSeconds = 0, DateTime? PausedAt = null);
@@ -547,43 +549,42 @@ public partial class MainWindow
         foreach (int handle in _cartsOnAir.Keys.ToList()) LogCart(handle);
     }
 
-    bool CartDisplayNeedsFrames => _engine is { State: not PlayerState.Playing } && IsVisible &&
-        WindowState != WindowState.Minimized &&
-        (_cartFadeUntil.Count > 0 || _cartsOnAir.Values.Any(cart => cart.PausedAt == null));
-
-    void RefreshCartDisplay()
+    void StartCartDisplay()
     {
-        bool animate = CartDisplayNeedsFrames;
-        // A stopped deck requests no waveform frames. Keep the cart and output meters moving on their own.
-        // The regular timer still samples if the window isn't getting animation frames.
-        if (!animate || Environment.TickCount64 - _cartDisplayAt >= 33) UpdateMetersAndCarts();
-        if (animate) QueueCartFrame();
+        if (_engine == null) return;
+        // Wake the UI independently of the deck waveform and its display timer. This also keeps the
+        // meters updating through their release when Stop leaves nothing playing.
+        _cartDisplayTimer = new Timer(_ =>
+        {
+            if (Interlocked.CompareExchange(ref _cartDisplayQueued, 1, 0) != 0) return;
+            Dispatcher.UIThread.Post(UpdateCartDisplay, DispatcherPriority.Render);
+        }, null, 0, 33);
     }
 
-    void QueueCartFrame()
-    {
-        if (_cartFramePending) return;
-        _cartFramePending = true;
-        RequestAnimationFrame(_ =>
-        {
-            _cartFramePending = false;
-            if (!CartDisplayNeedsFrames) return;
-            if (Environment.TickCount64 - _cartDisplayAt >= 25) UpdateMetersAndCarts();
-            if (CartDisplayNeedsFrames) QueueCartFrame();
-        });
-    }
+    void StopCartDisplay() => Interlocked.Exchange(ref _cartDisplayTimer, null)?.Dispose();
 
-    void UpdateMetersAndCarts()
+    void UpdateCartDisplay()
     {
-        _cartDisplayAt = Environment.TickCount64;
-        Part("meters", () =>
+        try
         {
-            if (_engine is not { } engine) return;
-            var (left, right) = engine.OutputLevels();
-            MeterL.Push(left);
-            MeterR.Push(right);
-        });
-        Part("carts", UpdateCarts);
+            if (_cartDisplayTimer == null || _engine is not { } engine) return;
+            if (_cartDisplayAt != 0 && IsVisible && WindowState != WindowState.Minimized &&
+                (engine.State == PlayerState.Playing || _playingCarts.Count > 0 || MeterL.HasVisibleLevel || MeterR.HasVisibleLevel))
+                Slow("cart and meter refresh interval", _cartDisplayAt, thresholdMs: 75);
+            _cartDisplayAt = Stopwatch.GetTimestamp();
+            Part("meters", () =>
+            {
+                var (left, right) = engine.OutputLevels();
+                MeterL.Push(left);
+                MeterR.Push(right);
+            });
+            Part("carts", UpdateCarts);
+        }
+        finally
+        {
+            // A busy UI gets the newest position and levels on its next update, without a backlog.
+            Volatile.Write(ref _cartDisplayQueued, 0);
+        }
     }
 
     void UpdateCarts()

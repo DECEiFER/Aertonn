@@ -182,6 +182,7 @@ public partial class MainWindow : Window, IShowsProblems
 
         _fastTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => Tick());
         _fastTimer.Start();
+        StartCartDisplay();
         // The screen keeps itself up to date: if it stops (the window's event loop no longer wakes), it is woken.
         _screenWatch = new Timer(_ => WatchScreen(), null, 10_000, 1000);
 
@@ -484,6 +485,7 @@ public partial class MainWindow : Window, IShowsProblems
         {
             // Nothing keeps running for a closed window.
             _fastTimer.Stop();
+            StopCartDisplay();
             StopStationSettingsSync();
             _presenter?.Close(); // its own window (another screen), not one this one owns
             StopScreenWatch();
@@ -832,7 +834,6 @@ public partial class MainWindow : Window, IShowsProblems
                 _ => (L.T("STOPPED"), DeckLook.Stopped),
             };
         });
-        RefreshCartDisplay();
         Part("watch", () => WatchDisplay(st));
         Part("break countdown", () => UpdateBreakCountdown(now));
         Part("stream", () => UpdateStreamStatus(st));
@@ -904,10 +905,10 @@ public partial class MainWindow : Window, IShowsProblems
     /// A part of the screen's work that took long (the window stops responding meanwhile): in the log, with how long,
     /// at most every 30 s for each part — to find what makes it slow on one computer.
     /// </summary>
-    void Slow(string part, long start)
+    void Slow(string part, long start, double thresholdMs = 250)
     {
         double ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-        if (ms < 250) return;
+        if (ms < thresholdMs) return;
         long now = Environment.TickCount64;
         if (_slowParts.TryGetValue(part, out long last) && now - last < 30_000) return;
         _slowParts[part] = now;

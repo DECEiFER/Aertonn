@@ -30,11 +30,14 @@ public sealed class VuMeter : Control
     long _peakAt;
     long _last = Stopwatch.GetTimestamp();
 
+    internal bool HasVisibleLevel => _db > MinDb || _peakDb > MinDb;
+
     public void Push(float linear)
     {
         long now = Stopwatch.GetTimestamp();
         double dt = Stopwatch.GetElapsedTime(_last, now).TotalSeconds;
         _last = now;
+        var previous = (_db, _peakDb);
 
         double db = float.IsFinite(linear) && linear > 0 ? Math.Clamp(20 * Math.Log10(linear), MinDb, 0) : MinDb;
         _db = db >= _db ? db : Math.Max(db, _db - FallPerSecond * dt);
@@ -46,7 +49,7 @@ public sealed class VuMeter : Control
         }
         else if (Stopwatch.GetElapsedTime(_peakAt, now).TotalSeconds > PeakHoldSeconds)
             _peakDb = Math.Max(_db, _peakDb - FallPerSecond * dt);
-        InvalidateVisual();
+        if (previous != (_db, _peakDb)) InvalidateVisual();
     }
 
     public override void Render(DrawingContext ctx)
