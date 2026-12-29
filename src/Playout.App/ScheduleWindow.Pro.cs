@@ -769,7 +769,7 @@ public partial class ScheduleWindow
         {
             var title = SongsView.SelectedSong is { } s && s.Path == path ? s.Title : Path.GetFileNameWithoutExtension(path);
             var editor = new CueEditorWindow(host, path, title, await Task.Run(db.GetCueThresholds), kind: kind);
-            await editor.ShowDialog(this);
+            await editor.ShowFor(this);
             if (editor.Saved)
             {
                 SavedText.Text = L.T("Cue points saved. The playout takes them within a minute.");

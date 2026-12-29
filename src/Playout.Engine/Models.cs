@@ -239,6 +239,10 @@ public readonly record struct PlayerStatus(
     double? PlaybackEnd = null)
 {
     public double EffectiveEnd => PlaybackEnd ?? Math.Min(Current?.End ?? 0, Length);
+
+    /// <summary>The armed handoff for an explicit Mix cue. A fallback crossfade has no cue marker.</summary>
+    public double? ArmedMixCue => State != PlayerState.Stopped && Current?.Cues?.Mix != null && MixAt is { } at && at < EffectiveEnd
+        ? at : null;
 }
 
 /// <summary>Which file is mixing out and how long it overlaps the incoming deck, in seconds.</summary>

@@ -517,7 +517,7 @@ public partial class DailyPlaylistsView : UserControl
         }
         var kind = (await Task.Run(() => db.GetByPath(path)))?.FileType ?? TrackClassifier.Classify(path);
         var editor = new CueEditorWindow(Host(db, deck, _ => kind), path, title, await Task.Run(db.GetCueThresholds), kind: kind);
-        await editor.ShowDialog(owner);
+        await editor.ShowFor(owner);
         if (editor.Saved)
         {
             StatusText.Text = L.T("Cue points saved. The playout takes them within a minute.");

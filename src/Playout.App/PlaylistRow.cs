@@ -167,12 +167,14 @@ public sealed class PlaylistRow : INotifyPropertyChanged
     public double Progress { get => _progress; private set => Set(ref _progress, value); }
     public IBrush ProgressBrush => _activeRamp == 0 ? PlayingProgressBrush : RampFills[_activeRamp - 1];
 
-    internal void UpdateProgress(double position, double end, bool showRamps)
+    internal void UpdateProgress(PlayerStatus status, bool showRamps)
     {
-        double start = Track.Start;
-        position = Math.Max(start, position);
+        var track = status.Current ?? Track;
+        double start = track.Start;
+        double end = status.ArmedMixCue ?? status.EffectiveEnd;
+        double position = Math.Max(start, status.Position);
         int ramp = 0;
-        if (showRamps && Track.Cues is { } cues && cues.NextIntro(position, end) is { } upcoming)
+        if (showRamps && track.Cues is { } cues && cues.NextIntro(position, end) is { } upcoming)
         {
             // Each ramp fills the whole row from the preceding marker (or Cue In when it is the first).
             if (upcoming.Number > 1 && cues.Intro is { } first && first <= position) start = Math.Max(start, first);

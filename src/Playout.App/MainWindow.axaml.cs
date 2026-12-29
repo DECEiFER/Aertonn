@@ -789,7 +789,7 @@ public partial class MainWindow : Window, IShowsProblems
             double end = st.EffectiveEnd;
             double elapsed = Math.Max(0, st.Position - start);
             if (st.Current is { } cur && _rowsById.TryGetValue(cur.Id, out var onAirRow))
-                onAirRow.UpdateProgress(st.Position, end, _settings.Screen.PlaylistRampProgress);
+                onAirRow.UpdateProgress(st, _settings.Screen.PlaylistRampProgress);
             Elapsed.Text = Format.Duration(elapsed);
             UpdateCueBadge(st, end);
             ShowSilence(st);
@@ -1099,7 +1099,7 @@ public partial class MainWindow : Window, IShowsProblems
     void UpdateCueTimes(PlayerStatus st)
     {
         var cues = st.State != PlayerState.Stopped ? st.Current?.Cues : null;
-        double? mix = cues?.Mix != null && st.MixAt is { } at && st.Position < at && at < st.EffectiveEnd ? at : null;
+        double? mix = st.ArmedMixCue is { } at && st.Position < at ? at : null;
         Show(IntroInfo, IntroTime, Ramp(cues?.Intro));
         Show(Intro2Info, Intro2Time, Ramp(cues?.Intro2));
         Show(Intro3Info, Intro3Time, Ramp(cues?.Intro3));
@@ -2151,7 +2151,7 @@ public partial class MainWindow : Window, IShowsProblems
             await new CueEditorWindow(SegueHost.For(engine, offAir: endingSeconds != null), path, title, _settings.CueThresholds,
                 playOnOpen: fromPlaylist && _settings.PlayPlaylistCueEditorOnOpen,
                 savePlayOnOpen: fromPlaylist ? enabled => { _settings.PlayPlaylistCueEditorOnOpen = enabled; _settings.Save(); } : null,
-                endingSeconds: endingSeconds, display: _settings.Screen, kind: kind ?? engine.FileType(path)).ShowDialog(this);
+                endingSeconds: endingSeconds, display: _settings.Screen, kind: kind ?? engine.FileType(path)).ShowFor(this);
         }
         finally
         {

@@ -4,7 +4,7 @@
         x:Class="Playout.App.CueEditorWindow"
         Icon="/Assets/icon.ico"
         Title="Cue points"
-        Width="1000" Height="660" MinWidth="820" MinHeight="600"
+        Width="1000" SizeToContent="Height" MinWidth="820" MinHeight="600"
         WindowStartupLocation="CenterOwner">
 
     <Window.Resources>
@@ -98,7 +98,7 @@
             </StackPanel>
 
             <!-- One row per marker, built in code -->
-            <ScrollViewer Grid.Row="6" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer Grid.Row="6" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="MarkerRows" Spacing="6" />
             </ScrollViewer>
         </Grid>

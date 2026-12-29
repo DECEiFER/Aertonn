@@ -223,6 +223,17 @@ public partial class CueEditorWindow : Window
         Tick();
     }
 
+    internal Task ShowFor(Window owner)
+    {
+        if ((owner.Screens.ScreenFromVisual(owner) ?? owner.Screens.Primary) is { } screen)
+        {
+            double available = Math.Max(1, screen.WorkingArea.Height / screen.Scaling - 64);
+            MinHeight = Math.Min(MinHeight, available);
+            MaxHeight = available;
+        }
+        return ShowDialog(owner);
+    }
+
     // ───────────────────────── Markers ─────────────────────────
 
     CuePoints DetectOrdinaryCues(Waveform wave)

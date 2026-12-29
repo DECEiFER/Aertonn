@@ -514,21 +514,34 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
         "title size and bold follow the title when artist is above it");
 
     row.Track = row.Track with { Cues = new CuePoints(CueIn: 4, Intro: 14) { Intro2 = 22, Intro3 = 30 } };
+    var status = new PlayerStatus(PlayerState.Playing, row.Track, 9, 80, 0, 0, StreamState.Off, null, 0, PlaybackEnd: 80);
     var idle = row.ProgressBrush;
-    row.UpdateProgress(9, 80, showRamps: true);
+    row.UpdateProgress(status, showRamps: true);
     var ramp1 = row.ProgressBrush;
     bool firstRamp = row.Progress == 0.5 && !ReferenceEquals(idle, ramp1);
-    row.UpdateProgress(18, 80, showRamps: true);
+    row.UpdateProgress(status with { Position = 18 }, showRamps: true);
     var ramp2 = row.ProgressBrush;
     bool secondRamp = row.Progress == 0.5 && !ReferenceEquals(ramp1, ramp2);
-    row.UpdateProgress(26, 80, showRamps: true);
+    row.UpdateProgress(status with { Position = 26 }, showRamps: true);
     bool thirdRamp = row.Progress == 0.5 && !ReferenceEquals(ramp2, row.ProgressBrush);
-    row.UpdateProgress(31, 80, showRamps: true);
+    row.UpdateProgress(status with { Position = 31 }, showRamps: true);
     Check(firstRamp && secondRamp && thirdRamp && row.Progress == 27.0 / 76 && ReferenceEquals(idle, row.ProgressBrush),
         "playlist ramp fills use separate intervals from Cue In and restore ordinary progress after the last ramp");
-    row.UpdateProgress(9, 80, showRamps: false);
+    row.UpdateProgress(status, showRamps: false);
     Check(row.Progress == 5.0 / 76 && ReferenceEquals(idle, row.ProgressBrush),
         "turning off playlist ramps shows ordinary elapsed progress even within a ramp");
+
+    var marked = row.Track with { Cues = new CuePoints(CueIn: 4, Mix: 44, CueOut: 64) };
+    var live = status with { Current = marked, Position = 24, MixAt = 44, PlaybackEnd = 64 };
+    row.UpdateProgress(live, showRamps: false);
+    bool firstMix = row.Progress == 0.5;
+    row.UpdateProgress(live with { Current = marked with { Cues = marked.Cues! with { Mix = 54 } }, MixAt = 54 }, showRamps: false);
+    bool movedMix = row.Progress == 0.4;
+    row.UpdateProgress(live with { Current = marked with { Cues = marked.Cues! with { Mix = null } }, MixAt = 59 }, showRamps: false);
+    bool cueOut = row.Progress == 20.0 / 60;
+    row.UpdateProgress(live with { MixAt = null, PlaybackEnd = 80 }, showRamps: false);
+    Check(firstMix && movedMix && cueOut && row.Progress == 20.0 / 76,
+        "live playlist progress follows an edited Mix and falls back to Cue Out or the file end when Mix is unarmed");
 }
 {
     var db = LibraryDb.Open(new LibrarySettings { File = Path.Combine(work, "file-drops.db") });
@@ -2253,7 +2266,7 @@ Console.WriteLine("The on-air program (a library of its own)");
     engine.CrossfadeSeconds = 1;
     var hardEditor = new CueEditorWindow(SegueHost.For(engine), hardStop, "Hard-stop ID",
         new() { UseExplicitDbfs = true, JinglesKeepFadeTail = true, DetectIntro = false }, kind: TrackKind.StationId);
-    _ = hardEditor.ShowDialog(win);
+    _ = hardEditor.ShowFor(win);
     var hardWaveView = hardEditor.FindControl<Playout.App.Controls.WaveformView>("WaveFull")!;
     bool NoMix() => cueMarkerField.GetValue(hardWaveView) is Playout.App.Controls.CueMarkers m && !m.MixIsMarker && m.Mix == m.CueOut;
     var detect = hardEditor.FindControl<Button>("AutoButton")!;
@@ -2264,7 +2277,7 @@ Console.WriteLine("The on-air program (a library of its own)");
     hardEditor.Close();
     engine.CrossfadeSeconds = savedCrossfade;
     var editor = new CueEditorWindow(engine, songs[0], "check");
-    _ = editor.ShowDialog(win);
+    _ = editor.ShowFor(win);
     Pump(20);
     var box = editor.GetLogicalDescendants().OfType<TextBox>().First(b => b.Classes.Contains("time"));
     var zoomedWave = editor.FindControl<Playout.App.Controls.WaveformView>("WaveZoom")!;
