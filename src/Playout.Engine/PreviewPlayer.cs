@@ -10,20 +10,32 @@ namespace Playout.Engine;
 public sealed class PreviewPlayer : IDisposable
 {
     readonly AudioGraph _graph;
+    readonly SyncProcedure _cueStop;
     int _handle;
+    int _cueStopSync;
+    double? _rangeEnd;
+    bool _reachedCueOut;
 
     internal PreviewPlayer(AudioGraph graph, int handle)
     {
         _graph = graph;
         _handle = handle;
         Length = Bass.ChannelBytes2Seconds(handle, Bass.ChannelGetLength(handle, PositionFlags.Bytes));
+        _cueStop = (sync, channel, _, _) =>
+        {
+            if (sync != Volatile.Read(ref _cueStopSync)) return;
+            BassMix.ChannelAddFlag(channel, BassFlags.MixerChanPause);
+            if (sync == Volatile.Read(ref _cueStopSync)) Volatile.Write(ref _reachedCueOut, true);
+        };
     }
 
     public double Length { get; }
 
     public bool IsPlaying =>
-        _handle != 0 && !BassMix.ChannelHasFlag(_handle, BassFlags.MixerChanPause)
+        _handle != 0 && !Volatile.Read(ref _reachedCueOut) && !BassMix.ChannelHasFlag(_handle, BassFlags.MixerChanPause)
         && Bass.ChannelIsActive(_handle) == PlaybackState.Playing;
+
+    public bool IsAtEnd => _handle != 0 && (Volatile.Read(ref _reachedCueOut) || Bass.ChannelIsActive(_handle) == PlaybackState.Stopped);
 
     /// <summary>What is audible now, corrected for output latency.</summary>
     public double Position
@@ -31,6 +43,7 @@ public sealed class PreviewPlayer : IDisposable
         get
         {
             if (_handle == 0) return 0;
+            if (Volatile.Read(ref _reachedCueOut) && _rangeEnd is { } end) return end;
             long p = BassMix.ChannelGetPosition(_handle, PositionFlags.Bytes, _graph.PreviewDelay);
             return p < 0 ? 0 : Bass.ChannelBytes2Seconds(_handle, p);
         }
@@ -39,6 +52,7 @@ public sealed class PreviewPlayer : IDisposable
     public void Play()
     {
         if (_handle == 0) return;
+        ClearPlaybackRange();
         // Pressing Play at the end starts again from the top.
         if (Bass.ChannelIsActive(_handle) == PlaybackState.Stopped) Seek(0);
         BassMix.ChannelRemoveFlag(_handle, BassFlags.MixerChanPause);
@@ -52,7 +66,34 @@ public sealed class PreviewPlayer : IDisposable
     /// <summary>Seeks and starts playback at this point, even when restarting a preview that ran to the end.</summary>
     public bool PlayFrom(double seconds)
     {
-        if (_handle == 0 || !double.IsFinite(seconds) || seconds < 0 || seconds >= Length || !SetPosition(seconds)) return false;
+        if (_handle == 0 || !double.IsFinite(seconds) || seconds < 0 || seconds >= Length) return false;
+        ClearPlaybackRange();
+        if (!SetPosition(seconds)) return false;
+        BassMix.ChannelRemoveFlag(_handle, BassFlags.MixerChanPause);
+        return true;
+    }
+
+    /// <summary>Plays within the cue points, ending with the same fade as a playout deck that plays out.</summary>
+    public bool PlayRange(double position, double cueIn, double cueOut)
+    {
+        if (_handle == 0 || !double.IsFinite(position) || !double.IsFinite(cueIn) || !double.IsFinite(cueOut) ||
+            cueIn < 0 || position < cueIn || position >= cueOut || cueOut > Length) return false;
+
+        Pause();
+        ClearPlaybackRange();
+        if (!SetPosition(position) || !PlayoutEngine.ConfigureTerminalFade(_handle, _graph.PreviewBus, cueIn, cueOut)) return false;
+        _rangeEnd = cueOut;
+        if (cueOut < Length)
+        {
+            int sync = BassMix.ChannelSetSync(_handle, SyncFlags.Position | SyncFlags.Mixtime,
+                Bass.ChannelSeconds2Bytes(_handle, cueOut), _cueStop);
+            if (sync == 0)
+            {
+                ClearPlaybackRange();
+                return false;
+            }
+            Volatile.Write(ref _cueStopSync, sync);
+        }
         BassMix.ChannelRemoveFlag(_handle, BassFlags.MixerChanPause);
         return true;
     }
@@ -60,6 +101,7 @@ public sealed class PreviewPlayer : IDisposable
     public void Seek(double seconds)
     {
         if (_handle == 0) return;
+        ClearPlaybackRange();
         seconds = Math.Clamp(seconds, 0, Math.Max(0, Length - 0.01));
         // Moving a decoder off EOF makes it active again. Keep it paused until Play is pressed.
         if (Bass.ChannelIsActive(_handle) == PlaybackState.Stopped) Pause();
@@ -68,6 +110,16 @@ public sealed class PreviewPlayer : IDisposable
 
     bool SetPosition(double seconds) =>
         BassMix.ChannelSetPosition(_handle, Bass.ChannelSeconds2Bytes(_handle, seconds), PositionFlags.Bytes | PositionFlags.MixerReset);
+
+    void ClearPlaybackRange()
+    {
+        if (_rangeEnd == null) return;
+        int sync = Interlocked.Exchange(ref _cueStopSync, 0);
+        if (sync != 0) BassMix.ChannelRemoveSync(_handle, sync);
+        BassMix.ChannelSetEnvelope(_handle, MixEnvelope.Volume, [], 0);
+        Volatile.Write(ref _reachedCueOut, false);
+        _rangeEnd = null;
+    }
 
     readonly List<int> _syncs = new();
     // Kept alive while BASS may call them.

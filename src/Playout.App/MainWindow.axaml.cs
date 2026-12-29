@@ -785,22 +785,15 @@ public partial class MainWindow : Window, IShowsProblems
         Part("cover", () => ShowCover(_settings.DeckMode ? null : st.Current));
         Part("times", () =>
         {
-            bool hasTrack = st.Current != null;
             double start = st.Current?.Start ?? 0;
             double end = st.EffectiveEnd;
             double elapsed = Math.Max(0, st.Position - start);
             if (st.Current is { } cur && _rowsById.TryGetValue(cur.Id, out var onAirRow))
                 onAirRow.UpdateProgress(st.Position, end, _settings.Screen.PlaylistRampProgress);
             Elapsed.Text = Format.Duration(elapsed);
-            double remaining = Math.Max(0, end - st.Position);
-            bool openEnded = st.Current?.IsOpenEnded == true;
             UpdateCueBadge(st, end);
             ShowSilence(st);
             UpdateCueTimes(st);
-            Remaining.Text = openEnded ? "∞" : Format.Countdown(Math.Ceiling(remaining));
-            Remaining.Foreground = hasTrack && !openEnded && remaining <= 10
-                ? (IBrush)this.FindResource("OnAir")!
-                : (IBrush)this.FindResource("TextMain")!;
         });
         Part("buttons", () =>
         {
@@ -1102,16 +1095,31 @@ public partial class MainWindow : Window, IShowsProblems
         CueBadge.Classes.Set("outro", introNumber == 0);
     }
 
-    /// <summary>Time left until each cue point that is set (Intro, Outro, Mix); dimmed at zero once passed.</summary>
+    /// <summary>Time left to the ramp and Outro cues, and to the active Mix cue or playback end.</summary>
     void UpdateCueTimes(PlayerStatus st)
     {
         var cues = st.State != PlayerState.Stopped ? st.Current?.Cues : null;
-        double? mix = cues?.Mix != null ? st.MixAt : null;
+        double? mix = cues?.Mix != null && st.MixAt is { } at && st.Position < at && at < st.EffectiveEnd ? at : null;
         Show(IntroInfo, IntroTime, Ramp(cues?.Intro));
         Show(Intro2Info, Intro2Time, Ramp(cues?.Intro2));
         Show(Intro3Info, Intro3Time, Ramp(cues?.Intro3));
         Show(OutroInfo, OutroTime, cues?.Outro);
-        Show(MixInfo, MixTime, mix);
+        double remaining = Math.Max(0, st.EffectiveEnd - st.Position);
+        bool showMix = _settings.Screen.SeparateMixCountdown && mix != null;
+        double untilHandoff = mix is { } activeMix ? activeMix - st.Position : remaining;
+        Show(MixInfo, MixTime, showMix ? mix : null);
+        bool openEnded = st.Current?.IsOpenEnded == true;
+        Remaining.Text = openEnded ? "∞" : Format.Countdown(Math.Ceiling(showMix ? remaining : untilHandoff));
+
+        bool big = _settings.Screen.BigCounters;
+        double large = big ? 64 : 30;
+        double small = big ? 36 : 20;
+        MixTime.FontSize = showMix ? large : small;
+        Remaining.FontSize = showMix ? small : large;
+        var normal = (IBrush)this.FindResource("TextMain")!;
+        var primary = st.Current != null && !openEnded && untilHandoff <= 10 ? (IBrush)this.FindResource("OnAir")! : normal;
+        MixTime.Foreground = showMix ? primary : normal;
+        Remaining.Foreground = showMix ? normal : primary;
 
         double? Ramp(double? at) => at is { } time && time >= (st.Current?.Start ?? 0) && time < st.EffectiveEnd ? at : null;
 

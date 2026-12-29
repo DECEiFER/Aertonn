@@ -28,6 +28,7 @@ public sealed class ScreenSettings
     public List<string> HiddenLamps { get; set; } = new();
     /// <summary>Remaining, the cue points, the next event and the top of the hour in big digits, to be read across the studio.</summary>
     public bool BigCounters { get; set; }
+    public bool SeparateMixCountdown { get; set; }
     public bool BlendWaveforms { get; set; }
     public bool ReduceWaveformMotion { get; set; }
     // Older settings saved a checked solid-fill box for the two-layer style.
@@ -162,7 +163,7 @@ public partial class MainWindow
         bool big = s.BigCounters;
         Elapsed.FontSize = big ? 46 : 30;
         Remaining.FontSize = big ? 64 : 30;
-        foreach (var cue in new[] { IntroTime, Intro2Time, Intro3Time, OutroTime, MixTime }) cue.FontSize = big ? 36 : 20;
+        foreach (var cue in new[] { IntroTime, Intro2Time, Intro3Time, OutroTime }) cue.FontSize = big ? 36 : 20;
         NextEventCountdown.FontSize = big ? 52 : 30;
         TopOfHourText.FontSize = big ? 34 : 17;
         UpdateLights();

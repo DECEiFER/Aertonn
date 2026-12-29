@@ -1289,6 +1289,7 @@ public partial class SettingsWindow : PageWindow
         UpdateClockFormatPreview();
         StatusPanelBox.IsChecked = screen.LampsAsPanel;
         BigCountersBox.IsChecked = screen.BigCounters;
+        SeparateMixCountdownBox.IsChecked = screen.SeparateMixCountdown;
         OnAirSignBox.IsChecked = screen.OnAirSign;
         BlendWaveformsBox.IsChecked = screen.BlendWaveforms;
         ReduceWaveformMotionBox.IsChecked = screen.ReduceWaveformMotion;
@@ -1338,6 +1339,7 @@ public partial class SettingsWindow : PageWindow
         ClockFormats = ClockFormatsFromUi(),
         LampsAsPanel = StatusPanelBox.IsChecked == true,
         BigCounters = BigCountersBox.IsChecked == true,
+        SeparateMixCountdown = SeparateMixCountdownBox.IsChecked == true,
         OnAirSign = OnAirSignBox.IsChecked == true,
         BlendWaveforms = BlendWaveformsBox.IsChecked == true,
         ReduceWaveformMotion = ReduceWaveformMotionBox.IsChecked == true,

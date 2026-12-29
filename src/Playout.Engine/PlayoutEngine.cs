@@ -2436,7 +2436,7 @@ public sealed class PlayoutEngine : IDisposable
         double? terminalEnd = playOut ? end : null;
         if (terminalEnd != deck.TerminalFadeEnd || (seeked && terminalEnd != null))
         {
-            ConfigureTerminalFade(deck, terminalEnd);
+            ConfigureTerminalFade(deck.Handle, _graph.MusicBusFor(deck.OutputDeck), deck.Track.Start, terminalEnd);
             _current = deck = deck with { TerminalFadeEnd = terminalEnd };
         }
         double mixAt = deck.Repeat ? end : PlannedMixPoint(deck.Track, next, end);
@@ -2452,24 +2452,20 @@ public sealed class PlayoutEngine : IDisposable
         _current = deck with { MixSync = mixSync, MixFade = fade, MixAt = mixAt };
     }
 
-    void ConfigureTerminalFade(Deck deck, double? end)
+    internal static bool ConfigureTerminalFade(int handle, int mixer, double cueIn, double? end)
     {
-        if (end is not { } stop || stop <= deck.Track.Start)
-        {
-            BassMix.ChannelSetEnvelope(deck.Handle, MixEnvelope.Volume, [], 0);
-            return;
-        }
+        if (end is not { } stop || stop <= cueIn)
+            return BassMix.ChannelSetEnvelope(handle, MixEnvelope.Volume, [], 0);
 
-        int mixer = _graph.MusicBusFor(deck.OutputDeck);
-        double position = Bass.ChannelBytes2Seconds(deck.Handle, Math.Max(0, Bass.ChannelGetPosition(deck.Handle, PositionFlags.Bytes)));
-        double fade = Math.Min(StopFadeSeconds, (stop - deck.Track.Start) / 4);
+        double position = Bass.ChannelBytes2Seconds(handle, Math.Max(0, Bass.ChannelGetPosition(handle, PositionFlags.Bytes)));
+        double fade = Math.Min(StopFadeSeconds, (stop - cueIn) / 4);
         double start = stop - fade;
         long stopBytes = Bass.ChannelSeconds2Bytes(mixer, Math.Max(0, stop - position));
         long startBytes = Bass.ChannelSeconds2Bytes(mixer, Math.Max(0, start - position));
         var nodes = new List<MixerNode> { new() { Position = 0, Value = (float)Math.Clamp((stop - position) / fade, 0, 1) } };
         if (startBytes > 0) nodes.Add(new MixerNode { Position = startBytes, Value = 1 });
         if (stopBytes > startBytes) nodes.Add(new MixerNode { Position = stopBytes, Value = 0 });
-        BassMix.ChannelSetEnvelope(deck.Handle, MixEnvelope.Volume, nodes.ToArray(), nodes.Count);
+        return BassMix.ChannelSetEnvelope(handle, MixEnvelope.Volume, nodes.ToArray(), nodes.Count);
     }
 
     /// <summary>

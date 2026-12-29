@@ -63,7 +63,7 @@
 
         <Grid RowDefinitions="150,6,48,12,Auto,16,*">
             <c:WaveformView x:Name="WaveZoom" Mode="Scrolling" WindowSeconds="10" Interactive="True" Cursor="Hand"
-                            ToolTip.Tip="Drag a cue line to move it. Click the waveform to seek." />
+                            ToolTip.Tip="Click the waveform to play or pause. Drag a cue line to move it." />
             <c:WaveformView Grid.Row="2" x:Name="WaveFull" Mode="Overview" Interactive="True" Cursor="Hand"
                             ToolTip.Tip="Drag a cue line to move it. Click the waveform to seek." />
 

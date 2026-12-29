@@ -1129,6 +1129,7 @@
                             <WrapPanel x:Name="LampBoxes" ItemSpacing="14" LineSpacing="6" />
                         </StackPanel>
                         <CheckBox x:Name="BigCountersBox" Content="Big counters: the time remaining, the cue points, the next event and the top of the hour, to be read across the studio" />
+                        <CheckBox x:Name="SeparateMixCountdownBox" Content="Show separate Mix and Remaining timers in Solo view" />
                         <CheckBox x:Name="OnAirSignBox" Content="ON AIR sign: MIC LIVE while the mic is open (or the desk's mic fader is up, by GPIO), ON AIR during a live show or a live input" />
                         <TextBlock Classes="note"
                                    Text="Click a lamp on the on-air screen to open its settings. A GPIO output can light a real studio lamp with the sign, and a GPIO input can tell it the desk's mic fader is up (GPIO tab)." />

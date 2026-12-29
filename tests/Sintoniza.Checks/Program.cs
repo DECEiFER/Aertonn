@@ -1733,9 +1733,30 @@ Console.WriteLine("The on-air program (a library of its own)");
             noAudio.FindControl<TextBlock>("Intro3Time")!.Text == "-00:09",
             "Broadcast shows three independent ramp countdowns when the cues are set");
         updateCueTimes.Invoke(noAudio, [status with { Current = outroTrack }]);
-        Check(noAudio.FindControl<TextBlock>("MixTime")!.Text == "-00:03" &&
+        var endingTime = noAudio.FindControl<TextBlock>("Remaining")!;
+        var mixInfo = noAudio.FindControl<StackPanel>("MixInfo")!;
+        var mixTime = noAudio.FindControl<TextBlock>("MixTime")!;
+        Check(endingTime.Text == "-00:03" && !mixInfo.IsVisible &&
             noAudio.FindControl<TextBlock>("OutroTime")!.Text == "-00:00",
-            "Broadcast signs the Mix countdown and the Outro countdown at zero");
+            "by default Remaining counts to the armed Mix without a separate Mix timer");
+        updateCueTimes.Invoke(noAudio, [status with { Position = 25.5 }]);
+        Check(endingTime.Text == "-00:10" && Equals(endingTime.Foreground, noAudio.FindResource("OnAir")),
+            "Remaining warns in the final ten seconds before Mix");
+        updateCueTimes.Invoke(noAudio, [status with { Position = 25.5, MixAt = null }]);
+        Check(endingTime.Text == "-00:13" && Equals(endingTime.Foreground, noAudio.FindResource("TextMain")),
+            "Remaining returns to the playback end when Mix is no longer armed");
+        var noAudioSettings = (AppSettings)typeof(MainWindow).GetField("_settings",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(noAudio)!;
+        noAudioSettings.Screen.SeparateMixCountdown = true;
+        updateCueTimes.Invoke(noAudio, [status with { Position = 25.5 }]);
+        Check(mixInfo.IsVisible && mixTime.Text == "-00:10" && endingTime.Text == "-00:13" &&
+            mixTime.FontSize > endingTime.FontSize && Equals(mixTime.Foreground, noAudio.FindResource("OnAir")) &&
+            Equals(endingTime.Foreground, noAudio.FindResource("TextMain")),
+            "with separate timers the armed Mix is larger and takes the red warning");
+        updateCueTimes.Invoke(noAudio, [status with { MixAt = null }]);
+        Check(!mixInfo.IsVisible && endingTime.Text == "-00:06" && endingTime.FontSize > mixTime.FontSize &&
+            Equals(endingTime.Foreground, noAudio.FindResource("OnAir")), "without an armed Mix the full-size Remaining timer warns again");
+        noAudioSettings.Screen.SeparateMixCountdown = false;
         Check(!noAudio.FindControl<StackPanel>("Intro2Info")!.IsVisible && !noAudio.FindControl<StackPanel>("Intro3Info")!.IsVisible,
             "unset ramp countdowns stay hidden");
 
@@ -2287,8 +2308,35 @@ Console.WriteLine("The on-air program (a library of its own)");
     editor.FindControl<Button>("RewindButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     Pump(3);
     Check(!previewPlayer.IsPlaying && previewPlayer.Position < 0.02, "rewind returns to zero and stays paused after EOF");
+    void ClickPreviewWave(Playout.App.Controls.WaveformView wave, double fraction)
+    {
+        var point = wave.TranslatePoint(new Point(wave.Bounds.Width * fraction, wave.Bounds.Height / 2), editor)!.Value;
+        editor.MouseDown(point, MouseButton.Left);
+        editor.MouseUp(point, MouseButton.Left);
+    }
+    void PressSpace(InputElement focused)
+    {
+        focused.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Space });
+        focused.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.Space });
+    }
+    ClickPreviewWave(zoomedWave, 0.85);
+    Check(WaitUi(() => previewPlayer.IsPlaying && previewPlayer.Position is >= 1.19 and < 1.7, 1),
+        "clicking the large waveform starts the preview at Cue In after a rewind");
+    box.Focus();
+    PressSpace(box);
+    Check(!previewPlayer.IsPlaying && box.Text == "0:01.20", "Space pauses even when a cue time field has focus");
+    ClickPreviewWave(overview, 0.60);
+    Check(!previewPlayer.IsPlaying && Math.Abs(previewPlayer.Position - trackLength * 0.60) < 0.05,
+        "clicking the overview seeks without toggling playback");
+    outButtons[2].Focus();
+    PressSpace(outButtons[2]);
+    Check(WaitUi(() => previewPlayer.IsPlaying, 1) && cueOutRow.Children.OfType<TextBox>().Single().Text == "0:03.65",
+        "Space starts playback without activating the focused Clear button");
+    Check(WaitUi(() => !previewPlayer.IsPlaying && Math.Abs(previewPlayer.Position - 3.65) < 0.01, 3),
+        "the regular preview stops at Cue Out");
     editor.FindControl<Button>("PlayButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-    Check(WaitUi(() => previewPlayer.IsPlaying && previewPlayer.Position < 1, 1), "Play replays from the beginning after rewinding");
+    Check(WaitUi(() => previewPlayer.IsPlaying && previewPlayer.Position is >= 1.19 and < 1.7, 1),
+        "replaying after Cue Out restarts at Cue In");
     outButtons[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     editor.FindControl<Button>("SaveButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     Pump(20);

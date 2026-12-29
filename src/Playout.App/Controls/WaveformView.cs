@@ -219,7 +219,7 @@ public sealed class WaveformView : Control
         return _anchorPos + elapsed + Math.Min(elapsed, ClockCorrectionSeconds) * (_playheadRate - 1);
     }
 
-    double DisplayPosition() => PositionSinceAnchor(Stopwatch.GetElapsedTime(_anchorTicks).TotalSeconds);
+    double DisplayPosition() => _cueDrag?.DisplayAt ?? PositionSinceAnchor(Stopwatch.GetElapsedTime(_anchorTicks).TotalSeconds);
 
     internal double? HandoffPosition(UpcomingWave upcoming)
     {
@@ -500,12 +500,15 @@ public sealed class WaveformView : Control
     // ───────────────────────── Interaction ─────────────────────────
 
     bool _dragging;
+    Point? _clickStart;
     double?[]? _cuePoints;
-    (int Index, double X, double Seconds)? _cueDrag;
+    (int Index, double X, double Seconds, double DisplayAt)? _cueDrag;
     static readonly Cursor SeekCursor = new(StandardCursorType.Hand);
     static readonly Cursor CueCursor = new(StandardCursorType.SizeWestEast);
     internal event Action? CueDragStarted;
     internal event Action<int, double>? CueMoved;
+    internal event Action? BackgroundClicked;
+    internal bool IsDraggingCue => _cueDrag != null;
 
     internal void EnableCueDragging(double?[] points) => _cuePoints = points;
 
@@ -545,8 +548,15 @@ public sealed class WaveformView : Control
         var point = e.GetPosition(this);
         if (HitCue(point) is { } cue)
         {
-            _cueDrag = (cue, point.X, _cuePoints![cue]!.Value);
+            _cueDrag = (cue, point.X, _cuePoints![cue]!.Value, DisplayPosition());
             CueDragStarted?.Invoke();
+            e.Pointer.Capture(this);
+            e.Handled = true;
+            return;
+        }
+        if (BackgroundClicked != null)
+        {
+            _clickStart = point;
             e.Pointer.Capture(this);
             e.Handled = true;
             return;
@@ -574,6 +584,11 @@ public sealed class WaveformView : Control
             e.Handled = true;
             return;
         }
+        if (_clickStart is { } start && !IsClick(start, point))
+        {
+            _clickStart = null;
+            e.Pointer.Capture(null);
+        }
         if (_cuePoints != null) Cursor = HitCue(point) == null ? SeekCursor : CueCursor;
         // In the scrolling view the waveform moves under the pointer, so only the overview scrubs.
         if (_dragging && Mode == WaveformMode.Overview) SeekRequested?.Invoke(TimeAt(point.X));
@@ -582,6 +597,15 @@ public sealed class WaveformView : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        if (_clickStart is { } start)
+        {
+            var point = e.GetPosition(this);
+            _clickStart = null;
+            e.Pointer.Capture(null);
+            if (IsClick(start, point) && new Rect(Bounds.Size).Contains(point)) BackgroundClicked?.Invoke();
+            e.Handled = true;
+            return;
+        }
         if (!_dragging && _cueDrag == null) return;
         if (_cueDrag is { } drag)
         {
@@ -599,7 +623,10 @@ public sealed class WaveformView : Control
         base.OnPointerCaptureLost(e);
         _dragging = false;
         _cueDrag = null;
+        _clickStart = null;
     }
+
+    static bool IsClick(Point start, Point end) => Math.Abs(start.X - end.X) <= 4 && Math.Abs(start.Y - end.Y) <= 4;
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {

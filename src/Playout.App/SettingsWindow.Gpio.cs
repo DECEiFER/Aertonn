@@ -1,4 +1,5 @@
 using System.IO.Ports;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
@@ -216,9 +217,9 @@ public partial class SettingsWindow
     static TextBlock Label(string text) => new() { Text = text };
 
     /// <summary>A list of rows, each with ✕, and "+ Add".</summary>
-    static StackPanel Rows<T>(List<T> items, Func<T, Control[]> row, Func<T> add, string addText)
+    static StackPanel Rows<T>(List<T> items, Func<T, Control[]> row, Func<T> add, string addText, bool pinRemove = false)
     {
-        var panel = new StackPanel { Spacing = 6 };
+        var panel = new StackPanel { Spacing = pinRemove ? 12 : 6 };
         void Show()
         {
             panel.Children.Clear();
@@ -226,7 +227,19 @@ public partial class SettingsWindow
             {
                 var remove = new Button { Content = "✕", Padding = new Avalonia.Thickness(8, 2) };
                 remove.Click += (_, _) => { items.Remove(item); Show(); };
-                panel.Children.Add(Line([.. row(item), remove]));
+                var fields = row(item);
+                if (!pinRemove)
+                {
+                    panel.Children.Add(Line([.. fields, remove]));
+                    continue;
+                }
+                var layout = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8 };
+                remove.VerticalAlignment = VerticalAlignment.Bottom;
+                AutomationProperties.SetName(remove, L.T("Remove mapping"));
+                Grid.SetColumn(remove, 1);
+                layout.Children.Add(Line(fields));
+                layout.Children.Add(remove);
+                panel.Children.Add(layout);
             }
             var plus = new Button { Content = addText, HorizontalAlignment = HorizontalAlignment.Left };
             plus.Click += (_, _) => { items.Add(add()); Show(); };
@@ -312,6 +325,16 @@ public partial class SettingsWindow
 
     static string KindName(MidiKind k) => k == MidiKind.Control ? L.T("Controller (CC)") : L.T("Note");
 
+    static Control MidiField(string label, Control control)
+    {
+        AutomationProperties.SetName(control, label);
+        return new StackPanel
+        {
+            Spacing = 3,
+            Children = { new TextBlock { Text = label, Classes = { "label" } }, control },
+        };
+    }
+
     void BuildMidiGpio(MidiGpioSettings m)
     {
         GpioPanel.Children.Add(Heading("MIDI"));
@@ -336,27 +359,43 @@ public partial class SettingsWindow
             box.SelectionChanged += (_, _) => set(box.SelectedItem as string is { } v && v != none ? v : "");
             return box;
         }
-        GpioPanel.Children.Add(Line(Label(L.T("Input")), Port(ins, m.Input, v => m.Input = v), Label(L.T("Output (lights)")), Port(outs, m.Output, v => m.Output = v)));
+        GpioPanel.Children.Add(Line(MidiField(L.T("Input"), Port(ins, m.Input, v => m.Input = v)),
+            MidiField(L.T("Output (lights)"), Port(outs, m.Output, v => m.Output = v))));
 
-        GpioPanel.Children.Add(new TextBlock { Classes = { "label" }, Text = L.T("Notes and controllers: channel (0 = any), number, when pressed / when released") });
-        var inputs = Rows(m.Inputs, i => [
-            Label(L.T("ch.")), Number(0, 16, i.Channel, v => i.Channel = v, 90),
-            Choice(Enum.GetValues<MidiKind>(), KindName, i.Kind, v => i.Kind = v, 140),
-            Number(0, 127, i.Number, v => i.Number = v, 100),
-            Label(L.T("CC trigger value")), Number(-1, 127, i.ControlTriggerValue ?? -1, v => i.ControlTriggerValue = v < 0 ? null : v, 100),
-            Choice(GpioActions, ActionName, i.OnPress, v => i.OnPress = v, 150),
-            Choice(GpioActions, ActionName, i.OnRelease, v => i.OnRelease = v, 150),
-            Label(L.T("cart")), Number(1, 48, i.Cart, v => i.Cart = v, 90),
-        ], () => new MidiGpioInput { Kind = MidiKind.Note, OnPress = GpioAction.Play }, L.T("+ Add a note or controller"));
+        GpioPanel.Children.Add(new TextBlock { Classes = { "label" }, Text = L.T("Notes and controllers") });
+        var kinds = Enum.GetValues<MidiKind>();
+        var inputs = Rows(m.Inputs, i =>
+        {
+            var kind = Choice(kinds, KindName, i.Kind, v => i.Kind = v, 140);
+            var press = Choice(GpioActions, ActionName, i.OnPress, v => i.OnPress = v, 150);
+            var release = Choice(GpioActions, ActionName, i.OnRelease, v => i.OnRelease = v, 150);
+            var trigger = MidiField(L.T("CC trigger value"), Number(-1, 127, i.ControlTriggerValue ?? -1,
+                v => i.ControlTriggerValue = v < 0 ? null : v, 120));
+            var cart = MidiField(L.T("Cart"), Number(1, 48, i.Cart, v => i.Cart = v, 115));
+            void ShowApplicableFields()
+            {
+                trigger.IsVisible = i.Kind == MidiKind.Control;
+                cart.IsVisible = i.OnPress == GpioAction.Cart || i.OnRelease == GpioAction.Cart;
+            }
+            kind.SelectionChanged += (_, _) => ShowApplicableFields();
+            press.SelectionChanged += (_, _) => ShowApplicableFields();
+            release.SelectionChanged += (_, _) => ShowApplicableFields();
+            ShowApplicableFields();
+            return [
+                MidiField(L.T("Channel (0 = any)"), Number(0, 16, i.Channel, v => i.Channel = v, 115)),
+                MidiField(L.T("Kind"), kind), MidiField(L.T("Number"), Number(0, 127, i.Number, v => i.Number = v, 120)),
+                trigger, MidiField(L.T("On press"), press), MidiField(L.T("On release"), release), cart,
+            ];
+        }, () => new MidiGpioInput { Kind = MidiKind.Note, OnPress = GpioAction.Play }, L.T("+ Add a note or controller"), pinRemove: true);
         GpioPanel.Children.Add(inputs);
 
         GpioPanel.Children.Add(new TextBlock { Classes = { "label" }, Text = L.T("Lights: sent on (127) when it starts, off when it ends") });
         GpioPanel.Children.Add(Rows(m.Outputs, o => [
-            Choice(GpioSignals[1..], SignalName, o.Signal, v => o.Signal = v, 230),
-            Label(L.T("ch.")), Number(1, 16, o.Channel, v => o.Channel = v, 90),
-            Choice(Enum.GetValues<MidiKind>(), KindName, o.Kind, v => o.Kind = v, 140),
-            Number(0, 127, o.Number, v => o.Number = v, 100),
-        ], () => new MidiGpioOutput { Signal = GpioSignal.OnAir }, L.T("+ Add a light")));
+            MidiField(L.T("Signal"), Choice(GpioSignals[1..], SignalName, o.Signal, v => o.Signal = v, 230)),
+            MidiField(L.T("Channel"), Number(1, 16, o.Channel, v => o.Channel = v, 115)),
+            MidiField(L.T("Kind"), Choice(kinds, KindName, o.Kind, v => o.Kind = v, 140)),
+            MidiField(L.T("Number"), Number(0, 127, o.Number, v => o.Number = v, 120)),
+        ], () => new MidiGpioOutput { Signal = GpioSignal.OnAir }, L.T("+ Add a light"), pinRemove: true));
 
         var heard = new TextBlock { Classes = { "note" }, VerticalAlignment = VerticalAlignment.Center };
         var listen = new ToggleButton { Content = L.T("Listen") };

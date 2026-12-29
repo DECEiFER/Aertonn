@@ -41,10 +41,12 @@ public partial class CueEditorWindow : Window
     bool _formattingTimes;
     bool _saving;
     bool _detectingMarker;
+    bool _spaceDown;
     CueThresholds? _thresholds;
     TrackKind? _kind;
     Waveform? _wave;
     double? _pausedPosition;
+    (double Start, double End)? _previewBounds;
     double PlayheadPosition => _pausedPosition ?? _preview?.Position ?? 0;
 
     /// <summary>The cue points were saved.</summary>
@@ -86,7 +88,7 @@ public partial class CueEditorWindow : Window
         }
 
         _preview = host.Open(path);
-        _length = _preview?.Length ?? 0;
+        _length = Math.Max(0, _preview?.Length ?? 0);
         if (_preview == null)
         {
             ErrorText.Text = L.T("This file cannot be opened.");
@@ -103,17 +105,20 @@ public partial class CueEditorWindow : Window
                 button.IsEnabled = _wave != null && (marker != Marker.Intro || _thresholds?.DetectIntro != false);
         }));
 
-        foreach (var waveform in new[] { WaveZoom, WaveFull })
+        WaveZoom.BackgroundClicked += TogglePlay;
+        WaveFull.SeekRequested += Seek;
+        if (editable)
         {
-            waveform.SeekRequested += Seek;
-            if (!editable) continue;
-            waveform.EnableCueDragging(_values);
-            waveform.CueDragStarted += StartCueDrag;
-            waveform.CueMoved += (index, seconds) =>
+            foreach (var waveform in new[] { WaveZoom, WaveFull })
             {
-                _values[index] = Math.Round(Math.Clamp(seconds, 0, _length), 2);
-                Refresh(force: true);
-            };
+                waveform.EnableCueDragging(_values);
+                waveform.CueDragStarted += CommitFocusedBox;
+                waveform.CueMoved += (index, seconds) =>
+                {
+                    _values[index] = Math.Round(Math.Clamp(seconds, 0, _length), 2);
+                    Refresh(force: true);
+                };
+            }
         }
         PlayButton.Click += (_, _) => TogglePlay();
         RewindButton.Click += (_, _) => Seek(0);
@@ -134,8 +139,7 @@ public partial class CueEditorWindow : Window
         Opened += (_, _) =>
         {
             if (host.PreviewIsOnAir || !playOnOpen && endingSeconds == null || _preview == null) return;
-            double start = endingSeconds is { } tail ? Math.Max(0, _length - tail) : Current().CueIn ?? 0;
-            if (_preview.PlayFrom(start)) ShowSeek(start);
+            PlayPreview(endingSeconds is { } tail ? PlaybackBounds.End - tail : null);
         };
 
         AutoButton.Click += async (_, _) =>
@@ -197,8 +201,15 @@ public partial class CueEditorWindow : Window
             }
         };
 
-        // Tunnel, so Space and the arrows work before buttons or lists take them (but not while typing a time).
+        // Space belongs to the transport even in a time field. Keep arrow keys available for its caret.
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, e) =>
+        {
+            if (e.Key != Key.Space) return;
+            _spaceDown = false;
+            e.Handled = true;
+        }, RoutingStrategies.Tunnel);
+        Deactivated += (_, _) => _spaceDown = false;
 
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => Tick());
         _timer.Start();
@@ -250,6 +261,10 @@ public partial class CueEditorWindow : Window
 
             var box = new TextBox { PlaceholderText = L.T("not set"), VerticalAlignment = VerticalAlignment.Center };
             box.Classes.Add("time");
+            box.AddHandler(TextInputEvent, (_, e) =>
+            {
+                if (e.Text?.Any(char.IsWhiteSpace) == true) e.Handled = true;
+            }, RoutingStrategies.Tunnel);
             box.TextChanging += (_, _) =>
             {
                 if (!_formattingTimes && ApplyTypedTime(index)) RefreshMarkers();
@@ -278,13 +293,17 @@ public partial class CueEditorWindow : Window
             {
                 Commit(index);
                 if (_preview == null || _values[index] is not { } at) return;
-                if (at >= _length)
+                if (marker != Marker.CueOut)
+                    PlayPreview(at);
+                else if (at >= _length)
                 {
                     _preview.Pause();
                     Seek(_length);
                 }
                 else if (_preview.PlayFrom(at))
                 {
+                    // This specific button auditions what will be cut at Cue Out.
+                    _previewBounds = null;
                     _pausedPosition = null;
                     ShowSeek(at);
                 }
@@ -448,6 +467,9 @@ public partial class CueEditorWindow : Window
 
     // ───────────────────────── Pre-listen ─────────────────────────
 
+    (double Start, double End) PlaybackBounds =>
+        (Math.Clamp(_values[(int)Marker.CueIn] ?? 0, 0, _length), Math.Clamp(_values[(int)Marker.CueOut] ?? _length, 0, _length));
+
     void TogglePlay()
     {
         if (_preview == null) return;
@@ -455,22 +477,46 @@ public partial class CueEditorWindow : Window
         {
             _pausedPosition = _preview.Position;
             _preview.Pause();
+            CommitFocusedBox();
         }
-        else PlayPreview();
+        else
+        {
+            CommitFocusedBox();
+            PlayPreview();
+        }
     }
 
-    void PlayPreview()
+    void PlayPreview(double? position = null)
     {
-        bool atEnd = _pausedPosition >= _length;
+        if (_preview == null) return;
+        if (_length <= 0)
+        {
+            _pausedPosition = null;
+            _preview.Play();
+            return;
+        }
+        var bounds = PlaybackBounds;
+        double start = position ?? _pausedPosition ?? (_preview.IsAtEnd ? bounds.Start : _preview.Position);
+        start = start >= bounds.End ? bounds.Start : Math.Max(start, bounds.Start);
+        if (!_preview.PlayRange(start, bounds.Start, bounds.End)) return;
+        _previewBounds = bounds;
         _pausedPosition = null;
-        if (atEnd) _preview?.PlayFrom(0);
-        else _preview?.Play();
+        ShowSeek(start);
     }
 
     void Seek(double seconds)
     {
         if (_preview == null) return;
         seconds = Math.Clamp(seconds, 0, _length);
+        if (_preview.IsPlaying && _previewBounds != null)
+        {
+            if (seconds < PlaybackBounds.End)
+            {
+                PlayPreview(seconds);
+                return;
+            }
+            _preview.Pause();
+        }
         _pausedPosition = _preview.IsPlaying ? null : seconds;
         _preview.Seek(seconds);
         ShowSeek(seconds);
@@ -488,22 +534,20 @@ public partial class CueEditorWindow : Window
         Seek(PlayheadPosition + seconds);
     }
 
-    void StartCueDrag()
-    {
-        CommitFocusedBox();
-        if (_preview?.IsPlaying == true) TogglePlay();
-        double position = PlayheadPosition;
-        WaveZoom.UpdatePosition(position, false);
-        WaveFull.UpdatePosition(position, false);
-    }
-
     void OnKey(object? sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Space)
+        {
+            e.Handled = true;
+            if (_spaceDown) return;
+            _spaceDown = true;
+            TogglePlay();
+            return;
+        }
         if (e.Source is TextBox) return;
         double step = e.KeyModifiers.HasFlag(KeyModifiers.Control) ? 0.01 : e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 0.1 : 1;
         switch (e.Key)
         {
-            case Key.Space: TogglePlay(); break;
             case Key.Left: Nudge(-step); break;
             case Key.Right: Nudge(step); break;
             default: return;
@@ -514,6 +558,20 @@ public partial class CueEditorWindow : Window
     void Tick()
     {
         if (_preview == null) return;
+        if (_preview.IsPlaying && _previewBounds is { } armed && !WaveZoom.IsDraggingCue && !WaveFull.IsDraggingCue)
+        {
+            var bounds = PlaybackBounds;
+            if (bounds != armed)
+            {
+                double position = PlayheadPosition;
+                if (position >= bounds.End || bounds.Start >= bounds.End)
+                {
+                    _preview.Pause();
+                    Seek(bounds.End);
+                }
+                else PlayPreview(position);
+            }
+        }
         double pos = PlayheadPosition;
         bool playing = _preview.IsPlaying;
         WaveZoom.UpdatePosition(pos, playing);

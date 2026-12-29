@@ -229,7 +229,7 @@
                                 <TextBlock x:Name="Intro3Time" Classes="digits" />
                             </StackPanel>
                         </WrapPanel>
-                        <Border Grid.Column="1" Background="#13161C" CornerRadius="10" Padding="6">
+                        <Border Grid.Column="1" Background="#13161C" CornerRadius="10" Padding="6" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <Button x:Name="PlayButton" Classes="transport play" ToolTip.Tip="Play">
                                     <PathIcon Data="{StaticResource IconPlay}" />
