@@ -2017,6 +2017,34 @@ Console.WriteLine("The on-air program (a library of its own)");
                 && displayed.Any(row => row.DeckLetter == "B" && row.IsNext && row.Track.Path == previewTracks[1])
                 && displayed.Any(row => row.DeckLetter == "C" && row.Track.Path == previewTracks[2]);
         }, 3), "current, next and queued tracks all show their deck letters without manual assignments");
+        var privateInstance = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        var streamDeckCommand = typeof(MainWindow).GetMethod("StreamDeckCommand", privateInstance)!;
+        var lockedField = typeof(MainWindow).GetField("_locked", privateInstance)!;
+        bool wasLocked = (bool)lockedField.GetValue(win)!;
+        bool wasEnabled = liveSettings.StreamDeckEnabled;
+        System.Text.Json.Nodes.JsonNode? StreamDeck(string json) => System.Text.Json.JsonSerializer.SerializeToNode(
+            streamDeckCommand.Invoke(win, [System.Text.Json.Nodes.JsonNode.Parse(json)]));
+        const string playDeckB = """{"cmd":"deck","action":"play","deck":2}""";
+        try
+        {
+            liveSettings.StreamDeckEnabled = true;
+            lockedField.SetValue(win, true);
+            Check(StreamDeck(playDeckB)?["ok"]?.GetValue<bool>() == false, "Stream Deck cannot start a deck while Broadcast is locked");
+            lockedField.SetValue(win, false);
+            Check(StreamDeck("""{"cmd":"deck","action":"play","deck":4}""")?["ok"]?.GetValue<bool>() == false &&
+                StreamDeck(playDeckB)?["ok"]?.GetValue<bool>() == true &&
+                WaitUi(() => engine.GetDeckStatus(1) is { IsCurrent: true } playing && playing.Track.Path == previewTracks[1], 3) &&
+                StreamDeck("""{"cmd":"state"}""")?["decks"]?[1]?.GetValue<string>() == "playing",
+                "Stream Deck Play starts the selected Deck B, reports its state, and rejects an invalid deck");
+            liveSettings.DeckMode = false;
+            Check(StreamDeck(playDeckB)?["ok"]?.GetValue<bool>() == false,
+                "a Stream Deck deck-specific key cannot switch to main transport in Solo");
+        }
+        finally
+        {
+            liveSettings.StreamDeckEnabled = wasEnabled;
+            lockedField.SetValue(win, wasLocked);
+        }
         liveSettings.DeckMode = false;
         liveSettings.Screen.ReduceWaveformMotion = false;
         engine.ApplyRouting(liveSettings.Routing);

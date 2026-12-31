@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Aertonn transport settings</title>
+<style>
+    body { font: 13px system-ui, sans-serif; color: #eee; background: #222; margin: 12px; }
+    select { margin-left: 8px; color-scheme: dark; }
+</style>
+<label for="target">Target deck</label>
+<select id="target" disabled>
+    <option value="0">Main transport</option>
+    <option value="1">Deck A</option>
+    <option value="2">Deck B</option>
+    <option value="3">Deck C</option>
+</select>
+<p>Deck A, B, and C require three-deck mode in Aertonn Broadcast.</p>
+<script>
+    const target = document.getElementById("target");
+    window.connectElgatoStreamDeckSocket = (port, uuid, event, info, actionInfo) => {
+        const { action, context, payload } = JSON.parse(actionInfo);
+        let settings = payload.settings ?? {};
+        target.value = String(settings.deck ?? 0);
+        const connection = new WebSocket("ws://127.0.0.1:" + port);
+        connection.addEventListener("open", () => {
+            connection.send(JSON.stringify({ event, uuid }));
+            target.disabled = false;
+        });
+        connection.addEventListener("close", () => target.disabled = true);
+        target.addEventListener("change", () => {
+            if (connection.readyState !== WebSocket.OPEN || target.value === "") return;
+            settings = { ...settings, deck: Number(target.value) };
+            connection.send(JSON.stringify({ event: "setSettings", action, context, payload: settings }));
+        });
+    };
+</script>
+</html>

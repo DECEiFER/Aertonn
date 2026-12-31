@@ -3,7 +3,7 @@
   "Description": "Control Broadcast transport, automation mode, and cartwall from Stream Deck.",
   "Author": "Aertonn",
   "Icon": "images/broadcast",
-  "Version": "1.0.1.0",
+  "Version": "1.0.2.0",
   "UUID": "com.aertonn.broadcast",
   "SDKVersion": 2,
   "CodePath": "plugin.mjs",
@@ -23,6 +23,7 @@
     {
       "UUID": "com.aertonn.broadcast.play",
       "Name": "Play",
+      "PropertyInspectorPath": "transport.html",
       "Icon": "images/action",
       "Tooltip": "Play in Aertonn Broadcast",
       "Controllers": [
@@ -39,6 +40,7 @@
     {
       "UUID": "com.aertonn.broadcast.pause",
       "Name": "Pause / Resume",
+      "PropertyInspectorPath": "transport.html",
       "Icon": "images/action",
       "Tooltip": "Pause / Resume in Aertonn Broadcast",
       "Controllers": [
@@ -55,6 +57,7 @@
     {
       "UUID": "com.aertonn.broadcast.next",
       "Name": "Next",
+      "PropertyInspectorPath": "transport.html",
       "Icon": "images/action",
       "Tooltip": "Next in Aertonn Broadcast",
       "Controllers": [
@@ -71,6 +74,7 @@
     {
       "UUID": "com.aertonn.broadcast.stop",
       "Name": "Stop",
+      "PropertyInspectorPath": "transport.html",
       "Icon": "images/action",
       "Tooltip": "Stop in Aertonn Broadcast",
       "Controllers": [

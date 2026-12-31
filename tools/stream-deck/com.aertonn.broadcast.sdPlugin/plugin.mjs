@@ -8,6 +8,8 @@ function arg(name) {
 
 const streamDeck = new WebSocket("ws://127.0.0.1:" + arg("-port"));
 const buttons = new Map();
+const transportCommands = new Set(["play", "pause", "next", "stop"]);
+const deckLetters = "ABC";
 const pipeName = "\\\\.\\pipe\\Aertonn.StreamDeck";
 let requests = Promise.resolve();
 let polling = false;
@@ -70,10 +72,28 @@ function cartIndex(settings) {
     return Number.isInteger(slot) && slot >= 1 && slot <= 12 ? slot - 1 : null;
 }
 
+function targetDeck(settings) {
+    const { deck = 0 } = settings ?? {};
+    return Number.isInteger(deck) && deck >= 0 && deck <= deckLetters.length ? deck : null;
+}
+
+function transportLabel(command, settings, status) {
+    const deck = targetDeck(settings);
+    if (deck === null) return "SET\nDECK";
+    const suffix = deck === 0 ? "" : " " + deckLetters[deck - 1];
+    if (deck !== 0 && status.deckMode !== true)
+        return "DECK" + suffix + (status.deckMode === false ? "\nSOLO" : "\nUPDATE");
+    const state = deck === 0 ? status.state : status.decks?.[deck - 1];
+    const title = command === "pause" && state === "paused" ? "PAUSED"
+        : command === "stop" && state === "stopped" ? "STOPPED" : command.toUpperCase();
+    return title + suffix + (command === "play" && state === "playing" ? "\nON" : "");
+}
+
 function label(button, status) {
     const { command, settings } = button;
     if (!status) return "OFFLINE";
     if (!status.ok) return "LOCKED";
+    if (transportCommands.has(command)) return transportLabel(command, settings, status);
     switch (command) {
         case "cart": {
             const index = cartIndex(settings);
@@ -82,9 +102,6 @@ function label(button, status) {
             return "CART " + (index + 1) + (cart?.playing ? "\nON" : cart?.loaded ? "" : "\nEMPTY");
         }
         case "mode": return status.mode.toUpperCase();
-        case "play": return status.state === "playing" ? "PLAY\nON" : "PLAY";
-        case "pause": return status.state === "paused" ? "PAUSED" : "PAUSE";
-        case "stop": return status.state === "stopped" ? "STOPPED" : "STOP";
         default: return command.toUpperCase();
     }
 }
@@ -125,7 +142,7 @@ streamDeck.addEventListener("message", async ({ data }) => {
             break;
         case "keyDown": {
             const cmd = action.split(".").at(-1);
-            const request = { cmd };
+            let request = { cmd };
             if (cmd === "cart") {
                 const index = cartIndex(payload.settings);
                 if (index === null) {
@@ -133,6 +150,14 @@ streamDeck.addEventListener("message", async ({ data }) => {
                     break;
                 }
                 request.index = index;
+            } else if (transportCommands.has(cmd)) {
+                const deck = targetDeck(payload.settings);
+                if (deck === null) {
+                    send("showAlert", context);
+                    break;
+                }
+                // Older Broadcast versions reject "deck". They must never treat it as a main transport command.
+                if (deck !== 0) request = { cmd: "deck", action: cmd, deck };
             }
             try {
                 if (!(await callBroadcast(request)).ok) send("showAlert", context);

@@ -99,6 +99,11 @@ public partial class MainWindow
                 ok = _engine != null && !_locked && !_editorOpen,
                 state = status.State.ToString().ToLowerInvariant(),
                 mode = (_engine?.Mode ?? _settings.Mode).ToString(),
+                deckMode = _settings.DeckMode,
+                decks = _settings.DeckMode && _engine is { } decksEngine
+                    ? Enumerable.Range(0, DeckOutputs.Count).Select(deck =>
+                        (decksEngine.GetDeckStatus(deck)?.State ?? PlayerState.Stopped).ToString().ToLowerInvariant()).ToArray()
+                    : null,
                 carts = _page.Carts.Select((cart, index) => new
                 {
                     loaded = cart.Path != null,
@@ -106,8 +111,32 @@ public partial class MainWindow
                 }).ToList(),
             };
         }
-        if (_locked || _editorOpen || _engine == null) return new { ok = false };
-        if (command == "play" && _engine.State == PlayerState.Playing) return new { ok = true };
+        if (_locked || _editorOpen || _engine is not { } engine) return new { ok = false };
+        if (command == "deck")
+        {
+            if (!_settings.DeckMode || engine.Standby ||
+                request["deck"] is not JsonValue target || !target.TryGetValue<int>(out int deck) ||
+                deck is < 1 or > DeckOutputs.Count ||
+                request["action"] is not JsonValue action || !action.TryGetValue<string>(out var name))
+                return new { ok = false };
+
+            DeckCommand? transport = name switch
+            {
+                "play" => DeckCommand.Play,
+                "pause" => DeckCommand.TogglePause,
+                "next" => DeckCommand.Next,
+                "stop" => DeckCommand.Stop,
+                _ => null,
+            };
+            if (transport is not { } deckCommand ||
+                (AdvertOnAir(engine.GetStatus()) &&
+                    (deckCommand == DeckCommand.Play || engine.GetDeckStatus(deck - 1) is { IsCurrent: true })))
+                return new { ok = false };
+
+            engine.ControlDeck(deck - 1, deckCommand);
+            return new { ok = true };
+        }
+        if (command == "play" && engine.State == PlayerState.Playing) return new { ok = true };
         if (command is "play" or "pause" or "next" or "stop" or "mode")
             return CommandNow(new JsonObject { ["cmd"] = command });
         if (command == "cart" && request["index"] is JsonValue slot && slot.TryGetValue<int>(out int index) &&

@@ -402,6 +402,10 @@ In the Stream Deck app, find **Aertonn** in the actions list and drag Play, Paus
 mode, or Cart onto a key. Select a Cart key to set its slot. The keys show player and cart state, and the connection
 works while another app has focus. Broadcast still enforces its commercial and control locks.
 
+Select a Play, Pause / Resume, Next, or Stop key and set **Target deck** to **Main transport**, **Deck A**,
+**Deck B**, or **Deck C**. Main transport is the default and works in Solo. Deck-specific keys show the
+selected letter and use the same three-deck transport as MIDI and Airlite.
+
 For keyboard shortcuts, add a **System → Hotkey** action and enter the shortcut shown in **Broadcast → Settings →
 Shortcuts**. The defaults are **F5** for Play, **F6** for Pause/Resume, **F7** for Next, and **F8** for Stop. Assign
 a shortcut in Broadcast before mapping a cart key. These actions require Broadcast to have keyboard focus.
