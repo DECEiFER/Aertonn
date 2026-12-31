@@ -273,6 +273,31 @@ public static class CueDetector
         return early > 0 && late <= early * 0.75;
     }
 
+    /// <summary>Classifies the audible ending itself, independently of any cue markers or playback fades.</summary>
+    internal static bool? EndingFades(Waveform tail)
+    {
+        if (tail.Peak.Length == 0) return null;
+        float loudest = tail.Peak.Max();
+        if (loudest < FadeTailPeak) return null;
+        int end = Array.FindLastIndex(tail.Peak, p => p > loudest * 0.01f) + 1;
+        int lastPoints = Math.Min(end, Math.Max(1, (int)Math.Round(0.1 * tail.PointsPerSecond)));
+        double lastLevel = 0;
+        for (int i = end - lastPoints; i < end; i++) lastLevel += tail.Rms[i];
+        if (lastLevel > lastPoints * loudest * 0.1f) return false;
+        foreach (double seconds in new[] { 0.6, 1.2, 2.4, 4.8, 9.6 })
+        {
+            int third = (int)Math.Round(seconds * tail.PointsPerSecond / 3);
+            int start = end - 3 * third;
+            if (third < 2 || start < 0) continue;
+            // A genuine fade falls through successive parts of its tail. A hard cut with silence or flat
+            // room noise after it, and an isolated last dip, cannot supply that sustained decline.
+            if (RmsFalls(tail.Rms, start, start + third) &&
+                RmsFalls(tail.Rms, start + third, start + 2 * third) &&
+                RmsFalls(tail.Rms, start + 2 * third, end)) return true;
+        }
+        return false;
+    }
+
     static (int First, int Last) SoundRange(Waveform wave) =>
         (Array.FindIndex(wave.Peak, p => p >= SilencePeak), Array.FindLastIndex(wave.Peak, p => p >= SilencePeak));
 

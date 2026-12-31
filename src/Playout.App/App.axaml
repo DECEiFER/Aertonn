@@ -6,6 +6,7 @@
              RequestedThemeVariant="Dark">
 
     <Application.Resources>
+        <x:Boolean x:Key="HoverTipsEnabled">True</x:Boolean>
         <SolidColorBrush x:Key="WindowBg" Color="#111318" />
         <!-- Playlist row backgrounds by type (Settings → Colours sets them; see PlaylistLook) -->
         <SolidColorBrush x:Key="BreakRowBg" Color="#16271F" />
@@ -26,6 +27,9 @@
     </Application.Resources>
 
     <Application.Styles>
+        <Style Selector=":is(Control)">
+            <Setter Property="ToolTip.ServiceEnabled" Value="{DynamicResource HoverTipsEnabled}" />
+        </Style>
         <FluentTheme>
             <FluentTheme.Palettes>
                 <ColorPaletteResources x:Key="Dark" Accent="#4C8DFF" RegionColor="#111318" />

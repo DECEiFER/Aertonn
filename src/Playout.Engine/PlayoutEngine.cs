@@ -1415,21 +1415,94 @@ public sealed class PlayoutEngine : IDisposable
     });
 
     /// <summary>Crossfade into the next playlist item immediately.</summary>
-    public void Next() => Post(() =>
+    public void Next() => Post(() => NextInternal());
+
+    void NextInternal(bool fadeOtherDecks = true)
     {
         _breakThenStop = null;
         CutShort(L.T("pressed Next"));
-        if (NextTrack() is not { } next) { StopInternal(); return; }
-        FadePlayingOut(ManualFade);
+        if (NextTrack() is not { } next) { StopInternal(fadeOtherDecks: fadeOtherDecks); return; }
+        if (fadeOtherDecks) FadePlayingOut(ManualFade);
         StartTrack(next, ManualFade);
-    });
+    }
 
-    public void Stop() => Post(() =>
+    public void Stop() => Post(() => StopByOperator());
+
+    void StopByOperator(bool fadeOtherDecks = true)
     {
         CutShort(L.T("stopped the player"));
-        StopInternal();
+        StopInternal(fadeOtherDecks: fadeOtherDecks);
         BreaksStillDue();
+    }
+
+    /// <summary>Runs a transport command against a specific output in three-deck mode.</summary>
+    public void ControlDeck(int deck, DeckCommand command) => Post(() =>
+    {
+        if (_standby || !_deckMode || (uint)deck >= DeckOutputs.Count) return;
+        if (_current is { } current && current.DisplayDeck == deck)
+        {
+            if (State == PlayerState.Playing && current.Track.Kind == TrackKind.Commercial) return;
+            switch (command)
+            {
+                case DeckCommand.Play when State == PlayerState.Paused:
+                    _breakThenStop = null;
+                    SetPaused(false);
+                    break;
+                case DeckCommand.Next: NextInternal(fadeOtherDecks: false); break;
+                case DeckCommand.Stop:
+                    StopDeckTail(deck);
+                    StopByOperator(fadeOtherDecks: false);
+                    break;
+                case DeckCommand.TogglePause: TogglePauseInternal(fadeOtherDecks: false); break;
+            }
+            return;
+        }
+        if (_outgoingDecks[deck] != null)
+        {
+            if (command == DeckCommand.Stop) StopDeckTail(deck);
+            return;
+        }
+        if (command != DeckCommand.Play || _current?.Track.Kind == TrackKind.Commercial) return;
+        if (_current == null && DropStale()) PlaylistUpdated();
+        PlayQueuedDeck(deck, QueuedDeckTracks(_playlist, NextTrack()?.Id, _nextDeck));
     });
+
+    void StopDeckTail(int deck)
+    {
+        if (_outgoingDecks[deck] is not { } outgoing || outgoing.Track.Kind == TrackKind.Commercial) return;
+        _playingOut.Remove(outgoing.Handle);
+        FadeOutAndFree(outgoing.Handle, StopFadeSeconds);
+    }
+
+    void PlayQueuedDeck(int deck, Track?[] queuedDecks)
+    {
+        if (queuedDecks[deck] is not { } queued) return;
+        int first = _cursorIndex + 1;
+        int index = _playlist.FindIndex(t => t.Id == queued.Id);
+        if (index < first) return;
+        if (index > first)
+        {
+            // Move a freely queued item and its voice tracks together. Keep the skipped queue in order.
+            if (queued.FollowsPrevious || _playlist[first].FollowsPrevious ||
+                _playlist.GetRange(first, index - first).Any(t => t.Lock == ItemLock.Locked)) return;
+            int end = index + 1;
+            while (end < _playlist.Count && _playlist[end].FollowsPrevious) end++;
+            var group = _playlist.GetRange(index, end - index);
+            if (group.Any(t => t.Lock != ItemLock.Free || t.Event != null || _played.Contains(t.Id))) return;
+            _playlist.RemoveRange(index, group.Count);
+            _playlist.InsertRange(first, group);
+            // Starting a deck out of order must leave the other visible queued items on their displayed decks.
+            for (int other = 0; other < queuedDecks.Length; other++)
+            {
+                if (other == deck || _current?.DisplayDeck == other || _outgoingDecks[other] != null ||
+                    queuedDecks[other] is not { AssignedDeck: null, IsPause: false } waiting) continue;
+                int waitingIndex = _playlist.FindIndex(t => t.Id == waiting.Id);
+                if (waitingIndex > first) _playlist[waitingIndex] = waiting with { AssignedDeck = other };
+            }
+        }
+        _breakThenStop = null;
+        StartTrack(queued with { AssignedDeck = deck }, ManualFade);
+    }
 
     /// <summary>Fades what is on air out over <paramref name="seconds"/>, then the player is stopped (ASSISTED: the next waits).</summary>
     public void FadeOut(double seconds = 3, Guid? expectedTrack = null) => Post(() =>
@@ -1501,13 +1574,15 @@ public sealed class PlayoutEngine : IDisposable
         RearmMix(seeked: true);
     });
 
-    public void TogglePause() => Post(() =>
+    public void TogglePause() => Post(() => TogglePauseInternal());
+
+    void TogglePauseInternal(bool fadeOtherDecks = true)
     {
         if (_current == null) return;
         _breakThenStop = null;
-        SetPaused(State != PlayerState.Paused);
+        SetPaused(State != PlayerState.Paused, fadeOtherDecks);
         if (State == PlayerState.Paused) BreaksStillDue();
-    });
+    }
 
     /// <summary>Fire a cart (jingle/ID) over whatever is on air. Returns a handle for <see cref="StopCart"/>.</summary>
     public int FireCart(string path, double cueIn = 0, double? cueOut = null)
@@ -1630,6 +1705,28 @@ public sealed class PlayoutEngine : IDisposable
     }
 
     public int NextDeckIndex => _nextDeck;
+
+    /// <summary>The first queued item each deck would display, using the same assignments as playout.</summary>
+    public static Track?[] QueuedDeckTracks(IReadOnlyList<Track> items, Guid? nextId, int nextDeck)
+    {
+        var queued = new Track?[DeckOutputs.Count];
+        if (nextId == null) return queued;
+        bool upcoming = false;
+        int count = 0;
+        foreach (var track in items)
+        {
+            if (!upcoming && track.Id != nextId) continue;
+            upcoming = true;
+            int deck = track.AssignedDeck is { } assigned && (uint)assigned < DeckOutputs.Count ? assigned : nextDeck;
+            if (queued[deck] == null)
+            {
+                queued[deck] = track;
+                if (++count == DeckOutputs.Count) break;
+            }
+            if (!track.IsPause) nextDeck = (deck + 1) % DeckOutputs.Count;
+        }
+        return queued;
+    }
 
     double DeckPosition(Deck deck)
     {
@@ -2489,7 +2586,7 @@ public sealed class PlayoutEngine : IDisposable
         _playingOut.Clear();
     }
 
-    void StopInternal(double fade = StopFadeSeconds)
+    void StopInternal(double fade = StopFadeSeconds, bool fadeOtherDecks = true)
     {
         _resumeAfterSignal = false;
         _breakThenStop = null;
@@ -2497,17 +2594,17 @@ public sealed class PlayoutEngine : IDisposable
         _connectAttempt++;
         _connecting = null;
         DropConnection();
-        FadePlayingOut(fade);
+        if (fadeOtherDecks) FadePlayingOut(fade);
         if (_current is { } deck) FadeOutAndFree(deck.Handle, State == PlayerState.Paused ? 0 : fade);
         SetCurrent(null);
         _state = (int)PlayerState.Stopped;
         PlaylistUpdated();
     }
 
-    void SetPaused(bool paused)
+    void SetPaused(bool paused, bool fadeOtherDecks = true)
     {
         if (_current is not { } deck) return;
-        if (paused) FadePlayingOut(StopFadeSeconds);
+        if (paused && fadeOtherDecks) FadePlayingOut(StopFadeSeconds);
         BassMix.ChannelFlags(deck.Handle, paused ? BassFlags.MixerChanPause : BassFlags.Default, BassFlags.MixerChanPause);
         _state = (int)(paused ? PlayerState.Paused : PlayerState.Playing);
     }

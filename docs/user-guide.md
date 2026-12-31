@@ -356,6 +356,11 @@ SMART Pad configured to send MIDI. If the pad sends only one CC message per pres
 value shown in Listen. Each matching message then runs the press action. Leave the value at **−1** for a continuous
 fader and use its press and release actions. [RØDE MIDI reference](https://help.rode.com/hc/en-us/articles/8565481010063-MIDI-Triggers-for-R%C3%98DECaster-Pro-II-Duo)
 
+For three-deck playout, use **Target deck** on each transport mapping. **Main transport** follows the regular queue.
+Choose **Deck A**, **Deck B**, or **Deck C** to start its displayed queued item or resume that deck. **Pause / carry on**
+and **Next** apply when that deck is on air. **Stop** applies to its on-air item or its outgoing tail. Cart mappings
+still use the selected cart number. A deck-specific command needs three-deck mode.
+
 For D&R models with a vendor keyboard mapper, send the same keys configured under **Settings → Shortcuts** while
 Broadcast has focus. Confirm the model and its control protocol before setting up direct console integration. The
 Audioarts AIR-1's documented On-Air relay can provide a mic-live indication through compatible GPIO hardware.
@@ -370,8 +375,10 @@ SDK. The Windows package includes a helper for that DLL. Obtain the DLL separate
 when Airlite Control is on the same PC. The receive port matches **CUSTOM** (19550 by default), and the send
 port matches **LISTEN** (19551). Configure the audio outputs separately under **Settings → Audio**.
 
-- Set **Channel start** to the console module wired to the desired Broadcast output. Choose which transport
-  action the start and stop edges should trigger. Separate **Channel ON** and **Fader** mappings are also available.
+- Use one **Channel start** input per console module that controls a deck. Set the input number to the module number,
+  then set **Target deck** to the Aertonn deck routed to that module. For example, if A, B and C are routed to USB
+  modules 4, 5 and 6, use input numbers 4, 5 and 6. Set **On** to **Play** and choose the desired **Off** action.
+  Use **Channel ON** or **Fader** in place of **Channel start** if those are the edges you want to use.
 - Bank A switches are 1–8 and bank B switches are 9–16. Assign **Cart** on the press edge and set the cart number.
   Add a light on the same switch and set its **Cart** to that cart number. Choose **Loaded color** and **Playing color**
   from Off, Red, and Green. The defaults are green when loaded and red during playback. An empty cart is dark.
@@ -387,11 +394,13 @@ During a normal Broadcast close or when you disable the integration, the bridge 
 
 ### Stream Deck
 
-On Windows, install the **Aertonn Broadcast** plug-in in Stream Deck 7.1 or later and turn on **Enable Stream Deck control on this
-computer** in **Broadcast → Settings → Remote**. The local connection works while another application has focus.
-Assign Play, Pause / Resume, Next, Stop, Automation mode, or Cart. Set a Cart action's slot in its property inspector.
-The keys show player and cart state. Commercials that require confirmation and locked controls stay protected.
-The plug-in source is in `tools/stream-deck/com.aertonn.broadcast.sdPlugin`.
+On Windows, extract the Aertonn portable ZIP and open `com.aertonn.broadcast.streamDeckPlugin` beside
+`AertonnBroadcast.exe`. Confirm installation in Stream Deck 7.1 or later. In **Broadcast → Settings → Remote**,
+turn on **Enable Stream Deck control on this computer** and save.
+
+In the Stream Deck app, find **Aertonn** in the actions list and drag Play, Pause / Resume, Next, Stop, Automation
+mode, or Cart onto a key. Select a Cart key to set its slot. The keys show player and cart state, and the connection
+works while another app has focus. Broadcast still enforces its commercial and control locks.
 
 For keyboard shortcuts, add a **System → Hotkey** action and enter the shortcut shown in **Broadcast → Settings →
 Shortcuts**. The defaults are **F5** for Play, **F6** for Pause/Resume, **F7** for Next, and **F8** for Stop. Assign

@@ -52,7 +52,7 @@ public sealed class NetGpio : IGpioSource
     readonly IPEndPoint? _sendTo;
     readonly Dictionary<GpioSignal, bool> _shown = new();
 
-    public event Action<GpioAction, int>? Fired;
+    public event Action<GpioTrigger>? Fired;
     /// <summary>Every text that arrives, and from where (for Settings → Listen). Raised off the UI thread.</summary>
     public event Action<string, IPAddress>? Received;
 
@@ -144,7 +144,7 @@ public sealed class NetGpio : IGpioSource
         Received?.Invoke(text, Plain(from));
         foreach (var input in _s.Inputs)
             if (input.Action != GpioAction.None && string.Equals(input.Text.Trim(), text, StringComparison.OrdinalIgnoreCase))
-                Fired?.Invoke(input.Action, input.Cart);
+                Fired?.Invoke(new(input.Action, input.Cart));
     }
 
     public void Show(GpioState state)

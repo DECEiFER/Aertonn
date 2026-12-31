@@ -6,7 +6,8 @@
 #   dist/aertonn_<version>-1_amd64.deb              (needs dpkg-deb and fakeroot)
 #   dist/aertonn-<version>-1.x86_64.rpm             (needs rpmbuild: apt install rpm)
 #   dist/Aertonn-<version>-macos-arm64.dmg / -x64.dmg   (on a Mac; a .zip when built on Linux)
-# Usage: ./build.sh [win|linux|mac|all] [version]   (defaults: all, version from git; all = win and linux, and mac on a Mac)
+# Usage: ./build.sh [win|win-zip|linux|mac|all] [version]   (defaults: all, version from git)
+# win-zip skips the Windows installer.
 # Fetches the BASS libraries for each platform first if they are missing.
 set -euo pipefail
 
@@ -24,8 +25,22 @@ appver=${appver:-0.0.0}
 
 command -v dotnet >/dev/null || { echo "dotnet not found. Install the .NET 10 SDK (see README)." >&2; exit 1; }
 
+zip_contents() ( # $1 = working dir, $2 = absolute ZIP path, remaining arguments = entries
+  local root=$1 archive=$2
+  shift 2
+  cd "$root"
+  if command -v zip >/dev/null; then
+    zip -qr "$archive" "$@"
+  elif command -v 7z >/dev/null; then
+    7z a -tzip -bd "$archive" "$@" >/dev/null
+  else
+    echo "Neither zip nor 7z found; cannot create the Windows package." >&2
+    exit 1
+  fi
+)
+
 build() { # $1 = win|linux
-  local plat=$1 rid native flac out pkg archive
+  local plat=$1 rid native flac out pkg archive plugin
   case $plat in
     win)   rid=win-x64;   native="$ROOT/native/win-x64";   flac=bassflac.dll ;;
     linux) rid=linux-x64; native="$ROOT/native/linux-x64"; flac=libbassflac.so ;;
@@ -76,18 +91,16 @@ build() { # $1 = win|linux
   case $plat in
     win)
       cp "$ROOT/packaging/windows/Open Aertonn Import.cmd" "$out/"
-      archive=".$pkg.tmp.zip"
-      rm -f "$DIST/$archive"
-      if command -v zip >/dev/null; then
-        (cd "$DIST" && zip -qr "$archive" "$pkg")
-      elif command -v 7z >/dev/null; then
-        (cd "$DIST" && 7z a -tzip -bd "$archive" "$pkg" >/dev/null)
-      else
-        echo "Neither zip nor 7z found; cannot create the Windows package." >&2; exit 1
-      fi
-      mv -f "$DIST/$archive" "$DIST/$pkg.zip"
+      # Elgato's installable file is a ZIP with the .sdPlugin folder at its root.
+      plugin=com.aertonn.broadcast
+      zip_contents "$ROOT/tools/stream-deck" "$out/.stream-deck.tmp.zip" "$plugin.sdPlugin"
+      mv "$out/.stream-deck.tmp.zip" "$out/$plugin.streamDeckPlugin"
+      archive="$DIST/.$pkg.tmp.zip"
+      rm -f "$archive"
+      zip_contents "$DIST" "$archive" "$pkg"
+      mv -f "$archive" "$DIST/$pkg.zip"
       echo "→ $DIST/$pkg.zip"
-      installer "$out" "$DIST/$pkg-setup.exe"
+      if [[ "$target" != win-zip ]]; then installer "$out" "$DIST/$pkg-setup.exe"; fi
       ;;
     linux)
       chmod +x "$out/$EXE" "$out/AertonnProduction" "$out/AertonnRec" "$out/AertonnTempo" "$out/AertonnOnline" "$out/AertonnImport"
@@ -449,5 +462,6 @@ case $target in
     if [[ "$(uname -s)" == Darwin ]]; then mac; fi
     ;;
   mac) mac ;;
+  win-zip) build win ;;
   *)   build "$target" ;;
 esac

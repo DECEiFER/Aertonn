@@ -22,6 +22,7 @@ public sealed class MidiGpioInput
     public GpioAction OnRelease { get; set; }
     /// <summary>For <see cref="GpioAction.Cart"/>: which cart (1 = the first on the page).</summary>
     public int Cart { get; set; } = 1;
+    public int TargetDeck { get; set; }
 }
 
 /// <summary>A note or controller sent when a signal starts (127) and ends (0): a light on the controller.</summary>
@@ -54,7 +55,7 @@ public sealed class MidiGpio : IGpioSource
     readonly Dictionary<(int Channel, int Number), bool> _controls = new();
     readonly Dictionary<MidiGpioOutput, bool> _shown = new();
 
-    public event Action<GpioAction, int>? Fired;
+    public event Action<GpioTrigger>? Fired;
     /// <summary>Each note or controller that arrives: kind, channel, number and MIDI value. Raised off the UI thread.</summary>
     public event Action<MidiKind, int, int, int>? Received;
 
@@ -108,7 +109,7 @@ public sealed class MidiGpio : IGpioSource
                 if (!changed) continue;
                 action = pressed ? input.OnPress : input.OnRelease;
             }
-            if (action != GpioAction.None) Fired?.Invoke(action, input.Cart);
+            if (action != GpioAction.None) Fired?.Invoke(new(action, input.Cart, input.TargetDeck));
         }
     }
 

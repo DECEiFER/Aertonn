@@ -28,6 +28,8 @@ public sealed class ScreenSettings
     public List<string> HiddenLamps { get; set; } = new();
     /// <summary>Remaining, the cue points, the next event and the top of the hour in big digits, to be read across the studio.</summary>
     public bool BigCounters { get; set; }
+    public bool ShowHoverTips { get; set; } = true;
+    public bool ShowPlayerRequests { get; set; } = true;
     public bool SeparateMixCountdown { get; set; }
     public bool BlendWaveforms { get; set; }
     public bool ReduceWaveformMotion { get; set; }
@@ -61,6 +63,7 @@ public sealed class ScreenSettings
     public bool HidePlaylistIntro { get; set; }
     public bool HidePlaylistIntro2 { get; set; } = true;
     public bool HidePlaylistIntro3 { get; set; } = true;
+    public bool HidePlaylistEnding { get; set; } = true;
     public bool HidePlaylistBitrate { get; set; }
     public int DeckEndWarningSeconds { get; set; }
     public int DeckUrgentEndWarningSeconds { get; set; }
@@ -68,6 +71,7 @@ public sealed class ScreenSettings
     public int DeckIntroWarningSeconds { get; set; }
     public int CartEndWarningSeconds { get; set; }
     public int TrackEndPreviewSeconds { get; set; } = 20;
+    public int DeckCounterFontSize { get; set; }
     public bool PlayerArtistFirst { get; set; }
     public int PlayerTitleFontSize { get; set; }
     public int PlayerArtistFontSize { get; set; }
@@ -108,6 +112,7 @@ public partial class MainWindow
     void ApplyScreen()
     {
         var s = _settings.Screen;
+        if (Application.Current is { } app) app.Resources["HoverTipsEnabled"] = s.ShowHoverTips;
         UpdateClock(StationTime.Now, force: true);
         _reports?.ApplyDateFormats(s.ClockFormats);
         ApplyPlaylistColumns(PlaylistHeader);
@@ -184,7 +189,8 @@ public partial class MainWindow
         (int Width, bool Hidden)[] columns =
         [
             (104, s.HidePlaylistStart), (72, s.HidePlaylistEta), (70, s.HidePlaylistLength),
-            (65, s.HidePlaylistIntro), (65, s.HidePlaylistIntro2), (65, s.HidePlaylistIntro3), (105, s.HidePlaylistBitrate),
+            (65, s.HidePlaylistIntro), (65, s.HidePlaylistIntro2), (65, s.HidePlaylistIntro3),
+            (46, s.HidePlaylistEnding), (105, s.HidePlaylistBitrate),
         ];
         for (int i = 0; i < columns.Length; i++)
             grid.ColumnDefinitions[i + 4].Width = new GridLength(columns[i].Hidden ? 0 : columns[i].Width);

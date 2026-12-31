@@ -10,7 +10,7 @@ public partial class MainWindow
     DeckPlayerView[] _deckPlayers = [];
     PlaylistSnapshot? _deckQueueSnapshot;
     int _deckQueueStart = -1;
-    readonly Track?[] _queuedDecks = new Track?[DeckOutputs.Count];
+    Track?[] _queuedDecks = new Track?[DeckOutputs.Count];
     readonly Guid?[] _displayedDeckRows = new Guid?[DeckOutputs.Count];
     readonly PlayoutDeckStatus?[] _deckStatuses = new PlayoutDeckStatus?[DeckOutputs.Count];
 
@@ -93,25 +93,7 @@ public partial class MainWindow
         {
             _deckQueueSnapshot = _snapshot;
             _deckQueueStart = nextIndex;
-            Array.Clear(_queuedDecks);
-            if (_snapshot is { NextId: { } nextId } playlist)
-            {
-                bool upcoming = false;
-                int queued = 0;
-                foreach (var track in playlist.Items)
-                {
-                    if (!upcoming && track.Id != nextId) continue;
-                    upcoming = true;
-                    // Follow the same rotation as playback, including manual assignments and pauses.
-                    int deck = track.AssignedDeck ?? nextIndex;
-                    if (_queuedDecks[deck] == null)
-                    {
-                        _queuedDecks[deck] = track;
-                        if (++queued == DeckOutputs.Count) break;
-                    }
-                    if (!track.IsPause) nextIndex = (deck + 1) % DeckOutputs.Count;
-                }
-            }
+            _queuedDecks = PlayoutEngine.QueuedDeckTracks(_snapshot?.Items ?? [], _snapshot?.NextId, nextIndex);
         }
         for (int i = 0; i < _deckPlayers.Length; i++) _deckStatuses[i] = engine.GetDeckStatus(i);
         for (int i = 0; i < _deckPlayers.Length; i++)

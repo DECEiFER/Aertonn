@@ -14,6 +14,7 @@ public sealed class AirliteInput
     public GpioAction On { get; set; }
     public GpioAction Off { get; set; }
     public int Cart { get; set; } = 1;
+    public int TargetDeck { get; set; }
     public int PreviewDeck { get; set; }
 }
 
@@ -51,7 +52,7 @@ internal sealed class AirliteEdges
 
     public void Reset() => _previous.Clear();
 
-    public IEnumerable<(GpioAction Action, int Cart, int PreviewDeck, bool Active)> Update(
+    public IEnumerable<(GpioTrigger Trigger, int PreviewDeck, bool Active)> Update(
         AirliteInputKind kind, bool isEvent, int bits, List<AirliteInput> inputs)
     {
         bool known = _previous.TryGetValue(kind, out int before);
@@ -67,11 +68,11 @@ internal sealed class AirliteEdges
             if ((changed & mask) == 0) continue;
             bool active = (bits & mask) != 0;
             if (kind == AirliteInputKind.Cue && input.PreviewDeck is >= 1 and <= 3)
-                yield return (GpioAction.None, 0, input.PreviewDeck, active);
+                yield return (default, input.PreviewDeck, active);
             else
             {
                 var action = active ? input.On : input.Off;
-                if (action != GpioAction.None) yield return (action, input.Cart, 0, active);
+                if (action != GpioAction.None) yield return (new(action, input.Cart, input.TargetDeck), 0, active);
             }
         }
     }
@@ -92,7 +93,7 @@ internal sealed class AirliteGpio : IGpioSource
     int _closed;
     int _refreshLights;
 
-    public event Action<GpioAction, int>? Fired;
+    public event Action<GpioTrigger>? Fired;
     public event Action<int, bool>? PreviewChanged;
 
     public AirliteGpio(AirliteSettings settings, Action<string> log)
@@ -144,10 +145,10 @@ internal sealed class AirliteGpio : IGpioSource
                     Interlocked.Exchange(ref _refreshLights, 1);
                 }
                 last = now;
-                foreach (var (action, cart, previewDeck, active) in _edges.Update(kind.Value, type == 1, bits, _settings.Inputs))
+                foreach (var (trigger, previewDeck, active) in _edges.Update(kind.Value, type == 1, bits, _settings.Inputs))
                 {
                     if (previewDeck > 0) PreviewChanged?.Invoke(previewDeck, active);
-                    else Fired?.Invoke(action, cart);
+                    else Fired?.Invoke(trigger);
                 }
             }
         }

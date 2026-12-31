@@ -123,6 +123,9 @@
                         <Border x:Name="OnAirBadge" Classes="badge" Background="#3A3F4B">
                             <TextBlock x:Name="OnAirText" Text="STOPPED" />
                         </Border>
+                        <Border x:Name="PlayerRequestBadge" Classes="preview-tag" IsVisible="False">
+                            <TextBlock Text="REQUEST" />
+                        </Border>
                         <Button x:Name="StreamToggle" Classes="badge stream"
                                 ToolTip.Tip="Start / stop streaming (configure the server in Settings)">
                             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -422,7 +425,7 @@
                     </Grid>
 
                     <Border DockPanel.Dock="Top" BorderThickness="0,0,0,1" BorderBrush="#343A45" Padding="0,0,0,4" Margin="8,0,8,4">
-                    <Grid x:Name="PlaylistHeader" ColumnDefinitions="10,54,28,*,104,72,70,65,0,0,105">
+                    <Grid x:Name="PlaylistHeader" ColumnDefinitions="10,54,28,*,104,72,70,65,0,0,0,105">
                         <TextBlock Grid.Column="1" Classes="caption" Text="#" Width="24"
                                    HorizontalAlignment="Left" TextAlignment="Center" />
                         <TextBlock Grid.Column="3" Classes="caption" Text="TITLE" />
@@ -433,7 +436,9 @@
                         <TextBlock Grid.Column="7" Classes="caption" Text="RAMP 1" HorizontalAlignment="Center" />
                         <TextBlock Grid.Column="8" Classes="caption" Text="RAMP 2" HorizontalAlignment="Center" />
                         <TextBlock Grid.Column="9" Classes="caption" Text="RAMP 3" HorizontalAlignment="Center" />
-                        <TextBlock Grid.Column="10" Classes="caption" Text="BITRATE" HorizontalAlignment="Center" />
+                        <TextBlock Grid.Column="10" Classes="caption" Text="END" HorizontalAlignment="Center" IsVisible="False"
+                                   ToolTip.Tip="F = Fade, C = Cold (hard ending)" />
+                        <TextBlock Grid.Column="11" Classes="caption" Text="BITRATE" HorizontalAlignment="Center" />
                     </Grid>
                     </Border>
 
@@ -460,18 +465,18 @@
                                                    ToolTip.Tip="{Binding PlaylistMarker}" Margin="0,0,8,0" VerticalAlignment="Center" />
                                         <Border Grid.Column="1" Classes="hour-line" />
                                     </Grid>
-                                    <Grid ColumnDefinitions="10,54,28,*,104,72,70,65,0,0,105" Classes="playlist-row" Loaded="PlaylistRowLayout_Loaded"
+                                    <Grid ColumnDefinitions="10,54,28,*,104,72,70,65,0,0,0,105" Classes="playlist-row" Loaded="PlaylistRowLayout_Loaded"
                                           Classes.playing="{Binding IsPlaying}"
                                           Classes.next="{Binding IsNext}"
                                           Classes.played="{Binding IsPlayed}"
                                           Classes.over="{Binding IsOverHour}"
                                           Classes.preview="{Binding IsPreview}"
                                           Classes.empty="{Binding IsEmptyBreak}">
-                                        <Border Grid.ColumnSpan="11" Classes="music-bg" Background="{Binding PlaylistBackground}" />
-                                        <Border Grid.ColumnSpan="11" Classes="row-bg" Background="{Binding OnAirBackground}" IsVisible="{Binding IsPlaying}" />
-                                        <c:ProgressFill Grid.ColumnSpan="11" Classes="row-progress" Value="{Binding Progress}"
+                                        <Border Grid.ColumnSpan="12" Classes="music-bg" Background="{Binding PlaylistBackground}" />
+                                        <Border Grid.ColumnSpan="12" Classes="row-bg" Background="{Binding OnAirBackground}" IsVisible="{Binding IsPlaying}" />
+                                        <c:ProgressFill Grid.ColumnSpan="12" Classes="row-progress" Value="{Binding Progress}"
                                                         Fill="{Binding ProgressBrush}" IsVisible="{Binding IsPlaying}" IsHitTestVisible="False" />
-                                        <Border Grid.ColumnSpan="11" Classes="playlist-selection" IsHitTestVisible="False"
+                                        <Border Grid.ColumnSpan="12" Classes="playlist-selection" IsHitTestVisible="False"
                                                 Margin="-8,-5" CornerRadius="4" BorderThickness="2" BorderBrush="{StaticResource Accent}"
                                                 Background="#334C8DFF" />
                                         <Border Classes="row-marker" HorizontalAlignment="Left" />
@@ -546,7 +551,9 @@
                                         <TextBlock Grid.Column="7" Classes="muted digits" Text="{Binding Intro}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="8" Classes="muted digits" Text="{Binding Intro2}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="9" Classes="muted digits" Text="{Binding Intro3}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        <c:BitrateText Grid.Column="10" Classes="muted digits" AudioPath="{Binding BitratePath}" FontSize="11"
+                                        <c:EndingText Grid.Column="10" Classes="muted digits" AudioPath="{Binding BitratePath}"
+                                                      IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <c:BitrateText Grid.Column="11" Classes="muted digits" AudioPath="{Binding BitratePath}" FontSize="11"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Grid>
                                     </DockPanel>
@@ -557,8 +564,8 @@
                             <Border x:Name="DropIndicator" Height="3" CornerRadius="1.5" IsVisible="False"
                                     Background="{StaticResource Accent}" />
                         </Canvas>
-                        <TextBlock x:Name="EmptyHint" IsHitTestVisible="False" Classes="muted" TextAlignment="Center" VerticalAlignment="Center"
-                                   Text="Double-click a song in the Library on the right, or drag files or folders here&#10;from Folders or your file manager.  Double-click an item to put it on air." />
+                        <TextBlock x:Name="EmptyHint" IsHitTestVisible="False" Classes="muted" TextAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0"
+                                   Text="Double-click a Library track or drop files or folders here to add them to the playlist." />
                     </Panel>
                 </DockPanel>
             </Border>

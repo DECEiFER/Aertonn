@@ -1,4 +1,5 @@
 using System.IO.Ports;
+using Playout.Engine;
 
 namespace Playout.App;
 
@@ -19,6 +20,19 @@ public enum GpioAction
     MicLive,
     /// <summary>The desk's mic fader closed.</summary>
     MicOff,
+}
+
+/// <summary>One input action, with a one-based cart or deck number. Deck zero uses the main transport.</summary>
+public readonly record struct GpioTrigger(GpioAction Action, int Cart, int Deck = 0)
+{
+    internal static DeckCommand? DeckAction(GpioAction action) => action switch
+    {
+        GpioAction.Play => DeckCommand.Play,
+        GpioAction.Next => DeckCommand.Next,
+        GpioAction.Stop => DeckCommand.Stop,
+        GpioAction.PlayPause => DeckCommand.TogglePause,
+        _ => null,
+    };
 }
 
 /// <summary>What a GPIO output shows (its contact is closed while it is so).</summary>
@@ -87,8 +101,8 @@ public readonly record struct GpioState(bool Playing, bool Advert, bool Live, bo
 /// <summary>A source of GPIO: the serial port, the network, MIDI. Its inputs fire actions; its outputs show the state.</summary>
 public interface IGpioSource : IDisposable
 {
-    /// <summary>An input fired: the action and, for a cart, which (1 = first). Raised off the UI thread.</summary>
-    event Action<GpioAction, int>? Fired;
+    /// <summary>An input fired. Raised off the UI thread.</summary>
+    event Action<GpioTrigger>? Fired;
     /// <summary>Sets the outputs (called when what is on air changes).</summary>
     void Show(GpioState state);
 }
@@ -137,7 +151,7 @@ public sealed class GpioService : IGpioSource
     bool _started;
 
     /// <summary>An input changed: the action and, for a cart, which (1 = first). Raised off the UI thread.</summary>
-    public event Action<GpioAction, int>? Fired;
+    public event Action<GpioTrigger>? Fired;
 
     /// <param name="pins">The port's lines; <paramref name="poll"/> false: <see cref="Poll"/> is called by hand (tests).</param>
     public GpioService(IGpioPins pins, GpioSettings settings, bool poll = true)
@@ -169,7 +183,7 @@ public sealed class GpioService : IGpioSource
                 if (now[i] == _state[i] || ++_held[i] < 2) continue;
                 _state[i] = now[i];
                 var action = now[i] ? inputs[i].OnClose : inputs[i].OnOpen;
-                if (action != GpioAction.None) Fired?.Invoke(action, inputs[i].Cart);
+                if (action != GpioAction.None) Fired?.Invoke(new(action, inputs[i].Cart));
             }
             _started = true;
         }

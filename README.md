@@ -594,7 +594,7 @@ first: a `.zip` and a `-setup.exe` installer for Windows, and a `.tar.gz`, a `.d
 the `.rpm` needs rpmbuild (`sudo apt install rpm`); without them the script skips that step. Install the `.rpm` with
 `sudo dnf install ./aertonn-1.0.0-1.x86_64.rpm` (or `zypper install`).
 
-Use `./build.sh win` or `./build.sh linux` for one platform, and
+Use `./build.sh win` or `./build.sh linux` for one platform, `./build.sh win-zip` for the Windows portable ZIP alone, and
 `./build.sh all 1.0.0` to set the version (by default it comes from `git describe`).
 
 To publish a GitHub Release, commit and push your changes, then run `./release.sh 1.0.0`. It builds all five packages,

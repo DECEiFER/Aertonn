@@ -233,19 +233,19 @@ PlayoutEngine NewEngine() => new(AudioRouting.Default, new CueStore(Path.Combine
     var inputs = new List<AirliteInput>
     {
         new() { Kind = AirliteInputKind.Button, Number = 9, On = GpioAction.Cart, Cart = 5 },
-        new() { Kind = AirliteInputKind.ChannelStart, Number = 4, On = GpioAction.Play, Off = GpioAction.Stop },
+        new() { Kind = AirliteInputKind.ChannelStart, Number = 4, On = GpioAction.Play, Off = GpioAction.Stop, TargetDeck = 1 },
         new() { Kind = AirliteInputKind.Cue, Number = 5, PreviewDeck = 2 },
     };
     bool seeded = !edges.Update(AirliteInputKind.ChannelStart, false, 8, inputs).Any();
-    bool released = edges.Update(AirliteInputKind.ChannelStart, true, 0, inputs).SequenceEqual([(GpioAction.Stop, 1, 0, false)]);
-    bool started = edges.Update(AirliteInputKind.ChannelStart, true, 8, inputs).SequenceEqual([(GpioAction.Play, 1, 0, true)]);
+    bool released = edges.Update(AirliteInputKind.ChannelStart, true, 0, inputs).SequenceEqual([(new GpioTrigger(GpioAction.Stop, 1, 1), 0, false)]);
+    bool started = edges.Update(AirliteInputKind.ChannelStart, true, 8, inputs).SequenceEqual([(new GpioTrigger(GpioAction.Play, 1, 1), 0, true)]);
     bool unchanged = !edges.Update(AirliteInputKind.ChannelStart, true, 8, inputs).Any();
-    Check(seeded && released && started && unchanged, "Airlite baselines do not start playback and channel starts fire once per edge");
+    Check(seeded && released && started && unchanged, "Airlite baselines do not start playback and channel edges carry the target deck once");
     edges.Update(AirliteInputKind.Button, false, 0, inputs).ToList();
     edges.Update(AirliteInputKind.Cue, false, 0, inputs).ToList();
-    Check(edges.Update(AirliteInputKind.Button, true, 1 << 8, inputs).SequenceEqual([(GpioAction.Cart, 5, 0, true)]) &&
-        edges.Update(AirliteInputKind.Cue, true, 1 << 4, inputs).SequenceEqual([(GpioAction.None, 0, 2, true)]) &&
-        edges.Update(AirliteInputKind.Cue, true, 0, inputs).SequenceEqual([(GpioAction.None, 0, 2, false)]),
+    Check(edges.Update(AirliteInputKind.Button, true, 1 << 8, inputs).SequenceEqual([(new GpioTrigger(GpioAction.Cart, 5), 0, true)]) &&
+        edges.Update(AirliteInputKind.Cue, true, 1 << 4, inputs).SequenceEqual([(default(GpioTrigger), 2, true)]) &&
+        edges.Update(AirliteInputKind.Cue, true, 0, inputs).SequenceEqual([(default(GpioTrigger), 2, false)]),
         "Airlite maps the first B-bank cart and both edges of an assigned PFL switch");
     var oldLight = System.Text.Json.JsonSerializer.Deserialize<AirliteLight>("""{"Button":1,"Cart":1}""")!;
     Check(oldLight.ColorFor(AirliteCartState.Loaded) == AirliteLightColor.Green &&
@@ -261,7 +261,7 @@ PlayoutEngine NewEngine() => new(AudioRouting.Default, new CueStore(Path.Combine
         Inputs =
         [
             new() { Channel = 1, Kind = MidiKind.Control, Number = 17, ControlTriggerValue = 1, OnPress = GpioAction.Next },
-            new() { Channel = 1, Kind = MidiKind.Control, Number = 7, OnPress = GpioAction.Play, OnRelease = GpioAction.Stop },
+            new() { Channel = 1, Kind = MidiKind.Control, Number = 7, OnPress = GpioAction.Play, OnRelease = GpioAction.Stop, TargetDeck = 2 },
         ],
         Outputs =
         [
@@ -269,16 +269,16 @@ PlayoutEngine NewEngine() => new(AudioRouting.Default, new CueStore(Path.Combine
             new() { Signal = GpioSignal.OnAir, Number = 61 },
         ],
     }, port, port);
-    var actions = new List<GpioAction>();
-    gpio.Fired += (action, _) => actions.Add(action);
+    var actions = new List<GpioTrigger>();
+    gpio.Fired += actions.Add;
     port.Receive(new(0xB0, 17, 1));
     port.Receive(new(0xB0, 17, 1));
     port.Receive(new(0xB0, 17, 0));
     port.Receive(new(0xB1, 17, 1));
     foreach (byte value in new byte[] { 0, 63, 64, 127, 63, 0 })
         port.Receive(new(0xB0, 7, value));
-    Check(actions.SequenceEqual([GpioAction.Next, GpioAction.Next, GpioAction.Play, GpioAction.Stop]),
-        "MIDI exact-value buttons fire for each matching message, with faders still triggering once per edge");
+    Check(actions.SequenceEqual([new(GpioAction.Next, 1), new(GpioAction.Next, 1), new(GpioAction.Play, 1, 2), new(GpioAction.Stop, 1, 2)]),
+        "MIDI keeps main transport for old bindings and sends the selected deck on both fader edges");
 
     gpio.Show(new GpioState(true, false, false, false));
     gpio.Show(new GpioState(true, false, false, false));
@@ -390,6 +390,33 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
         "the playlist drop plays on its assigned deck even when automatic rotation would choose another");
     Check(Wait(() => engine.GetDeckStatus(1) is { IsCurrent: true } b && b.Track.Path == loaded, 6),
         "Assisted segues into the library drop on its assigned deck before resuming the ordinary playlist");
+
+    engine.Mode = AutomationMode.Manual;
+    engine.Stop();
+    engine.Clear();
+    engine.AddFiles(songs.Take(3));
+    Check(Wait(() => Volatile.Read(ref snapshot) is { Items.Count: 3, CurrentId: null } &&
+        Enumerable.Range(0, DeckOutputs.Count).All(d => engine.GetDeckStatus(d) == null), 3),
+        "the three decks are idle before using an independent transport command");
+    var original = Volatile.Read(ref snapshot)!;
+    var queuedDecks = PlayoutEngine.QueuedDeckTracks(original.Items, original.NextId, engine.NextDeckIndex);
+    int firstDeck = Array.FindIndex(queuedDecks, track => track?.Id == original.Items[0].Id);
+    int target = Array.FindIndex(queuedDecks, track => track?.Id == original.Items[1].Id);
+    engine.ControlDeck(target, DeckCommand.Play);
+    bool deckStarted = target >= 0 && Wait(() => engine.GetDeckStatus(target) is { IsCurrent: true } data &&
+        data.Track.Id == original.Items[1].Id && Volatile.Read(ref snapshot)?.NextId == original.Items[0].Id, 3);
+    var startedQueue = Volatile.Read(ref snapshot)!;
+    bool firstKeptItsDeck = firstDeck >= 0 &&
+        PlayoutEngine.QueuedDeckTracks(startedQueue.Items, startedQueue.NextId, engine.NextDeckIndex)[firstDeck]?.Id == original.Items[0].Id;
+    long playback = engine.GetStatus().PlaybackId;
+    engine.ControlDeck((target + 1) % DeckOutputs.Count, DeckCommand.Stop);
+    engine.ControlDeck(target, DeckCommand.TogglePause);
+    bool paused = Wait(() => engine.GetStatus() is { State: PlayerState.Paused } state && state.PlaybackId == playback, 3);
+    engine.ControlDeck(target, DeckCommand.Play);
+    bool resumed = Wait(() => engine.GetStatus() is { State: PlayerState.Playing } state && state.PlaybackId == playback, 3);
+    engine.ControlDeck(target, DeckCommand.Stop);
+    Check(deckStarted && firstKeptItsDeck && paused && resumed && Wait(() => engine.State == PlayerState.Stopped, 3),
+        "deck transport starts the selected item, keeps the skipped item on its deck, ignores another deck's stop, and resumes the same playback");
 }
 {
     using var engine = NewEngine();
@@ -466,6 +493,12 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     var flatAfterDropWave = new Waveform(flatAfterDrop, flatAfterDrop, 50);
     Check(CueDetector.Auto(flatAfterDropWave, thresholds: explicitTail, kind: TrackKind.Jingle) is { Mix: null, CueOut: 3.5 },
         "a short drop followed by a flat low-level tail does not create Mix");
+    float[] endingWithNoise = [.. Enumerable.Repeat(0.5f, 100), .. Enumerable.Repeat(0.006f, 50)];
+    Check(CueDetector.EndingFades(reverbWave) == true &&
+        CueDetector.EndingFades(shortHardWave) == false && CueDetector.EndingFades(flatAfterDropWave) == false &&
+        CueDetector.EndingFades(new Waveform(endingWithNoise, endingWithNoise, 50)) == false &&
+        CueDetector.EndingFades(new Waveform(new float[50], new float[50], 50)) == null,
+        "the playlist Ending column recognizes a real decay, treats hard endings and flat tails as cold, and leaves silence blank");
 }
 {
     float[] peaks = [.. Enumerable.Repeat(0.03f, 10), .. Enumerable.Repeat(0.07f, 10), .. Enumerable.Repeat(0.3f, 35),
@@ -2613,6 +2646,14 @@ Console.WriteLine("The on-air program (a library of its own)");
     showRows.Invoke(win, [new List<PlaylistRow> { after }]);
     Check(!after.HasHourMark && RemoteHourMarks().SequenceEqual([""]),
         "an expired hour divider disappears from Broadcast and the web remote without changing the system clock");
+    var priorHour = upcomingHour.AddHours(-2);
+    firstOfHour.IsPlayed = after.IsPlayed = true;
+    firstOfHour.StartAt = priorHour;
+    after.StartAt = priorHour.AddSeconds(25);
+    showRows.Invoke(win, [new List<PlaylistRow> { firstOfHour, after }]);
+    bool inHistory = firstOfHour.HasHourMark && !after.HasHourMark && RemoteHourMarks().Length == 0;
+    showRows.Invoke(win, [new List<PlaylistRow> { after }]);
+    Check(inHistory && !after.HasHourMark, "the expired hour divider remains with its played row until that row leaves history");
 
     var handleClosing = typeof(Window).GetMethod("HandleClosing", flags)!;
     bool CloseFromTitleBar() => (bool)handleClosing.Invoke(win, [WindowCloseReason.WindowClosing])!;

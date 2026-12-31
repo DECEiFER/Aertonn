@@ -985,6 +985,7 @@
                                 <CheckBox x:Name="PlaylistIntroBox" Content="Ramp 1" />
                                 <CheckBox x:Name="PlaylistIntro2Box" Content="Ramp 2" />
                                 <CheckBox x:Name="PlaylistIntro3Box" Content="Ramp 3" />
+                                <CheckBox x:Name="PlaylistEndingBox" Content="Ending type" />
                                 <CheckBox x:Name="PlaylistBitrateBox" Content="Bitrate" />
                             </WrapPanel>
                             <TextBlock Classes="note" Text="Ramp columns show the number of seconds from Cue In." />
@@ -1109,20 +1110,25 @@
                             <NumericUpDown Grid.Row="4" Grid.Column="1" x:Name="CartEndWarningBox" Minimum="0" Maximum="300" Increment="1" FormatString="0" />
                         </Grid>
                         <TextBlock Classes="note" Text="Set a warning to 0 to turn it off. A minimum length of 0 includes every track. Reduce waveform motion keeps the outline steady." />
-                        <TextBlock Classes="label" Text="Player titles and artists" />
+                        <TextBlock Classes="label" Text="Player display" />
                         <CheckBox x:Name="PlayerArtistFirstBox" Content="Show artist above title" />
                         <WrapPanel ItemSpacing="8" LineSpacing="6">
                             <CheckBox x:Name="PlayerTitleBoldBox" Content="Bold title" />
                             <Label Target="{Binding #PlayerTitleSizeBox}" Content="Title font size" VerticalAlignment="Center" />
-                            <NumericUpDown x:Name="PlayerTitleSizeBox" Minimum="0" Maximum="36" Increment="1" FormatString="0" Width="100" />
+                            <NumericUpDown x:Name="PlayerTitleSizeBox" Minimum="0" Maximum="36" Increment="1" FormatString="0" Width="120" />
                             <CheckBox x:Name="PlayerArtistBoldBox" Content="Bold artist name" />
                             <Label Target="{Binding #PlayerArtistSizeBox}" Content="Artist font size" VerticalAlignment="Center" />
-                            <NumericUpDown x:Name="PlayerArtistSizeBox" Minimum="0" Maximum="36" Increment="1" FormatString="0" Width="100" />
+                            <NumericUpDown x:Name="PlayerArtistSizeBox" Minimum="0" Maximum="36" Increment="1" FormatString="0" Width="120" />
                         </WrapPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Label Target="{Binding #DeckCounterSizeBox}" Content="Three-deck timer font size" VerticalAlignment="Center" />
+                            <NumericUpDown x:Name="DeckCounterSizeBox" Minimum="0" Maximum="36" Increment="1" FormatString="0" Width="120" />
+                        </StackPanel>
                         <TextBlock Classes="note" Text="A font size of 0 uses the player's default size." />
+                        <CheckBox x:Name="PlayerRequestsBox" Content="Show request badges on players" />
                         <WrapPanel ItemSpacing="8" LineSpacing="6">
                             <Label Target="{Binding #TrackEndPreviewBox}" Content="Track ending preview (seconds)" VerticalAlignment="Center" />
-                            <NumericUpDown x:Name="TrackEndPreviewBox" Minimum="1" Maximum="120" Increment="1" FormatString="0" Width="100" />
+                            <NumericUpDown x:Name="TrackEndPreviewBox" Minimum="1" Maximum="120" Increment="1" FormatString="0" Width="128" />
                         </WrapPanel>
                         <StackPanel>
                             <TextBlock Classes="label" Text="Lamps shown" />
@@ -1130,6 +1136,7 @@
                         </StackPanel>
                         <CheckBox x:Name="BigCountersBox" Content="Big counters: the time remaining, the cue points, the next event and the top of the hour, to be read across the studio" />
                         <CheckBox x:Name="SeparateMixCountdownBox" Content="Show separate Mix and Remaining timers in Solo view" />
+                        <CheckBox x:Name="HoverTipsBox" Content="Show hover tips" />
                         <CheckBox x:Name="OnAirSignBox" Content="ON AIR sign: MIC LIVE while the mic is open (or the desk's mic fader is up, by GPIO), ON AIR during a live show or a live input" />
                         <TextBlock Classes="note"
                                    Text="Click a lamp on the on-air screen to open its settings. A GPIO output can light a real studio lamp with the sign, and a GPIO input can tell it the desk's mic fader is up (GPIO tab)." />

@@ -65,8 +65,9 @@ function callBroadcast(request) {
 }
 
 function cartIndex(settings) {
-    const slot = Number(settings?.slot ?? 1);
-    return Number.isInteger(slot) && slot >= 1 && slot <= 64 ? slot - 1 : 0;
+    const { slot: configured = 1 } = settings ?? {};
+    const slot = typeof configured === "string" ? Number(configured) : configured;
+    return Number.isInteger(slot) && slot >= 1 && slot <= 12 ? slot - 1 : null;
 }
 
 function label(button, status) {
@@ -76,6 +77,7 @@ function label(button, status) {
     switch (command) {
         case "cart": {
             const index = cartIndex(settings);
+            if (index === null) return "SET\nCART";
             const cart = status.carts?.[index];
             return "CART " + (index + 1) + (cart?.playing ? "\nON" : cart?.loaded ? "" : "\nEMPTY");
         }
@@ -123,7 +125,15 @@ streamDeck.addEventListener("message", async ({ data }) => {
             break;
         case "keyDown": {
             const cmd = action.split(".").at(-1);
-            const request = cmd === "cart" ? { cmd, index: cartIndex(payload.settings) } : { cmd };
+            const request = { cmd };
+            if (cmd === "cart") {
+                const index = cartIndex(payload.settings);
+                if (index === null) {
+                    send("showAlert", context);
+                    break;
+                }
+                request.index = index;
+            }
             try {
                 if (!(await callBroadcast(request)).ok) send("showAlert", context);
             } catch {

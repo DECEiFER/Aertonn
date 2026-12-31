@@ -54,10 +54,19 @@ public partial class SettingsWindow
         _gpioBox = new CheckBox { Content = L.T("Use GPIO on a serial port: the desk's faders and buttons start the playout, and lights show what is on air"), IsChecked = g.Enabled, FontWeight = FontWeight.SemiBold };
         GpioPanel.Children.Add(_gpioBox);
 
-        var ports = SafePorts();
-        if (g.Port.Length > 0 && !ports.Contains(g.Port)) ports.Insert(0, g.Port);
-        _gpioPortBox = new ComboBox { ItemsSource = ports, SelectedItem = g.Port.Length > 0 ? g.Port : ports.FirstOrDefault(), MinWidth = 220 };
-        GpioPanel.Children.Add(Row(L.T("Serial port"), _gpioPortBox));
+        var portBox = new ComboBox { ItemsSource = g.Port.Length > 0 ? new[] { g.Port } : [],
+            SelectedItem = g.Port.Length > 0 ? g.Port : null, MinWidth = 220, IsEnabled = false };
+        _gpioPortBox = portBox;
+        GpioPanel.Children.Add(Row(L.T("Serial port"), portBox));
+        if (_scope == SettingsScope.Computer) Opened += async (_, _) =>
+        {
+            var ports = await Task.Run(SafePorts);
+            if (!IsVisible) return;
+            if (g.Port.Length > 0 && !ports.Contains(g.Port)) ports.Insert(0, g.Port);
+            portBox.ItemsSource = ports;
+            portBox.SelectedItem = g.Port.Length > 0 ? g.Port : ports.FirstOrDefault();
+            portBox.IsEnabled = true;
+        };
 
         GpioPanel.Children.Add(new TextBlock { Classes = { "label" }, Text = L.T("Inputs: a contact between the line and DTR or RTS (DB-9 pins)"), Margin = new Avalonia.Thickness(0, 6, 0, 0) });
         foreach (var (name, input) in new[] { ("CTS (8)", g.Cts), ("DSR (6)", g.Dsr), ("DCD (1)", g.Dcd) })
@@ -135,16 +144,37 @@ public partial class SettingsWindow
             AirliteInputKind.Cue => L.T("Channel CUE"),
             _ => L.T("Mic on"),
         };
-        GpioPanel.Children.Add(Rows(settings.Inputs, input => [
-            Choice(Enum.GetValues<AirliteInputKind>(), InputName, input.Kind, value => input.Kind = value),
-            Line(Label(L.T("Number")), Number(1, 16, input.Number, value => input.Number = value, 115)),
-            Label(L.T("On")), Choice(GpioActions, ActionName, input.On, value => input.On = value, 150),
-            Label(L.T("Off")), Choice(GpioActions, ActionName, input.Off, value => input.Off = value, 150),
-            Line(Label(L.T("Cart")), Number(1, 48, input.Cart, value => input.Cart = value, 115)),
-            Label(L.T("PFL deck (CUE only)")), Choice(new[] { 0, 1, 2, 3 },
-                deck => deck == 0 ? L.T("Nothing") : ((char)('A' + deck - 1)).ToString(),
-                input.PreviewDeck, value => input.PreviewDeck = value, 110),
-        ], () => new AirliteInput(), L.T("+ Add an input")));
+        GpioPanel.Children.Add(Rows(settings.Inputs, input =>
+        {
+            var kind = Choice(Enum.GetValues<AirliteInputKind>(), InputName, input.Kind, value => input.Kind = value);
+            var number = Number(1, 16, input.Number, value => input.Number = value, 115);
+            var on = Choice(GpioActions, ActionName, input.On, value => input.On = value, 150);
+            var off = Choice(GpioActions, ActionName, input.Off, value => input.Off = value, 150);
+            var pfl = Choice(DeckChoices, deck => deck == 0 ? L.T("Nothing") : DeckName(deck),
+                input.PreviewDeck, value => input.PreviewDeck = value, 110);
+            var onField = GpioField(L.T("On"), on);
+            var offField = GpioField(L.T("Off"), off);
+            var target = TargetDeckField(input.TargetDeck, value => input.TargetDeck = value);
+            var cart = GpioField(L.T("Cart"), Number(1, 48, input.Cart, value => input.Cart = value, 115));
+            var preview = GpioField(L.T("PFL deck (CUE only)"), pfl);
+            void ShowApplicableFields()
+            {
+                int max = input.Kind == AirliteInputKind.Button ? 16 : input.Kind == AirliteInputKind.MicOn ? 1 : 8;
+                number.Maximum = max;
+                number.Value = Math.Clamp(input.Number, 1, max);
+                preview.IsVisible = input.Kind == AirliteInputKind.Cue;
+                bool actions = !preview.IsVisible || input.PreviewDeck == 0;
+                onField.IsVisible = offField.IsVisible = actions;
+                target.IsVisible = actions && (GpioTrigger.DeckAction(input.On) != null || GpioTrigger.DeckAction(input.Off) != null);
+                cart.IsVisible = actions && (input.On == GpioAction.Cart || input.Off == GpioAction.Cart);
+            }
+            kind.SelectionChanged += (_, _) => ShowApplicableFields();
+            on.SelectionChanged += (_, _) => ShowApplicableFields();
+            off.SelectionChanged += (_, _) => ShowApplicableFields();
+            pfl.SelectionChanged += (_, _) => ShowApplicableFields();
+            ShowApplicableFields();
+            return [GpioField(L.T("Kind"), kind), GpioField(L.T("Number"), number), onField, offField, target, cart, preview];
+        }, () => new AirliteInput(), L.T("+ Add an input"), pinRemove: true));
 
         GpioPanel.Children.Add(Heading(L.T("Airlite button lights")));
         static string ColorName(AirliteLightColor color) => color switch
@@ -177,6 +207,11 @@ public partial class SettingsWindow
         {
             Classes = { "note" },
             Text = L.T("Run Airlite Control with USB running. Buttons 1–8 are bank A and 9–16 are bank B. Console channels are 1–8; use 1 for Mic on. Assign a PFL deck to a Channel CUE row to preview its upcoming track on the separate Preview output."),
+        });
+        GpioPanel.Children.Add(new TextBlock
+        {
+            Classes = { "note" },
+            Text = L.T("For deck transport, use one Channel start mapping per USB module. Choose the matching target deck, and set actions for module start and stop. Map Channel CUE separately for PFL."),
         });
     }
 
@@ -325,7 +360,13 @@ public partial class SettingsWindow
 
     static string KindName(MidiKind k) => k == MidiKind.Control ? L.T("Controller (CC)") : L.T("Note");
 
-    static Control MidiField(string label, Control control)
+    static readonly int[] DeckChoices = [0, 1, 2, 3];
+    static string DeckName(int deck) => deck == 0 ? L.T("Main transport") : L.F("Deck {0}", (char)('A' + deck - 1));
+
+    static Control TargetDeckField(int deck, Action<int> set) =>
+        GpioField(L.T("Target deck"), Choice(DeckChoices, DeckName, deck, set, 146));
+
+    static Control GpioField(string label, Control control)
     {
         AutomationProperties.SetName(control, label);
         return new StackPanel
@@ -347,20 +388,38 @@ public partial class SettingsWindow
         on.IsCheckedChanged += (_, _) => m.Enabled = on.IsChecked == true;
         GpioPanel.Children.Add(on);
         string none = L.T("(none)");
-        IReadOnlyList<string> ins = [], outs = [];
-        try { (ins, outs) = (MidiPorts.Inputs(), MidiPorts.Outputs()); }
-        catch { /* no MIDI */ }
-        ComboBox Port(IReadOnlyList<string> ports, string value, Action<string> set)
+        void SetPorts(ComboBox box, IReadOnlyList<string> ports, string value)
         {
-            var list = new List<string> { none };
-            list.AddRange(ports);
+            var list = ports.Prepend(none).ToList();
             if (value.Length > 0 && !list.Contains(value)) list.Add(value);
-            var box = new ComboBox { ItemsSource = list, SelectedItem = value.Length > 0 ? value : none, MinWidth = 260 };
-            box.SelectionChanged += (_, _) => set(box.SelectedItem as string is { } v && v != none ? v : "");
+            box.ItemsSource = list;
+            box.SelectedItem = value.Length > 0 ? value : none;
+        }
+        ComboBox Port(string value, Action<string> set)
+        {
+            var box = new ComboBox { MinWidth = 260, IsEnabled = false };
+            SetPorts(box, [], value);
+            box.SelectionChanged += (_, _) =>
+            {
+                if (box.IsEnabled) set(box.SelectedItem as string is { } v && v != none ? v : "");
+            };
             return box;
         }
-        GpioPanel.Children.Add(Line(MidiField(L.T("Input"), Port(ins, m.Input, v => m.Input = v)),
-            MidiField(L.T("Output (lights)"), Port(outs, m.Output, v => m.Output = v))));
+        var inputPort = Port(m.Input, v => m.Input = v);
+        var outputPort = Port(m.Output, v => m.Output = v);
+        GpioPanel.Children.Add(Line(GpioField(L.T("Input"), inputPort), GpioField(L.T("Output (lights)"), outputPort)));
+        if (_scope == SettingsScope.Computer) Opened += async (_, _) =>
+        {
+            var (ins, outs) = await Task.Run(() =>
+            {
+                try { return (MidiPorts.Inputs(), MidiPorts.Outputs()); }
+                catch { return (Array.Empty<string>(), Array.Empty<string>()); }
+            });
+            if (!IsVisible) return;
+            SetPorts(inputPort, ins, m.Input);
+            SetPorts(outputPort, outs, m.Output);
+            inputPort.IsEnabled = outputPort.IsEnabled = true;
+        };
 
         GpioPanel.Children.Add(new TextBlock { Classes = { "label" }, Text = L.T("Notes and controllers") });
         var kinds = Enum.GetValues<MidiKind>();
@@ -369,32 +428,34 @@ public partial class SettingsWindow
             var kind = Choice(kinds, KindName, i.Kind, v => i.Kind = v, 140);
             var press = Choice(GpioActions, ActionName, i.OnPress, v => i.OnPress = v, 150);
             var release = Choice(GpioActions, ActionName, i.OnRelease, v => i.OnRelease = v, 150);
-            var trigger = MidiField(L.T("CC trigger value"), Number(-1, 127, i.ControlTriggerValue ?? -1,
+            var trigger = GpioField(L.T("CC trigger value"), Number(-1, 127, i.ControlTriggerValue ?? -1,
                 v => i.ControlTriggerValue = v < 0 ? null : v, 120));
-            var cart = MidiField(L.T("Cart"), Number(1, 48, i.Cart, v => i.Cart = v, 115));
+            var cart = GpioField(L.T("Cart"), Number(1, 48, i.Cart, v => i.Cart = v, 115));
+            var target = TargetDeckField(i.TargetDeck, value => i.TargetDeck = value);
             void ShowApplicableFields()
             {
                 trigger.IsVisible = i.Kind == MidiKind.Control;
                 cart.IsVisible = i.OnPress == GpioAction.Cart || i.OnRelease == GpioAction.Cart;
+                target.IsVisible = GpioTrigger.DeckAction(i.OnPress) != null || GpioTrigger.DeckAction(i.OnRelease) != null;
             }
             kind.SelectionChanged += (_, _) => ShowApplicableFields();
             press.SelectionChanged += (_, _) => ShowApplicableFields();
             release.SelectionChanged += (_, _) => ShowApplicableFields();
             ShowApplicableFields();
             return [
-                MidiField(L.T("Channel (0 = any)"), Number(0, 16, i.Channel, v => i.Channel = v, 115)),
-                MidiField(L.T("Kind"), kind), MidiField(L.T("Number"), Number(0, 127, i.Number, v => i.Number = v, 120)),
-                trigger, MidiField(L.T("On press"), press), MidiField(L.T("On release"), release), cart,
+                GpioField(L.T("Channel (0 = any)"), Number(0, 16, i.Channel, v => i.Channel = v, 115)),
+                GpioField(L.T("Kind"), kind), GpioField(L.T("Number"), Number(0, 127, i.Number, v => i.Number = v, 120)),
+                trigger, GpioField(L.T("On press"), press), GpioField(L.T("On release"), release), target, cart,
             ];
         }, () => new MidiGpioInput { Kind = MidiKind.Note, OnPress = GpioAction.Play }, L.T("+ Add a note or controller"), pinRemove: true);
         GpioPanel.Children.Add(inputs);
 
         GpioPanel.Children.Add(new TextBlock { Classes = { "label" }, Text = L.T("Lights: sent on (127) when it starts, off when it ends") });
         GpioPanel.Children.Add(Rows(m.Outputs, o => [
-            MidiField(L.T("Signal"), Choice(GpioSignals[1..], SignalName, o.Signal, v => o.Signal = v, 230)),
-            MidiField(L.T("Channel"), Number(1, 16, o.Channel, v => o.Channel = v, 115)),
-            MidiField(L.T("Kind"), Choice(kinds, KindName, o.Kind, v => o.Kind = v, 140)),
-            MidiField(L.T("Number"), Number(0, 127, o.Number, v => o.Number = v, 120)),
+            GpioField(L.T("Signal"), Choice(GpioSignals[1..], SignalName, o.Signal, v => o.Signal = v, 230)),
+            GpioField(L.T("Channel"), Number(1, 16, o.Channel, v => o.Channel = v, 115)),
+            GpioField(L.T("Kind"), Choice(kinds, KindName, o.Kind, v => o.Kind = v, 140)),
+            GpioField(L.T("Number"), Number(0, 127, o.Number, v => o.Number = v, 120)),
         ], () => new MidiGpioOutput { Signal = GpioSignal.OnAir }, L.T("+ Add a light"), pinRemove: true));
 
         var heard = new TextBlock { Classes = { "note" }, VerticalAlignment = VerticalAlignment.Center };

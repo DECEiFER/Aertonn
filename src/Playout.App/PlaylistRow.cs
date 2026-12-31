@@ -105,11 +105,11 @@ public sealed class PlaylistRow : INotifyPropertyChanged
     public string Intro2 => RampSeconds(Track.Cues?.Intro2);
     public string Intro3 => RampSeconds(Track.Cues?.Intro3);
     string RampSeconds(double? cue) => cue is { } time && time >= Track.Start ? (time - Track.Start).ToString("0.#") : "";
-    public string? BitratePath => Track.IsStream || Track.IsTake ? null : Track.Path;
+    public string? BitratePath => Track.IsStream || Track.IsTake || Track.IsPause ? null : Track.Path;
     public bool HasCues => Track.Cues != null;
     public bool ShowCueEditor => HasCues && !IsPreview && !Track.IsStream;
     public bool CanPreviewEnd => !IsPreview && !Track.IsStream && !Track.IsPause && !Track.IsTake;
-    public bool CanEditRequest => !IsPreview && Track.Tag?.StartsWith(RequestNote.PlaylistTag, StringComparison.Ordinal) == true;
+    public bool CanEditRequest => !IsPreview && RequestNote.IsRequest(Track);
     public bool ShowEventTag => HasEvent && !CanEditRequest;
     /// <summary>Put in the playlist by a scheduled event or ad break: its name and time, shown on the row.</summary>
     public bool HasEvent => Track.Event != null;

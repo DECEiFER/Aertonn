@@ -13,12 +13,14 @@ public partial class DeckPlayerView : UserControl
     long _playbackId;
     bool _isCurrent;
     bool _dropTarget;
+    bool _showRequests = true;
     IBrush? _warning;
     Track? _track;
 
     public DeckPlayerView()
     {
         InitializeComponent();
+        RequestLabel.Text = L.T("REQUEST");
         ScrollingWave.SeekRequested += Seek;
         OverviewWave.SeekRequested += Seek;
     }
@@ -58,6 +60,10 @@ public partial class DeckPlayerView : UserControl
         TrackArtist.FontSize = settings.PlayerArtistFontSize > 0 ? settings.PlayerArtistFontSize : 12;
         TrackTitle.FontWeight = settings.PlayerBoldTitle ? FontWeight.Bold : FontWeight.Normal;
         TrackArtist.FontWeight = settings.PlayerBoldArtist ? FontWeight.Bold : FontWeight.Normal;
+        if (settings.DeckCounterFontSize > 0) TimeLabel.FontSize = Math.Clamp(settings.DeckCounterFontSize, 1, 36);
+        else TimeLabel.ClearValue(TextBlock.FontSizeProperty);
+        _showRequests = settings.ShowPlayerRequests;
+        RequestBadge.IsVisible = _showRequests && RequestNote.IsRequest(_track);
     }
 
     internal void ApplyWaveformAppearance(ScreenSettings settings)
@@ -113,6 +119,7 @@ public partial class DeckPlayerView : UserControl
         StateLabel.Text = label;
         StateBadge.Background = badge;
         StateBadge.IsVisible = badge != null;
+        RequestBadge.IsVisible = _showRequests && RequestNote.IsRequest(track);
         UpdateBorder();
         TrackTitle.Text = track?.Title ?? L.T("Empty deck");
         TrackArtist.Text = string.IsNullOrWhiteSpace(track?.Artist) ? " " : track.Artist;

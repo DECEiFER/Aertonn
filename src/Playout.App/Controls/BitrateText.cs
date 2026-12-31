@@ -5,14 +5,15 @@ using Playout.Engine;
 
 namespace Playout.App.Controls;
 
-/// <summary>Reads bitrate only for realized rows. The library search and the playout thread never wait on it.</summary>
-public sealed class BitrateText : TextBlock
+/// <summary>Reads file information only for realized, visible rows, away from the UI and playout threads.</summary>
+public abstract class AudioFileText : TextBlock
 {
-    public static readonly StyledProperty<string?> AudioPathProperty = AvaloniaProperty.Register<BitrateText, string?>(nameof(AudioPath));
+    public static readonly StyledProperty<string?> AudioPathProperty = AvaloniaProperty.Register<AudioFileText, string?>(nameof(AudioPath));
     public string? AudioPath { get => GetValue(AudioPathProperty); set => SetValue(AudioPathProperty, value); }
 
-    static readonly SemaphoreSlim Readers = new(4);
-    static readonly Dictionary<(string Path, long Size, DateTime Updated), string> Cache = new();
+    static readonly Dictionary<(Type Reader, WaveformLoader.FileVersion File), string> Cache = new();
+    protected abstract SemaphoreSlim Readers { get; }
+    protected abstract string ReadFile(string path, WaveformLoader.FileVersion file, CancellationToken token);
     CancellationTokenSource? _lookup;
 
     protected override Type StyleKeyOverride => typeof(TextBlock);
@@ -32,14 +33,14 @@ public sealed class BitrateText : TextBlock
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == AudioPathProperty) ReadPath();
+        if (change.Property == AudioPathProperty || change.Property == IsVisibleProperty) ReadPath();
     }
 
     async void ReadPath()
     {
         _lookup?.Cancel();
         Text = "";
-        if (!this.IsAttachedToVisualTree() || string.IsNullOrWhiteSpace(AudioPath)) return;
+        if (!IsVisible || !this.IsAttachedToVisualTree() || string.IsNullOrWhiteSpace(AudioPath)) return;
         string path = AudioPath;
         using var request = new CancellationTokenSource();
         _lookup = request;
@@ -48,7 +49,7 @@ public sealed class BitrateText : TextBlock
             await Readers.WaitAsync(request.Token);
             try
             {
-                string text = await Task.Run(() => ReadFile(path), request.Token);
+                string text = await Task.Run(() => GetFileText(path, request.Token), request.Token);
                 if (!request.IsCancellationRequested) Text = text;
             }
             finally { Readers.Release(); }
@@ -57,14 +58,15 @@ public sealed class BitrateText : TextBlock
         finally { if (ReferenceEquals(_lookup, request)) _lookup = null; }
     }
 
-    static string ReadFile(string path)
+    string GetFileText(string path, CancellationToken token)
     {
-        var file = new FileInfo(SharedPaths.ToLocal(path));
-        if (!file.Exists) return "";
-        var key = (file.FullName, file.Length, file.LastWriteTimeUtc);
+        if (WaveformLoader.GetFileVersion(path) is not { } file) return "";
+        var key = (GetType(), file);
         lock (Cache)
             if (Cache.TryGetValue(key, out string? cached)) return cached;
-        string text = AudioProbe.EncodedBitrate(path) is { } audio ? $"{audio.Format} {audio.Kbps} kbps" : "";
+        token.ThrowIfCancellationRequested();
+        string text = ReadFile(path, file, token);
+        if (text.Length == 0) return text;
         lock (Cache)
         {
             if (Cache.Count >= 2048) Cache.Clear();
@@ -72,4 +74,22 @@ public sealed class BitrateText : TextBlock
         }
         return text;
     }
+}
+
+public sealed class BitrateText : AudioFileText
+{
+    static readonly SemaphoreSlim _readers = new(4);
+    protected override SemaphoreSlim Readers => _readers;
+
+    protected override string ReadFile(string path, WaveformLoader.FileVersion file, CancellationToken token) =>
+        AudioProbe.EncodedBitrate(path) is { } audio ? $"{audio.Format} {audio.Kbps} kbps" : "";
+}
+
+public sealed class EndingText : AudioFileText
+{
+    static readonly SemaphoreSlim _readers = new(1);
+    protected override SemaphoreSlim Readers => _readers;
+
+    protected override string ReadFile(string path, WaveformLoader.FileVersion file, CancellationToken token) =>
+        WaveformLoader.EndingFades(file, token) switch { true => "F", false => "C", null => "" };
 }

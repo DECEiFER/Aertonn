@@ -3258,5 +3258,17 @@
  "Record voice track…": "Enregistrer une piste voix…",
  "Replace voice track from file…": "Remplacer la piste voix par un fichier…",
  "Record replacement voice track…": "Réenregistrer la piste voix…",
- "Start the voice track at Cue Out.": "Démarrer la piste voix au point de sortie."
+ "Start the voice track at Cue Out.": "Démarrer la piste voix au point de sortie.",
+ "REQUEST": "DÉDICACE",
+ "Double-click a Library track or drop files or folders here to add them to the playlist.": "Double-cliquez sur un titre de la bibliothèque ou déposez ici des fichiers ou des dossiers pour les ajouter à la liste de lecture.",
+ "Player display": "Affichage des lecteurs",
+ "Three-deck timer font size": "Taille des compteurs en mode trois lecteurs",
+ "Show request badges on players": "Afficher les badges de dédicace sur les lecteurs",
+ "Show hover tips": "Afficher les infobulles",
+ "For deck transport, use one Channel start mapping per USB module. Choose the matching target deck, and set actions for module start and stop. Map Channel CUE separately for PFL.": "Pour piloter les lecteurs, associez une commande de démarrage de voie à chaque module USB. Sélectionnez le lecteur correspondant et les actions au démarrage et à l’arrêt du module. Configurez la commande CUE de la voie séparément pour la préécoute.",
+ "Main transport": "Commandes principales",
+ "Deck {0}": "Lecteur {0}",
+ "Target deck": "Lecteur à commander",
+ "Ending type": "Type de fin",
+ "F = Fade, C = Cold (hard ending)": "F = fondu, C = coupure nette"
 }

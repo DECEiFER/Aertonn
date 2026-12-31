@@ -84,12 +84,25 @@ public sealed class WaveformLoader
 
     internal static Waveform? Build(string path) => Decode(SharedPaths.ToLocal(path));
 
-    static Waveform? Decode(string localPath)
+    /// <summary>Reads the final 24 seconds for ending classification without decoding the rest of the track.</summary>
+    public static bool? EndingFades(FileVersion file, CancellationToken cancellationToken = default) =>
+        Decode(file.LocalPath, tailSeconds: 24, cancellationToken) is { } tail ? CueDetector.EndingFades(tail) : null;
+
+    static Waveform? Decode(string localPath, double? tailSeconds = null, CancellationToken cancellationToken = default)
     {
-        int h = Bass.CreateStream(localPath, 0, 0, BassFlags.Decode | BassFlags.Float);
+        var flags = BassFlags.Decode | BassFlags.Float;
+        if (tailSeconds != null) flags |= BassFlags.Prescan; // accurate tail seek for variable-bit-rate MP3s
+        int h = Bass.CreateStream(localPath, 0, 0, flags);
         if (h == 0) return null;
         try
         {
+            if (tailSeconds is { } seconds)
+            {
+                var length = Bass.ChannelGetLength(h);
+                if (length <= 0) return null;
+                long start = length - Bass.ChannelSeconds2Bytes(h, seconds);
+                if (start > 0 && !Bass.ChannelSetPosition(h, start)) return null;
+            }
             var info = Bass.ChannelGetInfo(h);
             int channels = Math.Max(1, info.Channels);
             int framesPerPoint = Math.Max(1, info.Frequency / PointsPerSecond);
@@ -105,6 +118,7 @@ public sealed class WaveformLoader
 
             while (true)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 int bytes = Bass.ChannelGetData(h, buffer, buffer.Length * sizeof(float));
                 if (bytes <= 0) break;
                 int count = bytes / sizeof(float);

@@ -780,6 +780,8 @@ public partial class MainWindow : Window, IShowsProblems
         {
             NowTitle.Text = st.Current?.Title ?? L.T("Nothing on air");
             NowArtist.Text = string.IsNullOrWhiteSpace(st.Current?.Artist) ? " " : st.Current!.Artist;
+            PlayerRequestBadge.IsVisible = !_settings.DeckMode && _settings.Screen.ShowPlayerRequests &&
+                st.State != PlayerState.Stopped && RequestNote.IsRequest(st.Current);
         });
         Part("waveform", () => UpdateWaveforms(st));
         Part("cover", () => ShowCover(_settings.DeckMode ? null : st.Current));
@@ -1455,6 +1457,9 @@ public partial class MainWindow : Window, IShowsProblems
 
     /// <summary>Every row, in order (the playlist and the schedule's previews); <see cref="_rows"/> is what is shown of it.</summary>
     List<PlaylistRow> _order = new();
+    readonly Dictionary<DateTime, Guid> _playedHourAnchors = new();
+
+    static DateTime HourOf(DateTime at) => at.Date.AddHours(at.Hour);
 
     /// <summary>
     /// Shows the configured played history, the current item, and the upcoming items inside the chosen hour view.
@@ -1487,9 +1492,16 @@ public partial class MainWindow : Window, IShowsProblems
         _order = order;
         var visible = Visible(order);
         var hourMarker = PlaylistHourMarker();
+        var playedHours = new HashSet<DateTime>();
+        foreach (var row in order)
+        {
+            if (row.IsPlayed && row.StartAt is { } started) playedHours.Add(HourOf(started));
+            row.HourMark = hourMarker(row);
+        }
+        foreach (var hour in _playedHourAnchors.Keys.Where(hour => !playedHours.Contains(hour)).ToArray())
+            _playedHourAnchors.Remove(hour);
         foreach (var row in visible)
         {
-            row.HourMark = hourMarker(row);
             row.ApplyTextLayout(_settings.Screen);
             row.PlaylistBackground = PlaylistLook.RowBrush(row.Track.Kind, row.IsAdBreak);
             if (row.IsPlaying) row.OnAirBackground = PlaylistLook.OnAirBrush(row.Track.Kind);
@@ -1508,20 +1520,26 @@ public partial class MainWindow : Window, IShowsProblems
     Func<PlaylistRow, string> PlaylistHourMarker()
     {
         var now = StationTime.Now;
-        var currentHour = now.Date.AddHours(now.Hour);
+        var currentHour = HourOf(now);
         var displayedHours = new HashSet<DateTime>();
-        if (_lastPlaylistCompletion >= currentHour ||
-            _order.Any(r => r.IsPlayed && r.StartAt is { } started && started >= currentHour && started <= now))
-            displayedHours.Add(currentHour);
+        bool playedThisHour = _lastPlaylistCompletion >= currentHour ||
+            _order.Any(r => r.IsPlayed && r.StartAt is { } started && started >= currentHour && started <= now);
 
         return row =>
         {
-            if (row.IsPlayed) return "";
-            // A daily playlist keeps its planned hour even when start estimates are blank.
-            var start = PlanPlayer.ReadTag(row.Track.Tag)?.Hour ?? (row.CutBy == null ? row.StartAt : null);
+            // History uses when the item played. A queued daily playlist keeps its planned hour without an ETA.
+            var start = row.IsPlayed || row.IsPlaying ? row.StartAt
+                : PlanPlayer.ReadTag(row.Track.Tag)?.Hour ?? (row.CutBy == null ? row.StartAt : null);
             if (start is not { } at) return "";
-            var hour = at.Date.AddHours(at.Hour);
-            if (hour < currentHour || !displayedHours.Add(hour)) return "";
+            var hour = HourOf(at);
+            if (row.IsPlayed)
+            {
+                if (at > now) return "";
+                // Let an expired history divider leave with its first row even if later rows of the hour are retained.
+                if (!_playedHourAnchors.TryAdd(hour, row.Id) && _playedHourAnchors[hour] != row.Id) return "";
+            }
+            else if (hour < currentHour || hour == currentHour && playedThisHour) return "";
+            if (!displayedHours.Add(hour)) return "";
             string label = _settings.Screen.ClockFormats.Time(hour, seconds: false);
             return hour.Date == now.Date ? label : label + "  " + hour.ToString("ddd");
         };
@@ -2375,7 +2393,9 @@ public partial class MainWindow : Window, IShowsProblems
             var routingBefore = _settings.Routing;
             string libraryBefore = _settings.Library.ConnectionKey();
             var micBefore = _settings.ActiveMic;
+            long opening = System.Diagnostics.Stopwatch.GetTimestamp();
             var settingsWindow = new SettingsWindow(_settings, _engine, this);
+            Slow("opening settings", opening);
             _settingsDialog = settingsWindow;
             if (tab != null) settingsWindow.ShowTab(tab);
             // Its GPIO test opens the port: let go of it meanwhile.
@@ -2791,11 +2811,19 @@ public partial class MainWindow : Window, IShowsProblems
             try
             {
                 var source = open();
-                source.Fired += (action, cart) => Dispatcher.UIThread.Post(() =>
+                source.Fired += trigger => Dispatcher.UIThread.Post(() =>
                 {
                     if (!_gpio.Contains(source)) return;
-                    if (source is AirliteGpio && (_locked || _editorOpen)) return;
-                    OnGpio(action, cart);
+                    var deckAction = trigger.Deck == 0 ? null : GpioTrigger.DeckAction(trigger.Action);
+                    if ((source is AirliteGpio || deckAction != null) && (_locked || _editorOpen)) return;
+                    if (deckAction is { } action)
+                    {
+                        if (trigger.Deck is < 1 or > DeckOutputs.Count) return;
+                        _engine?.ControlDeck(trigger.Deck - 1, action);
+                        string deckName = L.F("Deck {0}", (char)('A' + trigger.Deck - 1));
+                        AppLog.Write(L.F("GPIO: {0}", $"{trigger.Action}, {deckName}"));
+                    }
+                    else OnGpio(trigger.Action, trigger.Cart);
                 });
                 if (source is AirliteGpio airliteSource)
                     airliteSource.PreviewChanged += (deck, active) => Dispatcher.UIThread.Post(() =>

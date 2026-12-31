@@ -17,6 +17,7 @@ public sealed record SongRequest(Guid Id, string Path, string Title, string Arti
 internal sealed record RequestNote(string Listener, string Message)
 {
     internal const string PlaylistTag = "request:";
+    internal static bool IsRequest(Track? track) => track?.Tag?.StartsWith(PlaylistTag, StringComparison.Ordinal) == true;
     internal string Dedication() => (Listener.Trim(), Message.Trim()) switch
     {
         ({ Length: > 0 } who, { Length: > 0 } what) => L.F("Request from {0}: {1}", who, what),

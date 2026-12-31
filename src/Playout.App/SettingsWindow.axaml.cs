@@ -35,6 +35,7 @@ public partial class SettingsWindow : PageWindow
     LibraryDb? Db => _main?.MusicLibrary.Db ?? _database?.Invoke();
     UpdateInfo? _update;
     string? _logoPath;
+    int _logoLoad;
     string? _signalFile;
     string _hourFolder = "";
     string _takesFolder = "";
@@ -110,7 +111,13 @@ public partial class SettingsWindow : PageWindow
         LoadStations(settings.Station).Report();
         TranslationsButton.Click += (_, _) => OpenTranslations();
         CurrencyBox.PlaceholderText = PlaylistRow.SystemCurrency;
-        SetLogo(settings.LogoPath);
+        SetLogo(settings.LogoPath).Report();
+        Closed += (_, _) =>
+        {
+            _logoLoad++;
+            (LogoPreview.Source as IDisposable)?.Dispose();
+            LogoPreview.Source = null;
+        };
 
         StationTypeBox.SelectedIndex = settings.StationType == StationType.Web ? 1 : 0;
         StationTypeBox.SelectionChanged += (_, _) => ShowMicPanel();
@@ -382,7 +389,7 @@ public partial class SettingsWindow : PageWindow
             VoiceFolderText.Text = folder;
         };
         ChooseLogoButton.Click += async (_, _) => await ChooseLogo();
-        RemoveLogoButton.Click += (_, _) => SetLogo(null);
+        RemoveLogoButton.Click += async (_, _) => await SetLogo(null);
         CancelButton.Click += (_, _) => Finish(false);
         SaveButton.Click += (_, _) => Save();
         ApplyScope();
@@ -1082,19 +1089,24 @@ public partial class SettingsWindow : PageWindow
         ShowSignalFile();
     }
 
-    void SetLogo(string? path)
+    async Task SetLogo(string? path)
     {
-        Bitmap? bitmap = null;
-        if (path != null)
-        {
-            try { bitmap = new Bitmap(path); }
-            catch { path = null; }
-        }
+        int load = ++_logoLoad;
         _logoPath = path;
+        RemoveLogoButton.IsEnabled = path != null;
+        Bitmap? bitmap = path == null ? null : await Task.Run(() =>
+        {
+            try { return new Bitmap(path); }
+            catch { return null; }
+        });
+        if (load != _logoLoad)
+        {
+            bitmap?.Dispose();
+            return;
+        }
         (LogoPreview.Source as IDisposable)?.Dispose();
         LogoPreview.Source = bitmap;
         NoLogoText.IsVisible = bitmap == null;
-        RemoveLogoButton.IsEnabled = bitmap != null;
     }
 
     async Task ChooseLogo()
@@ -1104,7 +1116,7 @@ public partial class SettingsWindow : PageWindow
             Title = L.T("Choose station logo"),
             FileTypeFilter = [new FilePickerFileType(L.T("Images")) { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.bmp", "*.webp"] }],
         });
-        if (files.FirstOrDefault()?.TryGetLocalPath() is { } path) SetLogo(path);
+        if (files.FirstOrDefault()?.TryGetLocalPath() is { } path) await SetLogo(path);
     }
 
     void Save()
@@ -1289,6 +1301,8 @@ public partial class SettingsWindow : PageWindow
         UpdateClockFormatPreview();
         StatusPanelBox.IsChecked = screen.LampsAsPanel;
         BigCountersBox.IsChecked = screen.BigCounters;
+        HoverTipsBox.IsChecked = screen.ShowHoverTips;
+        PlayerRequestsBox.IsChecked = screen.ShowPlayerRequests;
         SeparateMixCountdownBox.IsChecked = screen.SeparateMixCountdown;
         OnAirSignBox.IsChecked = screen.OnAirSign;
         BlendWaveformsBox.IsChecked = screen.BlendWaveforms;
@@ -1314,6 +1328,7 @@ public partial class SettingsWindow : PageWindow
         PlaylistIntroBox.IsChecked = !screen.HidePlaylistIntro;
         PlaylistIntro2Box.IsChecked = !screen.HidePlaylistIntro2;
         PlaylistIntro3Box.IsChecked = !screen.HidePlaylistIntro3;
+        PlaylistEndingBox.IsChecked = !screen.HidePlaylistEnding;
         PlaylistBitrateBox.IsChecked = !screen.HidePlaylistBitrate;
         DeckEndWarningBox.Value = Math.Clamp(screen.DeckEndWarningSeconds, 0, 300);
         DeckUrgentEndWarningBox.Value = Math.Clamp(screen.DeckUrgentEndWarningSeconds, 0, 300);
@@ -1321,6 +1336,7 @@ public partial class SettingsWindow : PageWindow
         DeckIntroWarningBox.Value = Math.Clamp(screen.DeckIntroWarningSeconds, 0, 300);
         CartEndWarningBox.Value = Math.Clamp(screen.CartEndWarningSeconds, 0, 300);
         TrackEndPreviewBox.Value = Math.Clamp(screen.TrackEndPreviewSeconds, 1, 120);
+        DeckCounterSizeBox.Value = Math.Clamp(screen.DeckCounterFontSize, 0, 36);
         PlayerArtistFirstBox.IsChecked = screen.PlayerArtistFirst;
         PlayerTitleBoldBox.IsChecked = screen.PlayerBoldTitle;
         PlayerTitleSizeBox.Value = Math.Clamp(screen.PlayerTitleFontSize, 0, 36);
@@ -1339,6 +1355,8 @@ public partial class SettingsWindow : PageWindow
         ClockFormats = ClockFormatsFromUi(),
         LampsAsPanel = StatusPanelBox.IsChecked == true,
         BigCounters = BigCountersBox.IsChecked == true,
+        ShowHoverTips = HoverTipsBox.IsChecked == true,
+        ShowPlayerRequests = PlayerRequestsBox.IsChecked == true,
         SeparateMixCountdown = SeparateMixCountdownBox.IsChecked == true,
         OnAirSign = OnAirSignBox.IsChecked == true,
         BlendWaveforms = BlendWaveformsBox.IsChecked == true,
@@ -1358,6 +1376,7 @@ public partial class SettingsWindow : PageWindow
         HidePlaylistIntro = PlaylistIntroBox.IsChecked != true,
         HidePlaylistIntro2 = PlaylistIntro2Box.IsChecked != true,
         HidePlaylistIntro3 = PlaylistIntro3Box.IsChecked != true,
+        HidePlaylistEnding = PlaylistEndingBox.IsChecked != true,
         HidePlaylistBitrate = PlaylistBitrateBox.IsChecked != true,
         DeckEndWarningSeconds = (int)(DeckEndWarningBox.Value ?? 0),
         DeckUrgentEndWarningSeconds = (int)(DeckUrgentEndWarningBox.Value ?? 0),
@@ -1365,6 +1384,7 @@ public partial class SettingsWindow : PageWindow
         DeckIntroWarningSeconds = (int)(DeckIntroWarningBox.Value ?? 0),
         CartEndWarningSeconds = (int)(CartEndWarningBox.Value ?? 0),
         TrackEndPreviewSeconds = (int)(TrackEndPreviewBox.Value ?? 20),
+        DeckCounterFontSize = (int)(DeckCounterSizeBox.Value ?? 0),
         PlayerArtistFirst = PlayerArtistFirstBox.IsChecked == true,
         PlayerBoldTitle = PlayerTitleBoldBox.IsChecked == true,
         PlayerTitleFontSize = (int)(PlayerTitleSizeBox.Value ?? 0),
