@@ -14,6 +14,7 @@ public abstract class AudioFileText : TextBlock
     static readonly Dictionary<(Type Reader, WaveformLoader.FileVersion File), string> Cache = new();
     protected abstract SemaphoreSlim Readers { get; }
     protected abstract string ReadFile(string path, WaveformLoader.FileVersion file, CancellationToken token);
+    protected virtual string? ManualText => null;
     CancellationTokenSource? _lookup;
 
     protected override Type StyleKeyOverride => typeof(TextBlock);
@@ -36,11 +37,16 @@ public abstract class AudioFileText : TextBlock
         if (change.Property == AudioPathProperty || change.Property == IsVisibleProperty) ReadPath();
     }
 
-    async void ReadPath()
+    protected async void ReadPath()
     {
         _lookup?.Cancel();
         Text = "";
         if (!IsVisible || !this.IsAttachedToVisualTree() || string.IsNullOrWhiteSpace(AudioPath)) return;
+        if (ManualText is { } manual)
+        {
+            Text = manual;
+            return;
+        }
         string path = AudioPath;
         using var request = new CancellationTokenSource();
         _lookup = request;
@@ -87,8 +93,21 @@ public sealed class BitrateText : AudioFileText
 
 public sealed class EndingText : AudioFileText
 {
+    public static readonly StyledProperty<bool?> EndingOverrideProperty =
+        AvaloniaProperty.Register<EndingText, bool?>(nameof(EndingOverride));
+
+    public bool? EndingOverride { get => GetValue(EndingOverrideProperty); set => SetValue(EndingOverrideProperty, value); }
+
     static readonly SemaphoreSlim _readers = new(1);
     protected override SemaphoreSlim Readers => _readers;
+
+    protected override string? ManualText => EndingOverride switch { true => "F", false => "C", null => null };
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == EndingOverrideProperty) ReadPath();
+    }
 
     protected override string ReadFile(string path, WaveformLoader.FileVersion file, CancellationToken token) =>
         WaveformLoader.EndingFades(file, token) switch { true => "F", false => "C", null => "" };

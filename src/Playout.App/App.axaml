@@ -93,6 +93,14 @@
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="LetterSpacing" Value="1.5" />
         </Style>
+        <Style Selector="Border.badge.request">
+            <Setter Property="BorderBrush" Value="{StaticResource NextUp}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="8,2" />
+        </Style>
+        <Style Selector="Border.badge.request > TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource NextUp}" />
+        </Style>
         <Style Selector="Border.badge.cue > StackPanel > TextBlock, Border.badge.cue > Grid > TextBlock">
             <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="Bold" />

@@ -117,7 +117,7 @@ public sealed record TrackAttributes(int? Tempo = null, string? Voice = null, st
 /// </summary>
 public sealed partial class LibraryDb
 {
-    public const int SchemaVersion = 39;
+    public const int SchemaVersion = 40;
 
     /// <summary>Longest path the library takes (the MySQL unique index limit); longer ones are skipped by scans.</summary>
     public const int MaxPathLength = 760;
@@ -416,6 +416,49 @@ public sealed partial class LibraryDb
             if (TrackClassifier.IsFileType(kind)) types.TryAdd(path, kind);
         }
         return types;
+    }
+
+    /// <summary>A manual ending label for the file. Null means use the audio detector.</summary>
+    public bool? GetEndingOverride(string path)
+    {
+        using var c = Connect();
+        if (TrackIdByPath(c, SharedPaths.ToLibrary(path)) is not { } id) return null;
+        var stored = c.ExecuteScalar<int?>("SELECT fades FROM track_ending_overrides WHERE track_id = @id", new { id });
+        return stored is { } fades ? fades != 0 : null;
+    }
+
+    public void SetEndingOverride(string path, bool? fades)
+    {
+        path = SharedPaths.ToLibrary(path);
+        using var c = Connect();
+        var id = TrackIdByPath(c, path);
+        if (fades == null)
+        {
+            if (id != null) c.Execute("DELETE FROM track_ending_overrides WHERE track_id = @id", new { id });
+            return;
+        }
+        if (id == null)
+        {
+            Refresh(path, analyzeCues: false);
+            id = TrackIdByPath(c, path);
+        }
+        if (id == null) throw new InvalidOperationException(L.T("The track could not be added to the library."));
+        string sql = _mySql
+            ? "INSERT INTO track_ending_overrides (track_id, fades) VALUES (@id, @fades) ON DUPLICATE KEY UPDATE fades = @fades"
+            : "INSERT INTO track_ending_overrides (track_id, fades) VALUES (@id, @fades) ON CONFLICT(track_id) DO UPDATE SET fades = @fades";
+        c.Execute(sql, new { id, fades = fades.Value ? 1 : 0 });
+    }
+
+    public IReadOnlyDictionary<string, bool> EndingOverrides()
+    {
+        using var c = Connect();
+        var result = new Dictionary<string, bool>(LibraryScanner.PathComparer);
+        foreach (var (path, fades) in c.Query<(string Path, int Fades)>("""
+            SELECT t.path, e.fades FROM track_ending_overrides e
+            JOIN tracks t ON t.id = e.track_id ORDER BY t.id
+            """))
+            result.TryAdd(path, fades != 0);
+        return result;
     }
 
     public LibraryTrack? GetByPath(string path)

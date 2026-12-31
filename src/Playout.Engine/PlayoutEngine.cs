@@ -2206,7 +2206,11 @@ public sealed class PlayoutEngine : IDisposable
                 if (repeating == null)
                 {
                     if (_playlist.FirstOrDefault(item => item.Id == track.Id) is { } queued)
-                        StartPreparedFile(queued, outgoingFade, outgoingFinished, cues);
+                    {
+                        // Keep the output chosen at launch when the decoder was opened asynchronously.
+                        StartPreparedFile(queued with { AssignedDeck = track.AssignedDeck ?? queued.AssignedDeck },
+                            outgoingFade, outgoingFinished, cues);
+                    }
                     return;
                 }
                 if (_current is { } deck && deck.Handle == repeating.Handle &&

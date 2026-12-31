@@ -3270,5 +3270,10 @@
  "Deck {0}": "Leitor {0}",
  "Target deck": "Leitor a controlar",
  "Ending type": "Tipo de final",
- "F = Fade, C = Cold (hard ending)": "F = fade, C = corte abrupto"
+ "F = Fade, C = Cold (hard ending)": "F = fade, C = corte abrupto",
+ "Fade (F)": "Fade (F)",
+ "Cold (C)": "Corte abrupto (C)",
+ "Ending type unavailable: {0}": "Tipo de final indisponível: {0}",
+ "Ending type saved.": "Tipo de final guardado.",
+ "The track could not be added to the library.": "Não foi possível adicionar a faixa à biblioteca."
 }

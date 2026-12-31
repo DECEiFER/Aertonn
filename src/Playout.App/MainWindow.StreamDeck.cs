@@ -134,6 +134,8 @@ public partial class MainWindow
                 return new { ok = false };
 
             engine.ControlDeck(deck - 1, deckCommand);
+            string deckName = L.F("Deck {0}", (char)('A' + deck - 1));
+            AppLog.Write($"Stream Deck: {name}, {deckName}");
             return new { ok = true };
         }
         if (command == "play" && engine.State == PlayerState.Playing) return new { ok = true };

@@ -3270,5 +3270,10 @@
  "Deck {0}": "Lecteur {0}",
  "Target deck": "Lecteur à commander",
  "Ending type": "Type de fin",
- "F = Fade, C = Cold (hard ending)": "F = fondu, C = coupure nette"
+ "F = Fade, C = Cold (hard ending)": "F = fondu, C = coupure nette",
+ "Fade (F)": "Fondu (F)",
+ "Cold (C)": "Coupure nette (C)",
+ "Ending type unavailable: {0}": "Type de fin indisponible : {0}",
+ "Ending type saved.": "Type de fin enregistré.",
+ "The track could not be added to the library.": "Impossible d’ajouter le titre à la bibliothèque."
 }

@@ -123,7 +123,7 @@
                         <Border x:Name="OnAirBadge" Classes="badge" Background="#3A3F4B">
                             <TextBlock x:Name="OnAirText" Text="STOPPED" />
                         </Border>
-                        <Border x:Name="PlayerRequestBadge" Classes="preview-tag" IsVisible="False">
+                        <Border x:Name="PlayerRequestBadge" Classes="badge request" IsVisible="False">
                             <TextBlock Text="REQUEST" />
                         </Border>
                         <Button x:Name="StreamToggle" Classes="badge stream"
@@ -551,7 +551,7 @@
                                         <TextBlock Grid.Column="7" Classes="muted digits" Text="{Binding Intro}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="8" Classes="muted digits" Text="{Binding Intro2}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="9" Classes="muted digits" Text="{Binding Intro3}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        <c:EndingText Grid.Column="10" Classes="muted digits" AudioPath="{Binding BitratePath}"
+                                        <c:EndingText Grid.Column="10" Classes="muted digits" AudioPath="{Binding BitratePath}" EndingOverride="{Binding EndingOverride}"
                                                       IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         <c:BitrateText Grid.Column="11" Classes="muted digits" AudioPath="{Binding BitratePath}" FontSize="11"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />

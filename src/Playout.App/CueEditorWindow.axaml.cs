@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Playout.App.Controls;
 using Playout.Engine;
+using Playout.Library;
 
 namespace Playout.App;
 
@@ -51,6 +52,7 @@ public partial class CueEditorWindow : Window
 
     /// <summary>The cue points were saved.</summary>
     public bool Saved { get; private set; }
+    internal bool EndingChanged { get; private set; }
 
     // Parameterless constructor for the XAML previewer.
     public CueEditorWindow() => InitializeComponent();
@@ -61,7 +63,7 @@ public partial class CueEditorWindow : Window
     /// <summary>With what opens, reads and saves the file's cue points: the playout's, or Aertonn Production's (the library).</summary>
     public CueEditorWindow(SegueHost host, string path, string title, CueThresholds? thresholds = null,
         bool playOnOpen = false, Action<bool>? savePlayOnOpen = null, double? endingSeconds = null, ScreenSettings? display = null,
-        TrackKind? kind = null)
+        TrackKind? kind = null, LibraryDb? library = null)
     {
         InitializeComponent();
         Localization.Apply(this);
@@ -80,6 +82,8 @@ public partial class CueEditorWindow : Window
         OnAirWarning.IsVisible = host.PreviewIsOnAir;
 
         Load(editable ? host.GetCues(path) : CuePoints.None);
+        var savedCues = Current();
+        int savedEnding = -1;
         BuildMarkerRows();
         if (!editable)
         {
@@ -93,6 +97,25 @@ public partial class CueEditorWindow : Window
         {
             ErrorText.Text = L.T("This file cannot be opened.");
             SaveButton.IsEnabled = false;
+        }
+        if (editable && library != null)
+        {
+            EndingChoiceRow.IsVisible = true;
+            Opened += async (_, _) =>
+            {
+                try
+                {
+                    var fades = await Task.Run(() => library.GetEndingOverride(path));
+                    if (!IsVisible) return;
+                    savedEnding = fades switch { true => 1, false => 2, null => 0 };
+                    EndingChoice.SelectedIndex = savedEnding;
+                    EndingChoice.IsEnabled = true;
+                }
+                catch (Exception ex)
+                {
+                    if (IsVisible) ErrorText.Text = L.F("Ending type unavailable: {0}", ex.Message);
+                }
+            };
         }
 
         host.LoadWaveform(path).ContinueWith(t => Dispatcher.UIThread.Post(() =>
@@ -180,6 +203,8 @@ public partial class CueEditorWindow : Window
             SaveButton.IsEnabled = false;
             var cues = Current();
             var writeTags = WriteCueTagsBox.IsVisible && WriteCueTagsBox.IsChecked == true ? _host.SaveCueTags : null;
+            int ending = EndingChoice.SelectedIndex;
+            bool saveEnding = library != null && savedEnding >= 0 && ending >= 0 && ending != savedEnding;
             try
             {
                 if (writeTags != null)
@@ -188,7 +213,15 @@ public partial class CueEditorWindow : Window
                     _preview = null;
                     await writeTags(_path, cues);
                 }
-                await _host.SaveCues(_path, cues);
+                // Changing just the ending label must leave existing cue values and their Auto-Cue status alone.
+                if (!saveEnding || cues != savedCues || writeTags != null)
+                    await _host.SaveCues(_path, cues);
+                if (saveEnding)
+                {
+                    bool? fades = ending switch { 1 => true, 2 => false, _ => null };
+                    await Task.Run(() => library!.SetEndingOverride(path, fades));
+                    EndingChanged = true;
+                }
                 Saved = true;
                 Close();
             }

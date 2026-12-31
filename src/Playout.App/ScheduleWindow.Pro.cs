@@ -768,11 +768,11 @@ public partial class ScheduleWindow
         try
         {
             var title = SongsView.SelectedSong is { } s && s.Path == path ? s.Title : Path.GetFileNameWithoutExtension(path);
-            var editor = new CueEditorWindow(host, path, title, await Task.Run(db.GetCueThresholds), kind: kind);
+            var editor = new CueEditorWindow(host, path, title, await Task.Run(db.GetCueThresholds), kind: kind, library: db);
             await editor.ShowFor(this);
             if (editor.Saved)
             {
-                SavedText.Text = L.T("Cue points saved. The playout takes them within a minute.");
+                SavedText.Text = editor.EndingChanged ? L.T("Ending type saved.") : L.T("Cue points saved. The playout takes them within a minute.");
                 _library.NotifyChanged();
             }
         }

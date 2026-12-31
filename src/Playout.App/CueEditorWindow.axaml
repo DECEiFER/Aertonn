@@ -99,7 +99,17 @@
 
             <!-- One row per marker, built in code -->
             <ScrollViewer Grid.Row="6" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                <StackPanel x:Name="MarkerRows" Spacing="6" />
+                <StackPanel Spacing="8">
+                    <StackPanel x:Name="MarkerRows" Spacing="6" />
+                    <StackPanel x:Name="EndingChoiceRow" Orientation="Horizontal" Spacing="8" IsVisible="False">
+                        <Label Target="{Binding #EndingChoice}" Content="Ending type" VerticalAlignment="Center" />
+                        <ComboBox x:Name="EndingChoice" MinWidth="155" IsEnabled="False">
+                            <ComboBoxItem Content="Automatic" />
+                            <ComboBoxItem Content="Fade (F)" />
+                            <ComboBoxItem Content="Cold (C)" />
+                        </ComboBox>
+                    </StackPanel>
+                </StackPanel>
             </ScrollViewer>
         </Grid>
     </DockPanel>

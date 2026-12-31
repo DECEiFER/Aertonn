@@ -516,11 +516,12 @@ public partial class DailyPlaylistsView : UserControl
             return;
         }
         var kind = (await Task.Run(() => db.GetByPath(path)))?.FileType ?? TrackClassifier.Classify(path);
-        var editor = new CueEditorWindow(Host(db, deck, _ => kind), path, title, await Task.Run(db.GetCueThresholds), kind: kind);
+        var editor = new CueEditorWindow(Host(db, deck, _ => kind), path, title, await Task.Run(db.GetCueThresholds),
+            kind: kind, library: db);
         await editor.ShowFor(owner);
         if (editor.Saved)
         {
-            StatusText.Text = L.T("Cue points saved. The playout takes them within a minute.");
+            StatusText.Text = editor.EndingChanged ? L.T("Ending type saved.") : L.T("Cue points saved. The playout takes them within a minute.");
             _library?.NotifyChanged();
             if (_hour is { } hour) await ShowHour(hour);
         }

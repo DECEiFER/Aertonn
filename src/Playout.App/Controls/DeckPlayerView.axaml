@@ -14,7 +14,7 @@
                             VerticalAlignment="Center" HorizontalAlignment="Left">
                         <TextBlock x:Name="StateLabel" FontSize="11" FontWeight="Bold" Foreground="White" TextTrimming="CharacterEllipsis" />
                     </Border>
-                    <Border x:Name="RequestBadge" Classes="preview-tag" IsVisible="False">
+                    <Border x:Name="RequestBadge" Classes="badge request" CornerRadius="3" Padding="5,1" IsVisible="False">
                         <TextBlock x:Name="RequestLabel" Text="REQUEST" />
                     </Border>
                 </WrapPanel>

@@ -247,6 +247,16 @@ PlayoutEngine NewEngine() => new(AudioRouting.Default, new CueStore(Path.Combine
         edges.Update(AirliteInputKind.Cue, true, 1 << 4, inputs).SequenceEqual([(default(GpioTrigger), 2, true)]) &&
         edges.Update(AirliteInputKind.Cue, true, 0, inputs).SequenceEqual([(default(GpioTrigger), 2, false)]),
         "Airlite maps the first B-bank cart and both edges of an assigned PFL switch");
+    inputs.Add(new() { Kind = AirliteInputKind.ChannelStart, Number = 5, On = GpioAction.Play, Off = GpioAction.Stop, TargetDeck = 2 });
+    inputs.Add(new() { Kind = AirliteInputKind.ChannelStart, Number = 6, On = GpioAction.Play, Off = GpioAction.Stop, TargetDeck = 3 });
+    const int module4 = 1 << 3, module5 = 1 << 4, module6 = 1 << 5;
+    Check(edges.Update(AirliteInputKind.ChannelStart, true, module4 | module6, inputs)
+            .SequenceEqual([(new GpioTrigger(GpioAction.Play, 1, 3), 0, true)]) &&
+        edges.Update(AirliteInputKind.ChannelStart, true, module4 | module5 | module6, inputs)
+            .SequenceEqual([(new GpioTrigger(GpioAction.Play, 1, 2), 0, true)]) &&
+        edges.Update(AirliteInputKind.ChannelStart, true, module5 | module6, inputs)
+            .SequenceEqual([(new GpioTrigger(GpioAction.Stop, 1, 1), 0, false)]),
+        "Airlite modules route to independently configured deck targets even with several channels started");
     var oldLight = System.Text.Json.JsonSerializer.Deserialize<AirliteLight>("""{"Button":1,"Cart":1}""")!;
     Check(oldLight.ColorFor(AirliteCartState.Loaded) == AirliteLightColor.Green &&
         oldLight.ColorFor(AirliteCartState.Playing) == AirliteLightColor.Red &&
@@ -417,6 +427,19 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     engine.ControlDeck(target, DeckCommand.Stop);
     Check(deckStarted && firstKeptItsDeck && paused && resumed && Wait(() => engine.State == PlayerState.Stopped, 3),
         "deck transport starts the selected item, keeps the skipped item on its deck, ignores another deck's stop, and resumes the same playback");
+
+    string bulletin = Audio.SilentEdges(Path.Combine(work, "deck-variable-bulletin.wav"), seconds: 4, silenceStart: 0.6);
+    engine.Clear();
+    engine.ConfigureAutoCue(true, new CueThresholds { UseExplicitDbfs = true, DetectIntro = false });
+    engine.AddItems([new ScheduledItem(songs[0]), new ScheduledItem(bulletin, TrackKind.VariableDuration)]);
+    var variableQueue = engine.GetPlaylistItemsAsync().GetAwaiter().GetResult()!;
+    int bulletinDeck = (engine.NextDeckIndex + 1) % DeckOutputs.Count;
+    Check(Wait(() => Enumerable.Range(0, DeckOutputs.Count).All(d => engine.GetDeckStatus(d) == null), 3),
+        "the decks are clear before starting a variable-duration item");
+    engine.ControlDeck(bulletinDeck, DeckCommand.Play);
+    Check(variableQueue is [_, { AssignedDeck: null }] &&
+        Wait(() => engine.GetDeckStatus(bulletinDeck) is { IsCurrent: true } data && data.Track.Path == bulletin, 5),
+        "a deck selected out of order stays the output after asynchronous variable-duration auto cue analysis");
 }
 {
     using var engine = NewEngine();
@@ -742,6 +765,18 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     Check(db.GetCues(path) == ramps && db.CueChanges(null).Any(c => c.Path == path && c.Cues == ramps) &&
         ramps.NextIntro(1, 4) == (2, 2d) && ramps.NextIntro(2, 4) == (3, 3d) && ramps.NextIntro(3, 4) == null,
         "all intro cues sync, survive auto cueing, and advance in playback order");
+    Check(db.GetEndingOverride(path) == null, "existing tracks default to automatic ending detection");
+    db.SetEndingOverride(path, true);
+    Check(db.GetEndingOverride(path) == true && db.GetCues(path) == ramps,
+        "a manual fade label leaves the cue points intact");
+    db.SetEndingOverride(path, false);
+    db.Refresh(path);
+    db = LibraryDb.Open(new LibrarySettings { File = Path.Combine(work, "file-drops.db") });
+    Check(db.GetEndingOverride(path) == false && db.EndingOverrides().TryGetValue(path, out bool fades) && !fades,
+        "a manual cold label replaces a fade and survives a library refresh and reopen");
+    db.SetEndingOverride(path, null);
+    Check(db.GetEndingOverride(path) == null && !db.EndingOverrides().ContainsKey(path) && db.GetCues(path) == ramps,
+        "choosing automatic clears the manual ending label without changing cues");
 }
 {
     using var engine = NewEngine();

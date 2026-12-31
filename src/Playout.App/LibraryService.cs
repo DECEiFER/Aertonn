@@ -29,6 +29,7 @@ sealed class LibraryService
     DateTime _nextOpen = DateTime.MaxValue;
     readonly DispatcherTimer _timer;
     internal Action<IReadOnlyDictionary<string, TrackKind>>? SetTrackTypes { get; set; }
+    internal Action<IReadOnlyDictionary<string, bool>>? SetEndingOverrides { get; set; }
 
     /// <summary>The open library, or null (not set up yet, opening, or it failed: see <see cref="Error"/>).</summary>
     public LibraryDb? Db { get; private set; }
@@ -58,6 +59,7 @@ sealed class LibraryService
         _settings = settings.Clone();
         _nextOpen = DateTime.MaxValue;
         Db = null;
+        SetEndingOverrides?.Invoke(new Dictionary<string, bool>(PathComparer));
         Error = null;
         _cueSince = null;
         Changed?.Invoke();
@@ -397,7 +399,9 @@ sealed class LibraryService
         int request = ++_stampRequest;
         _stampRead = DateTime.UtcNow;
         var setTrackTypes = SetTrackTypes;
-        Task.Run(() => (Stamp: db.ChangeStamp(), Types: setTrackTypes == null ? null : db.TrackTypes()))
+        var setEndings = SetEndingOverrides;
+        Task.Run(() => (Stamp: db.ChangeStamp(), Types: setTrackTypes == null ? null : db.TrackTypes(),
+                Endings: setEndings == null ? null : db.EndingOverrides()))
             .ContinueWith(t => Dispatcher.UIThread.Post(() =>
         {
             if (request != _stampRequest) return;
@@ -406,6 +410,7 @@ sealed class LibraryService
             bool changed = notify && _stamp != null && _stamp != t.Result.Stamp;
             _stamp = t.Result.Stamp;
             if (t.Result.Types is { } types) setTrackTypes?.Invoke(types);
+            if (t.Result.Endings is { } endings) setEndings?.Invoke(endings);
             if (changed) Changed?.Invoke();
         }));
     }

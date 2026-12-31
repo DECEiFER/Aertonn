@@ -110,6 +110,11 @@ public partial class MainWindow : Window, IShowsProblems
         _asRun.Database = () => _library.Db;
         _library.Changed += () => _asRun.Sync(now: true); // the history in the files, once the database is open
         _library.Changed += ListenForStationChanges;
+        _library.SetEndingOverrides = endings =>
+        {
+            _endingOverrides = endings;
+            foreach (var row in _rows) ApplyEndingOverride(row);
+        };
         _ = _library.OpenAsync(_settings.Library);
         ApplyAutoScan();
 
@@ -1457,9 +1462,14 @@ public partial class MainWindow : Window, IShowsProblems
 
     /// <summary>Every row, in order (the playlist and the schedule's previews); <see cref="_rows"/> is what is shown of it.</summary>
     List<PlaylistRow> _order = new();
+    IReadOnlyDictionary<string, bool> _endingOverrides = new Dictionary<string, bool>();
     readonly Dictionary<DateTime, Guid> _playedHourAnchors = new();
 
     static DateTime HourOf(DateTime at) => at.Date.AddHours(at.Hour);
+
+    void ApplyEndingOverride(PlaylistRow row) =>
+        row.EndingOverride = row.BitratePath is { } path && _endingOverrides.TryGetValue(SharedPaths.ToLibrary(path), out var fades)
+            ? fades : null;
 
     /// <summary>
     /// Shows the configured played history, the current item, and the upcoming items inside the chosen hour view.
@@ -1502,6 +1512,7 @@ public partial class MainWindow : Window, IShowsProblems
             _playedHourAnchors.Remove(hour);
         foreach (var row in visible)
         {
+            ApplyEndingOverride(row);
             row.ApplyTextLayout(_settings.Screen);
             row.PlaylistBackground = PlaylistLook.RowBrush(row.Track.Kind, row.IsAdBreak);
             if (row.IsPlaying) row.OnAirBackground = PlaylistLook.OnAirBrush(row.Track.Kind);
@@ -2166,10 +2177,12 @@ public partial class MainWindow : Window, IShowsProblems
         _editorOpen = true;
         try
         {
-            await new CueEditorWindow(SegueHost.For(engine, offAir: endingSeconds != null), path, title, _settings.CueThresholds,
+            var editor = new CueEditorWindow(SegueHost.For(engine, offAir: endingSeconds != null), path, title, _settings.CueThresholds,
                 playOnOpen: fromPlaylist && _settings.PlayPlaylistCueEditorOnOpen,
                 savePlayOnOpen: fromPlaylist ? enabled => { _settings.PlayPlaylistCueEditorOnOpen = enabled; _settings.Save(); } : null,
-                endingSeconds: endingSeconds, display: _settings.Screen, kind: kind ?? engine.FileType(path)).ShowFor(this);
+                endingSeconds: endingSeconds, display: _settings.Screen, kind: kind ?? engine.FileType(path), library: _library.Db);
+            await editor.ShowFor(this);
+            if (editor.EndingChanged) _library.NotifyChanged();
         }
         finally
         {
@@ -2821,7 +2834,7 @@ public partial class MainWindow : Window, IShowsProblems
                         if (trigger.Deck is < 1 or > DeckOutputs.Count) return;
                         _engine?.ControlDeck(trigger.Deck - 1, action);
                         string deckName = L.F("Deck {0}", (char)('A' + trigger.Deck - 1));
-                        AppLog.Write(L.F("GPIO: {0}", $"{trigger.Action}, {deckName}"));
+                        AppLog.Write($"{what}: {trigger.Action}, {deckName}");
                     }
                     else OnGpio(trigger.Action, trigger.Cart);
                 });

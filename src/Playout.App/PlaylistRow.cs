@@ -106,6 +106,8 @@ public sealed class PlaylistRow : INotifyPropertyChanged
     public string Intro3 => RampSeconds(Track.Cues?.Intro3);
     string RampSeconds(double? cue) => cue is { } time && time >= Track.Start ? (time - Track.Start).ToString("0.#") : "";
     public string? BitratePath => Track.IsStream || Track.IsTake || Track.IsPause ? null : Track.Path;
+    bool? _endingOverride;
+    public bool? EndingOverride { get => _endingOverride; internal set => Set(ref _endingOverride, value); }
     public bool HasCues => Track.Cues != null;
     public bool ShowCueEditor => HasCues && !IsPreview && !Track.IsStream;
     public bool CanPreviewEnd => !IsPreview && !Track.IsStream && !Track.IsPause && !Track.IsTake;

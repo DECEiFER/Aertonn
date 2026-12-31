@@ -191,6 +191,11 @@ Set **Cue In** (where it starts), **Intro** (end of the intro), **Outro**, **Mix
 **Cue Out** on the waveform. *Auto-detect* finds the first and last sound and a good Mix point. Space plays and
 pauses on the Preview output; ← → move by a second (Shift: 0.1 s); the mouse wheel zooms.
 
+Use **Ending type** at the bottom of the cue list to mark a track **Fade (F)** or **Cold (C)**. Select
+**Automatic** to use the audio detector again. Broadcast shows the label when **Settings → Playlist →
+Playlist columns → Ending type** is on. The override is shared through the library and has no effect on cue
+points or playback.
+
 Select **Also write cue points to file tags** when saving to carry markers with the audio. The file write is optional.
 Bulk imports have **Import cue points from file tags** enabled by default, and a single-file import asks when it finds
 Aertonn markers. An import keeps cues already saved in the library. Cue tags use Aertonn's own field in supported
@@ -358,7 +363,8 @@ fader and use its press and release actions. [RØDE MIDI reference](https://help
 
 For three-deck playout, use **Target deck** on each transport mapping. **Main transport** follows the regular queue.
 Choose **Deck A**, **Deck B**, or **Deck C** to start its displayed queued item or resume that deck. **Pause / carry on**
-and **Next** apply when that deck is on air. **Stop** applies to its on-air item or its outgoing tail. Cart mappings
+and **Next** apply when that deck is on air. Next starts the next playlist item using its usual deck assignment.
+**Stop** applies to the selected deck's on-air item or its outgoing tail. Cart mappings
 still use the selected cart number. A deck-specific command needs three-deck mode.
 
 For D&R models with a vendor keyboard mapper, send the same keys configured under **Settings → Shortcuts** while
