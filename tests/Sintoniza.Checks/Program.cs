@@ -2102,6 +2102,13 @@ Console.WriteLine("The on-air program (a library of its own)");
     {
         var list = win.FindControl<ListBox>("Playlist")!;
         var onAir = win.FindControl<Button>("OnAirButton")!;
+        var viewport = new Size(800, 400);
+        double slow = MainWindow.PlaylistDropStep(new Point(100, 342), viewport);
+        double fast = MainWindow.PlaylistDropStep(new Point(100, 399), viewport);
+        Check(slow is > 0 and < 12 && fast > 36 && MainWindow.PlaylistDropStep(new Point(100, 1), viewport) == -fast &&
+            MainWindow.PlaylistDropStep(new Point(100, 200), viewport) == 0 &&
+            MainWindow.PlaylistDropStep(new Point(100, 400), viewport) == 0,
+            "playlist edge scrolling moves faster near the edge and stops away from it");
         engine.AddFiles(Enumerable.Range(0, 24).Select(i => songs[i % songs.Length]));
         bool loaded = WaitUi(() => list.Items.OfType<PlaylistRow>().Count(row => !row.IsPreview) == 24, 5);
         var playing = list.Items.OfType<PlaylistRow>().Where(row => !row.IsPreview).ElementAtOrDefault(7);
@@ -2133,7 +2140,15 @@ Console.WriteLine("The on-air program (a library of its own)");
             Pump(4);
             Check(onAir.Classes.Contains("attention") && Math.Abs(scroll.Offset.Y - offEdge) < 1,
                 "leaving the edge stops auto-scroll and keeps an unsnapped view");
+            Hover(2);
+            Check(WaitUi(() => PlayingOnTop() && !onAir.Classes.Contains("attention"), 2),
+                "drag-scrolling back to the playing row restores On air snap");
             list.RaiseEvent(new DragEventArgs(DragDrop.DragLeaveEvent, transfer, scroll, default, KeyModifiers.None));
+            scroll.Offset = scroll.Offset.WithY(offEdge);
+            Check(WaitUi(() => onAir.Classes.Contains("attention"), 2), "scrolling away lights On air");
+            scroll.Offset = scroll.Offset.WithY(atTop);
+            Check(WaitUi(() => PlayingOnTop() && !onAir.Classes.Contains("attention"), 2),
+                "scrolling to the same position as On air clears its highlight");
             scroll.Offset = scroll.Offset.WithY(scroll.Extent.Height - scroll.Viewport.Height);
             Pump(4);
             onAir.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

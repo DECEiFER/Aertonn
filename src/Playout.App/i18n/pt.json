@@ -3291,5 +3291,9 @@
  "Return to Live in standby? {0} will stay on air. Add a playable item to this studio's playlist before taking over.": "Voltar ao modo Em direto, em espera? {0} continuará no ar. Adicione um item reproduzível à lista deste estúdio antes de assumir a emissão.",
  "The selected studio changed. Playback is still in Production.": "O estúdio selecionado mudou. A reprodução continua no modo Produção.",
  "Clear filters": "Limpar filtros",
- "Clear the category and track type filters": "Limpar os filtros de categoria e tipo de faixa"
+ "Clear the category and track type filters": "Limpar os filtros de categoria e tipo de faixa",
+ "Clear playlist": "Limpar lista de reprodução",
+ "Clear queued items and keep played items in the playlist?": "Remover os itens em fila e manter os itens já reproduzidos na lista?",
+ "Clear queued and played items from the playlist?": "Remover da lista os itens em fila e os itens já reproduzidos?",
+ "The item on air and protected scheduled items will stay.": "O item no ar e os itens agendados protegidos serão mantidos."
 }

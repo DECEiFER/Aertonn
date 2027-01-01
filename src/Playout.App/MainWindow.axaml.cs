@@ -244,7 +244,7 @@ public partial class MainWindow : Window, IShowsProblems
         OpenListButton.Click += async (_, _) => await OpenPlaylist();
         SaveListButton.Click += async (_, _) => await SavePlaylist();
         RemoveButton.Click += (_, _) => RemoveSelected();
-        ClearButton.Click += (_, _) => _engine?.Clear(_settings.KeepPlayedOnClear);
+        ClearButton.Click += async (_, _) => await ClearPlaylist();
         UpButton.Click += (_, _) => MoveSelected(-1);
         DownButton.Click += (_, _) => MoveSelected(+1);
 
@@ -1375,10 +1375,11 @@ public partial class MainWindow : Window, IShowsProblems
 
     // ───────────────────────── Following the item on air ─────────────────────────
 
-    /// <summary>The list keeps the item on air at the top; scrolling by hand stops that until the item on air changes.</summary>
+    /// <summary>The list follows the item on air until scrolled away, then resumes when brought back to the same position.</summary>
     bool _follow = true;
     int _playlistLayoutChanges;
     bool _aligningPlayingRow;
+    bool _checkingPlaylistSnap;
     bool _reorderingPlaylist;
     ScrollViewer? _playlistScroll;
     DateTime? _lastPlaylistCompletion;
@@ -1427,6 +1428,7 @@ public partial class MainWindow : Window, IShowsProblems
             else if (_playlistLayoutChanges == 0 && !_reorderingPlaylist && e.OffsetDelta.Y != 0 &&
                      e.ViewportDelta.Y == 0 && e.ExtentDelta.Y == 0)
                 StopFollowing();
+            if (e.OffsetDelta.Y != 0) RestorePlaylistSnapAfterLayout();
         };
     }
 
@@ -1436,6 +1438,28 @@ public partial class MainWindow : Window, IShowsProblems
         if (_playlistLayoutChanges > 0 && !surely) return;
         _follow = false;
         OnAirButton.Classes.Set("attention", true);
+        RestorePlaylistSnapAfterLayout();
+    }
+
+    void RestorePlaylistSnapAfterLayout()
+    {
+        if (_follow || _checkingPlaylistSnap) return;
+        _checkingPlaylistSnap = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _checkingPlaylistSnap = false;
+            if (_follow || _playlistScroll is not { } scroll || _rows.FirstOrDefault(row => row.IsPlaying) is not { } playing ||
+                PlayingRowOffset(scroll, playing) is not { } target || Math.Abs(target - scroll.Offset.Y) >= 0.5) return;
+            _follow = true;
+            OnAirButton.Classes.Set("attention", false);
+        }, DispatcherPriority.Loaded);
+    }
+
+    double? PlayingRowOffset(ScrollViewer scroll, PlaylistRow row)
+    {
+        if (Playlist.ContainerFromIndex(_rows.IndexOf(row)) is not { } item ||
+            !ReferenceEquals(item.DataContext, row) || item.TranslatePoint(default, scroll) is not { } at) return null;
+        return Math.Clamp(scroll.Offset.Y + at.Y, 0, PlaylistScrollEnd(scroll));
     }
 
     /// <summary>Realizes the on-air row by identity, then aligns its actual bounds to the viewport.</summary>
@@ -1445,8 +1469,7 @@ public partial class MainWindow : Window, IShowsProblems
         if (_reorderingPlaylist || _aligningPlayingRow) return;
         HookScroll();
         if (_playlistScroll is not { } scroll || _rows.FirstOrDefault(row => row.IsPlaying) is not { } playing) return;
-        if (Playlist.ContainerFromIndex(_rows.IndexOf(playing)) is { } shown &&
-            ReferenceEquals(shown.DataContext, playing) && shown.TranslatePoint(default, scroll) is { } top && Math.Abs(top.Y) < 0.5) return;
+        if (PlayingRowOffset(scroll, playing) is { } target && Math.Abs(target - scroll.Offset.Y) < 0.5) return;
         _aligningPlayingRow = true;
         _playlistLayoutChanges++;
         int remaining = 4;
@@ -1457,17 +1480,15 @@ public partial class MainWindow : Window, IShowsProblems
             if (_follow && !_reorderingPlaylist && _playlistDropPoint == null && remaining-- > 0 &&
                 _rows.FirstOrDefault(r => r.IsPlaying) is { } row)
             {
-                if (Playlist.ContainerFromIndex(_rows.IndexOf(row)) is not { } item ||
-                    !ReferenceEquals(item.DataContext, row) || item.TranslatePoint(default, scroll) is not { } at)
+                if (PlayingRowOffset(scroll, row) is not { } desired)
                 {
                     Playlist.ScrollIntoView(row);
                     Dispatcher.UIThread.Post(Align, DispatcherPriority.Loaded);
                     return;
                 }
-                double target = Math.Clamp(scroll.Offset.Y + at.Y, 0, PlaylistScrollEnd(scroll));
-                if (Math.Abs(target - scroll.Offset.Y) >= 0.5)
+                if (Math.Abs(desired - scroll.Offset.Y) >= 0.5)
                 {
-                    scroll.Offset = scroll.Offset.WithY(target);
+                    scroll.Offset = scroll.Offset.WithY(desired);
                     Dispatcher.UIThread.Post(Align, DispatcherPriority.Loaded);
                     return;
                 }
@@ -1801,6 +1822,18 @@ public partial class MainWindow : Window, IShowsProblems
         NoteBox.IsVisible = NoteNowText.IsVisible || NoteNextText.IsVisible;
     }
 
+    async Task ClearPlaylist()
+    {
+        if (_locked || _engine is not { } engine) return;
+        bool keepPlayed = _settings.KeepPlayedOnClear;
+        string question = keepPlayed
+            ? L.T("Clear queued items and keep played items in the playlist?")
+            : L.T("Clear queued and played items from the playlist?");
+        string message = question + "\n\n" + L.T("The item on air and protected scheduled items will stay.");
+        if (await Dialogs.Confirm(this, L.T("Clear playlist"), message, L.T("Clear"), enterConfirms: false) && !_locked)
+            engine.Clear(keepPlayed);
+    }
+
     void RemoveSelected()
     {
         var rows = Playlist.SelectedItems?.OfType<PlaylistRow>().ToList() ?? new();
@@ -1876,7 +1909,7 @@ public partial class MainWindow : Window, IShowsProblems
 
     Point? _playlistDropPoint;
     DispatcherTimer? _playlistDropScroll;
-    const double PlaylistDropEdge = 28;
+    const double PlaylistDropEdge = 64;
 
     static double PlaylistScrollEnd(ScrollViewer scroll) => Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height);
 
@@ -1884,9 +1917,9 @@ public partial class MainWindow : Window, IShowsProblems
     {
         _playlistDropPoint = point;
         bool valid = DrawPlaylistDrop(point);
-        if (_playlistScroll is { } scroll && PlaylistDropDirection(point, scroll) != 0)
+        if (_playlistScroll is { } scroll && PlaylistDropStep(point, scroll.Viewport) != 0)
         {
-            _playlistDropScroll ??= new DispatcherTimer(TimeSpan.FromMilliseconds(45), DispatcherPriority.Input,
+            _playlistDropScroll ??= new DispatcherTimer(TimeSpan.FromMilliseconds(30), DispatcherPriority.Input,
                 (_, _) => ScrollPlaylistDrop());
             _playlistDropScroll.Start();
         }
@@ -1910,12 +1943,18 @@ public partial class MainWindow : Window, IShowsProblems
         DropIndicator.IsVisible = false;
     }
 
-    static int PlaylistDropDirection(Point point, ScrollViewer scroll)
+    internal static double PlaylistDropStep(Point point, Size viewport)
     {
-        double height = scroll.Viewport.Height;
-        if (point.X < 0 || point.X >= scroll.Viewport.Width || point.Y < 0 || point.Y >= height) return 0;
+        double height = viewport.Height;
+        if (point.X < 0 || point.X >= viewport.Width || point.Y < 0 || point.Y >= height) return 0;
         double edge = Math.Min(PlaylistDropEdge, height / 3);
-        return point.Y < edge ? -1 : point.Y >= height - edge ? 1 : 0;
+        bool upper = point.Y < height / 2;
+        double distance = upper ? point.Y : height - point.Y;
+        if (distance >= edge) return 0;
+        // A shallow drag can target individual rows. At the edge, move about one row per tick.
+        double depth = 1 - distance / edge;
+        double step = 4 + 44 * depth * depth;
+        return upper ? -step : step;
     }
 
     void ScrollPlaylistDrop()
@@ -1925,10 +1964,10 @@ public partial class MainWindow : Window, IShowsProblems
             EndPlaylistDrop();
             return;
         }
-        int direction = PlaylistDropDirection(point, scroll);
+        double step = PlaylistDropStep(point, scroll.Viewport);
         double before = scroll.Offset.Y;
-        double target = Math.Clamp(before + direction * 12, 0, PlaylistScrollEnd(scroll));
-        if (direction < 0)
+        double target = Math.Clamp(before + step, 0, PlaylistScrollEnd(scroll));
+        if (step < 0)
         {
             var boundary = _snapshot?.CurrentId ?? _snapshot?.NextId;
             int index = boundary is { } id && _rowsById.TryGetValue(id, out var row) ? _rows.IndexOf(row) : -1;
