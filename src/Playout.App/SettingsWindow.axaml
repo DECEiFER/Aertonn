@@ -592,6 +592,7 @@
                             <TextBlock Text="minutes" VerticalAlignment="Center" />
                         </StackPanel>
                         <CheckBox x:Name="WatchFoldersBox" Content="Watch music folders for changes" />
+                        <CheckBox x:Name="SkipAutoRamp1Box" Content="Skip Ramp 1 detection on automatic imports" />
                         <TextBlock Classes="note"
                                    Text="Watching folders triggers a scan shortly after files are added, changed, or deleted. Scheduled scans catch changes that network shares may miss." />
                         <TextBlock Classes="note"
@@ -1137,6 +1138,14 @@
                         <CheckBox x:Name="BigCountersBox" Content="Big counters: the time remaining, the cue points, the next event and the top of the hour, to be read across the studio" />
                         <CheckBox x:Name="SeparateMixCountdownBox" Content="Show separate Mix and Remaining timers in Solo view" />
                         <CheckBox x:Name="HoverTipsBox" Content="Show hover tips" />
+                        <CheckBox x:Name="ScrollCartwallBox" Content="Scroll the cartwall" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <CheckBox x:Name="HistoryTabBox" Content="Show the History tab" />
+                            <Label Target="{Binding #HistoryCountBox}" Content="History items to show" VerticalAlignment="Center"
+                                   IsEnabled="{Binding #HistoryTabBox.IsChecked}" />
+                            <NumericUpDown x:Name="HistoryCountBox" Width="120" Minimum="1" Increment="1" FormatString="0"
+                                           IsEnabled="{Binding #HistoryTabBox.IsChecked}" />
+                        </StackPanel>
                         <CheckBox x:Name="OnAirSignBox" Content="ON AIR sign: MIC LIVE while the mic is open (or the desk's mic fader is up, by GPIO), ON AIR during a live show or a live input" />
                         <TextBlock Classes="note"
                                    Text="Click a lamp on the on-air screen to open its settings. A GPIO output can light a real studio lamp with the sign, and a GPIO input can tell it the desk's mic fader is up (GPIO tab)." />

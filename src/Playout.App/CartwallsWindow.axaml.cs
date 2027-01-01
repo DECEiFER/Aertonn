@@ -13,7 +13,7 @@ namespace Playout.App;
 
 /// <summary>
 /// Aertonn Production's cartwall editor: the station's cartwalls (every studio plays them), each with
-/// <see cref="AppSettings.CartCount"/> carts: a file, a colour and an icon. Saved with the station's settings.
+/// a configurable number of carts. Saved with the station's settings.
 /// </summary>
 public partial class CartwallsWindow : PageWindow
 {
@@ -22,7 +22,7 @@ public partial class CartwallsWindow : PageWindow
     Func<List<CartwallPage>, string?> _save;
     readonly AudioRouting _routing = new(new(), new(), new());
     readonly int _audioBufferMs;
-    readonly Button[] _buttons = new Button[AppSettings.CartCount];
+    readonly List<Button> _buttons = new();
     readonly Dictionary<string, double> _lengths = new();
     readonly ColorEditor _colorEditor;
     CartwallPage? _page;
@@ -49,9 +49,9 @@ public partial class CartwallsWindow : PageWindow
         _colorEditor = new ColorEditor(L.T("Color"), () => "#00000000", showLabel: false);
         _colorEditor.Changed += value => ChangeCart(c => c.Color = value);
         ColorChoices.Children.Insert(1, _colorEditor);
-        BuildCarts();
         BuildLooks();
         PageList.SelectionChanged += (_, _) => ShowPage();
+        AddSlotsButton.Click += (_, _) => AddCartSlots();
         NewButton.Click += async (_, _) => await AddPage(copy: false);
         CopyButton.Click += async (_, _) => await AddPage(copy: true);
         RenameButton.Click += async (_, _) => await RenamePage();
@@ -79,7 +79,7 @@ public partial class CartwallsWindow : PageWindow
     internal void RestoreSelection(string? wall, int cart)
     {
         ShowPages(_pages.FindIndex(p => p.Name == wall));
-        SelectCart(Math.Clamp(cart, 0, AppSettings.CartCount - 1));
+        if (_page is { } page) SelectCart(Math.Clamp(cart, 0, page.Carts.Count - 1));
     }
 
     internal void ShowExternalChange() => ErrorText.Text = L.T("Cartwalls changed in another window. Your unsaved edits are still here.");
@@ -94,8 +94,9 @@ public partial class CartwallsWindow : PageWindow
         var updates = new List<(CartItem Item, string? Path, string? Marker)>();
         foreach (var (oldPage, newPage) in saved.Zip(incoming))
         {
+            if (oldPage.Carts.Count != newPage.Carts.Count) return false;
             var edited = _pages.FirstOrDefault(p => p.Name == oldPage.Name);
-            for (int i = 0; i < AppSettings.CartCount; i++)
+            for (int i = 0; i < oldPage.Carts.Count; i++)
             {
                 var previous = oldPage.Carts[i];
                 var next = newPage.Carts[i];
@@ -103,7 +104,7 @@ public partial class CartwallsWindow : PageWindow
                 var previousAssignment = (previous.Path, previous.Marker);
                 var nextAssignment = (next.Path, next.Marker);
                 if (previousAssignment == nextAssignment) continue;
-                if (edited?.Carts[i] is not { } cart) return false;
+                if (edited?.Carts.ElementAtOrDefault(i) is not { } cart) return false;
                 var localAssignment = (cart.Path, cart.Marker);
                 if (localAssignment != previousAssignment && localAssignment != nextAssignment) return false;
                 updates.Add((cart, next.Path, next.Marker));
@@ -123,7 +124,7 @@ public partial class CartwallsWindow : PageWindow
         var copy = pages.Select(p => new CartwallPage
         {
             Name = p.Name,
-            Carts = Enumerable.Range(0, AppSettings.CartCount)
+            Carts = Enumerable.Range(0, Math.Clamp(p.Carts.Count, AppSettings.CartCount, AppSettings.MaxCartCount))
                 .Select(i => p.Carts.ElementAtOrDefault(i) is { } c
                     ? new CartItem { Path = c.Path, Marker = c.Marker, Color = c.Color, Icon = c.Icon }
                     : new CartItem()).ToList(),
@@ -146,6 +147,7 @@ public partial class CartwallsWindow : PageWindow
     void ShowPage()
     {
         _page = PageList.SelectedIndex is >= 0 and var i && i < _pages.Count ? _pages[i] : null;
+        BuildCarts();
         SelectCart(0);
         ShowCarts();
     }
@@ -190,10 +192,12 @@ public partial class CartwallsWindow : PageWindow
 
     void BuildCarts()
     {
-        for (int i = 0; i < _buttons.Length; i++)
+        _buttons.Clear();
+        CartGrid.Children.Clear();
+        for (int i = 0; i < (_page?.Carts.Count ?? 0); i++)
         {
             int index = i;
-            var button = new Button();
+            var button = new Button { MinHeight = 80 };
             button.Classes.Add("cart");
             button.Click += (_, _) => SelectCart(index);
             DragDrop.SetAllowDrop(button, true);
@@ -211,9 +215,26 @@ public partial class CartwallsWindow : PageWindow
                 }
                 e.Handled = true;
             });
-            _buttons[i] = button;
+            _buttons.Add(button);
             CartGrid.Children.Add(button);
         }
+        int remaining = AppSettings.MaxCartCount - (_page?.Carts.Count ?? AppSettings.MaxCartCount);
+        AddSlotsButton.IsEnabled = SlotsToAdd.IsEnabled = remaining > 0;
+        SlotsToAdd.Maximum = Math.Max(1, remaining);
+        SlotsToAdd.Value = 1;
+    }
+
+    void AddCartSlots()
+    {
+        if (_page is not { } page) return;
+        int first = page.Carts.Count;
+        int count = Math.Clamp((int)(SlotsToAdd.Value ?? 1), 0, AppSettings.MaxCartCount - first);
+        if (count == 0) return;
+        for (int i = 0; i < count; i++) page.Carts.Add(new CartItem());
+        BuildCarts();
+        SelectCart(first);
+        ShowCarts();
+        _buttons[first].BringIntoView();
     }
 
     static string? Dropped(DragEventArgs e)
@@ -226,7 +247,7 @@ public partial class CartwallsWindow : PageWindow
     /// <summary>Draws the carts of the cartwall shown, like the playout does.</summary>
     void ShowCarts()
     {
-        for (int i = 0; i < _buttons.Length; i++)
+        for (int i = 0; i < _buttons.Count; i++)
         {
             var item = _page?.Carts.ElementAtOrDefault(i) ?? new CartItem();
             var name = new TextBlock
@@ -274,7 +295,7 @@ public partial class CartwallsWindow : PageWindow
     void SelectCart(int index)
     {
         _cart = index;
-        for (int i = 0; i < _buttons.Length; i++) _buttons[i].Classes.Set("selected", i == _cart);
+        for (int i = 0; i < _buttons.Count; i++) _buttons[i].Classes.Set("selected", i == _cart);
         ShowCart();
     }
 

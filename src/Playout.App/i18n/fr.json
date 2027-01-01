@@ -3275,5 +3275,19 @@
  "Cold (C)": "Coupure nette (C)",
  "Ending type unavailable: {0}": "Type de fin indisponible : {0}",
  "Ending type saved.": "Type de fin enregistré.",
- "The track could not be added to the library.": "Impossible d’ajouter le titre à la bibliothèque."
+ "The track could not be added to the library.": "Impossible d’ajouter le titre à la bibliothèque.",
+ "Add cart slots": "Ajouter des emplacements",
+ "Skip Ramp 1 detection": "Ignorer la détection de Ramp 1",
+ "HISTORY": "HISTORIQUE",
+ "Skip Ramp 1 detection on automatic imports": "Ignorer la détection de Ramp 1 lors des imports automatiques",
+ "Scroll the cartwall": "Faire défiler les cartouches",
+ "Show the History tab": "Afficher l’onglet Historique",
+ "History items to show": "Nombre d’éléments à afficher",
+ "Copy Path": "Copier le chemin",
+ "Page {0} of {1}": "Page {0} sur {1}",
+ "No playlist items have aired yet.": "Aucun élément de la liste de lecture n’a encore été diffusé.",
+ "Can't read playlist history.": "Impossible de lire l’historique de diffusion.",
+ "Take over from {0} and put this studio's playlist on air? {0} will go to standby.": "Prendre le relais de {0} et diffuser la liste de lecture de ce studio ? {0} passera en veille.",
+ "Return to Live in standby? {0} will stay on air. Add a playable item to this studio's playlist before taking over.": "Revenir en mode Direct, en veille ? {0} restera à l’antenne. Ajoutez un élément lisible à la liste de ce studio avant de prendre le relais.",
+ "The selected studio changed. Playback is still in Production.": "Le studio sélectionné a changé. La lecture reste en mode Production."
 }

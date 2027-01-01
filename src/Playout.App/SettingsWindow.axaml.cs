@@ -252,6 +252,7 @@ public partial class SettingsWindow : PageWindow
         AutoScanMinutesBox.IsEnabled = library.ScanEveryMinutes > 0;
         AutoScanBox.IsCheckedChanged += (_, _) => AutoScanMinutesBox.IsEnabled = AutoScanBox.IsChecked == true;
         WatchFoldersBox.IsChecked = library.WatchFolders;
+        SkipAutoRamp1Box.IsChecked = library.SkipRamp1OnAutomaticImport;
         LibraryFoldersList.ItemsSource = _libraryFolders;
         LoadPathMap(library.PathMap);
         // The folders of categories (Aertonn Import, Categories…) are in the database and scanned too.
@@ -422,22 +423,26 @@ public partial class SettingsWindow : PageWindow
 
     // ───────────────────────── Shortcuts ─────────────────────────
 
-    /// <summary>One row per action: transport and mic on the left, carts 1–6 and 7–12 beside them.</summary>
+    /// <summary>One row per action, with cart shortcuts divided between two columns.</summary>
     void BuildShortcuts(Dictionary<string, string> keys)
     {
-        var carts = Enumerable.Range(0, AppSettings.CartCount).Select(Shortcuts.Cart).ToList();
+        int configured = _settings.Cartwalls.Select(wall => wall.Carts.Count).DefaultIfEmpty(AppSettings.CartCount).Max();
+        var allCarts = Enumerable.Range(0, AppSettings.MaxCartCount).Select(Shortcuts.Cart).ToList();
+        int saved = allCarts.FindLastIndex(id => !string.IsNullOrEmpty(keys.GetValueOrDefault(id))) + 1;
+        int shown = Math.Max(configured, saved);
         foreach (var (id, name) in Shortcuts.Actions)
         {
+            int cart = allCarts.IndexOf(id);
+            if (cart >= shown) continue;
             var box = new ShortcutBox { Gesture = Shortcuts.Parse(keys.GetValueOrDefault(id)) };
             box.Assigning = g => Assign(id, g);
             _keyBoxes[id] = box;
 
-            int cart = carts.IndexOf(id);
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions(cart < 0 ? "110,*" : "56,*") };
             row.Children.Add(new TextBlock { Text = name, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
             Grid.SetColumn(box, 1);
             row.Children.Add(box);
-            (cart < 0 ? PlayerKeys : cart < carts.Count / 2 ? CartKeysA : CartKeysB).Children.Add(row);
+            (cart < 0 ? PlayerKeys : cart < (shown + 1) / 2 ? CartKeysA : CartKeysB).Children.Add(row);
         }
     }
 
@@ -491,6 +496,7 @@ public partial class SettingsWindow : PageWindow
         Folders = _libraryFolders.ToList(),
         ScanEveryMinutes = AutoScanBox.IsChecked == true ? (int)(AutoScanMinutesBox.Value ?? 60) : 0,
         WatchFolders = WatchFoldersBox.IsChecked == true,
+        SkipRamp1OnAutomaticImport = SkipAutoRamp1Box.IsChecked == true,
         FolderCategories = new(_settings.Library?.FolderCategories ?? new()), // set from the Folders tab
         PathMap = PathMapFromUi(),
     };
@@ -1302,6 +1308,10 @@ public partial class SettingsWindow : PageWindow
         StatusPanelBox.IsChecked = screen.LampsAsPanel;
         BigCountersBox.IsChecked = screen.BigCounters;
         HoverTipsBox.IsChecked = screen.ShowHoverTips;
+        ScrollCartwallBox.IsChecked = screen.ScrollCartwall;
+        HistoryTabBox.IsChecked = screen.ShowHistoryTab;
+        HistoryCountBox.Maximum = ScreenSettings.MaxHistoryCount;
+        HistoryCountBox.Value = Math.Clamp(screen.HistoryCount, 1, ScreenSettings.MaxHistoryCount);
         PlayerRequestsBox.IsChecked = screen.ShowPlayerRequests;
         SeparateMixCountdownBox.IsChecked = screen.SeparateMixCountdown;
         OnAirSignBox.IsChecked = screen.OnAirSign;
@@ -1356,6 +1366,9 @@ public partial class SettingsWindow : PageWindow
         LampsAsPanel = StatusPanelBox.IsChecked == true,
         BigCounters = BigCountersBox.IsChecked == true,
         ShowHoverTips = HoverTipsBox.IsChecked == true,
+        ScrollCartwall = ScrollCartwallBox.IsChecked == true,
+        ShowHistoryTab = HistoryTabBox.IsChecked == true,
+        HistoryCount = (int)(HistoryCountBox.Value ?? ScreenSettings.DefaultHistoryCount),
         ShowPlayerRequests = PlayerRequestsBox.IsChecked == true,
         SeparateMixCountdown = SeparateMixCountdownBox.IsChecked == true,
         OnAirSign = OnAirSignBox.IsChecked == true,

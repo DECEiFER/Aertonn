@@ -27,7 +27,7 @@ public partial class TrackLibraryView : UserControl
     string? _folder;
     int _queryVersion;
     sealed record LibraryColumns(bool Year = true, bool Category = true, bool Length = true, bool Bitrate = true,
-        bool ArtistFirst = false, bool BoldArtist = false, bool BoldTitle = true, double ArtistShare = 0.5);
+        bool ArtistFirst = false, bool BoldArtist = false, bool BoldTitle = true, double ArtistShare = 0.5, bool Ramp1 = false);
     LibraryColumns _columns = new();
     static string ColumnsFile => Path.Combine(AppSettings.DataFolder, "library-columns.json");
 
@@ -117,6 +117,7 @@ public partial class TrackLibraryView : UserControl
         Add(L.T("Year"), _columns.Year, value => _columns with { Year = value });
         Add(L.T("Category"), _columns.Category, value => _columns with { Category = value });
         Add(L.T("Length"), _columns.Length, value => _columns with { Length = value });
+        Add(L.T("Ramp 1"), _columns.Ramp1, value => _columns with { Ramp1 = value });
         Add(L.T("Bitrate"), _columns.Bitrate, value => _columns with { Bitrate = value });
         Add(L.T("Show artist before title"), _columns.ArtistFirst, value => _columns with { ArtistFirst = value });
         Add(L.T("Artist in bold"), _columns.BoldArtist, value => _columns with { BoldArtist = value });
@@ -178,6 +179,7 @@ public partial class TrackLibraryView : UserControl
         (int Width, bool Shown)[] columns =
         [
             (44, _columns.Year), (96, _columns.Category), (62, _columns.Length), (105, _columns.Bitrate),
+            (62, _columns.Ramp1),
         ];
         for (int i = 0; i < columns.Length; i++)
             grid.ColumnDefinitions[i + 2].Width = new GridLength(columns[i].Shown ? columns[i].Width : 0);
@@ -481,14 +483,14 @@ public partial class TrackLibraryView : UserControl
         menu.Items.Add(Item(L.T("Edit tags") + many + "…", () => EditTagsRequested?.Invoke(paths)));
         if (EditCuesRequested != null && rows.Count == 1) menu.Items.Add(Item(L.T("Edit cue points…"), () => EditCuesRequested?.Invoke(paths[0])));
         if (AutoCueRequested != null) menu.Items.Add(Item(L.T("Auto cue points") + many + "…", () => AutoCueRequested?.Invoke(paths)));
-        if (rows.Count == 1)
+        menu.Items.Add(Item(L.T("Copy Path"), async () =>
         {
-            menu.Items.Add(Item(L.T("Copy the file's path"), async () =>
+            if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
             {
-                if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(paths[0]);
-                StatusText.Text = paths[0];
-            }));
-        }
+                await clipboard.SetTextAsync(string.Join(Environment.NewLine, paths.Select(SharedPaths.ToLocal)));
+                if (paths.Count == 1) StatusText.Text = SharedPaths.ToLocal(paths[0]);
+            }
+        }));
         if (CanEditTracks)
         {
             menu.Items.Add(new Separator());
@@ -616,6 +618,9 @@ public partial class TrackLibraryView : UserControl
 /// <summary>A song in the library list.</summary>
 public sealed class LibraryRow(LibraryTrack track, IReadOnlyList<LibraryCategory> categories, IReadOnlyDictionary<long, LibraryCategory>? byId = null)
 {
+    public string Ramp1 => track.Ramp1 is { } ramp && ramp >= (track.CueIn ?? 0)
+        ? (ramp - (track.CueIn ?? 0)).ToString("0.#") : "";
+
     internal static string TypeName(TrackKind kind) => kind switch
     {
         TrackKind.Jingle => L.T("Jingle"),

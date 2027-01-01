@@ -69,7 +69,7 @@ function callBroadcast(request) {
 function cartIndex(settings) {
     const { slot: configured = 1 } = settings ?? {};
     const slot = typeof configured === "string" ? Number(configured) : configured;
-    return Number.isInteger(slot) && slot >= 1 && slot <= 12 ? slot - 1 : null;
+    return Number.isInteger(slot) && slot >= 1 && slot <= 101 ? slot - 1 : null;
 }
 
 function targetDeck(settings) {

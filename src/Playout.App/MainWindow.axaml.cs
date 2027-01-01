@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -294,13 +295,21 @@ public partial class MainWindow : Window, IShowsProblems
         };
         var remove = new MenuItem { Header = L.T("Remove"), InputGesture = new KeyGesture(Key.Delete) };
         remove.Click += (_, _) => RemoveSelected();
-        Playlist.ContextMenu = new ContextMenu { Items = { editCues, editSegue, insertVoiceTrack, recordVoiceTrack, editTags, editPause, marker, moveMarker, placeMarker, remove } };
+        var copyPath = new MenuItem { Header = L.T("Copy Path") };
+        IEnumerable<string> SelectedPaths() => Playlist.SelectedItems?.OfType<PlaylistRow>()
+            .Select(row => row.BitratePath).OfType<string>().Select(SharedPaths.ToLocal).Distinct() ?? [];
+        copyPath.Click += async (_, _) =>
+        {
+            if (Clipboard is { } clipboard) await clipboard.SetTextAsync(string.Join(Environment.NewLine, SelectedPaths()));
+        };
+        Playlist.ContextMenu = new ContextMenu { Items = { editCues, editSegue, insertVoiceTrack, recordVoiceTrack, editTags, editPause, marker, moveMarker, placeMarker, copyPath, remove } };
         Playlist.ContextMenu.Opening += (_, _) =>
         {
             // Only what can be done to the row: a scheduled one still to come is changed in Aertonn Production; a stream has no file.
             var row = Playlist.SelectedItem as PlaylistRow;
             bool file = row is { IsPreview: false, Track.IsStream: false };
             bool history = row?.IsPlayed == true;
+            copyPath.IsEnabled = SelectedPaths().Any();
             editCues.IsEnabled = editTags.IsEnabled = file;
             editSegue.IsVisible = marker.IsVisible = !history;
             editSegue.IsEnabled = file && !history;
@@ -386,6 +395,8 @@ public partial class MainWindow : Window, IShowsProblems
         CartwallTab.Click += (_, _) => ShowSideTab("cartwall");
         LibraryTab.Click += (_, _) => ShowSideTab("library");
         FoldersTab.Click += (_, _) => ShowSideTab("folders");
+        HistoryTab.Click += (_, _) => ShowSideTab("history");
+        Closed += (_, _) => _historyRefresh?.Stop();
         ShowSideTab(_settings.SideTab);
         double share = Math.Clamp(_settings.SideShare, 0.2, 0.7);
         Body.ColumnDefinitions[0].Width = new GridLength(1 - share, GridUnitType.Star);
@@ -2673,7 +2684,7 @@ public partial class MainWindow : Window, IShowsProblems
     void ApplyAutoScan()
     {
         var library = _settings.Library;
-        _library.ConfigureAutoScan(library.Folders, library.ScanEveryMinutes, library.WatchFolders);
+        _library.ConfigureAutoScan(library.Folders, library.ScanEveryMinutes, library.WatchFolders, library.SkipRamp1OnAutomaticImport);
     }
 
     /// <summary>
@@ -2712,18 +2723,22 @@ public partial class MainWindow : Window, IShowsProblems
 
     static string Plural(int n, string one, string many) => L.F(n == 1 ? one : many, n);
 
-    /// <summary>The panel beside the playlist: the cartwall, the library (search) or the folders on disk.</summary>
+    /// <summary>The panel beside the playlist.</summary>
     void ShowSideTab(string tab)
     {
-        if (tab is not ("library" or "folders")) tab = "cartwall";
+        if (tab is not ("library" or "folders") && !(tab == "history" && _settings.Screen.ShowHistoryTab))
+            tab = "cartwall";
         _settings.SideTab = tab; // saved with the rest every few seconds
         CartwallTab.IsChecked = tab == "cartwall";
         LibraryTab.IsChecked = tab == "library";
         FoldersTab.IsChecked = tab == "folders";
+        HistoryTab.IsChecked = tab == "history";
         CartwallPanel.IsVisible = CartwallTools.IsVisible = tab == "cartwall";
         TrackLibraryPanel.IsVisible = ScanButton.IsVisible = tab == "library";
         if (!TrackLibraryPanel.IsVisible) LibraryListenBar.Stop();
         Library.IsVisible = tab == "folders";
+        UpdateHistoryTab(tab == "history");
+        if (CartwallPanel.IsVisible) Dispatcher.UIThread.Post(LoadVisibleCarts, DispatcherPriority.Loaded);
     }
 
     // ───────────────────────── Safety ─────────────────────────

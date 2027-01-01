@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Playout.Engine;
+using Playout.Library;
 
 namespace Playout.App;
 
@@ -139,6 +140,25 @@ public partial class MainWindow
         if (_locked || _editorOpen || _changingStudioMode || _engine is not { } engine) return;
         bool production = !_productionMode;
         bool keep = _settings.KeepPlaybackOnStudioModeSwitch && engine.State != PlayerState.Stopped;
+        var role = _role;
+        long station = CurrentStation.Id;
+        Studio? outgoing = null;
+        if (!production && _settings.Library.IsMySql && role != null)
+        {
+            try
+            {
+                var selected = (await role.ReadStudioSelection(station)).OnAir;
+                if (selected?.Computer != StudioRole.Me) outgoing = selected;
+            }
+            catch (Exception ex)
+            {
+                LastLog.Text = L.F("Can't go on air: {0}", ex.Message);
+                return;
+            }
+        }
+
+        bool StartablePlaylist() => keep && engine.GetStatus().Current is { IsPause: false } || NextItem() is { IsPause: false };
+        bool takeover = outgoing != null && StartablePlaylist();
         string prompt = keep
             ? production
                 ? L.T("Switch to Production and continue the playlist on the separate Preview output? The stream stops.")
@@ -146,18 +166,30 @@ public partial class MainWindow
             : production
                 ? L.T("Switch to Production? The current playback and stream stop. Playback in Production uses the separate Preview output.")
                 : L.T("Return to Live? Production playback stops. Press Play when the live playlist is ready.");
+        if (takeover)
+            prompt = L.F("Take over from {0} and put this studio's playlist on air? {0} will go to standby.", outgoing!.Computer);
+        else if (outgoing != null)
+            prompt = L.F("Return to Live in standby? {0} will stay on air. Add a playable item to this studio's playlist before taking over.", outgoing.Computer);
         if (!await Dialogs.Confirm(this, L.T("Switch studio mode"), prompt,
-            production ? L.T("Production mode") : L.T("Live"))) return;
+            production ? L.T("Production mode") : takeover ? L.T("Take on air") : L.T("Live"))) return;
+        if (_changingStudioMode || station != CurrentStation.Id || production == _productionMode) return;
+        if (takeover && !StartablePlaylist()) return;
 
         _changingStudioMode = true;
+        bool switched = false;
         if (production && keep) LogPlaylistEnd(null, DateTime.UtcNow);
         SetStandby(IsStandby);
         try
         {
-            if (!production && keep && _settings.Library.IsMySql)
+            if (!production && (takeover || keep && outgoing == null) && _settings.Library.IsMySql)
             {
+                if (takeover && (role == null || !await role.TakeOnAir(outgoing!.Computer, station)))
+                {
+                    LastLog.Text = L.T("The selected studio changed. Playback is still in Production.");
+                    return;
+                }
                 _requestLiveFromProduction = true;
-                _role?.Recheck();
+                role?.Recheck();
                 if (!await WaitForLiveOutput())
                 {
                     LastLog.Text = L.T("Live output is unavailable. Playback is still in Production.");
@@ -168,9 +200,10 @@ public partial class MainWindow
             StopCartCue();
             LibraryListenBar.Stop();
             _streamHeld = false;
-            await engine.ConfigureProductionMode(production, _settings.Routing, keepPlayback: keep);
+            await engine.ConfigureProductionMode(production, _settings.Routing, keepPlayback: keep && (outgoing == null || takeover));
             _productionMode = production;
             _settings.ProductionMode = production;
+            switched = true;
             _returningFromProduction = !production && _settings.Library.IsMySql && _role?.LivePermitted != true;
             _role?.Recheck();
             _settings.Save();
@@ -189,6 +222,14 @@ public partial class MainWindow
             SetStandby(IsStandby);
             if (keep && engine.GetStatus() is { State: PlayerState.Playing, Current: { IsPause: false } playing })
                 LogPlaylistStart(playing);
+            if (takeover && switched && LiveStudio)
+            {
+                if (outgoing?.Streaming is { } streaming) _settings.StreamingOn = streaming;
+                if (_settings.StreamingOn && _settings.UsesStreaming && !string.IsNullOrWhiteSpace(_settings.StreamHost) && MayStream()
+                    && engine.GetStatus().Stream is StreamState.Off or StreamState.Failed) ToggleStreaming();
+                if (engine.State != PlayerState.Playing && StartablePlaylist()) engine.Play();
+            }
+            if (takeover && role != null) role.FinishProductionClaim(switched).Report();
             ShowStudios();
         }
     }

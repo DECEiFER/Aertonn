@@ -33,6 +33,7 @@ sealed class StudioRole : IDisposable
     bool _armed, _claiming;
     (long Station, long At)? _lastHeartbeat;
     (LibraryDb Db, long Station)? _releaseSelection;
+    (LibraryDb Db, long Station)? _productionClaim;
     Thread? _thread;
     volatile bool _stopped;
     /// <summary>When this computer last told the database it is running (for the log when that was held up).</summary>
@@ -130,17 +131,37 @@ sealed class StudioRole : IDisposable
 
     internal static string Me => AppInfo.ComputerName;
 
+    public Task<StudioList> ReadStudioSelection(long station) => Task.Run(() =>
+    {
+        if (_library.Db is not { IsMySql: true } db)
+            throw new InvalidOperationException(L.T("The library can't be reached"));
+        return db.Studios(station);
+    });
+
     /// <summary>Take on air: this computer goes on air now, the one on air goes standby.</summary>
-    public Task TakeOnAir() => Task.Run(() =>
+    public Task<bool> TakeOnAir(string? expectedOwner = null, long? expectedStation = null) => Task.Run(() =>
     {
         lock (_gate)
         {
-            if (_stopped || _production()) return;
+            if (_stopped || _production() && expectedOwner == null) return false;
             if (_library.Db is not { } db) throw new InvalidOperationException(L.T("The library can't be reached"));
             long station = StationStore.Station;
-            db.TakeOnAir(station, Me);
+            if (expectedStation is { } expected && expected != station) return false;
+            if (!db.TakeOnAir(station, Me, expectedOwner: expectedOwner)) return false;
+            if (expectedOwner != null) _productionClaim = (db, station);
             Set(true, "");
             Read(db, station);
+            Recheck();
+            return true;
+        }
+    });
+
+    public Task FinishProductionClaim(bool switched) => Task.Run(() =>
+    {
+        lock (_gate)
+        {
+            if (!switched && _productionClaim is { } claim) _releaseSelection = claim;
+            _productionClaim = null;
             Recheck();
         }
     });
@@ -155,7 +176,7 @@ sealed class StudioRole : IDisposable
             long station = StationStore.Station;
             if (_production())
             {
-                if (_audioLock != null && _leaseDb is { } previous) _releaseSelection = (previous, _leaseStation);
+                if (_audioLock != null && _leaseDb is { } previous) _releaseSelection ??= (previous, _leaseStation);
                 DropLease(clean: true);
                 if (_releaseSelection is { } selected)
                 {

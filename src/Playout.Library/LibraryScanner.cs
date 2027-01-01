@@ -48,7 +48,7 @@ public static class LibraryScanner
     /// <param name="cueNewTracksOnly">When analyzing cues, only analyze tracks inserted by this scan.</param>
     public static ScanResult Scan(LibraryDb db, IEnumerable<string> folders, IProgress<ScanProgress>? progress = null,
         CancellationToken cancel = default, bool analyzeCues = false, bool cueNewTracksOnly = false, TrackKind? newTrackType = null,
-        bool importCueTags = false)
+        bool importCueTags = false, bool detectRamp1 = true)
     {
         var started = DateTime.UtcNow;
         using var c = db.Connect();
@@ -112,6 +112,7 @@ public static class LibraryScanner
         int added = 0, updated = 0, moved = 0, noTags = 0, read = 0;
         int cuesAnalyzed = 0;
         var cueThresholds = analyzeCues && toRead.Count > 0 ? db.GetCueThresholds() : null;
+        if (!detectRamp1 && cueThresholds != null) cueThresholds = cueThresholds with { DetectIntro = false };
         bool cancelled = false;
         try
         {
@@ -233,7 +234,7 @@ public static class LibraryScanner
 
     /// <summary>Imports just the named files. The files are left in place and folder scanning rules are untouched.</summary>
     public static IReadOnlyList<string> ImportFiles(LibraryDb db, IEnumerable<string> paths, long? categoryId,
-        IReadOnlyList<long> alsoIn, TrackKind? newTrackType = null, bool importCueTags = true)
+        IReadOnlyList<long> alsoIn, TrackKind? newTrackType = null, bool importCueTags = true, bool detectRamp1 = true)
     {
         var files = new List<Read>();
         foreach (string path in paths.Distinct(PathComparer))
@@ -264,6 +265,7 @@ public static class LibraryScanner
             db.AddToCategory(c, tx, ids, category);
         tx.Commit();
         var cueThresholds = db.GetCueThresholds();
+        if (!detectRamp1) cueThresholds = cueThresholds with { DetectIntro = false };
         foreach (var file in files) ApplyImportedCues(db, file.File, cueThresholds, importCueTags);
         return imported;
     }

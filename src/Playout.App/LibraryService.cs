@@ -212,14 +212,17 @@ sealed class LibraryService
     /// Scans the music folders every <paramref name="minutes"/> minutes (0 = not on a schedule) and, with
     /// <paramref name="watch"/>, shortly after files in them are added, changed, moved or deleted.
     /// </summary>
-    public void ConfigureAutoScan(IReadOnlyList<string> folders, int minutes, bool watch)
+    public void ConfigureAutoScan(IReadOnlyList<string> folders, int minutes, bool watch, bool skipRamp1 = false)
     {
         _autoFolders = folders.ToList();
         _autoMinutes = Math.Max(0, minutes);
         _watch = watch;
+        _skipAutoRamp1 = skipRamp1;
         StopWatching();
         if (watch) Watch();
     }
+
+    bool _skipAutoRamp1;
 
     void AutoScan()
     {
@@ -329,8 +332,9 @@ sealed class LibraryService
         });
         try
         {
+            bool detectRamp1 = !automatic || !_skipAutoRamp1;
             var r = await Task.Run(() => LibraryScanner.Scan(db, folders, progress, token,
-                analyzeCues: true, cueNewTracksOnly: true));
+                analyzeCues: true, cueNewTracksOnly: true, detectRamp1: detectRamp1));
             // Folders given a category: the songs found there that have none yet get it. The deepest folders first, so
             // Music/80s gives its songs 80s before Music gives the rest of them Music.
             int recategorised = await Task.Run(() =>

@@ -6,7 +6,7 @@
     body { font: 13px system-ui, sans-serif; color: #eee; background: #222; margin: 12px; }
     input { width: 4em; margin-left: 8px; }
 </style>
-<label>Cart slot (1–12) <input id="slot" type="number" min="1" max="12" value="1" required></label>
+<label>Cart slot (1–101) <input id="slot" type="number" min="1" max="101" value="1" required></label>
 <script>
     const slot = document.getElementById("slot");
     window.connectElgatoStreamDeckSocket = (port, uuid, event, info, actionInfo) => {

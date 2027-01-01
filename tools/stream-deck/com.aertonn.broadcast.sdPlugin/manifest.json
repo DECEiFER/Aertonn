@@ -3,7 +3,7 @@
   "Description": "Control Broadcast transport, automation mode, and cartwall from Stream Deck.",
   "Author": "Aertonn",
   "Icon": "images/broadcast",
-  "Version": "1.0.2.0",
+  "Version": "1.0.3.0",
   "UUID": "com.aertonn.broadcast",
   "SDKVersion": 2,
   "CodePath": "plugin.mjs",

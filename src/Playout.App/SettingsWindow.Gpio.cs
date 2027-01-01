@@ -73,7 +73,7 @@ public partial class SettingsWindow
         {
             var onClose = new ComboBox { ItemsSource = GpioActions.Select(ActionName).ToList(), SelectedIndex = Array.IndexOf(GpioActions, input.OnClose), MinWidth = 170 };
             var onOpen = new ComboBox { ItemsSource = GpioActions.Select(ActionName).ToList(), SelectedIndex = Array.IndexOf(GpioActions, input.OnOpen), MinWidth = 170 };
-            var cart = new NumericUpDown { Minimum = 1, Maximum = 48, Value = Math.Clamp(input.Cart, 1, 48), FormatString = "0", Width = 110 };
+            var cart = new NumericUpDown { Minimum = 1, Maximum = AppSettings.MaxCartCount, Value = Math.Clamp(input.Cart, 1, AppSettings.MaxCartCount), FormatString = "0", Width = 110 };
             ToolTip.SetTip(cart, L.T("For Cart: which cart of the cartwall on screen (1 = the first)"));
             _gpioInputs.Add((onClose, onOpen, cart));
             var line = new WrapPanel { ItemSpacing = 8, LineSpacing = 6 };
@@ -155,7 +155,7 @@ public partial class SettingsWindow
             var onField = GpioField(L.T("On"), on);
             var offField = GpioField(L.T("Off"), off);
             var target = TargetDeckField(input.TargetDeck, value => input.TargetDeck = value);
-            var cart = GpioField(L.T("Cart"), Number(1, 48, input.Cart, value => input.Cart = value, 115));
+            var cart = GpioField(L.T("Cart"), Number(1, AppSettings.MaxCartCount, input.Cart, value => input.Cart = value, 115));
             var preview = GpioField(L.T("PFL deck (CUE only)"), pfl);
             void ShowApplicableFields()
             {
@@ -186,7 +186,7 @@ public partial class SettingsWindow
         var colors = Enum.GetValues<AirliteLightColor>();
         GpioPanel.Children.Add(Rows(settings.Lights, light =>
         {
-            var cart = Number(0, 48, light.Cart, value => light.Cart = value, 115);
+            var cart = Number(0, AppSettings.MaxCartCount, light.Cart, value => light.Cart = value, 115);
             var signal = Choice(GpioSignals[1..], SignalName, light.Signal, value => light.Signal = value, 230);
             var loaded = Line(Label(L.T("Loaded color")), Choice(colors, ColorName, light.LoadedColor, value => light.LoadedColor = value, 100));
             var playing = Line(Label(L.T("Playing color")), Choice(colors, ColorName, light.PlayingColor, value => light.PlayingColor = value, 100));
@@ -301,7 +301,7 @@ public partial class SettingsWindow
         var inputs = Rows(n.Inputs, i => [
             Text(i.Text, "FADER1_ON", v => i.Text = v),
             Choice(GpioActions, ActionName, i.Action, v => i.Action = v),
-            Label(L.T("cart")), Number(1, 48, i.Cart, v => i.Cart = v),
+            Label(L.T("cart")), Number(1, AppSettings.MaxCartCount, i.Cart, v => i.Cart = v),
         ], () => new NetGpioInput { Action = GpioAction.Play }, L.T("+ Add a text"));
         GpioPanel.Children.Add(inputs);
 
@@ -430,7 +430,7 @@ public partial class SettingsWindow
             var release = Choice(GpioActions, ActionName, i.OnRelease, v => i.OnRelease = v, 150);
             var trigger = GpioField(L.T("CC trigger value"), Number(-1, 127, i.ControlTriggerValue ?? -1,
                 v => i.ControlTriggerValue = v < 0 ? null : v, 120));
-            var cart = GpioField(L.T("Cart"), Number(1, 48, i.Cart, v => i.Cart = v, 115));
+            var cart = GpioField(L.T("Cart"), Number(1, AppSettings.MaxCartCount, i.Cart, v => i.Cart = v, 115));
             var target = TargetDeckField(i.TargetDeck, value => i.TargetDeck = value);
             void ShowApplicableFields()
             {

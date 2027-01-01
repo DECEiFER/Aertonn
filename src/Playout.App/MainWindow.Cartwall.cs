@@ -14,14 +14,16 @@ using Playout.Library;
 namespace Playout.App;
 
 /// <summary>
-/// Cartwall: <see cref="AppSettings.CartCount"/> buttons showing one of several named cartwalls.
+/// Shows the selected named cartwall and keeps playback keyed by wall and absolute slot.
 /// Each cart has a file and optionally a colour and an icon. Changes are saved straight away.
 /// </summary>
 public partial class MainWindow
 {
-    readonly CartSlot[] _carts = new CartSlot[AppSettings.CartCount];
-    // Opening a wall can need twelve waveforms. Limit concurrent decoding while the studio is on air.
+    readonly List<CartSlot> _carts = new();
+    int _cartPage;
+    // Load visible carts first and prepare the others gradually for controller shortcuts.
     readonly SemaphoreSlim _cartDecoders = new(2);
+    CartwallPage? _warmingCartwall;
 
     /// <summary>Carts on air, by cartwall and button, so a cart keeps playing (and can still be stopped) after switching cartwalls.</summary>
     readonly Dictionary<(string Page, int Index, string Path), int> _playingCarts = new();
@@ -40,6 +42,7 @@ public partial class MainWindow
 
     sealed class CartSlot
     {
+        public required Panel Tile;
         public required Button Button;
         public required TextBlock Name;
         public required TextBlock Time;
@@ -68,8 +71,20 @@ public partial class MainWindow
     void BuildCartwall()
     {
         _page = _settings.Cartwalls.First(c => c.Name == _settings.ActiveCartwall);
+        CartwallPicker.SelectionChanged += (_, _) =>
+        {
+            if (!_fillingPicker && CartwallPicker.SelectedItem is string name && name != _page.Name) ShowCartwall(name);
+        };
+        PreviousCartPage.Click += (_, _) => { _cartPage--; ShowCartSlots(); };
+        NextCartPage.Click += (_, _) => { _cartPage++; ShowCartSlots(); };
+        CartScroll.ScrollChanged += (_, _) => LoadVisibleCarts();
+        FillCartwallPicker();
+        ShowCartSlots();
+    }
 
-        for (int i = 0; i < _carts.Length; i++)
+    void EnsureCartSlots()
+    {
+        for (int i = _carts.Count; i < _page.Carts.Count; i++)
         {
             int index = i;
             var name = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13, FontWeight = FontWeight.SemiBold, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -153,21 +168,70 @@ public partial class MainWindow
             };
             Grid.SetColumn(timeDisplay, 1);
             Grid.SetColumn(tools, 2);
-            _carts[i] = new CartSlot
+            _carts.Add(new CartSlot
             {
+                Tile = new Panel { Children = { button, footer } },
                 Button = button, Name = name, Time = time, Number = number, Icon = icon, Color = color, Progress = progress, Waveform = waveform,
                 Marker = marker, MarkerBadge = markerBadge, Tools = tools, Pause = pause, PauseIcon = pauseIcon, Cue = cue,
-            };
-            Cartwall.Children.Add(new Panel { Children = { button, footer } });
+            });
         }
+    }
 
-        CartwallPicker.SelectionChanged += (_, _) =>
+    void ShowCartSlots()
+    {
+        EnsureCartSlots();
+        bool scroll = _settings.Screen.ScrollCartwall;
+        int count = _page.Carts.Count;
+        int pages = Math.Max(1, (count + AppSettings.CartCount - 1) / AppSettings.CartCount);
+        _cartPage = Math.Clamp(_cartPage, 0, pages - 1);
+        int first = scroll ? 0 : _cartPage * AppSettings.CartCount;
+        int end = scroll ? count : Math.Min(first + AppSettings.CartCount, count);
+        CartPageControls.IsVisible = !scroll && pages > 1;
+        PreviousCartPage.IsEnabled = _cartPage > 0;
+        NextCartPage.IsEnabled = _cartPage + 1 < pages;
+        CartPageText.Text = L.F("Page {0} of {1}", _cartPage + 1, pages);
+        CartScroll.VerticalScrollBarVisibility = scroll ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        Cartwall.Children.Clear();
+        for (int i = 0; i < count; i++) ShowCart(i, prepare: false);
+        for (int i = first; i < end; i++) Cartwall.Children.Add(_carts[i].Tile);
+        ShowCartShortcuts();
+        Dispatcher.UIThread.Post(() =>
         {
-            if (!_fillingPicker && CartwallPicker.SelectedItem is string name && name != _page.Name) ShowCartwall(name);
-        };
+            LoadVisibleCarts();
+            UpdateCarts();
+            WarmCartShortcuts().Report();
+        }, DispatcherPriority.Loaded);
+    }
 
-        FillCartwallPicker();
-        for (int i = 0; i < _carts.Length; i++) ShowCart(i);
+    bool CartIsVisible(CartSlot slot) => CartwallPanel.IsVisible && slot.Tile.Parent == Cartwall &&
+        (!_settings.Screen.ScrollCartwall || slot.Tile.Bounds.Bottom > CartScroll.Offset.Y &&
+            slot.Tile.Bounds.Top < CartScroll.Offset.Y + CartScroll.Viewport.Height);
+
+    void LoadVisibleCarts()
+    {
+        foreach (var slot in _carts)
+            if (CartIsVisible(slot) && slot.Audio == null && slot.Path is { } path)
+                _ = ShowCartWaveform(slot, path);
+    }
+
+    async Task WarmCartShortcuts()
+    {
+        var page = _page;
+        if (_engine == null || ReferenceEquals(page, _warmingCartwall)) return;
+        _warmingCartwall = page;
+        try
+        {
+            for (int i = 0; i < page.Carts.Count && ReferenceEquals(page, _page); i++)
+            {
+                var slot = _carts[i];
+                if (slot.Audio == null && slot.Path is { } path)
+                    await ShowCartWaveform(slot, path);
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(page, _warmingCartwall)) _warmingCartwall = null;
+        }
     }
 
     // ───────────────────────── Carts ─────────────────────────
@@ -184,7 +248,7 @@ public partial class MainWindow
         clear.Click += (_, _) =>
         {
             if (CurrentStation.Id == station && path != null &&
-                _settings.Cartwalls.FirstOrDefault(page => page.Name == wall && page.Carts[index].Path == path) is { } current)
+                _settings.Cartwalls.FirstOrDefault(page => page.Name == wall && page.Carts.ElementAtOrDefault(index)?.Path == path) is { } current)
                 SetCartFile(current, index, null).Report();
         };
         var marker = new MenuItem
@@ -342,9 +406,10 @@ public partial class MainWindow
         if (station != CurrentStation.Id || !ReferenceEquals(db, _library.Db)) return;
         afterSave?.Invoke();
         // A pushed refresh can have arrived while the save was in flight.
-        if (_settings.Cartwalls.FirstOrDefault(p => p.Name == page.Name) is { } current && matches(current.Carts[index]))
+        if (_settings.Cartwalls.FirstOrDefault(p => p.Name == page.Name) is { } current &&
+            current.Carts.ElementAtOrDefault(index) is { } cart && matches(cart))
         {
-            apply(current.Carts[index]);
+            apply(cart);
             if (ReferenceEquals(current, _page)) ShowCart(index);
             _settings.Save();
         }
@@ -355,7 +420,7 @@ public partial class MainWindow
     /// <summary>Shows each cart's number and keyboard shortcut in its corner.</summary>
     void ShowCartShortcuts()
     {
-        for (int i = 0; i < _carts.Length; i++)
+        for (int i = 0; i < _carts.Count; i++)
             _carts[i].Number.Text = CartShortcut(i) is { Length: > 0 } key ? $"{i + 1} · {key}" : (i + 1).ToString();
     }
 
@@ -373,14 +438,14 @@ public partial class MainWindow
         finally { _cartDecoders.Release(); }
     }
 
-    async Task ShowCartWaveform(CartSlot slot, string? path)
+    async Task ShowCartWaveform(CartSlot slot, string? path, bool prepare = true)
     {
         slot.Path = path;
         slot.Audio = null;
         var thresholds = _settings.CueThresholds ?? new();
         slot.TrimThresholds = thresholds.SilenceThresholds();
         slot.Waveform.SetWave(ReadOnlyMemory<float>.Empty, ReadOnlyMemory<float>.Empty);
-        if (path == null || _engine is not { } engine) return;
+        if (!prepare || path == null || _engine is not { } engine) return;
         var load = slot.Audio = ReadCartAudio(engine, path, thresholds);
         try
         {
@@ -393,9 +458,9 @@ public partial class MainWindow
     }
 
     string CartTime(int index) =>
-        _carts[index].Ready is { Length: > 0 } audio ? Format.Duration(Math.Ceiling(audio.Length)) : "";
+        _carts.ElementAtOrDefault(index)?.Ready is { Length: > 0 } audio ? Format.Duration(Math.Ceiling(audio.Length)) : "";
 
-    void ShowCart(int index)
+    void ShowCart(int index, bool prepare = true)
     {
         var slot = _carts[index];
         var item = _page.Carts[index];
@@ -410,7 +475,7 @@ public partial class MainWindow
         slot.Button.Classes.Set("colored", item.Color != null);
         if (_cartPreviewKey is { } preview && preview.Page == _page.Name && preview.Index == index && preview.Path != item.Path)
             StopCartCue();
-        if (slot.Path != item.Path) _ = ShowCartWaveform(slot, item.Path);
+        if (slot.Path != item.Path) _ = ShowCartWaveform(slot, item.Path, prepare && CartIsVisible(slot));
     }
 
     async Task AssignCart(int index)
@@ -426,7 +491,7 @@ public partial class MainWindow
 
     void ToggleCart(int index)
     {
-        if (_engine == null || _page.Carts[index].Path is not { } path) return;
+        if (_engine == null || (uint)index >= _page.Carts.Count || _page.Carts[index].Path is not { } path) return;
         var key = (_page.Name, index, path);
         if (_playingCarts.ContainsKey(key)) { StopCart(key); return; }
         if (!CartAudioIsCurrent(index, path)) return;
@@ -603,9 +668,10 @@ public partial class MainWindow
         }
 
         var trimThresholds = (_settings.CueThresholds ?? new()).SilenceThresholds();
-        for (int i = 0; i < _carts.Length; i++)
+        for (int i = 0; i < _page.Carts.Count; i++)
         {
             var slot = _carts[i];
+            if (!CartIsVisible(slot)) continue;
             (double Left, double Played, bool Paused) p = default;
             bool playing = slot.Path is { } path && progress.TryGetValue((_page.Name, i, path), out p);
             if (!playing && slot.Path is { } idlePath && _cartPreviewKey != (_page.Name, i, idlePath) &&
@@ -636,11 +702,10 @@ public partial class MainWindow
 
     void ShowCartwall(string name)
     {
-        if (_page.Name != name) StopCartCue();
+        if (_page.Name != name) { StopCartCue(); _cartPage = 0; CartScroll.Offset = default; }
         _page = _settings.Cartwalls.First(c => c.Name == name);
         _settings.ActiveCartwall = name;
-        for (int i = 0; i < _carts.Length; i++) ShowCart(i);
-        UpdateCarts();
+        ShowCartSlots();
         FillCartwallPicker();
         _settings.Save();
     }

@@ -42,6 +42,8 @@ public sealed class LibraryTrack
     public int? Year { get; set; }
     public string? Isrc { get; set; }
     public double Duration { get; set; }
+    public double? CueIn { get; set; }
+    public double? Ramp1 { get; set; }
     public TrackKind? TypeOverride { get; set; }
     public TrackKind FileType => TypeOverride is { } type && TrackClassifier.IsFileType(type) ? type : TrackClassifier.Classify(Path);
     /// <summary>The song's own category.</summary>
@@ -101,6 +103,7 @@ public sealed record RotationTrack(long Id, string Path, string Artist, DateTime
 
 /// <summary>An item that went on air (UTC); <see cref="TrackId"/> is null for files not in the library.</summary>
 public sealed record RecentPlay(long? TrackId, string Artist, DateTime At, string Album = "", int? Tempo = null);
+public sealed record PlaylistPlay(string Title, string Artist, DateTime At);
 
 public sealed record LibraryStats(int Tracks, int Missing, int Uncategorised, double Hours);
 
@@ -128,7 +131,7 @@ public sealed partial class LibraryDb
         tempo AS Tempo, energy AS Energy, voice AS Voice, language AS Language, enabled AS Enabled, missing AS Missing,
         erc_portuguese AS ErcPortuguese, erc_nationality AS ErcNationality, erc_release AS ErcRelease,
         play_from AS PlayFrom, play_until AS PlayUntil, play_days AS PlayDays, play_hours AS PlayHours, max_day AS MaxDay, max_week AS MaxWeek,
-        not_for_web AS NotForWeb, track_type AS TypeOverride
+        not_for_web AS NotForWeb, track_type AS TypeOverride, cue_in AS CueIn, intro AS Ramp1
         """;
 
     readonly string _connectionString;
@@ -1226,6 +1229,18 @@ public sealed partial class LibraryDb
                 new { since = Time(sinceUtc), station = CurrentStation.Id })
             .Select(r => new RecentPlay(r.TrackId, r.Artist, ParseTime(r.At), r.Album ?? "", r.Tempo))
             .ToList();
+    }
+
+    public List<PlaylistPlay> RecentPlaylistPlays(long station, int limit)
+    {
+        using var c = Connect();
+        return c.Query<(string Title, string Artist, string At)>(
+                """
+                SELECT title, artist, started_at FROM plays
+                WHERE station_id = @station AND source = 'playlist'
+                ORDER BY started_at DESC, id DESC LIMIT @limit
+                """, new { station, limit })
+            .Select(r => new PlaylistPlay(r.Title, r.Artist, ParseTime(r.At))).ToList();
     }
 
     /// <summary>The last item played from the playlist on this station, with its file (UTC); null if nothing has played.</summary>

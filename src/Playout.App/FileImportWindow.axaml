@@ -18,7 +18,7 @@
                     </ListBox.ItemTemplate>
                 </ListBox>
             </Border>
-            <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto">
+            <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,Auto">
                 <TextBlock Text="Track type for new files" Classes="caption" Margin="0,0,0,4" />
                 <ComboBox Grid.Row="1" x:Name="TrackTypeBox" HorizontalAlignment="Stretch" />
                 <TextBlock Grid.Row="2" Text="Category" Classes="caption" Margin="0,12,0,4" />
@@ -27,6 +27,9 @@
                 <ListBox Grid.Row="5" x:Name="ExtraCategories" SelectionMode="Multiple,Toggle" />
                 <CheckBox Grid.Row="6" x:Name="ImportCueTagsBox" IsChecked="True" Margin="0,10,0,0">
                     <TextBlock Text="Import cue points from file tags" TextWrapping="Wrap" />
+                </CheckBox>
+                <CheckBox Grid.Row="7" x:Name="SkipRamp1Box" Margin="0,6,0,0">
+                    <TextBlock Text="Skip Ramp 1 detection" TextWrapping="Wrap" />
                 </CheckBox>
             </Grid>
         </Grid>

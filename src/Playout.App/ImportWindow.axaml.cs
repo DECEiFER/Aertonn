@@ -171,6 +171,7 @@ public partial class ImportWindow : PageWindow, IShowsProblems
         var how = How;
         var type = ImportTrackType.Selected(TrackTypeBox);
         bool importCueTags = ImportCueTagsBox.IsChecked == true;
+        bool detectRamp1 = SkipRamp1Box.IsChecked != true;
 
         _running = new CancellationTokenSource();
         SetBusy(true);
@@ -201,7 +202,7 @@ public partial class ImportWindow : PageWindow, IShowsProblems
         {
             var token = _running.Token;
             var r = await Task.Run(() => FolderImport.Run(db, plan, parent, kind, color, how, progress, step, token,
-                newTrackType: type, importCueTags: importCueTags));
+                newTrackType: type, importCueTags: importCueTags, detectRamp1: detectRamp1));
             string summary = r.Cancelled
                 ? L.F("Stopped. {0} categories made; the songs read so far are in the library. Import again to finish.", r.CategoriesMade)
                 : L.F("Done: {0} categories made, {1:N0} songs added, {2:N0} updated, {3:N0} put in a category.",
@@ -235,7 +236,7 @@ public partial class ImportWindow : PageWindow, IShowsProblems
         Progress.IsIndeterminate = true;
         StopButton.IsVisible = busy;
         ImportButton.IsEnabled = false;
-        foreach (var c in new Control[] { FolderBox, ChooseButton, NameBox, ParentBox, KindBox, LevelsBox, TrackTypeBox, ImportCueTagsBox,
+        foreach (var c in new Control[] { FolderBox, ChooseButton, NameBox, ParentBox, KindBox, LevelsBox, TrackTypeBox, ImportCueTagsBox, SkipRamp1Box,
             AlsoInRadio, ReplaceRadio, LeaveRadio, PreviewButton, CloseButton })
             c.IsEnabled = !busy;
     }

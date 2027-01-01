@@ -48,16 +48,17 @@ public partial class FileImportWindow : Window
             var extra = ExtraCategories.SelectedItems?.OfType<Choice>().Select(c => c.Id).OfType<long>().ToArray() ?? [];
             importing = true;
             ImportButton.IsEnabled = CancelButton.IsEnabled = CategoryBox.IsEnabled = ExtraCategories.IsEnabled = false;
-            TrackTypeBox.IsEnabled = ImportCueTagsBox.IsEnabled = false;
+            TrackTypeBox.IsEnabled = ImportCueTagsBox.IsEnabled = SkipRamp1Box.IsEnabled = false;
             StatusText.Text = L.T("Importing…");
             IReadOnlyList<string>? imported = null;
             try
             {
                 bool importCueTags = ImportCueTagsBox.IsVisible && ImportCueTagsBox.IsChecked == true;
+                bool detectRamp1 = SkipRamp1Box.IsChecked != true;
                 if (paths is [var path] && type != TrackKind.VariableDuration && await Task.Run(() => CueTags.Read(path)) != null)
                     importCueTags = await Dialogs.Confirm(this, L.T("Import cue points from file tags"),
                         L.F("Use the cue points stored in “{0}”?", Path.GetFileName(path)), L.T("Use cue points"), enterConfirms: false);
-                imported = await Task.Run(() => LibraryScanner.ImportFiles(db, paths, primary, extra, type, importCueTags));
+                imported = await Task.Run(() => LibraryScanner.ImportFiles(db, paths, primary, extra, type, importCueTags, detectRamp1));
                 if (imported.Count == 0) StatusText.Text = L.T("None of these files could be imported.");
             }
             catch (Exception ex) { StatusText.Text = L.F("The import stopped: {0}", ex.Message); }
@@ -65,7 +66,7 @@ public partial class FileImportWindow : Window
             {
                 importing = false;
                 ImportButton.IsEnabled = CancelButton.IsEnabled = CategoryBox.IsEnabled = true;
-                TrackTypeBox.IsEnabled = ImportCueTagsBox.IsEnabled = true;
+                TrackTypeBox.IsEnabled = ImportCueTagsBox.IsEnabled = SkipRamp1Box.IsEnabled = true;
                 ExtraCategories.IsEnabled = primary != null;
             }
             if (imported is { Count: > 0 }) Close(imported);

@@ -118,7 +118,7 @@ public sealed partial class LibraryDb
     /// <paramref name="unlessAnswering"/>: only when no studio is on air, or the one on air hasn't been seen for that
     /// long (it stopped answering). True: this studio is on air now.
     /// </summary>
-    public bool TakeOnAir(long station, string computer, TimeSpan? unlessAnswering = null)
+    public bool TakeOnAir(long station, string computer, TimeSpan? unlessAnswering = null, string? expectedOwner = null)
     {
         using var c = ConnectStudios();
         using var tx = c.BeginTransaction();
@@ -129,6 +129,7 @@ public sealed partial class LibraryDb
         var onAir = c.Query<(string Computer, string SeenAt, long OnAir)>(
                 $"SELECT computer, seen_at, on_air FROM studios WHERE station_id = @station{(_mySql ? " FOR UPDATE" : "")}", new { station }, tx)
             .Where(r => r.OnAir != 0).Select(r => ((string Computer, string SeenAt)?)(r.Computer, r.SeenAt)).FirstOrDefault();
+        if (expectedOwner != null && onAir?.Computer != expectedOwner) return false;
         if (onAir is { } current && current.Computer == computer)
         {
             // Still on air: seen now, so another studio doesn't take over a moment later.

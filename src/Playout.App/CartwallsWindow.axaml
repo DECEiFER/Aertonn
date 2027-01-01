@@ -47,7 +47,14 @@
             <!-- Its carts -->
             <DockPanel Grid.Column="2">
                 <TextBlock DockPanel.Dock="Top" Classes="label" Text="Its carts: click one to change it, or drop a file on it" />
-                <UniformGrid x:Name="CartGrid" Columns="3" />
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                    <NumericUpDown x:Name="SlotsToAdd" Minimum="1" Value="1" Maximum="89" FormatString="0" Width="115"
+                                   AutomationProperties.Name="Number of cart slots to add" />
+                    <Button x:Name="AddSlotsButton" Content="Add cart slots" />
+                </StackPanel>
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <UniformGrid x:Name="CartGrid" Columns="3" VerticalAlignment="Top" />
+                </ScrollViewer>
             </DockPanel>
 
             <!-- The selected cart -->

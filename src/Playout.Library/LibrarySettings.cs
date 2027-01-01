@@ -26,6 +26,7 @@ public sealed class LibrarySettings
     public int ScanEveryMinutes { get; set; } = 60;
     /// <summary>The app also scans shortly after files in the folders are added, changed or deleted.</summary>
     public bool WatchFolders { get; set; } = true;
+    public bool SkipRamp1OnAutomaticImport { get; set; }
     /// <summary>
     /// Where the library's music is on this computer when it sees it under another path (a share: /mnt/radio in the
     /// library, Z:\ here). Empty: the library's paths are this computer's. See <see cref="SharedPaths"/>.

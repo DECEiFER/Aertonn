@@ -21,11 +21,13 @@ const string Usage = """
       --quiet     only print the summary
       --type TYPE set the type for new files, e.g. Music, Jingle, Bed, or Program
       --no-cue-tags skip cue points stored in file tags
+      --no-ramp1  skip automatic Ramp 1 detection
     """;
 
 var library = LibrarySettings.FromApp();
 bool stats = false, quiet = false;
 bool importCueTags = true;
+bool detectRamp1 = !library.SkipRamp1OnAutomaticImport;
 TrackKind? newTrackType = null;
 var folders = new List<string>();
 for (int i = 0; i < args.Length; i++)
@@ -55,6 +57,7 @@ for (int i = 0; i < args.Length; i++)
             break;
         case "--quiet" or "-q": quiet = true; break;
         case "--no-cue-tags": importCueTags = false; break;
+        case "--no-ramp1": detectRamp1 = false; break;
         case "--help" or "-h" or "/?":
             Console.WriteLine(Usage);
             return 0;
@@ -121,7 +124,7 @@ if (folders.Count > 0)
     try
     {
         r = LibraryScanner.Scan(db, folders, progress, cancel.Token, analyzeCues: true, newTrackType: newTrackType,
-            importCueTags: importCueTags);
+            importCueTags: importCueTags, detectRamp1: detectRamp1);
     }
     catch (OperationCanceledException)
     {

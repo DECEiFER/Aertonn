@@ -30,6 +30,10 @@ public sealed class ScreenSettings
     public bool BigCounters { get; set; }
     public bool ShowHoverTips { get; set; } = true;
     public bool ShowPlayerRequests { get; set; } = true;
+    public bool ScrollCartwall { get; set; }
+    public bool ShowHistoryTab { get; set; }
+    public const int DefaultHistoryCount = 200, MaxHistoryCount = 5000;
+    public int HistoryCount { get; set; } = DefaultHistoryCount;
     public bool SeparateMixCountdown { get; set; }
     public bool BlendWaveforms { get; set; }
     public bool ReduceWaveformMotion { get; set; }
@@ -129,6 +133,10 @@ public partial class MainWindow
         WaveMain.ApplyAppearance(s);
         WaveOverview.ApplyAppearance(s);
         foreach (var cart in _carts) cart.Waveform.ApplyAppearance(s);
+        ShowCartSlots();
+        HistoryTab.IsVisible = s.ShowHistoryTab;
+        UpdateHistoryTab(_settings.SideTab == "history");
+        if (!s.ShowHistoryTab && _settings.SideTab == "history") ShowSideTab("cartwall");
         WaveOverview.IsVisible = !reduced;
         Grid.SetRow(NowTitle, s.PlayerArtistFirst ? 1 : 0);
         Grid.SetRow(NowArtist, s.PlayerArtistFirst ? 0 : 1);

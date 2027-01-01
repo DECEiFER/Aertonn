@@ -13,6 +13,7 @@ public sealed class AppSettings
     public bool PlayPlaylistCueEditorOnOpen { get; set; }
     public bool PlayPlaylistSegueEditorOnOpen { get; set; }
     public const int CartCount = 12;
+    public const int MaxCartCount = 101;
 
     public string StationName { get; set; } = "";
     /// <summary>The station's time zone (IANA, e.g. "Atlantic/Azores"); "" = this computer's. A station setting (Aertonn Production); from the next start.</summary>
@@ -305,7 +306,7 @@ public sealed class AppSettings
             page.Carts ??= new();
             for (int i = 0; i < page.Carts.Count; i++) page.Carts[i] ??= new CartItem();
             while (page.Carts.Count < CartCount) page.Carts.Add(new CartItem());
-            if (page.Carts.Count > CartCount) page.Carts.RemoveRange(CartCount, page.Carts.Count - CartCount);
+            if (page.Carts.Count > MaxCartCount) page.Carts.RemoveRange(MaxCartCount, page.Carts.Count - MaxCartCount);
         }
         if (Cartwalls.All(c => c.Name != ActiveCartwall)) ActiveCartwall = Cartwalls[0].Name;
     }
@@ -478,7 +479,7 @@ public sealed class PlaylistEntry
     }
 }
 
-/// <summary>A named set of <see cref="AppSettings.CartCount"/> carts.</summary>
+/// <summary>A named cartwall with a configurable number of slots.</summary>
 public sealed class CartwallPage
 {
     public string Name { get; set; } = "";

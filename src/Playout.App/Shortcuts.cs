@@ -16,7 +16,7 @@ static class Shortcuts
     public static readonly (string Id, string Name)[] Actions =
     [
         (Play, L.T("Play")), (Pause, L.T("Pause / resume")), (Next, L.T("Next")), (Stop, L.T("Stop")), (Mic, L.T("Microphone")), (Stream, L.T("Stream on/off")),
-        .. Enumerable.Range(0, AppSettings.CartCount).Select(i => (Cart(i), L.F("Cart {0}", i + 1))),
+        .. Enumerable.Range(0, AppSettings.MaxCartCount).Select(i => (Cart(i), L.F("Cart {0}", i + 1))),
     ];
 
     public static Dictionary<string, string> Defaults() => new()
