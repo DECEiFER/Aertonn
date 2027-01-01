@@ -101,8 +101,9 @@ public sealed class AppSettings
     public int? RetainedPlayedTracks { get; set; }
     /// <summary>The daily playlists are kept made for today and this many days after (the playlist manager shows them).</summary>
     public int PlanDaysAhead { get; set; } = 2;
-    /// <summary>The tab open beside the playlist: cartwall, library or folders.</summary>
+    /// <summary>The open tab beside the playlist and the workstation's preferred tab order.</summary>
     public string SideTab { get; set; } = "cartwall";
+    public List<string> SideTabOrder { get; set; } = [];
     /// <summary>The share of the window's width that panel takes (the rest is the playlist).</summary>
     public double SideShare { get; set; } = 0.4;
     /// <summary>The daily backup of the database and the station's files.</summary>

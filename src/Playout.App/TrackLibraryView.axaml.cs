@@ -26,6 +26,7 @@ public partial class TrackLibraryView : UserControl
     readonly DispatcherTimer _searchDelay;
     string? _folder;
     int _queryVersion;
+    bool _clearingFilters;
     sealed record LibraryColumns(bool Year = true, bool Category = true, bool Length = true, bool Bitrate = true,
         bool ArtistFirst = false, bool BoldArtist = false, bool BoldTitle = true, double ArtistShare = 0.5, bool Ramp1 = false);
     LibraryColumns _columns = new();
@@ -68,6 +69,7 @@ public partial class TrackLibraryView : UserControl
         };
         CategoryBox.SelectionChanged += Query;
         TrackTypeFilter.SelectionChanged += (_, _) => Query();
+        ClearLibraryFiltersButton.Click += (_, _) => ClearCategoryAndTrackType();
         FolderFilterButton.Click += async (_, _) => await PickFolder();
         ClearFolderFilterButton.Click += (_, _) => FilterFolder(null);
         EditCategoriesButton.Click += async (_, _) => await EditCategories();
@@ -239,6 +241,19 @@ public partial class TrackLibraryView : UserControl
         Query();
     }
 
+    void ClearCategoryAndTrackType()
+    {
+        _clearingFilters = true;
+        try
+        {
+            CategoryBox.SelectedItem = CategoryBox.Items.OfType<FilterItem>().FirstOrDefault(f => f.Filter == CategoryFilter.All);
+            TrackTypeFilter.SelectedIndex = 0;
+        }
+        finally { _clearingFilters = false; }
+        _searchDelay?.Stop();
+        Query();
+    }
+
     internal Filter CurrentFilter => new(SearchBox.Text, (CategoryBox.SelectedItem as FilterItem)?.Filter ?? CategoryFilter.All,
         (TrackTypeFilter.SelectedItem as TypeFilterItem)?.Kind, _folder);
 
@@ -310,9 +325,11 @@ public partial class TrackLibraryView : UserControl
 
     void Query()
     {
+        if (_clearingFilters) return;
+        var filter = CurrentFilter;
+        ClearLibraryFiltersButton.IsEnabled = filter.Category != CategoryFilter.All || filter.Kind != null;
         FiltersChanged?.Invoke();
         if (_service?.Db is not { } db) return;
-        var filter = CurrentFilter;
         int version = ++_queryVersion;
         var all = _categories;
         Task.Run(() => filter.Search(db)).ContinueWith(t => Dispatcher.UIThread.Post(() =>
@@ -618,8 +635,8 @@ public partial class TrackLibraryView : UserControl
 /// <summary>A song in the library list.</summary>
 public sealed class LibraryRow(LibraryTrack track, IReadOnlyList<LibraryCategory> categories, IReadOnlyDictionary<long, LibraryCategory>? byId = null)
 {
-    public string Ramp1 => track.Ramp1 is { } ramp && ramp >= (track.CueIn ?? 0)
-        ? (ramp - (track.CueIn ?? 0)).ToString("0.#") : "";
+    public string Ramp1 => Track.Ramp1 is { } ramp && ramp >= (Track.CueIn ?? 0)
+        ? (ramp - (Track.CueIn ?? 0)).ToString("0.#") : "";
 
     internal static string TypeName(TrackKind kind) => kind switch
     {

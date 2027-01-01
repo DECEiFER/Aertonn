@@ -18,13 +18,15 @@
             <TextBlock Grid.Column="5" x:Name="CountText" Classes="muted" FontSize="11" Margin="8,0,2,0" VerticalAlignment="Center" />
         </Grid>
 
-        <Grid x:Name="LibraryFilters" Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="6"
+        <Grid x:Name="LibraryFilters" Grid.Row="1" ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="6"
               IsVisible="False" Margin="0,6,0,0">
             <ComboBox x:Name="TrackTypeFilter" Width="156" FontSize="12" AutomationProperties.Name="{x:Static app:Strings.LibraryTrackType}" />
-            <Button x:Name="FolderFilterButton" Grid.Column="1" Content="Folder…" FontSize="12" IsVisible="False" />
-            <TextBlock x:Name="FolderFilterText" Grid.Column="2" Classes="muted" FontSize="12"
+            <Button x:Name="ClearLibraryFiltersButton" Grid.Column="1" Content="Clear filters" FontSize="12" IsEnabled="False"
+                    ToolTip.Tip="Clear the category and track type filters" />
+            <Button x:Name="FolderFilterButton" Grid.Column="2" Content="Folder…" FontSize="12" IsVisible="False" />
+            <TextBlock x:Name="FolderFilterText" Grid.Column="3" Classes="muted" FontSize="12"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-            <Button x:Name="ClearFolderFilterButton" Grid.Column="3" Content="Clear folder" FontSize="12" IsVisible="False" />
+            <Button x:Name="ClearFolderFilterButton" Grid.Column="4" Content="Clear folder" FontSize="12" IsVisible="False" />
         </Grid>
 
         <Grid x:Name="LibraryColumnHeader" Grid.Row="2" ColumnDefinitions="*,*,44,96,62,105,0" Margin="8,10,8,4">

@@ -339,7 +339,11 @@ public partial class MainWindow : Window, IShowsProblems
             DragDropEffects.Move, CanMovePlaylistRow, dragging =>
             {
                 _reorderingPlaylist = dragging;
-                if (!dragging && _follow) ScrollToPlaying();
+                if (!dragging)
+                {
+                    EndPlaylistDrop();
+                    if (_follow) ScrollToPlaying();
+                }
             });
 
         Playlist.AddHandler(DragDrop.DragOverEvent, (_, e) =>
@@ -349,19 +353,21 @@ public partial class MainWindow : Window, IShowsProblems
             e.DragEffects = moving ? DragDropEffects.Move
                 : e.DataTransfer.Contains(AudioFiles.DragFormat) || e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy
                 : DragDropEffects.None;
-            DropIndicator.IsVisible = false;
-            if (_locked || e.DragEffects == DragDropEffects.None) { e.DragEffects = DragDropEffects.None; return; }
-            int rowIndex = DropIndex(e);
-            if (EngineIndex(rowIndex) < FirstUpcomingIndex()) e.DragEffects = DragDropEffects.None;
-            else ShowDropIndicator(rowIndex);
-            if (ScrollPlaylistDrop(e, rowIndex) || !moving) StopFollowing(surely: true);
+            if (_locked || e.DragEffects == DragDropEffects.None || _playlistScroll is not { } scroll)
+            {
+                e.DragEffects = DragDropEffects.None;
+                EndPlaylistDrop();
+                return;
+            }
+            if (!UpdatePlaylistDrop(e.GetPosition(scroll))) e.DragEffects = DragDropEffects.None;
+            if (!moving) StopFollowing(surely: true);
         });
-        Playlist.AddHandler(DragDrop.DragLeaveEvent, (_, _) => DropIndicator.IsVisible = false);
+        Playlist.AddHandler(DragDrop.DragLeaveEvent, (_, _) => EndPlaylistDrop());
         Playlist.AddHandler(DragDrop.DropEvent, (_, e) =>
         {
-            DropIndicator.IsVisible = false;
+            EndPlaylistDrop();
             if (_locked) return;
-            int insertAt = EngineIndex(DropIndex(e));
+            int insertAt = EngineIndex(_playlistScroll is { } scroll ? DropIndex(e.GetPosition(scroll)) : _rows.Count);
             if (insertAt < FirstUpcomingIndex()) { e.DragEffects = DragDropEffects.None; e.Handled = true; return; }
 
             if (e.DataTransfer.TryGetValue(RowDragFormat) is { } ids)
@@ -391,11 +397,7 @@ public partial class MainWindow : Window, IShowsProblems
         Tracks.EditCuesRequested += async path => await EditCues(path, Path.GetFileNameWithoutExtension(path));
         Tracks.EditTagsRequested += async paths => await EditTags(paths);
         Tracks.AutoCueRequested += async paths => await AutoCue(paths);
-        // Clicking the open tab keeps it open (ShowSideTab sets all the buttons again).
-        CartwallTab.Click += (_, _) => ShowSideTab("cartwall");
-        LibraryTab.Click += (_, _) => ShowSideTab("library");
-        FoldersTab.Click += (_, _) => ShowSideTab("folders");
-        HistoryTab.Click += (_, _) => ShowSideTab("history");
+        WireSideTabs();
         Closed += (_, _) => _historyRefresh?.Stop();
         ShowSideTab(_settings.SideTab);
         double share = Math.Clamp(_settings.SideShare, 0.2, 0.7);
@@ -774,6 +776,8 @@ public partial class MainWindow : Window, IShowsProblems
         _displayedClockSecond = second;
         Clock.Text = _settings.Screen.ClockFormats.Time(now);
         DateText.Text = _settings.Screen.ClockFormats.DateForClock(now) + ZoneSuffix;
+        TopOfHourText.Text = Format.CountdownToHour(now);
+        Part("next event", () => UpdateNextEvent(now));
     }
 
     void Tick()
@@ -1373,7 +1377,8 @@ public partial class MainWindow : Window, IShowsProblems
 
     /// <summary>The list keeps the item on air at the top; scrolling by hand stops that until the item on air changes.</summary>
     bool _follow = true;
-    bool _autoScrolling;
+    int _playlistLayoutChanges;
+    bool _aligningPlayingRow;
     bool _reorderingPlaylist;
     ScrollViewer? _playlistScroll;
     DateTime? _lastPlaylistCompletion;
@@ -1405,6 +1410,7 @@ public partial class MainWindow : Window, IShowsProblems
                 source.FindAncestorOfType<ScrollBar>() != null)) return;
             Dispatcher.UIThread.Post(() => Playlist.SelectedItems?.Clear(), DispatcherPriority.Background);
         }, RoutingStrategies.Bubble, handledEventsToo: true);
+        Closed += (_, _) => EndPlaylistDrop();
         HookScroll();
     }
 
@@ -1416,59 +1422,63 @@ public partial class MainWindow : Window, IShowsProblems
         {
             // Only a move the operator made: not the rows being updated, nor our own scrolling (the list only lays out
             // the rows in view, so its height changes while scrolling: that alone says nothing).
-            if (!_autoScrolling && !_reorderingPlaylist && e.OffsetDelta.Y != 0 && e.ViewportDelta.Y == 0) StopFollowing();
+            if (_playlistDropPoint is { } point)
+                DrawPlaylistDrop(point);
+            else if (_playlistLayoutChanges == 0 && !_reorderingPlaylist && e.OffsetDelta.Y != 0 &&
+                     e.ViewportDelta.Y == 0 && e.ExtentDelta.Y == 0)
+                StopFollowing();
         };
     }
 
     /// <param name="surely">The wheel or a drag: the operator's, even while the list is being put in place.</param>
     void StopFollowing(bool surely = false)
     {
-        if (_autoScrolling && !surely) return;
+        if (_playlistLayoutChanges > 0 && !surely) return;
         _follow = false;
         OnAirButton.Classes.Set("attention", true);
     }
 
-    /// <summary>Puts the item on air at the top of the list (after the layout, so its row is in place).</summary>
+    /// <summary>Realizes the on-air row by identity, then aligns its actual bounds to the viewport.</summary>
     void ScrollToPlaying()
     {
         OnAirButton.Classes.Set("attention", false);
-        if (_reorderingPlaylist) return;
+        if (_reorderingPlaylist || _aligningPlayingRow) return;
         HookScroll();
-        if (_playlistScroll is not { } scroll || _rows.FirstOrDefault(r => r.IsPlaying) is not { } row) return;
-        int index = _rows.IndexOf(row);
-        // Already at the top: nothing to do (most of the time, as this runs every second while following).
-        if (Playlist.ContainerFromIndex(index) is { } shown && shown.TranslatePoint(new Point(0, 0), scroll) is { } at && Math.Abs(at.Y) < 1) return;
-        _autoScrolling = true;
-        // Straight there in one step: every row is as tall as the others (plus the hour divider on some), so where it
-        // is can be worked out without scrolling the list through everything before it.
-        MeasureRows();
-        double y = 0;
-        for (int i = 0; i < index; i++) y += _rowHeight + (_rows[i].HasHourMark ? _hourMarkHeight : 0);
-        scroll.Offset = scroll.Offset.WithY(Math.Max(0, y));
-        // Then exactly to the top, once the rows there are laid out (a pixel or two at most).
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (_follow && !_reorderingPlaylist && Playlist.ContainerFromIndex(index) is { } item &&
-                item.TranslatePoint(new Point(0, 0), scroll) is { } p)
-                scroll.Offset = scroll.Offset.WithY(Math.Max(0, scroll.Offset.Y + p.Y));
-            // Its own ScrollChanged comes during the layout after this: only then is a move the operator's again.
-            Dispatcher.UIThread.Post(() => _autoScrolling = false, DispatcherPriority.Background);
-        }, DispatcherPriority.Loaded);
-    }
+        if (_playlistScroll is not { } scroll || _rows.FirstOrDefault(row => row.IsPlaying) is not { } playing) return;
+        if (Playlist.ContainerFromIndex(_rows.IndexOf(playing)) is { } shown &&
+            ReferenceEquals(shown.DataContext, playing) && shown.TranslatePoint(default, scroll) is { } top && Math.Abs(top.Y) < 0.5) return;
+        _aligningPlayingRow = true;
+        _playlistLayoutChanges++;
+        int remaining = 4;
+        Align();
 
-    double _rowHeight = 50, _hourMarkHeight = 27; // measured from the rows on screen (MeasureRows)
-
-    void MeasureRows()
-    {
-        double? plain = null, marked = null;
-        foreach (var c in Playlist.GetRealizedContainers())
+        void Align()
         {
-            if (c.DataContext is not PlaylistRow r || c.Bounds.Height <= 0) continue;
-            if (r.HasHourMark) marked ??= c.Bounds.Height;
-            else plain ??= c.Bounds.Height;
+            if (_follow && !_reorderingPlaylist && _playlistDropPoint == null && remaining-- > 0 &&
+                _rows.FirstOrDefault(r => r.IsPlaying) is { } row)
+            {
+                if (Playlist.ContainerFromIndex(_rows.IndexOf(row)) is not { } item ||
+                    !ReferenceEquals(item.DataContext, row) || item.TranslatePoint(default, scroll) is not { } at)
+                {
+                    Playlist.ScrollIntoView(row);
+                    Dispatcher.UIThread.Post(Align, DispatcherPriority.Loaded);
+                    return;
+                }
+                double target = Math.Clamp(scroll.Offset.Y + at.Y, 0, PlaylistScrollEnd(scroll));
+                if (Math.Abs(target - scroll.Offset.Y) >= 0.5)
+                {
+                    scroll.Offset = scroll.Offset.WithY(target);
+                    Dispatcher.UIThread.Post(Align, DispatcherPriority.Loaded);
+                    return;
+                }
+            }
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                _aligningPlayingRow = false;
+                _playlistLayoutChanges--;
+            }, DispatcherPriority.Background);
         }
-        if (plain is { } p) _rowHeight = p;
-        if (marked is { } m && m > _rowHeight) _hourMarkHeight = m - _rowHeight;
     }
 
     /// <summary>Every row, in order (the playlist and the schedule's previews); <see cref="_rows"/> is what is shown of it.</summary>
@@ -1531,9 +1541,9 @@ public partial class MainWindow : Window, IShowsProblems
         if (!visible.SequenceEqual(_rows))
         {
             // Rows coming and going move the list: not the operator.
-            _autoScrolling = true;
+            _playlistLayoutChanges++;
             SyncRows(visible);
-            Dispatcher.UIThread.Post(() => _autoScrolling = false, DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(() => _playlistLayoutChanges--, DispatcherPriority.Background);
         }
         if (_follow) ScrollToPlaying();
     }
@@ -1686,11 +1696,9 @@ public partial class MainWindow : Window, IShowsProblems
         _slowTick = 0;
     }
 
-    /// <summary>The info block under the clock: top-of-hour countdown, playlist end, plays today, stream time.</summary>
+    /// <summary>The playlist, play count, stream time and status under the clock.</summary>
     void UpdateStationInfo(DateTime now)
     {
-        TopOfHourText.Text = Format.CountdownToHour(now);
-
         PlaylistEndsText.Text = _playlistEnds is { } ends ? _settings.Screen.ClockFormats.Time(ends) : "—";
 
         if (_playedDay != now.Date) { _playedDay = now.Date; _playedToday = 0; }
@@ -1699,7 +1707,11 @@ public partial class MainWindow : Window, IShowsProblems
         StreamTimeText.Text = _lastStreamState == StreamState.OnAir
             ? Format.Duration((now - _streamSince).TotalSeconds)
             : L.T("Off");
+        UpdateLights();
+    }
 
+    void UpdateNextEvent(DateTime now)
+    {
         // The nearest of the schedule's next event and the playlist's next item with a fixed time.
         (DateTime At, string Name)? next = _scheduler?.Next(now) is { } e ? (e.At, string.IsNullOrWhiteSpace(e.Name) ? L.T("Event") : e.Name) : null;
         if (_nextFixed is { } f && f.At > now && (next == null || f.At < next.Value.At)) next = f;
@@ -1708,12 +1720,11 @@ public partial class MainWindow : Window, IShowsProblems
         {
             NextEventText.Text = L.F("{0}  {1}", _settings.Screen.ClockFormats.Time(n.At), n.Name) + (n.At.Date != now.Date ? L.T(" (tomorrow)") : "");
             var left = n.At - now;
-            NextEventCountdown.Text = Format.Countdown(left.TotalSeconds);
+            NextEventCountdown.Text = Format.Countdown(Math.Ceiling(left.TotalSeconds));
             // Amber in the last minute, red in the last ten seconds.
             NextEventCountdown.Foreground = left <= TimeSpan.FromSeconds(10) ? (IBrush)this.FindResource("OnAir")!
                 : left <= TimeSpan.FromMinutes(1) ? Amber : Brushes.White;
         }
-        UpdateLights();
     }
 
     static readonly IBrush Amber = new SolidColorBrush(Color.Parse("#F5A524")), LightOk = new SolidColorBrush(Color.Parse("#3ECF8E")),
@@ -1753,10 +1764,15 @@ public partial class MainWindow : Window, IShowsProblems
 
         // The rows in their order, with what the schedule will add among them.
         var status = _engine?.GetStatus() ?? default;
-        UpdateStartTimes(status);
-
-        foreach (var row in _rows.Where(r => selected.Contains(r.Id)))
-            if (Playlist.SelectedItems?.Contains(row) == false) Playlist.SelectedItems.Add(row);
+        bool autoScroll = Playlist.AutoScrollToSelectedItem;
+        Playlist.AutoScrollToSelectedItem = false;
+        try
+        {
+            UpdateStartTimes(status);
+            foreach (var row in _rows.Where(r => selected.Contains(r.Id)))
+                if (Playlist.SelectedItems?.Contains(row) == false) Playlist.SelectedItems.Add(row);
+        }
+        finally { Playlist.AutoScrollToSelectedItem = autoScroll; }
         RevealAdded();
 
         EmptyHint.IsVisible = _rows.Count == 0;
@@ -1825,24 +1841,29 @@ public partial class MainWindow : Window, IShowsProblems
     bool CanMovePlaylistRow(PlaylistRow row) =>
         !_locked && !row.IsPreview && !row.IsPlaying && !row.IsPlayed && row.Number > FirstUpcomingIndex();
 
-    /// <summary>Playlist row under the pointer, or null over empty space.</summary>
-    ListBoxItem? RowUnder(DragEventArgs e) =>
-        (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
-
-    /// <summary>Insertion index for a drop: before the row under the pointer, or after it on its lower half.</summary>
-    int DropIndex(DragEventArgs e)
+    /// <summary>Finds the insertion point using the current layout, including after scroll recycled a row.</summary>
+    int DropIndex(Point point)
     {
-        if (RowUnder(e) is not { } item) return _rows.Count;
-        int index = Playlist.IndexFromContainer(item);
-        if (index < 0) return _rows.Count;
-        return e.GetPosition(item).Y > item.Bounds.Height / 2 ? index + 1 : index;
+        if (_playlistScroll is not { } scroll) return _rows.Count;
+        int firstBelow = _rows.Count, lastVisible = -1;
+        foreach (var item in Playlist.GetRealizedContainers())
+        {
+            if (Playlist.IndexFromContainer(item) is not (>= 0 and var index) ||
+                item.TranslatePoint(default, scroll) is not { } top ||
+                top.Y + item.Bounds.Height <= 0 || top.Y >= scroll.Viewport.Height) continue;
+            lastVisible = Math.Max(lastVisible, index);
+            if (point.Y <= top.Y + item.Bounds.Height / 2) firstBelow = Math.Min(firstBelow, index);
+        }
+        return firstBelow < _rows.Count ? firstBelow : lastVisible < 0 ? _rows.Count : lastVisible + 1;
     }
 
     void ShowDropIndicator(int index)
     {
         // Draw the line at the top of the row it goes before, or under the last row.
-        var anchor = index < _rows.Count ? Playlist.ContainerFromIndex(index) : _rows.Count > 0 ? Playlist.ContainerFromIndex(_rows.Count - 1) : null;
-        if (anchor?.TranslatePoint(new Point(0, index < _rows.Count ? 0 : anchor.Bounds.Height), DropLayer) is not { } pt)
+        var anchor = index < _rows.Count ? Playlist.ContainerFromIndex(index) : null;
+        bool after = anchor == null;
+        if (after && index > 0) anchor = Playlist.ContainerFromIndex(index - 1);
+        if (anchor?.TranslatePoint(new Point(0, after ? anchor.Bounds.Height : 0), DropLayer) is not { } pt)
         {
             DropIndicator.IsVisible = false;
             return;
@@ -1853,29 +1874,75 @@ public partial class MainWindow : Window, IShowsProblems
         DropIndicator.IsVisible = true;
     }
 
-    bool ScrollPlaylistDrop(DragEventArgs e, int rowIndex)
+    Point? _playlistDropPoint;
+    DispatcherTimer? _playlistDropScroll;
+    const double PlaylistDropEdge = 28;
+
+    static double PlaylistScrollEnd(ScrollViewer scroll) => Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height);
+
+    bool UpdatePlaylistDrop(Point point)
     {
-        if (_playlistScroll is not { } scroll) return false;
-        double y = e.GetPosition(Playlist).Y;
+        _playlistDropPoint = point;
+        bool valid = DrawPlaylistDrop(point);
+        if (_playlistScroll is { } scroll && PlaylistDropDirection(point, scroll) != 0)
+        {
+            _playlistDropScroll ??= new DispatcherTimer(TimeSpan.FromMilliseconds(45), DispatcherPriority.Input,
+                (_, _) => ScrollPlaylistDrop());
+            _playlistDropScroll.Start();
+        }
+        else _playlistDropScroll?.Stop();
+        return valid;
+    }
+
+    bool DrawPlaylistDrop(Point point)
+    {
+        int index = DropIndex(point);
+        bool valid = EngineIndex(index) >= FirstUpcomingIndex();
+        if (valid) ShowDropIndicator(index);
+        else DropIndicator.IsVisible = false;
+        return valid;
+    }
+
+    void EndPlaylistDrop()
+    {
+        _playlistDropPoint = null;
+        _playlistDropScroll?.Stop();
+        DropIndicator.IsVisible = false;
+    }
+
+    static int PlaylistDropDirection(Point point, ScrollViewer scroll)
+    {
+        double height = scroll.Viewport.Height;
+        if (point.X < 0 || point.X >= scroll.Viewport.Width || point.Y < 0 || point.Y >= height) return 0;
+        double edge = Math.Min(PlaylistDropEdge, height / 3);
+        return point.Y < edge ? -1 : point.Y >= height - edge ? 1 : 0;
+    }
+
+    void ScrollPlaylistDrop()
+    {
+        if (_locked || _playlistDropPoint is not { } point || _playlistScroll is not { } scroll)
+        {
+            EndPlaylistDrop();
+            return;
+        }
+        int direction = PlaylistDropDirection(point, scroll);
         double before = scroll.Offset.Y;
-        if (y < 28)
+        double target = Math.Clamp(before + direction * 12, 0, PlaylistScrollEnd(scroll));
+        if (direction < 0)
         {
             var boundary = _snapshot?.CurrentId ?? _snapshot?.NextId;
             int index = boundary is { } id && _rowsById.TryGetValue(id, out var row) ? _rows.IndexOf(row) : -1;
-            if (index < 0 && _snapshot?.NextId is { } next && _rowsById.TryGetValue(next, out var upcoming))
-                index = _rows.IndexOf(upcoming);
-            var anchor = index >= 0 ? Playlist.ContainerFromIndex(index) : null;
-            double up = anchor?.TranslatePoint(default, scroll) is { } top
-                ? Math.Clamp(-top.Y, 0, 18)
-                : EngineIndex(rowIndex) >= FirstUpcomingIndex() ? 18 : 0;
-            if (up > 0) scroll.Offset = scroll.Offset.WithY(Math.Max(0, before - up));
+            if (index >= 0 && Playlist.ContainerFromIndex(index)?.TranslatePoint(default, scroll) is { } top)
+                target = Math.Max(target, before + Math.Min(0, top.Y));
+            else if (EngineIndex(DropIndex(point)) < FirstUpcomingIndex()) target = before;
         }
-        else if (y > Playlist.Bounds.Height - 28)
+        if (Math.Abs(target - before) < 0.5)
         {
-            double down = Math.Min(18, scroll.Extent.Height - scroll.Viewport.Height - before);
-            if (down > 0) scroll.Offset = scroll.Offset.WithY(before + down);
+            _playlistDropScroll?.Stop();
+            return;
         }
-        return scroll.Offset.Y != before;
+        scroll.Offset = scroll.Offset.WithY(target);
+        if (scroll.Offset.Y != before) StopFollowing(surely: true);
     }
 
     async Task AddFilesFromPicker()

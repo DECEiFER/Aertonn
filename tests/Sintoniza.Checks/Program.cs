@@ -2103,28 +2103,41 @@ Console.WriteLine("The on-air program (a library of its own)");
         var list = win.FindControl<ListBox>("Playlist")!;
         var onAir = win.FindControl<Button>("OnAirButton")!;
         engine.AddFiles(Enumerable.Range(0, 24).Select(i => songs[i % songs.Length]));
-        engine.Play();
-        bool ready = WaitUi(() => list.Items.OfType<PlaylistRow>().Count(row => !row.IsPreview) == 24 &&
-            engine.State == PlayerState.Playing, 5);
+        bool loaded = WaitUi(() => list.Items.OfType<PlaylistRow>().Count(row => !row.IsPreview) == 24, 5);
+        var playing = list.Items.OfType<PlaylistRow>().Where(row => !row.IsPreview).ElementAtOrDefault(7);
+        if (loaded && playing != null) engine.Play(playing.Id);
+        bool ready = loaded && playing != null && WaitUi(() => playing.IsPlaying, 5);
         if (ready && list.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault() is { } scroll &&
-            list.Items.OfType<PlaylistRow>().FirstOrDefault(row => !row.IsPlaying && !row.IsPreview) is { } queued)
+            list.Items.OfType<PlaylistRow>().FirstOrDefault(row => !row.IsPlaying && !row.IsPlayed && !row.IsPreview) is { } queued)
         {
             var format = (DataFormat<Guid[]>)typeof(MainWindow).GetField("RowDragFormat",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
             var transfer = DragHelper.Data(format, new[] { queued.Id }, queued.Title);
-            void Hover(double y) => list.RaiseEvent(new DragEventArgs(DragDrop.DragOverEvent, transfer, list,
-                new Point(list.Bounds.Width / 2, y), KeyModifiers.None));
+            void Hover(double y) => list.RaiseEvent(new DragEventArgs(DragDrop.DragOverEvent, transfer, scroll,
+                new Point(scroll.Viewport.Width / 2, y), KeyModifiers.None));
+            bool PlayingOnTop() => list.ContainerFromItem(playing) is { } item &&
+                item.TranslatePoint(default, scroll) is { } top && Math.Abs(top.Y) < 1;
 
             onAir.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(WaitUi(PlayingOnTop, 2), "On air aligns the actual playing row");
             double atTop = scroll.Offset.Y;
-            Hover(list.Bounds.Height / 2);
+            Hover(scroll.Viewport.Height / 2);
             Check(!onAir.Classes.Contains("attention") && scroll.Offset.Y == atTop,
                 "dragging a playlist row within the view preserves On air snap");
-            Hover(list.Bounds.Height - 1);
-            Check(onAir.Classes.Contains("attention") && scroll.Offset.Y > atTop,
+            for (int i = 0; i < 30; i++) Hover(scroll.Viewport.Height - 2);
+            Check(scroll.Offset.Y == atTop, "repeated drag events do not accelerate the scroll");
+            Check(WaitUi(() => onAir.Classes.Contains("attention") && scroll.Offset.Y > atTop, 2),
                 "dragging at the bottom releases the snap when it scrolls farther down the playlist");
-            Hover(list.Bounds.Height / 2);
-            Check(onAir.Classes.Contains("attention"), "a drag in an unsnapped view does not snap back to On air");
+            Hover(scroll.Viewport.Height / 2);
+            double offEdge = scroll.Offset.Y;
+            Pump(4);
+            Check(onAir.Classes.Contains("attention") && Math.Abs(scroll.Offset.Y - offEdge) < 1,
+                "leaving the edge stops auto-scroll and keeps an unsnapped view");
+            list.RaiseEvent(new DragEventArgs(DragDrop.DragLeaveEvent, transfer, scroll, default, KeyModifiers.None));
+            scroll.Offset = scroll.Offset.WithY(scroll.Extent.Height - scroll.Viewport.Height);
+            Pump(4);
+            onAir.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(WaitUi(PlayingOnTop, 2), "On air returns to the playing row after a long scroll");
         }
         else Check(false, "playlist drag checks have a playing and scrollable queue");
         engine.Stop();
@@ -2681,9 +2694,17 @@ Console.WriteLine("The on-air program (a library of its own)");
             finally { File.Move(away, nextPath); }
         }
     }
-    var updateStationInfo = typeof(MainWindow).GetMethod("UpdateStationInfo", flags)!;
-    updateStationInfo.Invoke(win, [new DateTime(2026, 12, 7, 9, 0, 0)]);
-    Check(win.FindControl<TextBlock>("TopOfHourText")!.Text == "-60:00", "the hour countdown rolls over to a full hour");
+    var updateClock = typeof(MainWindow).GetMethod("UpdateClock", flags)!;
+    var hourStart = new DateTime(2026, 12, 7, 9, 0, 0);
+    var clockFormats = ((AppSettings)typeof(MainWindow).GetField("_settings", flags)!.GetValue(win)!).Screen.ClockFormats;
+    var clock = win.FindControl<TextBlock>("Clock")!;
+    var toHour = win.FindControl<TextBlock>("TopOfHourText")!;
+    updateClock.Invoke(win, [hourStart.AddMilliseconds(-50), true]);
+    Check(toHour.Text == "-00:01" && clock.Text == clockFormats.Time(hourStart.AddMilliseconds(-50)),
+        "the station clock and top-of-hour countdown show the same last second of the hour");
+    updateClock.Invoke(win, [hourStart, false]);
+    Check(toHour.Text == "-60:00" && clock.Text == clockFormats.Time(hourStart),
+        "the station clock and top-of-hour countdown roll over together");
 
     var showRows = typeof(MainWindow).GetMethod("ShowRows", flags)!;
     var now = StationTime.Now;
