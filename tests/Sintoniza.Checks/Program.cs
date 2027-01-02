@@ -765,6 +765,18 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
     Check(db.GetCues(path) == ramps && db.CueChanges(null).Any(c => c.Path == path && c.Cues == ramps) &&
         ramps.NextIntro(1, 4) == (2, 2d) && ramps.NextIntro(2, 4) == (3, 3d) && ramps.NextIntro(3, 4) == null,
         "all intro cues sync, survive auto cueing, and advance in playback order");
+    var floating = new CuePoints(CueIn: 1, Intro: 4)
+        { Intro2 = 8, Intro3 = 12, Ramp1StartOffset = 1, Ramp2StartOffset = 2, Ramp3StartOffset = -1 };
+    db.SetCues(path, floating);
+    Check(db.GetCues(path) == floating && db.CueChanges(null).Any(c => c.Path == path && c.Cues == floating) &&
+        floating.RampStart(1) == 2 && floating.RampStart(2) == 6 && floating.RampStart(3) == 7 &&
+        floating.NextIntro(1.5, 15) == null && floating.NextIntro(4, 15) == null &&
+        floating.NextIntro(7.5, 15) == (2, 8d) && floating.NextIntro(8, 15) == (3, 12d),
+        "floating ramp offsets round-trip, leave countdown gaps, and prioritize the first ending in an overlap");
+    db.SetCueGroups(path, floating with { CueIn = 1.5 }, ordinary: true, intro: false, expected: floating);
+    Check(db.GetCues(path).RampStart(1) == 2.5 && db.GetCues(path).Ramp2StartOffset == 2,
+        "updating Cue In moves the relative start and preserves the other ramp offsets");
+    db.SetCues(path, ramps);
     Check(db.GetEndingOverride(path) == null, "existing tracks default to automatic ending detection");
     db.SetEndingOverride(path, true);
     Check(db.GetEndingOverride(path) == true && db.GetCues(path) == ramps,
@@ -2122,8 +2134,9 @@ Console.WriteLine("The on-air program (a library of its own)");
             var transfer = DragHelper.Data(format, new[] { queued.Id }, queued.Title);
             void Hover(double y) => list.RaiseEvent(new DragEventArgs(DragDrop.DragOverEvent, transfer, scroll,
                 new Point(scroll.Viewport.Width / 2, y), KeyModifiers.None));
-            bool PlayingOnTop() => list.ContainerFromItem(playing) is { } item &&
+            bool RowOnTop(PlaylistRow? row) => row != null && list.ContainerFromItem(row) is { } item &&
                 item.TranslatePoint(default, scroll) is { } top && Math.Abs(top.Y) < 1;
+            bool PlayingOnTop() => RowOnTop(playing);
 
             onAir.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(WaitUi(PlayingOnTop, 2), "On air aligns the actual playing row");
@@ -2153,6 +2166,16 @@ Console.WriteLine("The on-air program (a library of its own)");
             Pump(4);
             onAir.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(WaitUi(PlayingOnTop, 2), "On air returns to the playing row after a long scroll");
+            engine.TogglePause();
+            bool paused = WaitUi(() => engine.State == PlayerState.Paused, 2);
+            onAir.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(paused && WaitUi(() => RowOnTop(list.Items.OfType<PlaylistRow>().FirstOrDefault(row => row.IsNext)), 2),
+                "On air goes to the next active row while paused");
+            engine.Stop();
+            bool stopped = WaitUi(() => engine.State == PlayerState.Stopped && !list.Items.OfType<PlaylistRow>().Any(row => row.IsPlaying), 2);
+            onAir.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(stopped && WaitUi(() => RowOnTop(list.Items.OfType<PlaylistRow>().FirstOrDefault(row => row.IsNext)), 2),
+                "On air goes to the next active row while stopped");
         }
         else Check(false, "playlist drag checks have a playing and scrollable queue");
         engine.Stop();

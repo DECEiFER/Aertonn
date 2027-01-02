@@ -16,9 +16,15 @@ public readonly record struct CueMarkers(double CueIn, double? Intro, double? Ou
 {
     public double? Intro2 { get; init; }
     public double? Intro3 { get; init; }
+    public double? RampStart1 { get; init; }
+    public double? RampStart2 { get; init; }
+    public double? RampStart3 { get; init; }
     public static CueMarkers For(Track t, double crossfade) =>
         new CueMarkers(t.Start, t.Cues?.Intro, t.Cues?.Outro, t.MixPoint(crossfade), t.End, t.Cues?.Mix != null)
-            { Intro2 = t.Cues?.Intro2, Intro3 = t.Cues?.Intro3 };
+        {
+            Intro2 = t.Cues?.Intro2, Intro3 = t.Cues?.Intro3,
+            RampStart1 = t.Cues?.RampStart(1), RampStart2 = t.Cues?.RampStart(2), RampStart3 = t.Cues?.RampStart(3),
+        };
 }
 
 /// <summary>
@@ -301,6 +307,13 @@ public sealed class WaveformView : Control
                 if (_cuePoints[i] is not { } at) continue;
                 var grip = CueGrip(i, at);
                 if (grip.X < 0 || grip.X > b.Width) continue;
+                if (i >= FirstRampStartGrip)
+                {
+                    var startColor = IntroBrush(i - FirstRampStartGrip + 1);
+                    ctx.DrawLine(new Pen(startColor, 1, DashStyle.Dash), new Point(grip.X, grip.Y - 16), grip);
+                    ctx.DrawEllipse(Background, new Pen(startColor, 2), grip, 5, 5);
+                    continue;
+                }
                 var color = i switch { 1 => IntroLine, 2 => OutroLine, 3 => MixLine, 5 => Intro2Line, 6 => Intro3Line, _ => CueLine };
                 if (at == 0 || at >= _duration) Line(ctx, b, grip.X, color, null);
                 ctx.FillRectangle(color, new Rect(grip.X - 3, grip.Y - 4, 6, 8), 2);
@@ -449,9 +462,9 @@ public sealed class WaveformView : Control
     static void DrawZones(DrawingContext ctx, Rect b, Func<double, double> x, CueMarkers? markers)
     {
         if (markers is not { } m) return;
-        if (m.Intro is { } intro && intro > m.CueIn) Band(ctx, b, x(m.CueIn), x(Math.Min(intro, m.CueOut)), IntroZone);
-        if (m.Intro2 is { } intro2) Band(ctx, b, x(m.Intro ?? m.CueIn), x(Math.Min(intro2, m.CueOut)), Intro2Zone);
-        if (m.Intro3 is { } intro3) Band(ctx, b, x(m.Intro2 ?? m.Intro ?? m.CueIn), x(Math.Min(intro3, m.CueOut)), Intro3Zone);
+        if (m.Intro is { } intro) Band(ctx, b, x(m.RampStart1 ?? m.CueIn), x(Math.Min(intro, m.CueOut)), IntroZone);
+        if (m.Intro2 is { } intro2) Band(ctx, b, x(m.RampStart2 ?? m.Intro ?? m.CueIn), x(Math.Min(intro2, m.CueOut)), Intro2Zone);
+        if (m.Intro3 is { } intro3) Band(ctx, b, x(m.RampStart3 ?? m.Intro2 ?? m.Intro ?? m.CueIn), x(Math.Min(intro3, m.CueOut)), Intro3Zone);
         if (m.Mix < m.CueOut) Band(ctx, b, x(m.Mix), x(m.CueOut), MixZone);
     }
 
@@ -502,6 +515,7 @@ public sealed class WaveformView : Control
     bool _dragging;
     Point? _clickStart;
     double?[]? _cuePoints;
+    internal const int FirstRampStartGrip = 7;
     (int Index, double X, double Seconds, double DisplayAt)? _cueDrag;
     static readonly Cursor SeekCursor = new(StandardCursorType.Hand);
     static readonly Cursor CueCursor = new(StandardCursorType.SizeWestEast);
@@ -518,7 +532,12 @@ public sealed class WaveformView : Control
     {
         double x = Mode == WaveformMode.Overview ? time / SecondsPerPixel
             : HeadX(Bounds.Width) + (time - Math.Clamp(DisplayPosition(), 0, _duration)) / SecondsPerPixel;
-        double y = index switch { 0 or 4 => Bounds.Height - 8, 5 => 28, 6 => 34, _ => index * 8 };
+        double y = index switch
+        {
+            >= FirstRampStartGrip => Bounds.Height * (0.50 + (index - FirstRampStartGrip) * 0.15),
+            0 or 4 => Bounds.Height - 8,
+            5 => 28, 6 => 34, _ => index * 8,
+        };
         return new Point(x, y);
     }
 
@@ -527,7 +546,15 @@ public sealed class WaveformView : Control
         if (_cuePoints == null || _wave == null || _duration <= 0) return null;
         double nearest = double.PositiveInfinity;
         int? hit = null;
-        for (int i = 0; i < _cuePoints.Length; i++)
+        // A start grip takes priority only on its own row, so a coincident end is still draggable elsewhere.
+        for (int i = FirstRampStartGrip; i < _cuePoints.Length; i++)
+        {
+            if (_cuePoints[i] is not { } at) continue;
+            var grip = CueGrip(i, at);
+            if (grip.X >= 0 && grip.X <= Bounds.Width && Math.Abs(pointer.X - grip.X) <= 7 && Math.Abs(pointer.Y - grip.Y) <= 7)
+                return i;
+        }
+        for (int i = 0; i < Math.Min(FirstRampStartGrip, _cuePoints.Length); i++)
         {
             if (_cuePoints[i] is not { } at) continue;
             var grip = CueGrip(i, at);

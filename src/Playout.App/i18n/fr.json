@@ -3295,5 +3295,10 @@
  "Clear playlist": "Vider la liste de lecture",
  "Clear queued items and keep played items in the playlist?": "Retirer les éléments en attente et conserver les éléments déjà diffusés dans la liste de lecture ?",
  "Clear queued and played items from the playlist?": "Retirer de la liste de lecture les éléments en attente et ceux déjà diffusés ?",
- "The item on air and protected scheduled items will stay.": "L’élément à l’antenne et les éléments programmés protégés seront conservés."
+ "The item on air and protected scheduled items will stay.": "L’élément à l’antenne et les éléments programmés protégés seront conservés.",
+ "Start offset (s)": "Décalage du début (s)",
+ "Seconds from Cue In. Drag the round Ramp 1 handle on the large waveform.": "Secondes à partir du Cue In. Faites glisser la poignée ronde de Ramp 1 sur la grande forme d’onde.",
+ "Seconds from the end of Ramp 1. Drag the round Ramp 2 handle on the large waveform.": "Secondes à partir de la fin de Ramp 1. Faites glisser la poignée ronde de Ramp 2 sur la grande forme d’onde.",
+ "Seconds from the end of Ramp 2. Drag the round Ramp 3 handle on the large waveform.": "Secondes à partir de la fin de Ramp 2. Faites glisser la poignée ronde de Ramp 3 sur la grande forme d’onde.",
+ "{0} must start at or after Cue In and before its end.": "{0} doit commencer au Cue In ou après, et avant sa fin."
 }

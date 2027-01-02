@@ -178,9 +178,7 @@ public sealed class PlaylistRow : INotifyPropertyChanged
         int ramp = 0;
         if (showRamps && track.Cues is { } cues && cues.NextIntro(position, end) is { } upcoming)
         {
-            // Each ramp fills the whole row from the preceding marker (or Cue In when it is the first).
-            if (upcoming.Number > 1 && cues.Intro is { } first && first <= position) start = Math.Max(start, first);
-            if (upcoming.Number > 2 && cues.Intro2 is { } second && second <= position) start = Math.Max(start, second);
+            start = cues.RampStart(upcoming.Number) ?? start;
             (ramp, end) = upcoming;
         }
         if (_activeRamp != ramp)

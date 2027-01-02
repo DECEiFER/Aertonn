@@ -38,6 +38,10 @@ public sealed record CuePoints(double? CueIn = null, double? Intro = null, doubl
     public static readonly CuePoints None = new();
     public double? Intro2 { get; init; }
     public double? Intro3 { get; init; }
+    // Seconds from Cue In, Ramp 1's end and Ramp 2's end, respectively. Null means zero offset.
+    public double? Ramp1StartOffset { get; init; }
+    public double? Ramp2StartOffset { get; init; }
+    public double? Ramp3StartOffset { get; init; }
 
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsEmpty => this == None;
@@ -47,11 +51,38 @@ public sealed record CuePoints(double? CueIn = null, double? Intro = null, doubl
     public bool HasValues => CueIn != null || Intro != null || Intro2 != null || Intro3 != null ||
         Outro != null || Mix != null || CueOut != null;
 
+    public double? RampEnd(int number) => number switch { 1 => Intro, 2 => Intro2, 3 => Intro3, _ => null };
+
+    public double RampAnchor(int number) => number switch
+    {
+        3 => Intro2 ?? Intro ?? (CueIn ?? 0),
+        2 => Intro ?? (CueIn ?? 0),
+        _ => CueIn ?? 0,
+    };
+
+    public double? RampStartOffset(int number) => number switch
+    {
+        1 => Ramp1StartOffset,
+        2 => Ramp2StartOffset,
+        3 => Ramp3StartOffset,
+        _ => null,
+    };
+
+    public double? RampStart(int number)
+    {
+        if (RampEnd(number) is not { } end) return null;
+        double cue = Math.Max(0, CueIn ?? 0);
+        return Math.Clamp(RampAnchor(number) + (RampStartOffset(number) ?? 0), cue, Math.Max(cue, end));
+    }
+
+    public bool RampIsActive(int number, double position, double end) =>
+        RampStart(number) is { } start && position >= start && RampEnd(number) is { } at && position < at && at < end;
+
+    /// <summary>The first talk-over ramp that has started and has time remaining.</summary>
     public (int Number, double At)? NextIntro(double position, double end)
     {
-        if (Intro is { } first && first > position && first < end) return (1, first);
-        if (Intro2 is { } second && second > position && second < end) return (2, second);
-        if (Intro3 is { } third && third > position && third < end) return (3, third);
+        for (int number = 1; number <= 3; number++)
+            if (RampIsActive(number, position, end)) return (number, RampEnd(number)!.Value);
         return null;
     }
 

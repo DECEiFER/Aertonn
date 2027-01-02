@@ -31,6 +31,7 @@ public partial class MainWindow : Window, IShowsProblems
     readonly DispatcherTimer _fastTimer;
     PlaylistSnapshot? _snapshot;
     Guid? _lastOnAirId;
+    PlayerState _lastFollowState;
     Guid? _waveTrackId;
     long _wavePlaybackId;
     IDisposable? _nextFlash;
@@ -827,7 +828,10 @@ public partial class MainWindow : Window, IShowsProblems
             bool advert = AdvertOnAir(st);
             foreach (var b in new[] { NextButton, PauseButton, StopButton }) b.Classes.Set("guarded", advert);
             MicButton.Classes.Set("live", _engine.MicLive);
-            if (st.Current?.Id != _lastOnAirId)
+            bool newItem = st.Current?.Id != _lastOnAirId;
+            bool newState = st.State != _lastFollowState;
+            _lastFollowState = st.State;
+            if (newItem)
             {
                 // A new item went on air (Next button, double-click or auto-advance): flash Next.
                 if (st.Current != null && _lastOnAirId != null) FlashNext();
@@ -840,6 +844,7 @@ public partial class MainWindow : Window, IShowsProblems
                 if (st.Current != null) CountPlayed();
                 _lastOnAirId = st.Current?.Id;
             }
+            if (newState) ShowRows(_order);
 
             (OnAirText.Text, OnAirBadge.Background) = st.State switch
             {
@@ -1122,9 +1127,9 @@ public partial class MainWindow : Window, IShowsProblems
     {
         var cues = st.State != PlayerState.Stopped ? st.Current?.Cues : null;
         double? mix = st.ArmedMixCue is { } at && st.Position < at ? at : null;
-        Show(IntroInfo, IntroTime, Ramp(cues?.Intro));
-        Show(Intro2Info, Intro2Time, Ramp(cues?.Intro2));
-        Show(Intro3Info, Intro3Time, Ramp(cues?.Intro3));
+        Show(IntroInfo, IntroTime, Ramp(1));
+        Show(Intro2Info, Intro2Time, Ramp(2));
+        Show(Intro3Info, Intro3Time, Ramp(3));
         Show(OutroInfo, OutroTime, cues?.Outro);
         double remaining = Math.Max(0, st.EffectiveEnd - st.Position);
         bool showMix = _settings.Screen.SeparateMixCountdown && mix != null;
@@ -1143,7 +1148,11 @@ public partial class MainWindow : Window, IShowsProblems
         MixTime.Foreground = showMix ? primary : normal;
         Remaining.Foreground = showMix ? normal : primary;
 
-        double? Ramp(double? at) => at is { } time && time >= (st.Current?.Start ?? 0) && time < st.EffectiveEnd ? at : null;
+        double? Ramp(int number)
+        {
+            if (cues?.RampEnd(number) is not { } time || time < (st.Current?.Start ?? 0) || time >= st.EffectiveEnd) return null;
+            return cues.RampStartOffset(number) == null || st.Position >= cues.RampStart(number) ? time : null;
+        }
 
         void Show(StackPanel info, TextBlock time, double? at)
         {
@@ -1437,8 +1446,15 @@ public partial class MainWindow : Window, IShowsProblems
     {
         if (_playlistLayoutChanges > 0 && !surely) return;
         _follow = false;
-        OnAirButton.Classes.Set("attention", true);
+        OnAirButton.Classes.Set("attention", OnAirTarget() != null);
         RestorePlaylistSnapAfterLayout();
+    }
+
+    PlaylistRow? OnAirTarget()
+    {
+        if (_snapshot is not { } snap) return null;
+        var id = _engine?.State == PlayerState.Playing ? snap.CurrentId ?? snap.NextId : snap.NextId;
+        return id is { } target && _rowsById.TryGetValue(target, out var row) ? row : null;
     }
 
     void RestorePlaylistSnapAfterLayout()
@@ -1448,7 +1464,7 @@ public partial class MainWindow : Window, IShowsProblems
         Dispatcher.UIThread.Post(() =>
         {
             _checkingPlaylistSnap = false;
-            if (_follow || _playlistScroll is not { } scroll || _rows.FirstOrDefault(row => row.IsPlaying) is not { } playing ||
+            if (_follow || _playlistScroll is not { } scroll || OnAirTarget() is not { } playing ||
                 PlayingRowOffset(scroll, playing) is not { } target || Math.Abs(target - scroll.Offset.Y) >= 0.5) return;
             _follow = true;
             OnAirButton.Classes.Set("attention", false);
@@ -1457,7 +1473,8 @@ public partial class MainWindow : Window, IShowsProblems
 
     double? PlayingRowOffset(ScrollViewer scroll, PlaylistRow row)
     {
-        if (Playlist.ContainerFromIndex(_rows.IndexOf(row)) is not { } item ||
+        int index = _rows.IndexOf(row);
+        if (index < 0 || Playlist.ContainerFromIndex(index) is not { } item ||
             !ReferenceEquals(item.DataContext, row) || item.TranslatePoint(default, scroll) is not { } at) return null;
         return Math.Clamp(scroll.Offset.Y + at.Y, 0, PlaylistScrollEnd(scroll));
     }
@@ -1468,7 +1485,7 @@ public partial class MainWindow : Window, IShowsProblems
         OnAirButton.Classes.Set("attention", false);
         if (_reorderingPlaylist || _aligningPlayingRow) return;
         HookScroll();
-        if (_playlistScroll is not { } scroll || _rows.FirstOrDefault(row => row.IsPlaying) is not { } playing) return;
+        if (_playlistScroll is not { } scroll || OnAirTarget() is not { } playing || !_rows.Contains(playing)) return;
         if (PlayingRowOffset(scroll, playing) is { } target && Math.Abs(target - scroll.Offset.Y) < 0.5) return;
         _aligningPlayingRow = true;
         _playlistLayoutChanges++;
@@ -1478,7 +1495,7 @@ public partial class MainWindow : Window, IShowsProblems
         void Align()
         {
             if (_follow && !_reorderingPlaylist && _playlistDropPoint == null && remaining-- > 0 &&
-                _rows.FirstOrDefault(r => r.IsPlaying) is { } row)
+                OnAirTarget() is { } row && _rows.Contains(row))
             {
                 if (PlayingRowOffset(scroll, row) is not { } desired)
                 {
@@ -1526,12 +1543,13 @@ public partial class MainWindow : Window, IShowsProblems
             ? hour.AddHours(1).AddMinutes(Math.Clamp(_settings.PlaylistNextMinutes, 0, 60))
             : null;
         int? retain = _settings.RetainedPlayedTracks;
+        Guid? idleNext = _engine?.State != PlayerState.Playing ? _snapshot?.NextId : null;
         var retainedRows = retain is >= 0
             ? order.Where(r => r.IsPlayed).TakeLast(retain.Value).Select(r => r.Id).ToHashSet()
             : null;
         return order.Where(r =>
         {
-            if (r.IsPlaying) return true;
+            if (r.IsPlaying || r.Id == idleNext) return true;
             if (r.IsPlayed)
                 return retain is < 0 || (retainedRows?.Contains(r.Id) ?? (r.StartAt is { } played && played >= from));
             return r.StartAt is not { } t || t >= from && (to == null || t < to);
@@ -1567,6 +1585,11 @@ public partial class MainWindow : Window, IShowsProblems
             Dispatcher.UIThread.Post(() => _playlistLayoutChanges--, DispatcherPriority.Background);
         }
         if (_follow) ScrollToPlaying();
+        else
+        {
+            OnAirButton.Classes.Set("attention", OnAirTarget() != null);
+            RestorePlaylistSnapAfterLayout();
+        }
     }
 
     /// <summary>Formats the hour dividers for one desktop or web playlist view.</summary>

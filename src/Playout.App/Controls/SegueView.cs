@@ -50,8 +50,8 @@ public sealed class SegueView : Control
     public double? Fade { get; private set; }
     /// <summary>Where the next one starts in its file (Cue In), and its Intro (null: not set).</summary>
     public double NextStart { get; private set; }
-    public double? NextIntro { get; private set; }
-    double? _nextIntro2, _nextIntro3;
+    public double? NextIntro => _nextCues.Intro;
+    CuePoints _nextCues = CuePoints.None;
 
     /// <summary>How many seconds the view shows (the wheel zooms).</summary>
     public double Seconds { get; set; } = 24;
@@ -76,8 +76,8 @@ public sealed class SegueView : Control
 
     public void SetJoin(double mix, double firstEnd, double? fade, double nextStart, CuePoints nextCues)
     {
-        (Mix, FirstEnd, Fade, NextStart, NextIntro, _nextIntro2, _nextIntro3) =
-            (mix, firstEnd, fade, nextStart, nextCues.Intro, nextCues.Intro2, nextCues.Intro3);
+        (Mix, FirstEnd, Fade, NextStart) = (mix, firstEnd, fade, nextStart);
+        _nextCues = nextCues with { CueIn = nextStart };
         InvalidateVisual();
     }
 
@@ -139,19 +139,25 @@ public sealed class SegueView : Control
         // The next one: its file at Cue In + t; nothing before the join.
         Lane(ctx, bottom, _next, _nextLength, NextStart, _nextColor, pxPerSec);
         ctx.FillRectangle(Silent, new Rect(0, bottom.Y, X(0), bottom.Height));
-        Ramp(1, NextIntro);
-        Ramp(2, _nextIntro2);
-        Ramp(3, _nextIntro3);
+        for (int number = 1; number <= 3; number++) Ramp(number);
 
         // The join, across both lanes.
         ctx.FillRectangle(JoinLine, new Rect(Math.Round(X(0)) - 1, Ruler, 2, b.Height - Ruler));
         if (Position is { } p && X(p) is var px && px >= 0 && px <= b.Width)
             ctx.FillRectangle(Playhead, new Rect(Math.Round(px) - 1, Ruler, 2, b.Height - Ruler));
 
-        void Ramp(int number, double? point)
+        void Ramp(int number)
         {
-            if (point is { } ramp && ramp > NextStart && X(ramp - NextStart) is var x && x < b.Width)
-                Marker(ctx, bottom, x, WaveformView.IntroBrush(number), WaveformView.IntroLabel(number));
+            if (_nextCues.RampEnd(number) is not { } ramp || ramp <= NextStart) return;
+            var brush = WaveformView.IntroBrush(number);
+            double x = X(ramp - NextStart);
+            if (_nextCues.RampStart(number) is { } start && _nextCues.RampStartOffset(number) != null)
+            {
+                double left = X(start - NextStart);
+                double width = Math.Min(x, b.Width) - left;
+                if (width > 0) ctx.FillRectangle(new ImmutableSolidColorBrush(brush.Color, 0.14), new Rect(left, bottom.Y, width, bottom.Height));
+            }
+            if (x < b.Width) Marker(ctx, bottom, x, brush, WaveformView.IntroLabel(number));
         }
     }
 

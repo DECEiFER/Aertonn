@@ -120,7 +120,7 @@ public sealed record TrackAttributes(int? Tempo = null, string? Voice = null, st
 /// </summary>
 public sealed partial class LibraryDb
 {
-    public const int SchemaVersion = 40;
+    public const int SchemaVersion = 41;
 
     /// <summary>Longest path the library takes (the MySQL unique index limit); longer ones are skipped by scans.</summary>
     public const int MaxPathLength = 760;
@@ -959,10 +959,15 @@ public sealed partial class LibraryDb
     {
         using var c = Connect();
         string condition = since == null ? "IS NOT NULL" : ">= @since";
-        return c.Query<(string Path, double? CueIn, double? Intro, double? Outro, double? Mix, double? CueOut, long Auto, long? Size, double? Intro2, double? Intro3)>(
-                $"SELECT path, cue_in, intro, outro, mix, cue_out, cues_auto, cues_auto_size, intro_2, intro_3 FROM tracks WHERE cues_updated_at {condition}", new { since })
+        return c.Query<(string Path, double? CueIn, double? Intro, double? Outro, double? Mix, double? CueOut, long Auto, long? Size,
+                double? Intro2, double? Intro3, double? Ramp1, double? Ramp2, double? Ramp3)>(
+                $"""
+                SELECT path, cue_in, intro, outro, mix, cue_out, cues_auto, cues_auto_size, intro_2, intro_3,
+                    ramp_1_start_offset, ramp_2_start_offset, ramp_3_start_offset
+                FROM tracks WHERE cues_updated_at {condition}
+                """, new { since })
             .Select(r => (r.Path, new CuePoints(r.CueIn, r.Intro, r.Outro, r.Mix, r.CueOut, r.Auto != 0, r.Auto != 0 ? r.Size : null)
-                { Intro2 = r.Intro2, Intro3 = r.Intro3 }))
+                { Intro2 = r.Intro2, Intro3 = r.Intro3, Ramp1StartOffset = r.Ramp1, Ramp2StartOffset = r.Ramp2, Ramp3StartOffset = r.Ramp3 }))
             .ToList();
     }
 
@@ -998,10 +1003,14 @@ public sealed partial class LibraryDb
         using var c = Connect();
         if (TrackIdByPath(c, path) is not { } id) return new CuePoints();
         var r = c.QueryFirstOrDefault<(double? CueIn, double? Intro, double? Outro, double? Mix, double? CueOut, long Auto, long? Size,
-            long FileSize, double? Intro2, double? Intro3)>(
-            "SELECT cue_in, intro, outro, mix, cue_out, cues_auto, cues_auto_size, file_size, intro_2, intro_3 FROM tracks WHERE id = @id", new { id });
+            long FileSize, double? Intro2, double? Intro3, double? Ramp1, double? Ramp2, double? Ramp3)>(
+            """
+            SELECT cue_in, intro, outro, mix, cue_out, cues_auto, cues_auto_size, file_size, intro_2, intro_3,
+                ramp_1_start_offset, ramp_2_start_offset, ramp_3_start_offset
+            FROM tracks WHERE id = @id
+            """, new { id });
         var cues = new CuePoints(r.CueIn, r.Intro, r.Outro, r.Mix, r.CueOut, r.Auto != 0, r.Auto != 0 ? r.Size : null)
-            { Intro2 = r.Intro2, Intro3 = r.Intro3 };
+            { Intro2 = r.Intro2, Intro3 = r.Intro3, Ramp1StartOffset = r.Ramp1, Ramp2StartOffset = r.Ramp2, Ramp3StartOffset = r.Ramp3 };
         // Auto cue's: only for a station with it on, and only the file's own (not made for another of the same name).
         if (cues.Auto && (!includeAuto || cues.MadeForAnother(r.FileSize))) return new CuePoints();
         return cues;
@@ -1090,8 +1099,12 @@ public sealed partial class LibraryDb
         int updated = c.Execute($"""
             UPDATE tracks SET cue_in = CASE WHEN @ordinary THEN @CueIn ELSE cue_in END,
                 intro = CASE WHEN @introGroup THEN @Intro ELSE intro END,
+                ramp_1_start_offset = CASE WHEN @replaceManualMarkers THEN @ramp1
+                    WHEN @introGroup AND @Intro IS NULL THEN NULL ELSE ramp_1_start_offset END,
                 intro_2 = CASE WHEN @replaceManualMarkers THEN @Intro2 ELSE intro_2 END,
+                ramp_2_start_offset = CASE WHEN @replaceManualMarkers THEN @ramp2 ELSE ramp_2_start_offset END,
                 intro_3 = CASE WHEN @replaceManualMarkers THEN @Intro3 ELSE intro_3 END,
+                ramp_3_start_offset = CASE WHEN @replaceManualMarkers THEN @ramp3 ELSE ramp_3_start_offset END,
                 outro = CASE WHEN @replaceManualMarkers THEN @Outro ELSE outro END,
                 mix = CASE WHEN @ordinary THEN @Mix ELSE mix END,
                 cue_out = CASE WHEN @ordinary THEN @CueOut ELSE cue_out END,
@@ -1104,6 +1117,9 @@ public sealed partial class LibraryDb
                 + (expected != null ? sameMarkers : "")
                 + (fileModified != null ? $" AND {PathIs("path")} AND file_size = @fileSize AND file_modified = @fileModified" : ""),
             new { id, path, fileSize, fileModified, cues.CueIn, cues.Intro, cues.Intro2, cues.Intro3, cues.Outro, cues.Mix, cues.CueOut,
+                ramp1 = cues.Intro != null ? cues.Ramp1StartOffset : null,
+                ramp2 = cues.Intro2 != null ? cues.Ramp2StartOffset : null,
+                ramp3 = cues.Intro3 != null ? cues.Ramp3StartOffset : null,
                 ordinary = ordinary ? 1 : 0, introGroup = intro ? 1 : 0,
                 replaceManualMarkers = replaceManualMarkers ? 1 : 0,
                 previousIn = expected?.CueIn, previousMix = expected?.Mix, previousOut = expected?.CueOut, previousIntro = expected?.Intro,

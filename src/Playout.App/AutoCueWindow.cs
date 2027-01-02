@@ -264,7 +264,11 @@ public sealed class AutoCueWindow : Window
         if (existing)
         {
             current = await Task.Run(() => _getCues(path));
-            cues = cues with { Intro2 = current.Intro2, Intro3 = current.Intro3, Outro = current.Outro };
+            cues = cues with
+            {
+                Intro2 = current.Intro2, Intro3 = current.Intro3, Outro = current.Outro,
+                Ramp1StartOffset = current.Ramp1StartOffset, Ramp2StartOffset = current.Ramp2StartOffset, Ramp3StartOffset = current.Ramp3StartOffset,
+            };
             if (!replaceIntro)
                 cues = cues with { Intro = current.Intro };
             if (!replaceOrdinary)

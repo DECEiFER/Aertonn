@@ -19,6 +19,7 @@ public partial class CueEditorWindow : Window
 {
     enum Marker { CueIn, Intro, Outro, Mix, CueOut, Intro2, Intro3 }
     static readonly Marker[] EditorOrder = [Marker.CueIn, Marker.Intro, Marker.Intro2, Marker.Intro3, Marker.Outro, Marker.Mix, Marker.CueOut];
+    static int RampNumber(Marker marker) => marker switch { Marker.Intro => 1, Marker.Intro2 => 2, Marker.Intro3 => 3, _ => 0 };
 
     static readonly (Marker Marker, string Name, string Color, string Help)[] Rows =
     [
@@ -36,6 +37,9 @@ public partial class CueEditorWindow : Window
     PreviewPlayer? _preview;
     readonly double _length;
     readonly double?[] _values = new double?[Rows.Length];
+    readonly double?[] _rampOffsets = new double?[3];
+    readonly double?[] _waveDragPoints = new double?[Rows.Length + 3];
+    readonly NumericUpDown?[] _offsetBoxes = new NumericUpDown?[3];
     readonly TextBox[] _boxes = new TextBox[Rows.Length];
     readonly List<(Marker Marker, Button Button)> _markerDetectButtons = [];
     readonly DispatcherTimer? _timer;
@@ -84,7 +88,6 @@ public partial class CueEditorWindow : Window
         Load(editable ? host.GetCues(path) : CuePoints.None);
         var savedCues = Current();
         int savedEnding = -1;
-        BuildMarkerRows();
         if (!editable)
         {
             MarkerRows.IsVisible = AutoButton.IsVisible = ClearAllButton.IsVisible = SaveButton.IsVisible = false;
@@ -93,6 +96,7 @@ public partial class CueEditorWindow : Window
 
         _preview = host.Open(path);
         _length = Math.Max(0, _preview?.Length ?? 0);
+        BuildMarkerRows();
         if (_preview == null)
         {
             ErrorText.Text = L.T("This file cannot be opened.");
@@ -134,11 +138,12 @@ public partial class CueEditorWindow : Window
         {
             foreach (var waveform in new[] { WaveZoom, WaveFull })
             {
-                waveform.EnableCueDragging(_values);
+                waveform.EnableCueDragging(ReferenceEquals(waveform, WaveZoom) ? _waveDragPoints : _values);
                 waveform.CueDragStarted += CommitFocusedBox;
                 waveform.CueMoved += (index, seconds) =>
                 {
-                    _values[index] = Math.Round(Math.Clamp(seconds, 0, _length), 2);
+                    if (index < Rows.Length) _values[index] = Math.Round(Math.Clamp(seconds, 0, _length), 2);
+                    else MoveRampStart(index - Rows.Length + 1, seconds);
                     Refresh(force: true);
                 };
             }
@@ -191,6 +196,7 @@ public partial class CueEditorWindow : Window
         ClearAllButton.Click += (_, _) =>
         {
             Array.Clear(_values);
+            Array.Clear(_rampOffsets);
             Refresh();
         };
         CancelButton.Click += (_, _) => Close();
@@ -284,12 +290,40 @@ public partial class CueEditorWindow : Window
         _values[(int)Marker.CueOut] = c.CueOut;
         _values[(int)Marker.Intro2] = c.Intro2;
         _values[(int)Marker.Intro3] = c.Intro3;
+        for (int i = 0; i < _rampOffsets.Length; i++) _rampOffsets[i] = c.RampStartOffset(i + 1);
     }
 
     CuePoints Current() => new CuePoints(
         _values[(int)Marker.CueIn], _values[(int)Marker.Intro], _values[(int)Marker.Outro],
         _values[(int)Marker.Mix], _values[(int)Marker.CueOut])
-        { Intro2 = _values[(int)Marker.Intro2], Intro3 = _values[(int)Marker.Intro3] };
+        {
+            Intro2 = _values[(int)Marker.Intro2], Intro3 = _values[(int)Marker.Intro3],
+            Ramp1StartOffset = OffsetFor(Marker.Intro), Ramp2StartOffset = OffsetFor(Marker.Intro2), Ramp3StartOffset = OffsetFor(Marker.Intro3),
+        };
+
+    double? OffsetFor(Marker marker) => _values[(int)marker] == null ? null : _rampOffsets[RampNumber(marker) - 1];
+
+    void SetRampOffset(int number, double seconds)
+    {
+        double value = Math.Round(seconds, 2);
+        _rampOffsets[number - 1] = value == 0 ? null : value;
+    }
+
+    void MoveRampStart(int number, double position)
+    {
+        var cues = Current();
+        double low = cues.CueIn ?? 0;
+        if (cues.RampEnd(number) is not { } end || end <= low) return;
+        double target = Math.Clamp(Math.Round(position, 2), low, Math.Max(low, end - 0.01));
+        SetRampOffset(number, target - cues.RampAnchor(number));
+    }
+
+    void ClearMarker(Marker marker)
+    {
+        _values[(int)marker] = null;
+        int number = RampNumber(marker);
+        if (number > 0) _rampOffsets[number - 1] = null;
+    }
 
     void BuildMarkerRows()
     {
@@ -357,7 +391,7 @@ public partial class CueEditorWindow : Window
             var clear = SmallButton("✕", L.T("Clear"));
             clear.Click += (_, _) =>
             {
-                _values[index] = null;
+                ClearMarker(marker);
                 Refresh();
             };
             Add(grid, 8, clear);
@@ -370,7 +404,36 @@ public partial class CueEditorWindow : Window
                 _markerDetectButtons.Add((marker, detect));
                 Add(grid, 10, detect);
             }
-            Add(grid, 12, new TextBlock { Text = help, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Classes = { "note" } });
+            var explanation = new TextBlock { Text = help, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Classes = { "note" } };
+            if (RampNumber(marker) is > 0 and var number)
+            {
+                var limit = (decimal)Math.Ceiling(_length);
+                var offset = new NumericUpDown
+                {
+                    Width = 76, ShowButtonSpinner = false, Increment = 0.01m, FormatString = "0.00",
+                    Minimum = -limit, Maximum = limit,
+                };
+                _offsetBoxes[number - 1] = offset;
+                var label = new Label { Content = L.T("Start offset (s)"), Target = offset, VerticalAlignment = VerticalAlignment.Center };
+                ToolTip.SetTip(offset, number switch
+                {
+                    1 => L.T("Seconds from Cue In. Drag the round Ramp 1 handle on the large waveform."),
+                    2 => L.T("Seconds from the end of Ramp 1. Drag the round Ramp 2 handle on the large waveform."),
+                    _ => L.T("Seconds from the end of Ramp 2. Drag the round Ramp 3 handle on the large waveform."),
+                });
+                offset.ValueChanged += (_, _) =>
+                {
+                    if (_formattingTimes) return;
+                    SetRampOffset(number, (double)(offset.Value ?? 0));
+                    RefreshMarkers();
+                };
+                var details = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,76,*"), ColumnSpacing = 8 };
+                Add(details, 0, label);
+                Add(details, 1, offset);
+                Add(details, 2, explanation);
+                Add(grid, 12, details);
+            }
+            else Add(grid, 12, explanation);
             MarkerRows.Children.Add(grid);
         }
 
@@ -429,7 +492,7 @@ public partial class CueEditorWindow : Window
     {
         double position = PlayheadPosition;
         double tolerance = _preview?.IsPlaying == true ? 0.025 : 0;
-        var markers = _values.OfType<double>().Where(at => at >= 0 && at <= _length);
+        var markers = _waveDragPoints.OfType<double>().Where(at => at >= 0 && at <= _length);
         double target = forward
             ? markers.Where(at => at > position + tolerance).DefaultIfEmpty(_length).Min()
             : markers.Where(at => at < position - tolerance).DefaultIfEmpty(0).Max();
@@ -439,7 +502,7 @@ public partial class CueEditorWindow : Window
     /// <summary>Takes a typed time; an empty box clears the marker, anything unreadable puts the old value back.</summary>
     void Commit(int index)
     {
-        if (string.IsNullOrWhiteSpace(_boxes[index].Text)) _values[index] = null;
+        if (string.IsNullOrWhiteSpace(_boxes[index].Text)) ClearMarker((Marker)index);
         else ApplyTypedTime(index);
         Refresh(force: true);
     }
@@ -468,6 +531,8 @@ public partial class CueEditorWindow : Window
             for (int i = 0; i < Rows.Length; i++)
                 if (force || !_boxes[i].IsFocused)
                     _boxes[i].Text = _values[i] is { } v ? Format.CueTime(v, hundredths: true) : "";
+            for (int i = 0; i < _offsetBoxes.Length; i++)
+                if (_offsetBoxes[i] is { } box) box.Value = (decimal)(_rampOffsets[i] ?? 0);
         }
         finally { _formattingTimes = false; }
         RefreshMarkers();
@@ -475,7 +540,14 @@ public partial class CueEditorWindow : Window
 
     void RefreshMarkers()
     {
-        var preview = new Track(Guid.Empty, _path, "", "", _length, Cues: Current());
+        var cues = Current();
+        Array.Copy(_values, _waveDragPoints, _values.Length);
+        for (int i = 0; i < _offsetBoxes.Length; i++)
+        {
+            _waveDragPoints[Rows.Length + i] = cues.RampStart(i + 1);
+            if (_offsetBoxes[i] is { } box) box.IsEnabled = cues.RampEnd(i + 1) != null;
+        }
+        var preview = new Track(Guid.Empty, _path, "", "", _length, Cues: cues);
         var markers = CueMarkers.For(preview, 0);
         WaveZoom.SetMarkers(markers);
         WaveFull.SetMarkers(markers);
@@ -497,12 +569,17 @@ public partial class CueEditorWindow : Window
         var outro = _values[(int)Marker.Outro];
         if (outro is { } ending && (ending <= cueIn || ending >= cueOut)) return L.T("Outro must be between Cue In and Cue Out.");
         double? previousIntro = null;
+        var cues = Current();
         foreach (var marker in new[] { Marker.Intro, Marker.Intro2, Marker.Intro3 })
         {
             if (_values[(int)marker] is not { } intro) continue;
             if (intro < cueIn || intro >= cueOut) return L.T("Ramp must be between Cue In and Cue Out.");
             if (previousIntro >= intro) return L.T("Ramp markers must be in time order.");
             if (intro >= outro) return L.T("Ramp must be before Outro.");
+            int number = RampNumber(marker);
+            if (cues.RampStartOffset(number) is { } offset &&
+                (cues.RampAnchor(number) + offset < cueIn - 0.000001 || cues.RampAnchor(number) + offset >= intro - 0.000001))
+                return L.F("{0} must start at or after Cue In and before its end.", WaveformView.IntroLabel(number));
             previousIntro = intro;
         }
         if (_values[(int)Marker.Mix] is { } mix && (mix < cueIn || mix > cueOut)) return L.T("Mix must be between Cue In and Cue Out.");
