@@ -1117,9 +1117,9 @@ public sealed partial class LibraryDb
                 + (expected != null ? sameMarkers : "")
                 + (fileModified != null ? $" AND {PathIs("path")} AND file_size = @fileSize AND file_modified = @fileModified" : ""),
             new { id, path, fileSize, fileModified, cues.CueIn, cues.Intro, cues.Intro2, cues.Intro3, cues.Outro, cues.Mix, cues.CueOut,
-                ramp1 = cues.Intro != null ? cues.Ramp1StartOffset : null,
-                ramp2 = cues.Intro2 != null ? cues.Ramp2StartOffset : null,
-                ramp3 = cues.Intro3 != null ? cues.Ramp3StartOffset : null,
+                ramp1 = cues.Intro != null ? cues.RampStartOffset(1) : null,
+                ramp2 = cues.Intro2 != null ? cues.RampStartOffset(2) : null,
+                ramp3 = cues.Intro3 != null ? cues.RampStartOffset(3) : null,
                 ordinary = ordinary ? 1 : 0, introGroup = intro ? 1 : 0,
                 replaceManualMarkers = replaceManualMarkers ? 1 : 0,
                 previousIn = expected?.CueIn, previousMix = expected?.Mix, previousOut = expected?.CueOut, previousIntro = expected?.Intro,

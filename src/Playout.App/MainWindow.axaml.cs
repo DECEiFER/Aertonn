@@ -333,20 +333,9 @@ public partial class MainWindow : Window, IShowsProblems
             else if (e.Key == Key.Enter && Playlist.SelectedItem is PlaylistRow row) { PlayNow(row).Report(); e.Handled = true; }
         };
 
-        // Rows can be dragged to reorder; drops also come from the music browser or the OS file manager.
-        DragHelper.Attach(Playlist,
-            () => Playlist.SelectedItems?.OfType<PlaylistRow>().ToList() ?? new(),
-            rows => DragHelper.Data(RowDragFormat, rows.Select(r => r.Id).ToArray(), string.Join("\n", rows.Select(r => r.Track.Display))),
-            DragDropEffects.Move, CanMovePlaylistRow, dragging =>
-            {
-                _reorderingPlaylist = dragging;
-                if (!dragging)
-                {
-                    EndPlaylistDrop();
-                    if (_follow) ScrollToPlaying();
-                }
-            });
+        WirePlaylistRowDrag();
 
+        // File drops also come from the library, music browser, and OS file manager.
         Playlist.AddHandler(DragDrop.DragOverEvent, (_, e) =>
         {
             e.Handled = true;
@@ -1410,11 +1399,23 @@ public partial class MainWindow : Window, IShowsProblems
             ScrollToPlaying();
         };
         // A wheel, the scroll bar or the keys move the list: the operator is looking at something, stop following.
-        Playlist.AddHandler(PointerWheelChangedEvent, (_, _) => StopFollowing(surely: true), RoutingStrategies.Tunnel);
+        Playlist.AddHandler(PointerWheelChangedEvent, (_, e) =>
+        {
+            if (!_reorderingPlaylist) StopFollowing(surely: true);
+            else if (!_locked && _playlistScroll is { } scroll && e.Delta.Y != 0 &&
+                     new Rect(scroll.Viewport).Contains(e.GetPosition(scroll)))
+            {
+                var point = e.GetPosition(scroll);
+                UpdatePlaylistDrop(point);
+                ScrollPlaylistDropBy(scroll, point, -e.Delta.Y * 96);
+                e.Handled = true;
+            }
+        }, RoutingStrategies.Tunnel);
         Playlist.TemplateApplied += (_, _) => HookScroll();
         AddHandler(PointerReleasedEvent, (_, e) =>
         {
             if (e.Source is not Visual source) return;
+            if (source == Playlist && e.Handled) return; // the captured pointer ended a row drag
             bool inside = source == Playlist || source.FindAncestorOfType<ListBox>() == Playlist;
             if (inside && (source is ListBoxItem or ScrollBar || source.FindAncestorOfType<ListBoxItem>() != null ||
                 source.FindAncestorOfType<ScrollBar>() != null)) return;
@@ -1987,7 +1988,11 @@ public partial class MainWindow : Window, IShowsProblems
             EndPlaylistDrop();
             return;
         }
-        double step = PlaylistDropStep(point, scroll.Viewport);
+        if (!ScrollPlaylistDropBy(scroll, point, PlaylistDropStep(point, scroll.Viewport))) _playlistDropScroll?.Stop();
+    }
+
+    bool ScrollPlaylistDropBy(ScrollViewer scroll, Point point, double step)
+    {
         double before = scroll.Offset.Y;
         double target = Math.Clamp(before + step, 0, PlaylistScrollEnd(scroll));
         if (step < 0)
@@ -1998,13 +2003,11 @@ public partial class MainWindow : Window, IShowsProblems
                 target = Math.Max(target, before + Math.Min(0, top.Y));
             else if (EngineIndex(DropIndex(point)) < FirstUpcomingIndex()) target = before;
         }
-        if (Math.Abs(target - before) < 0.5)
-        {
-            _playlistDropScroll?.Stop();
-            return;
-        }
+        if (Math.Abs(target - before) < 0.5) return false;
         scroll.Offset = scroll.Offset.WithY(target);
-        if (scroll.Offset.Y != before) StopFollowing(surely: true);
+        if (Math.Abs(scroll.Offset.Y - before) < 0.5) return false;
+        StopFollowing(surely: true);
+        return true;
     }
 
     async Task AddFilesFromPicker()

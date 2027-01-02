@@ -305,17 +305,17 @@ public partial class CueEditorWindow : Window
 
     void SetRampOffset(int number, double seconds)
     {
-        double value = Math.Round(seconds, 2);
+        double value = Math.Round(Math.Max(0, seconds), 2);
         _rampOffsets[number - 1] = value == 0 ? null : value;
     }
 
     void MoveRampStart(int number, double position)
     {
         var cues = Current();
-        double low = cues.CueIn ?? 0;
-        if (cues.RampEnd(number) is not { } end || end <= low) return;
-        double target = Math.Clamp(Math.Round(position, 2), low, Math.Max(low, end - 0.01));
-        SetRampOffset(number, target - cues.RampAnchor(number));
+        double anchor = cues.RampAnchor(number);
+        if (cues.RampEnd(number) is not { } end || end <= anchor) return;
+        double target = Math.Clamp(Math.Round(position, 2), anchor, Math.Max(anchor, end - 0.01));
+        SetRampOffset(number, target - anchor);
     }
 
     void ClearMarker(Marker marker)
@@ -411,8 +411,12 @@ public partial class CueEditorWindow : Window
                 var offset = new NumericUpDown
                 {
                     Width = 76, ShowButtonSpinner = false, Increment = 0.01m, FormatString = "0.00",
-                    Minimum = -limit, Maximum = limit,
+                    Minimum = 0, Maximum = limit, ClipValueToMinMax = true,
                 };
+                offset.AddHandler(TextInputEvent, (_, e) =>
+                {
+                    if (e.Text is { } text && (text.Contains('-') || text.Contains('−'))) e.Handled = true;
+                }, RoutingStrategies.Tunnel);
                 _offsetBoxes[number - 1] = offset;
                 var label = new Label { Content = L.T("Start offset (s)"), Target = offset, VerticalAlignment = VerticalAlignment.Center };
                 ToolTip.SetTip(offset, number switch

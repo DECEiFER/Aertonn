@@ -60,13 +60,13 @@ public sealed record CuePoints(double? CueIn = null, double? Intro = null, doubl
         _ => CueIn ?? 0,
     };
 
-    public double? RampStartOffset(int number) => number switch
+    public double? RampStartOffset(int number) => (number switch
     {
         1 => Ramp1StartOffset,
         2 => Ramp2StartOffset,
         3 => Ramp3StartOffset,
         _ => null,
-    };
+    }) is > 0 and var offset && double.IsFinite(offset) ? offset : null;
 
     public double? RampStart(int number)
     {

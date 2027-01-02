@@ -766,16 +766,21 @@ string? OnAir(PlayoutEngine e) => e.GetStatus().Current?.Path;
         ramps.NextIntro(1, 4) == (2, 2d) && ramps.NextIntro(2, 4) == (3, 3d) && ramps.NextIntro(3, 4) == null,
         "all intro cues sync, survive auto cueing, and advance in playback order");
     var floating = new CuePoints(CueIn: 1, Intro: 4)
-        { Intro2 = 8, Intro3 = 12, Ramp1StartOffset = 1, Ramp2StartOffset = 2, Ramp3StartOffset = -1 };
+        { Intro2 = 8, Intro3 = 12, Ramp1StartOffset = 1, Ramp2StartOffset = 2, Ramp3StartOffset = 1 };
     db.SetCues(path, floating);
     Check(db.GetCues(path) == floating && db.CueChanges(null).Any(c => c.Path == path && c.Cues == floating) &&
-        floating.RampStart(1) == 2 && floating.RampStart(2) == 6 && floating.RampStart(3) == 7 &&
+        floating.RampStart(1) == 2 && floating.RampStart(2) == 6 && floating.RampStart(3) == 9 &&
         floating.NextIntro(1.5, 15) == null && floating.NextIntro(4, 15) == null &&
-        floating.NextIntro(7.5, 15) == (2, 8d) && floating.NextIntro(8, 15) == (3, 12d),
-        "floating ramp offsets round-trip, leave countdown gaps, and prioritize the first ending in an overlap");
+        floating.NextIntro(7.5, 15) == (2, 8d) && floating.NextIntro(8, 15) == null && floating.NextIntro(9, 15) == (3, 12d),
+        "floating ramp offsets round-trip and leave countdown gaps");
     db.SetCueGroups(path, floating with { CueIn = 1.5 }, ordinary: true, intro: false, expected: floating);
     Check(db.GetCues(path).RampStart(1) == 2.5 && db.GetCues(path).Ramp2StartOffset == 2,
         "updating Cue In moves the relative start and preserves the other ramp offsets");
+    var earlierOffset = floating with { Ramp1StartOffset = -1, Ramp2StartOffset = -2, Ramp3StartOffset = -3 };
+    db.SetCues(path, earlierOffset);
+    Check(earlierOffset.RampStart(1) == 1 && earlierOffset.RampStart(2) == 4 && earlierOffset.RampStart(3) == 8 &&
+        db.GetCues(path) == floating with { Ramp1StartOffset = null, Ramp2StartOffset = null, Ramp3StartOffset = null },
+        "negative ramp offsets use their anchors and save as zero offsets");
     db.SetCues(path, ramps);
     Check(db.GetEndingOverride(path) == null, "existing tracks default to automatic ending detection");
     db.SetEndingOverride(path, true);
@@ -2114,6 +2119,7 @@ Console.WriteLine("The on-air program (a library of its own)");
     {
         var list = win.FindControl<ListBox>("Playlist")!;
         var onAir = win.FindControl<Button>("OnAirButton")!;
+        win.LogIn(new SintonizaUser { Name = "Playlist check", Permissions = [Permission.OnAir] });
         var viewport = new Size(800, 400);
         double slow = MainWindow.PlaylistDropStep(new Point(100, 342), viewport);
         double fast = MainWindow.PlaylistDropStep(new Point(100, 399), viewport);
@@ -2166,6 +2172,21 @@ Console.WriteLine("The on-air program (a library of its own)");
             Pump(4);
             onAir.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(WaitUi(PlayingOnTop, 2), "On air returns to the playing row after a long scroll");
+            if (list.ContainerFromItem(queued) is { } queuedItem &&
+                queuedItem.TranslatePoint(new Point(150, queuedItem.Bounds.Height / 2), win) is { } pressAt &&
+                scroll.TranslatePoint(new Point(170, scroll.Viewport.Height / 2), win) is { } dragAt)
+            {
+                int rowNumber = queued.Number;
+                win.MouseDown(pressAt, MouseButton.Left);
+                win.MouseMove(dragAt, RawInputModifiers.LeftMouseButton);
+                double beforeWheel = scroll.Offset.Y;
+                win.MouseWheel(dragAt, new Vector(0, -1), RawInputModifiers.LeftMouseButton);
+                Check(WaitUi(() => scroll.Offset.Y > beforeWheel && onAir.Classes.Contains("attention"), 2),
+                    "the mouse wheel scrolls the playlist with the left button held during a row drag");
+                win.MouseUp(dragAt, MouseButton.Left);
+                Check(WaitUi(() => queued.Number > rowNumber, 2), "the row drops into its new position after wheel scrolling");
+            }
+            else Check(false, "wheel drag check has a visible queued row");
             engine.TogglePause();
             bool paused = WaitUi(() => engine.State == PlayerState.Paused, 2);
             onAir.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
